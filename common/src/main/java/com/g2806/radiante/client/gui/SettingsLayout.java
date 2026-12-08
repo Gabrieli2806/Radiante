@@ -863,8 +863,8 @@ final class SettingsLayout {
         return this.focusTarget;
     }
 
-    final class FocusTarget implements net.minecraft.client.gui.components.events.GuiEventListener,
-        net.minecraft.client.gui.narration.NarratableEntry {
+    final class FocusTarget extends com.g2806.radiante.compat.VersionCompat.Narratable
+        implements net.minecraft.client.gui.components.events.GuiEventListener {
 
         private boolean focused;
 
@@ -901,7 +901,7 @@ final class SettingsLayout {
         }
 
         @Override
-        public NarrationPriority narrationPriority() {
+        protected NarrationPriority priority() {
             return this.focused ? NarrationPriority.FOCUSED : NarrationPriority.NONE;
         }
 

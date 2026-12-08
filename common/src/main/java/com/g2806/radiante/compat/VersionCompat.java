@@ -4,15 +4,21 @@ import com.g2806.radiante.client.gui.RadianteDebugEntries;
 import com.mojang.blaze3d.GpuFormat;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.vertex.QuadInstance;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vulkan.VulkanConst;
 import java.nio.file.Path;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.renderer.block.FluidRenderer;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.state.level.SkyRenderState;
 import net.minecraft.client.renderer.texture.AbstractTexture;
@@ -172,6 +178,20 @@ public final class VersionCompat {
         RadianteDebugEntries.register();
     }
 
+    /**
+     * A narratable element whose priority does not depend on what asked for it. 26.4 says what set the narration off
+     * (the mouse, the keyboard, the game); before, nothing was passed.
+     */
+    public abstract static class Narratable implements NarratableEntry {
+
+        protected abstract NarratableEntry.NarrationPriority priority();
+
+        @Override
+        public NarratableEntry.NarrationPriority narrationPriority() {
+            return priority();
+        }
+    }
+
     // ---- textures ----
 
     /**
@@ -183,6 +203,13 @@ public final class VersionCompat {
         DynamicTexture texture = new DynamicTexture(label, image);
         Minecraft.getInstance().getTextureManager().register(id, texture);
         return true;
+    }
+
+    /** Releases a texture of registerImageTexture: taken off the texture manager, which closes it up to 26.3. */
+    public static void releaseImageTexture(@Nullable Identifier id) {
+        if (id != null) {
+            Minecraft.getInstance().getTextureManager().release(id);
+        }
     }
 
     /** An atlas's GPU image, which has to exist: the atlas hands it out itself up to 26.3, through a view on 26.4. */
@@ -253,6 +280,27 @@ public final class VersionCompat {
      * Vanilla's fixed shade of a quad's face: 26.2 shades a quad by its own face or, unshaded, as one facing up;
      * later versions let the quad name another face to be shaded as.
      */
+    /**
+     * A block quad's colour at one of its vertices. 26.4 keeps the tint once for the quad and a brightness (the fixed
+     * face shading and ambient occlusion, 0 to 255) per vertex; before, each vertex had its colour, the two multiplied.
+     */
+    public static int quadColor(QuadInstance instance, int vertex) {
+        return instance.getColor(vertex);
+    }
+
+    /** Scales a block quad's shading: its brightness on 26.4, its vertex colours before. */
+    public static void scaleQuadShade(QuadInstance instance, float scale) {
+        instance.scaleColor(scale);
+    }
+
+    /**
+     * What the fluid renderer writes a fluid's faces to. 26.4 hands each face over as a quad with its tint, brightness
+     * and light; before, it asked for a vertex consumer per layer and wrote the vertices itself: the one writers gives.
+     */
+    public static FluidRenderer.Output fluidOutput(Function<ChunkSectionLayer, ? extends VertexConsumer> writers) {
+        return writers::apply;
+    }
+
     public static float faceShade(CardinalLighting cardinal, BakedQuad quad) {
         return quad.materialInfo().shade() ? cardinal.byFace(quad.direction()) : cardinal.up();
     }

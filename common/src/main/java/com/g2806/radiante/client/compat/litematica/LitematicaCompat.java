@@ -279,7 +279,7 @@ public final class LitematicaCompat implements RadianteGeometry.Provider {
                 vertices.add(local.z() + z);
                 vertices.add(UVPair.unpackU(packedUv));
                 vertices.add(UVPair.unpackV(packedUv));
-                colors.add(instance.getColor(vertex));
+                colors.add(com.g2806.radiante.compat.VersionCompat.quadColor(instance, vertex));
             }
         };
         BlockAndTintGetter view = new SchematicView(schematic, level);

@@ -85,7 +85,7 @@ enum Tunable {
     // How long steady rain takes to soak the ground through, and how long the ground takes to dry after it, in seconds.
     RAIN_WET_UP_TIME(null, "render_pipeline.module.ray_tracing.attribute.rain_wet_up_time", 1.0, 10, 600, 150,
         Format.SECONDS),
-    RAIN_DRYING_TIME(null, "render_pipeline.module.ray_tracing.attribute.rain_drying_time", 1.0, 30, 600, 180,
+    RAIN_DRYING_TIME(null, "render_pipeline.module.ray_tracing.attribute.rain_drying_time", 1.0, 10, 600, 30,
         Format.SECONDS),
     // How strongly wet surfaces darken and shine.
     RAIN_WETNESS(null, "render_pipeline.module.ray_tracing.attribute.rain_wetness_strength", 0.01, 0, 200, 100,

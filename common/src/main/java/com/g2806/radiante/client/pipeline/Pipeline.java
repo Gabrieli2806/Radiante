@@ -534,14 +534,37 @@ public class Pipeline {
      */
     public static final int SETTINGS_DEFAULTS_VERSION = 3;
 
+    /**
+     * Single shader pack settings whose default a release changed, each with the old default and the new one, in the
+     * order they changed. A shader pack's settings file holds every value, the defaults too, so a new default reached
+     * no one who had played before: a value stored at the old default is moved to the new one, once
+     * (Options.storedDefaultChanges); one the player chose stays.
+     */
+    private static final String[][] STORED_DEFAULT_CHANGES = {
+        // The rain's marks gone within half a minute of the rain, not three.
+        {"render_pipeline.module.ray_tracing.attribute.rain_drying_time", "180.0", "30.0"},
+    };
+
     /** Forgets settings stored under older defaults, once; called before the pipeline is first loaded. */
     public static void migrateStoredDefaults() {
-        if (Options.settingsDefaultsVersion >= SETTINGS_DEFAULTS_VERSION) {
-            return;
+        boolean changed = false;
+        if (Options.settingsDefaultsVersion < SETTINGS_DEFAULTS_VERSION) {
+            PipelineStore.forgetStoredSettings();
+            Options.settingsDefaultsVersion = SETTINGS_DEFAULTS_VERSION;
+            changed = true;
         }
-        PipelineStore.forgetStoredSettings();
-        Options.settingsDefaultsVersion = SETTINGS_DEFAULTS_VERSION;
-        Options.overwriteConfig();
+        for (int i = Math.max(Options.storedDefaultChanges, 0); i < STORED_DEFAULT_CHANGES.length; i++) {
+            String[] change = STORED_DEFAULT_CHANGES[i];
+            PipelineStore.replaceStoredDefault(change[0], change[1], change[2]);
+            changed = true;
+        }
+        if (Options.storedDefaultChanges != STORED_DEFAULT_CHANGES.length) {
+            Options.storedDefaultChanges = STORED_DEFAULT_CHANGES.length;
+            changed = true;
+        }
+        if (changed) {
+            Options.overwriteConfig();
+        }
     }
 
     /** Every pipeline and shader pack setting back to a fresh install's, and the pipeline rebuilt with them. */

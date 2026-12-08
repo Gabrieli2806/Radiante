@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Rain gathers on the ground as the snow does, in Minecraft's pixels: drops of a pixel or a few come down evenly over all the open ground at once, as the snow's first flakes, then puddles a few blocks across with ragged pixel edges grow among them and join into one sheet of water in a minute and a half or so of rain (it took about two and a half); after the rain the sheet breaks up into puddles that shrink to their last pixels, all of it gone within half a minute: Drying Time is 30 s by default (it was 180 s) and goes down to 10 s. The snow thaws on its own four minutes, as before, whatever the Drying Time. The puddles were ten blocks across and came late: the look of a wet street in a photograph. Grass and earth hold only the largest puddles. Aether, with Pixel Weather off, keeps the smooth patches.
+
+- Minecraft 26.4: built for the release (it was built for the snapshots), on Fabric and now on NeoForge too; Forge follows when Forge for 26.4 is out. 26.4 is the version Radiante is developed on from here.
+
 - Snow on the riser of a stair, between its two steps: the band along its top edge from the snow on the upper step, and a drift against its foot from the snow on the lower step, both with their ragged pixel edge, under a roof as in the open. Under a roof or an overhang the riser had none, though the snow blown in lay on both steps.
 
 - Rain and snow over the picture flicker less: each streak and flake is read over the pixel's footprint instead of at one texel (far off, a streak thinner than a pixel came and went from frame to frame), and laid where it was traced, the camera's jitter undone.

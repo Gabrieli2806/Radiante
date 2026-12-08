@@ -311,8 +311,19 @@ float vptGroundOpen(vec3 position, vec3 outwardNormal) {
     return vptGroundRain(position, outwardNormal).x;
 }
 
+// The Drying Time setting, in seconds: when the last puddle has dried up after the rain.
+#ifndef VPT_RAIN_DRYING_TIME
+#    define VPT_RAIN_DRYING_TIME 30.0
+#endif
+/** How much of the rain's wetness is left on the ground, 1 while it rains, down to 0 three fifths of the Drying
+ *  Time after it stops, the puddles (vptPuddle) lasting to its end. The ground's soaking (rainWetness) falls over
+ *  minutes, for the snow and the rime, which thaw slower than the rain dries. */
+float vptRainDryFade() {
+    return 1.0 - smoothstep(0.0, max(VPT_RAIN_DRYING_TIME, 1.0) * 0.6, skyUBO.rainStoppedFor);
+}
+
 float vptGroundWetness(vec3 position, vec3 outwardNormal) {
-    float rain = skyUBO.rainWetness.x;
+    float rain = skyUBO.rainWetness.x * vptRainDryFade();
     if (rain <= 0.0001) { return 0.0; }
     return rain * vptGroundOpen(position, outwardNormal);
 }
@@ -363,18 +374,22 @@ void vptApplyGroundWetness(inout LabPBRMat material, float wetness, bool upright
 // How large a drying patch is, in blocks (the period of the coarser noise), and how soft its rim is.
 const float PUDDLE_SCALE = 10.0;
 const float PUDDLE_RIM = 0.03;
-// How long the film of water stands whole after the rain eases off, in seconds, and by when it has dried up patch
-// by patch. The ground under it dries sooner (its wetness falls with a time constant of 25 s).
-// The Drying Time setting, in seconds: when the last puddle has dried up after the rain. The film stands whole for
-// the first PUDDLE_LINGER_SHARE of it.
-#ifndef VPT_RAIN_DRYING_TIME
-#    define VPT_RAIN_DRYING_TIME 180.0
-#endif
+// How much of the Drying Time the film of water stands whole after the rain eases off, before it breaks up. The
+// ground under it dries sooner (vptRainDryFade).
 const float PUDDLE_LINGER_SHARE = 0.055;
 // The ground's wetness (RainExposure, rising with a time constant of 50 s in rain) at which the first water stands,
 // and at which it has spread into one film.
 const float PUDDLE_WET_START = 0.15;
 const float PUDDLE_WET_FULL = 0.95;
+// In pixels (vptPuddle): the first drops stand almost as soon as the ground darkens, as the snow's first flakes
+// settle, and the puddles have joined into one sheet by three quarters of the ground's soaking, a minute and a half
+// or so of rain.
+const float PUDDLE_PIXEL_START = 0.04;
+const float PUDDLE_PIXEL_FULL = 0.75;
+// How many of the pixels the drops wet at most before the puddles take over, and how large a puddle is in pixels, in
+// blocks (the period of the coarser noise).
+const float PUDDLE_DROPS = 0.3;
+const float PUDDLE_PIXEL_SCALE = 4.0;
 // On grass and earth (a surface tinted by the biome): how much less of it holds standing water, and how rough that
 // water is.
 const float PUDDLE_POROUS_BIAS = 0.45;
@@ -409,9 +424,10 @@ float vptRainValueNoise(vec2 p) {
 }
 
 /** How much standing water there is here, 0..1, on the flat top of a full block under the open sky (open:
- *  vptGroundOpen; porous: 1 on grass and earth). As the rain goes on it gathers in patches, by a noise fixed to the
- *  world, that grow and merge into one film; once the rain stops it dries up in patches the other way round, the
- *  last ones gone by VPT_RAIN_DRYING_TIME. */
+ *  vptGroundOpen; porous: 1 on grass and earth). In pixels (Radiante PT) drops come down evenly over the ground, as
+ *  the snow's first flakes, and puddles with pixel edges grow among them into one sheet. Without them it gathers in
+ *  patches, by a noise fixed to the world, that grow and merge into one film. Once the rain stops it dries up the other way round,
+ *  the last of it gone by VPT_RAIN_DRYING_TIME. */
 float vptPuddle(vec3 position, float open, float porous) {
     float amount = clamp(VPT_RAIN_PUDDLES * 2.0, 0.0, 1.0);
     if (amount <= 0.0 || open <= 0.0) { return 0.0; }
@@ -425,10 +441,35 @@ float vptPuddle(vec3 position, float open, float porous) {
     if (!raining && skyUBO.rainStoppedFor > dryingTime) { return 0.0; }
     // How far the water has spread, 0..1: while it rains, with the ground's soaking (a couple of minutes to the
     // whole film); after, back down as it dries.
-    float spread = raining ? smoothstep(PUDDLE_WET_START, PUDDLE_WET_FULL, soaked) :
+    bool pixels = VPT_RAIN_PIXELS != 0;
+    float spread = raining ? smoothstep(pixels ? PUDDLE_PIXEL_START : PUDDLE_WET_START,
+                                        pixels ? PUDDLE_PIXEL_FULL : PUDDLE_WET_FULL, soaked) :
                              (1.0 - smoothstep(dryingTime * PUDDLE_LINGER_SHARE, dryingTime, skyUBO.rainStoppedFor)) *
                                  smoothstep(0.5, 0.95, soaked / ground);
     if (spread <= 0.0) { return 0.0; }
+    if (pixels) {
+        // Minecraft's look, as the snow settles: drops first, evenly over all the open ground at once, single pixels
+        // and clumps of two and three a side each at its own moment (vptSnowCover's flakes); then puddles a few blocks
+        // across with ragged pixel edges that grow among them, join up and cover the ground in one sheet. They dry the
+        // other way round: the sheet breaks up into puddles, the puddles shrink to their last pixels. Puddles alone,
+        // ten blocks across and late to come, looked like a photograph of a wet street more than the game's rain;
+        // drops alone stayed a scatter of pixels. Grass and earth soak most of it up: only the largest puddles stand
+        // there, and fewer drops.
+        spread *= amount;
+        vec2 pixel = floor(vptRainWorldXZ(position) * RAIN_PIXELS_PER_BLOCK);
+        float drops = min(spread * 3.0, 1.0) * PUDDLE_DROPS * (1.0 - 0.6 * porous);
+        float small = vptRainHash(pixel + vec2(521.0, 263.0));
+        float medium = vptRainHash(floor(pixel / 2.0) + vec2(149.0, 787.0));
+        float large = vptRainHash(floor((pixel + vec2(2.0, 1.0)) / 3.0) + vec2(373.0, 619.0));
+        float drop = max(step(small, drops), max(step(medium, drops * 0.75), step(large, drops * 0.5)));
+        // The puddle's shape from a noise read at the pixel's middle, its edge frayed a pixel or so either way.
+        vec2 middle = (pixel + 0.5) / RAIN_PIXELS_PER_BLOCK;
+        float n = 0.7 * vptRainValueNoise(middle / PUDDLE_PIXEL_SCALE) +
+                  0.3 * vptRainValueNoise(middle / (PUDDLE_PIXEL_SCALE * 0.4) + 17.0) +
+                  0.06 * (vptRainHash(pixel + vec2(83.0, 311.0)) - 0.5);
+        float threshold = mix(0.85, 0.05, spread) + PUDDLE_POROUS_BIAS * porous;
+        return open * max(drop, step(threshold, n));
+    }
     vec2 p = vptRainWorldXZ(position);
     // High noise is where water gathers: it pools there first and dries there last.
     float n = 0.75 * vptRainValueNoise(p / PUDDLE_SCALE) + 0.25 * vptRainValueNoise(p / (PUDDLE_SCALE * 0.33) + 17.0);
@@ -562,6 +603,9 @@ vec3 vptApplyRainRipples(vec3 normal, vec2 slope, float strength) {
 #ifndef VPT_SNOW_FROST_STRENGTH
 #    define VPT_SNOW_FROST_STRENGTH 1.0
 #endif
+// How long the snow takes to thin away after it stops snowing, in seconds: its own, not the rain's Drying Time. The
+// ground dries within half a minute of the rain by default, and snow gone as fast read as if it had never lain.
+const float SNOW_THAW_TIME = 243.0;
 
 float g_vptSnowSoak = 1.0;
 
@@ -615,7 +659,7 @@ bool g_vptThinTopOpen = false;
 /** Whether a face is part of fences, walls or panes standing over its column's top in a snowy column while snow may
  *  lie: the case g_vptThinTopOpen is needed for. */
 bool vptSnowOnThin(vec3 position, vec3 outwardNormal) {
-    if (skyUBO.rainGradient <= 0.2 && skyUBO.rainStoppedFor > max(VPT_RAIN_DRYING_TIME, 1.0) * 1.35) { return false; }
+    if (skyUBO.rainGradient <= 0.2 && skyUBO.rainStoppedFor > SNOW_THAW_TIME) { return false; }
     uint textureId = vptRainTextureId();
     if (textureId == 0u || max(abs(position.x), abs(position.z)) > 238.0) { return false; }
     ivec3 cameraCell = ivec3(floor(worldUBO.cameraPos.xyz));
@@ -628,14 +672,14 @@ bool vptSnowOnThin(vec3 position, vec3 outwardNormal) {
 }
 
 /** How far the snow has settled on a top that has soaked this far (g_vptSnowSoak), 0..1: evenly over the Wet-Up
- *  Time while it snows, thinning over VPT_RAIN_DRYING_TIME after it stops; times the Snow & Frost Cover setting. */
+ *  Time while it snows, thinning over SNOW_THAW_TIME after it stops; times the Snow & Frost Cover setting. */
 float vptSnowSpread(float topSoak) {
     float strength = clamp(VPT_SNOW_FROST_STRENGTH, 0.0, 2.0);
     if (strength <= 0.0) { return 0.0; }
     bool snowing = skyUBO.rainGradient > 0.2;
     float ground = max(skyUBO.rainWetness.x, 1e-4);
     float soaked = min(ground, topSoak);
-    float dryingTime = max(VPT_RAIN_DRYING_TIME, 1.0) * 1.35;
+    float dryingTime = SNOW_THAW_TIME;
     if (!snowing && skyUBO.rainStoppedFor > dryingTime) { return 0.0; }
     // While it snows the blanket is whole by about half the ground's soaking (a minute or so at the default Wet-Up
     // Time): it took nearly all of it, which left the surface half-covered in flakes for minutes.
@@ -730,7 +774,7 @@ float vptStairRiserSnow(vec3 position, vec3 outwardNormal, float upper, float up
  *  as on the open ground it grows from (the top of its column, one or two blocks under it), frayed at a biome's edge
  *  and melted round heat as that ground is; none under leaves or over water, where the ground takes none either. */
 float vptPlantSnowSettled(vec3 position) {
-    if (skyUBO.rainGradient <= 0.2 && skyUBO.rainStoppedFor > max(VPT_RAIN_DRYING_TIME, 1.0) * 1.35) { return 0.0; }
+    if (skyUBO.rainGradient <= 0.2 && skyUBO.rainStoppedFor > SNOW_THAW_TIME) { return 0.0; }
     uint textureId = vptRainTextureId();
     if (textureId == 0u || max(abs(position.x), abs(position.z)) > 238.0) { return 0.0; }
     ivec3 cameraCell = ivec3(floor(worldUBO.cameraPos.xyz));
@@ -772,7 +816,7 @@ vec2 vptGroundSnow(vec3 position, vec3 outwardNormal) {
     g_vptSnowSoak = 1.0;
     // Nothing falling and the last snow long gone (as vptSnowCover reads it): every hit in a snowy biome on a clear
     // day still paid for the biome, heat and neighbour lookups only to have the result thrown away.
-    if (skyUBO.rainGradient <= 0.2 && skyUBO.rainStoppedFor > max(VPT_RAIN_DRYING_TIME, 1.0) * 1.35) {
+    if (skyUBO.rainGradient <= 0.2 && skyUBO.rainStoppedFor > SNOW_THAW_TIME) {
         return vec2(0.0);
     }
     uint textureId = vptRainTextureId();
@@ -897,7 +941,7 @@ vec2 vptGroundSnow(vec3 position, vec3 outwardNormal) {
 
 /** Snow blanket (0..1) on upward faces: settles evenly everywhere at once as snowfall continues, a dusting of
  *  single pixels that thickens into the whole blanket (a film that thickens without Pixel Rain), and thins the same
- *  way over VPT_RAIN_DRYING_TIME after the storm clears. It grew in patches a few blocks across that spread and
+ *  way over SNOW_THAW_TIME after the storm clears. It grew in patches a few blocks across that spread and
  *  joined up, the way puddles gather in the rain, which looked wrong for snow falling on everything alike. */
 float vptSnowCover(vec3 position, float open) {
     float strength = clamp(VPT_SNOW_FROST_STRENGTH, 0.0, 2.0);

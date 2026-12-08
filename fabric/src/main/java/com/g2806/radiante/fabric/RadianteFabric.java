@@ -21,6 +21,10 @@ public final class RadianteFabric implements ClientModInitializer {
         }
         ClientTickEvents.END_CLIENT_TICK.register(RadianteClient::onEndClientTick);
         ClientCommandRegistrationCallback.EVENT.register(
-            (dispatcher, registryAccess) -> dispatcher.register(RadianteCommands.<FabricClientCommandSource>build()));
+            (dispatcher, registryAccess) -> {
+                if (RadianteCommands.offered()) {
+                    dispatcher.register(RadianteCommands.<FabricClientCommandSource>build());
+                }
+            });
     }
 }

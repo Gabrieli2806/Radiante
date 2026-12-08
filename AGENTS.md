@@ -182,9 +182,9 @@ in `native/src/shader/world/ray_tracing/internal/radiante-pt/`.
 
 ## Branches and releases
 
-- Every Minecraft version has its own branch, named after it: `mc/26.2`, `mc/26.3` (the default branch for now) and
-  `mc/26.4`. When 26.4 is stable, `mc/26.4` becomes the default branch. Work on `mc/26.3` first, then port: merge it into
-  the other version branches,
+- Every Minecraft version has its own branch, named after it: `mc/26.2`, `mc/26.3` and `mc/26.4`, the default
+  branch since 26.4 came out. It builds Fabric and NeoForge; Forge joins when Forge for 26.4 is out (`settings.gradle`).
+  Work on `mc/26.4` first, then port: merge it into the other version branches,
   adapt the API differences (in that branch's `VersionCompat`, the one file expected to conflict), run
   `./gradlew :common:test` (`MixinTargetsTest` looks the mixins' targets up in that version's jar, which the
   compile does not; it checks names, not descriptors, so a client start is still the last word), rebuild native,

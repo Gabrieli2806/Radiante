@@ -360,7 +360,7 @@
   "options.radiante.tunable.rain_streaks": "Líneas de Lluvia",
   "options.radiante.tunable.rain_streaks.tooltip": "Cuánto captan las líneas de lluvia la luz del cielo nublado. Más alto hace que la lluvia se vea más; 0% la deja invisible.",
   "options.radiante.tunable.puddles": "Charcos",
-  "options.radiante.tunable.puddles.tooltip": "Cuánta agua estancada deja la lluvia sobre las caras superiores planas de los bloques al aire libre, con Suelo Mojado con Lluvia activado: una película uniforme mientras llueve, que se seca por zonas en unos tres minutos. 0% deja solo el suelo mojado.",
+  "options.radiante.tunable.puddles.tooltip": "Cuánta agua estancada deja la lluvia sobre las caras superiores planas de los bloques al aire libre, con Suelo Mojado con Lluvia activado: primero gotas, como los primeros copos de la nieve, y luego charcos que crecen y se unen en una capa mientras llueve, y que vuelven a partirse en charcos al secarse en medio minuto (Tiempo de Secado). 0% deja solo el suelo mojado.",
   "options.radiante.tunable.rain_wet_up_time": "Tiempo de Empapado",
   "options.radiante.tunable.rain_wet_up_time.tooltip": "Cuánto tarda la lluvia constante en empapar el suelo abierto y llenarlo de agua estancada. Más bajo lo empapa antes.",
   "options.radiante.tunable.rain_drying_time": "Tiempo de Secado",

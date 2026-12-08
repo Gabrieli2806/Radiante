@@ -37,9 +37,9 @@ Elige el jar de tu versión de Minecraft y tu loader. Todos salen del mismo cód
 
 | Minecraft | Fabric | NeoForge | Forge |
 |---|---|---|---|
-| **26.3** | Loader 0.19.5+ y Fabric API (compilado con 0.165.2) | 26.3.0.101+ | 26.3-66.0.3+ |
+| **26.4** | Loader 0.20.1+ y Fabric API (compilado con 0.169.2) | 26.4.0.0-beta+ | aún no ha salido |
+| 26.3 | Loader 0.19.5+ y Fabric API (compilado con 0.165.2) | 26.3.0.101+ | 26.3-66.0.3+ |
 | 26.2 | Loader 0.19.5+ y Fabric API | 26.2.0.93+ | 26.2-65.1.5+ |
-| Snapshots de 26.4 | Loader 0.20.1+ y Fabric API | — | — |
 
 Fabric es el más probado. NeoForge y Forge ejecutan el mismo código, generación de fotogramas y Reflex incluidos.
 

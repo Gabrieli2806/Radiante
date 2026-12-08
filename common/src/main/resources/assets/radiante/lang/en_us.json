@@ -360,7 +360,7 @@
   "options.radiante.tunable.rain_streaks": "Rain Streaks",
   "options.radiante.tunable.rain_streaks.tooltip": "How much rain streaks catch the light of the overcast sky. Higher makes the rain show more; 0% leaves it invisible.",
   "options.radiante.tunable.puddles": "Puddles",
-  "options.radiante.tunable.puddles.tooltip": "How much standing water rain leaves on the flat tops of open blocks, with Wet Ground in Rain on: an even film while it rains, drying up in patches over about three minutes after. 0% leaves only wet ground.",
+  "options.radiante.tunable.puddles.tooltip": "How much standing water rain leaves on the flat tops of open blocks, with Wet Ground in Rain on: drops first, like the snow's first flakes, then puddles that grow and join into one sheet while it rains, drying back into puddles within half a minute after (Drying Time). 0% leaves only wet ground.",
   "options.radiante.tunable.rain_wet_up_time": "Wet-Up Time",
   "options.radiante.tunable.rain_wet_up_time.tooltip": "How long steady rain takes to soak the open ground through and fill it with standing water. Lower soaks it faster.",
   "options.radiante.tunable.rain_drying_time": "Drying Time",

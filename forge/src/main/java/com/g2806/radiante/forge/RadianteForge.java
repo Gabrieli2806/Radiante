@@ -28,7 +28,11 @@ public final class RadianteForge {
         TickEvent.ClientTickEvent.Post.BUS.addListener(
             event -> RadianteClient.onEndClientTick(net.minecraft.client.Minecraft.getInstance()));
         RegisterClientCommandsEvent.BUS.addListener(
-            event -> event.getDispatcher().register(RadianteCommands.<CommandSourceStack>build()));
+            event -> {
+                if (RadianteCommands.offered()) {
+                    event.getDispatcher().register(RadianteCommands.<CommandSourceStack>build());
+                }
+            });
         context.registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
             () -> new ConfigScreenHandler.ConfigScreenFactory(
                 (minecraft, parent) -> RadianteOptionsScreen.create(parent, minecraft.options)));
