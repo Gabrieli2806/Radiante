@@ -3,13 +3,12 @@ package com.g2806.radiante.fabric;
 import com.g2806.radiante.api.RadianteGeometry;
 import com.g2806.radiante.client.RadianteClient;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 
 /**
@@ -42,7 +41,7 @@ final class FabricLevelRenderEvents implements RadianteGeometry.Submitter {
         Minecraft minecraft = Minecraft.getInstance();
         LevelRenderState levelState = minecraft.gameRenderer.gameRenderState().levelRenderState;
         PoseStack poseStack = new PoseStack();
-        LevelRenderContext context = new LevelRenderContext() {
+        LevelSubmitContext context = new LevelSubmitContext() {
             @Override
             public GameRenderer gameRenderer() {
                 return minecraft.gameRenderer;
@@ -56,12 +55,6 @@ final class FabricLevelRenderEvents implements RadianteGeometry.Submitter {
             @Override
             public LevelRenderState levelState() {
                 return levelState;
-            }
-
-            @Override
-            public ChunkSectionsToRender sectionsToRender() {
-                // Minecraft's own list of terrain to draw; there is none while Radiante has the terrain.
-                return null;
             }
 
             @Override

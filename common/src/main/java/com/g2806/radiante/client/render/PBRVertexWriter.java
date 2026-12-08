@@ -266,13 +266,26 @@ public final class PBRVertexWriter implements VertexConsumer, AutoCloseable {
             ? EMISSION_TINT_FLAG | (int) ((this.emissionTint >>> 28) << 24) : 0;
     }
 
-    @Override
+    /**
+     * A block's quad at its place in the section, vertex by vertex. Minecraft's own consumers had this up to 26.3; on
+     * 26.4 sections are written quad by quad into a format of their own, so it is Radiante's here on every version.
+     */
     public void putBlockBakedQuad(float x, float y, float z,
         net.minecraft.client.resources.model.geometry.BakedQuad quad, com.mojang.blaze3d.vertex.QuadInstance instance) {
         long previous = this.emissionTint;
         this.emissionTint = BlockEmissionControls.color(quad.materialInfo().sprite().contents().name()).multiply(this.castHue).multiply(this.castScale).packed();
         try {
-            VertexConsumer.super.putBlockBakedQuad(x, y, z, quad, instance);
+            org.joml.Vector3fc normal = quad.direction().getUnitVec3f();
+            int lightEmission = quad.materialInfo().lightEmission();
+            for (int vertex = 0; vertex < 4; vertex++) {
+                org.joml.Vector3fc position = quad.position(vertex);
+                long packedUv = quad.packedUV(vertex);
+                this.addVertex(position.x() + x, position.y() + y, position.z() + z,
+                    com.g2806.radiante.compat.VersionCompat.quadColor(instance, vertex),
+                    net.minecraft.client.model.geom.builders.UVPair.unpackU(packedUv),
+                    net.minecraft.client.model.geom.builders.UVPair.unpackV(packedUv), instance.overlayCoords(),
+                    instance.getLightCoordsWithEmission(vertex, lightEmission), normal.x(), normal.y(), normal.z());
+            }
         } finally {
             this.emissionTint = previous;
         }

@@ -20,7 +20,7 @@ public class ChunkSectionsToRenderMixin {
     private void radiante$noTerrainOverTrace(net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup group,
         com.mojang.renderpearl.api.commands.RenderPass pass, com.mojang.renderpearl.api.textures.GpuSampler sampler,
         com.mojang.renderpearl.api.textures.GpuTextureView atlas,
-        ChunkSectionsToRender.@Nullable ImprovedFogTextures improvedFogTextures, boolean wireframe,
+        ChunkSectionsToRender.@Nullable ImprovedFogTextures improvedFogTextures, boolean wireframe, boolean hasWaterMask,
         CallbackInfo ci) {
         if (RadianteRenderer.isOverlayFrame()) {
             // Where the terrain would cover what was drawn before it (a mod's sky), the traced world does.

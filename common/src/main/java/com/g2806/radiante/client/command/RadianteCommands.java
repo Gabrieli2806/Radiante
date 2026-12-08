@@ -46,12 +46,28 @@ public final class RadianteCommands {
     private RadianteCommands() {
     }
 
+    /**
+     * Whether the command is registered at all: every subcommand reaches the native renderer, so without it there is
+     * no command. Asked by each loader as it registers, not as a requirement on the command's node: from 26.4 a node
+     * takes only Minecraft's own permission checks, and NeoForge refuses to join a world over any other.
+     */
+    public static boolean offered() {
+        return com.g2806.radiante.client.RadianteClient.isNativeLoaded();
+    }
+
     public static <S> LiteralArgumentBuilder<S> build() {
-        SuggestionProvider<S> packs = (context, builder) -> suggestPacks(builder);
-        SuggestionProvider<S> views = (context, builder) -> suggestViews(builder);
+        return build(java.util.function.UnaryOperator.identity());
+    }
+
+    /**
+     * The command, its suggestions passed through suggestions first: a loader whose client commands take only its
+     * own kind of suggestion provider (NeoForge from 26.4, Minecraft's CustomSuggestion) wraps them there.
+     */
+    public static <S> LiteralArgumentBuilder<S> build(
+        java.util.function.UnaryOperator<SuggestionProvider<S>> suggestions) {
+        SuggestionProvider<S> packs = suggestions.apply((context, builder) -> suggestPacks(builder));
+        SuggestionProvider<S> views = suggestions.apply((context, builder) -> suggestViews(builder));
         return LiteralArgumentBuilder.<S>literal("radiante")
-            // Every subcommand reaches the native renderer; without it the command is not offered.
-            .requires(source -> com.g2806.radiante.client.RadianteClient.isNativeLoaded())
             .then(LiteralArgumentBuilder.<S>literal("pack")
                 .then(LiteralArgumentBuilder.<S>literal("validate")
                     .executes(context -> validate(null))

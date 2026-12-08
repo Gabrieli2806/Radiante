@@ -699,7 +699,7 @@ public class EntityCollector implements SubmitNodeCollector {
             Vector3fc local = quad.position(vertex);
             pose.pose().transformPosition(local.x() + x, local.y() + y, local.z() + z, position);
             buffer.addVertex(position.x(), position.y(), position.z())
-                .setColor(instance.getColor(vertex))
+                .setColor(com.g2806.radiante.compat.VersionCompat.quadColor(instance, vertex))
                 .setUv(UVPair.unpackU(packedUv), UVPair.unpackV(packedUv))
                 .setOverlay(instance.overlayCoords())
                 .setLight(instance.getLightCoordsWithEmission(vertex, lightEmission))

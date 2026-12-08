@@ -3,18 +3,30 @@ package com.g2806.radiante.compat;
 import com.mojang.blaze3d.Blaze3D;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.vertex.QuadInstance;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.renderpearl.backend.vulkan.VulkanConst;
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.narration.NarratableEntry;
+import net.minecraft.client.gui.narration.NarrationTrigger;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.model.geom.builders.UVPair;
+import net.minecraft.client.renderer.block.FluidRenderer;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.state.level.SkyRenderState;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.client.renderer.texture.TextureResources;
@@ -25,6 +37,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.level.biome.Biome;
@@ -174,6 +187,21 @@ public final class VersionCompat {
     public static void registerDebugEntries() {
     }
 
+    /**
+     * A narratable element whose priority does not depend on what asked for it. 26.4 says what set the narration off
+     * (the mouse, the keyboard, the game); before, nothing was passed. The mouse narrates only what it is over, which
+     * such an element never is.
+     */
+    public abstract static class Narratable implements NarratableEntry {
+
+        protected abstract NarratableEntry.NarrationPriority priority();
+
+        @Override
+        public NarratableEntry.NarrationPriority narrationPriority(NarrationTrigger trigger) {
+            return trigger == NarrationTrigger.MOUSE ? NarratableEntry.NarrationPriority.NONE : priority();
+        }
+    }
+
     // ---- textures ----
 
     /**
@@ -182,8 +210,32 @@ public final class VersionCompat {
      * close (26.4's TextureResources).
      */
     public static boolean registerImageTexture(Identifier id, Supplier<String> label, NativeImage image) {
-        Minecraft.getInstance().getTextureManager().register(id, TextureResources.from2dImage(label, image));
+        TextureResources texture = TextureResources.from2dImage(label, image);
+        TextureResources replaced = IMAGE_TEXTURES.put(id, texture);
+        Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(texture));
+        if (replaced != null) {
+            replaced.close();
+        }
         return false;
+    }
+
+    /**
+     * The textures of registerImageTexture, which are Radiante's to close on 26.4: the texture manager only holds a
+     * texture handed to it from outside (an ExternalTextureProvider), and keeps the same one across a resource reload.
+     * Up to 26.3 the manager owned and closed them. Render thread only.
+     */
+    private static final Map<Identifier, TextureResources> IMAGE_TEXTURES = new HashMap<>();
+
+    /** Releases a texture of registerImageTexture: taken off the texture manager and, on 26.4, closed here. */
+    public static void releaseImageTexture(@Nullable Identifier id) {
+        if (id == null) {
+            return;
+        }
+        Minecraft.getInstance().getTextureManager().release(id);
+        TextureResources texture = IMAGE_TEXTURES.remove(id);
+        if (texture != null) {
+            texture.close();
+        }
     }
 
     /** An atlas's GPU image, which has to exist: the atlas hands it out itself up to 26.3, through a view on 26.4. */
@@ -258,6 +310,48 @@ public final class VersionCompat {
      * Vanilla's fixed shade of a quad's face: 26.2 shades a quad by its own face or, unshaded, as one facing up;
      * later versions let the quad name another face to be shaded as.
      */
+    /**
+     * A block quad's colour at one of its vertices. 26.4 keeps the tint once for the quad and a brightness (the fixed
+     * face shading and ambient occlusion, 0 to 255) per vertex; before, each vertex had its colour, the two multiplied.
+     */
+    public static int quadColor(QuadInstance instance, int vertex) {
+        return ARGB.scaleRGB(instance.getColor(), (int) instance.getBrightness(vertex));
+    }
+
+    /**
+     * Scales a block quad's shading: its vertex colours up to 26.3. On 26.4 its brightness, which cannot go past
+     * full: what is left over once the brightest vertex is full goes on the tint (a quad that came with its shading
+     * in its colour, as a Fabric model's does).
+     */
+    public static void scaleQuadShade(QuadInstance instance, float scale) {
+        int brightest = Math.max(Math.max(instance.getBrightness(0), instance.getBrightness(1)),
+            Math.max(instance.getBrightness(2), instance.getBrightness(3)));
+        float onBrightness = scale <= 1.0f || brightest <= 0 ? scale : Math.min(scale, 255.0f / brightest);
+        instance.scaleBrightness(onBrightness);
+        if (scale > onBrightness * 1.001f) {
+            instance.setColor(ARGB.scaleRGB(instance.getColor(), scale / onBrightness));
+        }
+    }
+
+    /**
+     * What the fluid renderer writes a fluid's faces to. 26.4 hands each face over as a quad with its tint, brightness
+     * and light; before, it asked for a vertex consumer per layer and wrote the vertices itself. Either way the faces
+     * end up in the consumer writers gives for their layer, vertex by vertex as before 26.4 (the normal is the up
+     * vector the fluid renderer always wrote: the writer works the real one out).
+     */
+    public static FluidRenderer.Output fluidOutput(Function<ChunkSectionLayer, ? extends VertexConsumer> writers) {
+        return (layer, x, y, z, quad, tint, brightness, light) -> {
+            VertexConsumer writer = writers.apply(layer);
+            int color = ARGB.scaleRGB(tint, brightness);
+            for (int vertex = 0; vertex < 4; vertex++) {
+                Vector3fc position = quad.position(vertex);
+                long uv = quad.packedUV(vertex);
+                writer.addVertex(position.x() + x, position.y() + y, position.z() + z, color, UVPair.unpackU(uv),
+                    UVPair.unpackV(uv), OverlayTexture.NO_OVERLAY, light, 0.0f, 1.0f, 0.0f);
+            }
+        };
+    }
+
     public static float faceShade(CardinalLighting cardinal, BakedQuad quad) {
         Direction shadeFace = quad.materialInfo().shadeDirectionOverride();
         return cardinal.byFace(shadeFace != null ? shadeFace : quad.direction());

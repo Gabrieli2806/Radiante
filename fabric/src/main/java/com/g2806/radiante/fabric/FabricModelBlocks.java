@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -56,8 +57,21 @@ final class FabricModelBlocks {
 
         private void accept(MutableQuadView quad) {
             TextureAtlasSprite sprite = this.sprites.find(quad);
+            // Minecraft's quad has one tint and a brightness per vertex; Fabric's has a colour per vertex. The tint is
+            // the brightest of the four in each channel, and each vertex's brightness how far its own colour falls
+            // under it: exact where the four are shades of one colour, which is what models give.
+            int tint = quad.color(0);
+            for (int i = 1; i < 4; i++) {
+                int color = quad.color(i);
+                tint = ARGB.color(ARGB.alpha(tint), Math.max(ARGB.red(tint), ARGB.red(color)),
+                    Math.max(ARGB.green(tint), ARGB.green(color)), Math.max(ARGB.blue(tint), ARGB.blue(color)));
+            }
+            int brightest = Math.max(Math.max(ARGB.red(tint), ARGB.green(tint)), ARGB.blue(tint));
+            this.instance.setColor(tint);
             for (int i = 0; i < 4; i++) {
-                this.instance.setColor(i, quad.color(i));
+                int color = quad.color(i);
+                int own = Math.max(Math.max(ARGB.red(color), ARGB.green(color)), ARGB.blue(color));
+                this.instance.setBrightness(i, (short) (brightest == 0 ? 255 : own * 255 / brightest));
                 this.instance.setLightCoords(i, quad.lightmap(i));
             }
             this.output.put(this.x, this.y, this.z, quad.toBakedQuad(sprite), this.instance);
