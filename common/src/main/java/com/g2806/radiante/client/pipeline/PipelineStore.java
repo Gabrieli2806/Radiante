@@ -133,6 +133,37 @@ final class PipelineStore {
         }
     }
 
+    /**
+     * In every shader pack's stored settings (the .txt beside each pack, built in or in shaderpacks/), the attribute
+     * name stored at oldDefault is set to newDefault; any other value is the player's and stays.
+     */
+    static void replaceStoredDefault(String name, String oldDefault, String newDefault) {
+        if (RadianteClient.radianceDir == null) {
+            return;
+        }
+        String line = "(?m)^" + java.util.regex.Pattern.quote(name) + "=" + java.util.regex.Pattern.quote(oldDefault)
+            + "[ \t]*$";
+        for (Path folder : List.of(RadianteClient.radianceDir.resolve("shaders/world/ray_tracing"),
+                RadianteClient.radianceDir.resolve(ShaderPackLibrary.FOLDER))) {
+            if (!Files.isDirectory(folder)) {
+                continue;
+            }
+            try (var files = Files.list(folder)) {
+                for (Path file : files.filter(f -> f.getFileName().toString().endsWith(".txt")
+                        && Files.isRegularFile(f)).toList()) {
+                    String stored = Files.readString(file);
+                    String moved = stored.replaceAll(line,
+                        java.util.regex.Matcher.quoteReplacement(name + "=" + newDefault));
+                    if (!moved.equals(stored)) {
+                        SettingsFile.write(file, moved);
+                    }
+                }
+            } catch (IOException | RuntimeException e) {
+                RadianteClient.LOGGER.warn("Could not move the stored {} to its new default", name, e);
+            }
+        }
+    }
+
     static void applyPresetModuleOverrides(List<PresetStoredModule> storedModules) {
         if (storedModules == null || storedModules.isEmpty()) {
             return;

@@ -534,7 +534,7 @@ void sampleSurfaceState(bool useTexture,
         // Grass and earth (tinted by the biome) take the rain into the soil and between the blades: a little darker,
         // never the slick grey of wet stone.
         bool tintedFace = any(lessThan(colorLayer, vec3(0.98)));
-        float wetness = groundRain.y * soak * faceShare * (tintedFace ? 0.45 : 1.0);
+        float wetness = groundRain.y * soak * faceShare * (tintedFace ? 0.45 : 1.0) * vptRainDryFade();
         if (wetness > 0.0 && VPT_RAIN_PIXELS != 0 && useTexture) {
             // Pixel Rain: wet in the texture's own pixels (vptRainPixelWetness), so a mob's wet skin moves with it.
             // A block's pattern also takes its place in the world, or every block of a kind would be wet alike.
