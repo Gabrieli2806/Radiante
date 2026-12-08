@@ -606,7 +606,7 @@ public final class ChunkManager {
             if (unshade) {
                 float shade = VersionCompat.faceShade(cardinal, quad);
                 if (shade > 0.0f && shade != 1.0f) {
-                    instance.scaleColor(1.0f / shade);
+                    VersionCompat.scaleQuadShade(instance, 1.0f / shade);
                 }
             }
             // Powered dust's own quads (not the overlay drawn over it) glow by its power and cast light from the face
@@ -641,10 +641,10 @@ public final class ChunkManager {
         // there only its emission map lights it (Java's texture, each texel by its yellow: EmissionTiles). The even
         // glow on top washed it out into a flat orange.
         boolean lavaGlow = !pointLights;
-        FluidRenderer.Output fluidOutput =
+        FluidRenderer.Output fluidOutput = VersionCompat.fluidOutput(
             layer -> scratch.writer(layer, atlasId).water(scratch.fluidIsWater).lava(scratch.fluidIsLava).computeQuadNormals(true)
                 .unshadeQuads(unshade ? cardinal : null)
-                .albedoEmission(scratch.fluidIsLava && lavaGlow ? Glow.LAVA : 0.0f);
+                .albedoEmission(scratch.fluidIsLava && lavaGlow ? Glow.LAVA : 0.0f));
 
         for (BlockPos pos : BlockPos.betweenClosed(origin, max)) {
             BlockState blockState = region.getBlockState(pos);

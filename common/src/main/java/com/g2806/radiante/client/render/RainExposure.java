@@ -62,9 +62,15 @@ public final class RainExposure {
     /** Columns re-read each frame round the ring, so roofs built or broken show up within a few seconds. */
     private static final int REFRESH_PER_FRAME = 6;
 
-    /** The Wet-Up Time and Drying Time settings, read from radiante-pt's attributes. */
+    /** The Wet-Up Time setting, read from radiante-pt's attributes. */
     private static final Setting WET_UP = new Setting("render_pipeline.module.ray_tracing.attribute.rain_wet_up_time", 150.0f);
-    private static final Setting DRYING = new Setting("render_pipeline.module.ray_tracing.attribute.rain_drying_time", 180.0f);
+    /**
+     * The time constant the wetness falls with once the weather stops, in seconds: fixed, for the snow, the rime and
+     * the frost on windows, which thaw over about four minutes (rain_wetness.glsl SNOW_THAW_TIME) and need the
+     * wetness until then. The rain's own marks dry over the Drying Time setting in the shaders (vptRainDryFade), from
+     * the time since the rain stopped: following that setting here, half a minute of it took the snow with it.
+     */
+    private static final float FALL_SECONDS = 180.0f / 7.0f;
 
     /** A pack attribute in seconds, looked up again about once a second: it is read every frame. */
     private static final class Setting {
@@ -201,10 +207,10 @@ public final class RainExposure {
         if (!minecraft.isPaused()) {
             float rain = world.getRainLevel(1.0f);
             // Soaks over the Wet-Up Time of steady rain (95 % by then, 150 s by default): the ground darkens within
-            // seconds (the shaders follow the square root) while water gathers in patches that merge into one film
-            // by the end (rain_wetness.glsl). Dries over a seventh of the Drying Time, the puddles standing on until
-            // the end of it.
-            float seconds = rain > wetness ? WET_UP.seconds() / 3.0f : DRYING.seconds() / 7.0f;
+            // seconds (the shaders follow the square root) while water gathers into one sheet, drops then puddles as
+            // the snow settles in Radiante PT, smooth patches that merge with Aether's Pixel Weather off (vptPuddle).
+            // Falls over FALL_SECONDS once it stops.
+            float seconds = rain > wetness ? WET_UP.seconds() / 3.0f : FALL_SECONDS;
             wetness += (rain - wetness) * (1.0f - (float) Math.exp(-dt / Math.max(seconds, 0.5f)));
             if (rain > 0.2f) {
                 rainClock += dt / Math.max(WET_UP.seconds() / 3.0f, 0.5f);

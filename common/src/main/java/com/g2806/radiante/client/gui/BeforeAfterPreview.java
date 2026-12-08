@@ -424,9 +424,7 @@ public final class BeforeAfterPreview {
             beforePack = com.g2806.radiante.client.pipeline.PipelineShaderPack.shaderPackPath();
             texWidth = w;
             texHeight = h;
-            if (previous != null) {
-                Minecraft.getInstance().getTextureManager().release(previous);
-            }
+            VersionCompat.releaseImageTexture(previous);
         } catch (RuntimeException e) {
             RadianteClient.LOGGER.warn("Could not register Before/After baseline texture", e);
         } finally {
@@ -446,7 +444,7 @@ public final class BeforeAfterPreview {
             texWidth = 0;
             texHeight = 0;
             try {
-                Minecraft.getInstance().getTextureManager().release(old);
+                VersionCompat.releaseImageTexture(old);
             } catch (RuntimeException ignored) {
             }
         }

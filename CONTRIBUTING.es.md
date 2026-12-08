@@ -120,8 +120,8 @@ valor por defecto o el nombre difiere entre dos de ellos.
 
 ## 7. Ramas
 
-- Una rama por versión de Minecraft: `mc/26.2`, `mc/26.3` (la principal) y `mc/26.4`. No hay `main`.
-- **Trabaja sobre `mc/26.3`**, en una rama con el nombre del cambio (`fix/rain-motion-vectors`,
+- Una rama por versión de Minecraft: `mc/26.2`, `mc/26.3` y `mc/26.4` (la principal). No hay `main`.
+- **Trabaja sobre `mc/26.4`**, en una rama con el nombre del cambio (`fix/rain-motion-vectors`,
   `feat/end-crystal-tint`).
 - El mantenedor lleva los cambios aceptados a las otras versiones. Si sabes que tu cambio se comporta distinto ahí,
   dilo.
@@ -153,7 +153,7 @@ cerrarán.
 
 Rellena la plantilla: qué cambió y por qué, cómo lo probaste y qué no comprobaste. Antes de abrirlo:
 
-- [ ] Basado en `mc/26.3`
+- [ ] Basado en `mc/26.4`
 - [ ] Compilación nativa hecha si cambió algo en `native/`; `./gradlew build` pasa
 - [ ] `python native/src/tools/check_shaders.py` pasa, si cambió algún shader
 - [ ] Probado en el juego en un mundo `Radiante*`; capturas de antes y después si es un cambio visual

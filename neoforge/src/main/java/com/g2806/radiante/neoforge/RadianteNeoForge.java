@@ -31,7 +31,11 @@ public final class RadianteNeoForge {
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class,
             event -> RadianteClient.onEndClientTick(Minecraft.getInstance()));
         NeoForge.EVENT_BUS.addListener(RegisterClientCommandsEvent.class,
-            event -> event.getDispatcher().register(RadianteCommands.<CommandSourceStack>build()));
+            event -> {
+                if (RadianteCommands.offered()) {
+                    event.getDispatcher().register(RadianteCommands.<CommandSourceStack>build());
+                }
+            });
         container.registerExtensionPoint(IConfigScreenFactory.class,
             (modContainer, parent) -> RadianteOptionsScreen.create(parent, Minecraft.getInstance().options));
     }

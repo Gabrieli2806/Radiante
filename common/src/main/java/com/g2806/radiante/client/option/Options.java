@@ -133,6 +133,8 @@ public class Options {
     public static volatile boolean parallaxTransparentEdges = false;
     /** The Pipeline.SETTINGS_DEFAULTS_VERSION the stored pipeline settings were written under; 0 for none. */
     public static volatile int settingsDefaultsVersion = 0;
+    /** The Pipeline.STORED_DEFAULT_CHANGES the shader packs' stored settings have been brought up to; 0 for none. */
+    public static volatile int storedDefaultChanges = 0;
     /** Brightness of sunlight and the daytime sky, in percent of the shader pack's own. */
     public static volatile int dayBrightness = 25;
     /** Brightness of moonlight and the night sky, in percent of the shader pack's own. */
@@ -275,6 +277,7 @@ public class Options {
      */
     private static final List<Entry> ENTRIES = List.of(
         number("settingsDefaultsVersion", () -> settingsDefaultsVersion, v -> settingsDefaultsVersion = v),
+        number("storedDefaultChanges", () -> storedDefaultChanges, v -> storedDefaultChanges = v),
         number("chunkBuildingBatchSize", () -> chunkBuildingBatchSize, v -> setChunkBuildingBatchSize(v, false)),
         number("chunkBuildingTotalBatches", () -> chunkBuildingTotalBatches,
             v -> setChunkBuildingTotalBatches(v, false)),

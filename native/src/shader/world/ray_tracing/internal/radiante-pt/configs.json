@@ -572,8 +572,8 @@
         },
         {
             "name": "render_pipeline.module.ray_tracing.attribute.rain_drying_time",
-            "type": "float_range:30.0-600.0",
-            "default_value": "180.0",
+            "type": "float_range:10.0-600.0",
+            "default_value": "30.0",
             "runtime": true,
             "define": "VPT_RAIN_DRYING_TIME"
         },
