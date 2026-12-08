@@ -114,8 +114,8 @@ for a slider, a switch and a plain option; tests say when the default or the nam
 
 ## 7. Branches
 
-- One branch per Minecraft version: `mc/26.2`, `mc/26.3` (the default) and `mc/26.4`. There is no `main`.
-- **Work on `mc/26.3`**, in a branch named after the change (`fix/rain-motion-vectors`, `feat/end-crystal-tint`).
+- One branch per Minecraft version: `mc/26.2`, `mc/26.3` and `mc/26.4` (the default). There is no `main`.
+- **Work on `mc/26.4`**, in a branch named after the change (`fix/rain-motion-vectors`, `feat/end-crystal-tint`).
 - The maintainer ports merged changes to the other versions. If you know your change behaves differently there, say
   so.
 
@@ -143,7 +143,7 @@ Pull requests that were plainly not run, or whose author cannot answer questions
 
 Fill in the template: what changed and why, how you tested it, and what you did not check. Before opening:
 
-- [ ] Based on `mc/26.3`
+- [ ] Based on `mc/26.4`
 - [ ] Native build run, if anything under `native/` changed; `./gradlew build` passes
 - [ ] `python native/src/tools/check_shaders.py` passes, if a shader changed
 - [ ] Run in game in a `Radiante*` test world; screenshots before and after for visual changes

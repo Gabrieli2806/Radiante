@@ -155,8 +155,8 @@ Pushes that only touch Markdown, `docs/` or `screenshots/` do not build.
    version's changelog section. A version with a `-` (`1.2.0-beta.1`) is marked as a pre-release
    and stays on GitHub.
 4. When configured, it uploads each loader's jar to Modrinth and CurseForge (a `0.x` version as a
-   beta, any other as a release). A loader the branch builds no jar for is skipped (the 26.4 port is
-   Fabric only). Once, in the repository settings:
+   beta, any other as a release). A loader the branch builds no jar for is skipped (26.4 has no
+   Forge yet). Once, in the repository settings:
    - Secrets: `MODRINTH_TOKEN`, `CURSEFORGE_TOKEN`.
    - Variables: `MODRINTH_ID`, `CURSEFORGE_ID`.
 
