@@ -75,9 +75,15 @@ public class UpscalerDownloadScreen extends VersionCompat.DrawnScreen {
         return this.mode == Mode.RESTART;
     }
 
+    /** A download that is running: the screen stays until it ends (the game then asks for the restart it needs). */
+    private boolean downloading() {
+        Progress current = this.progress;
+        return current != null && !current.finished && current.error == null;
+    }
+
     @Override
     public boolean shouldCloseOnEsc() {
-        return this.mode != Mode.RESTART;
+        return this.mode != Mode.RESTART && !downloading();
     }
 
     @Override
@@ -111,10 +117,13 @@ public class UpscalerDownloadScreen extends VersionCompat.DrawnScreen {
             layout.addChild(new MultiLineTextWidget(net.minecraft.network.chat.Component.empty(), this.font)
                 .setMaxWidth(320));
             layout.addChild(new MultiLineTextWidget(net.minecraft.network.chat.Component.literal(" \n \n "), this.font));
-            boolean done = this.progress.finished;
-            // A finished download is followed by the restart screen (RadianteClient); a failed one just closes.
-            layout.addChild(Button.builder(text(done ? "gui.done" : "screen.radiante.download.background"),
-                button -> this.onClose()).width(WIDGET_WIDTH).build());
+            // No way out while it runs, and none to carry on in the background: the libraries are loaded when the game
+            // starts, so the download ends in the restart screen (RadianteClient) and nothing else is worth doing
+            // meanwhile. A failed one can be left.
+            if (this.progress.finished || this.progress.error != null) {
+                layout.addChild(Button.builder(text(this.progress.finished ? "gui.done" : "gui.back"),
+                    button -> this.onClose()).width(WIDGET_WIDTH).build());
+            }
         } else if (this.mode == Mode.DELETE) {
             layout.addChild(new MultiLineTextWidget(text("screen.radiante.download.delete.message"), this.font)
                 .setMaxWidth(320).setCentered(true));
@@ -162,8 +171,9 @@ public class UpscalerDownloadScreen extends VersionCompat.DrawnScreen {
 
     @Override
     public void tick() {
-        // The button changes from "continue in the background" to "done" when the download ends.
-        if (this.progress != null && this.progress.finished && this.layoutForProgress) {
+        // The button shows when the download ends, finished or failed.
+        if (this.progress != null && (this.progress.finished || this.progress.error != null)
+            && this.layoutForProgress) {
             this.layoutForProgress = false;
             this.rebuildWidgets();
         }

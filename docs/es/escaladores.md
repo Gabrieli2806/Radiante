@@ -19,7 +19,8 @@ Los pipelines (y RT-Native, sin escalador) se describen en la
 ## Instalar DLSS o XeSS
 
 **La primera vez**, a las GPUs NVIDIA se les ofrece DLSS y a las Intel XeSS: **Descargar**, **Ahora no** o **No volver
-a preguntar**. **Continuar en segundo plano** cierra la ventana mientras se descarga.
+a preguntar**. La ventana se queda mientras se descarga y después el juego pide reiniciar, porque los escaladores se
+cargan al arrancar. Lo mismo pasa con la actualización de uno ya instalado.
 
 | Oferta | Descarga |
 |---|---|
