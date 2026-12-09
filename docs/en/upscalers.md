@@ -19,7 +19,8 @@ The pipelines themselves (and RT-Native, without an upscaler) are described in t
 ## Installing DLSS or XeSS
 
 **On first start**, NVIDIA GPUs are offered DLSS and Intel GPUs XeSS: **Download**, **Not now** or **Don't ask
-again**. **Continue in the background** closes the window while it downloads.
+again**. The window stays while it downloads, and the game then asks you to restart, as the upscalers load when it
+starts. The same goes for an update of an installed one.
 
 | Offer | Download |
 |---|---|
