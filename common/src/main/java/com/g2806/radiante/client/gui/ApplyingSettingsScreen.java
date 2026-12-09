@@ -39,11 +39,16 @@ final class ApplyingSettingsScreen extends VersionCompat.DrawnScreen {
         int centerY = this.height / 2;
         drawIcon(graphics, centerX, centerY - 62);
         graphics.centeredText(this.font, this.title, centerX, centerY - 20, 0xFFFFFFFF);
-        graphics.centeredText(this.font, Component.translatable("options.radiante.applying.detail"), centerX,
-            centerY - 6, Theme.TEXT_DIM);
+        // The detail is a sentence or two: wrapped to the screen, with the bar below however many lines it takes.
+        int detailY = centerY - 6;
+        for (var line : this.font.split(Component.translatable("options.radiante.applying.detail"),
+            Math.min(360, this.width - 40))) {
+            graphics.centeredText(this.font, line, centerX, detailY, Theme.TEXT_DIM);
+            detailY += this.font.lineHeight + 2;
+        }
         int barWidth = Math.min(240, this.width - 40);
         int x = centerX - barWidth / 2;
-        int y = centerY + 12;
+        int y = detailY + 6;
         graphics.fill(x - 1, y - 1, x + barWidth + 1, y + 7, 0xFFFFFFFF);
         graphics.fill(x, y, x + barWidth, y + 6, 0xFF000000);
         int filled = Math.min(barWidth, barWidth * (this.framesShown + 1) / (FRAMES_BEFORE_BUILD + 2));
@@ -84,9 +89,13 @@ final class ApplyingSettingsScreen extends VersionCompat.DrawnScreen {
         if (!com.g2806.radiante.client.render.RadianteRenderer.isActive()) {
             return;
         }
+        // Outside a world the pipeline is built at the size the first world frame will ask for (as the start-up
+        // warm-up does), so that frame does not build it again; in one, where the frames already have a size, as is.
+        int[] size = this.minecraft.level == null ? PipelineWarmUp.traceSize(this.minecraft) : null;
+        Runnable build = size != null ? () -> RendererProxy.warmUpPipeline(size[0], size[1])
+            : RendererProxy::rebuildPendingPipeline;
         // The same large stack the renderer is initialised with: shader includes are resolved recursively.
-        Thread worker = new Thread(null, RendererProxy::rebuildPendingPipeline, "Radiante pipeline rebuild",
-            512L * 1024L * 1024L);
+        Thread worker = new Thread(null, build, "Radiante pipeline rebuild", 512L * 1024L * 1024L);
         worker.start();
         int shown = -1;
         try {

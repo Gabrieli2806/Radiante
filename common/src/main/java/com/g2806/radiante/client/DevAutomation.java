@@ -435,6 +435,12 @@ public final class DevAutomation {
             String path = action.substring(11);
             boolean changed = com.g2806.radiante.client.pipeline.PipelineShaderPack.selectShaderPack(path.equals("builtin")
                 ? com.g2806.radiante.client.pipeline.PipelineShaderPack.builtInShaderPackPath() : path);
+            if (changed && minecraft.level == null) {
+                // Outside a world the change goes the way the Shader Packs screen's does: compiled on the worker.
+                com.g2806.radiante.client.gui.BackgroundRebuild.apply(minecraft);
+                RadianteClient.LOGGER.info("[dev] shader pack {} applied outside a world", path);
+                return;
+            }
             RadianteClient.LOGGER.info("[dev] shader pack {} rebuilt {}", path, changed && applyPipelineChange(true));
             return;
         }

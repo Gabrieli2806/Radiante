@@ -15,9 +15,11 @@ import net.minecraft.network.chat.Component;
  * with the old settings and a popup in the top right corner ({@link RebuildToast}) shows the progress; then the
  * ordinary build runs, which finds everything compiled and costs a short hitch instead of seconds behind
  * {@link ApplyingSettingsScreen}. Outside a world nothing is drawn by the renderer, so there is nothing to keep
- * running: the build only describes the new pipeline to the renderer, which compiles it with the first frame of the
- * next world (or in the background before that, when a world was visited already), and the popup reports it. The
- * wait screen is left for a world that is open and cannot be prewarmed (another shader pack, a failed compile).
+ * running, but a build that compiles shaders still cannot be left to the first frame of the next world: that frame
+ * stood still for the compile (minutes, the first time a shader pack is used) with nothing on screen to say why. It
+ * goes through the wait screen too, which compiles at the size that frame will ask for; only a build that compiles
+ * nothing (no ray tracing, VR) is described to the renderer at once, and the popup reports it. The wait screen is
+ * also what a world that is open gets when the change cannot be prewarmed (another shader pack, a failed compile).
  */
 public final class BackgroundRebuild {
 
@@ -76,7 +78,7 @@ public final class BackgroundRebuild {
     /** Opens the screen next, through the wait screen only when the change cannot be applied in the background. */
     static void open(Minecraft minecraft, Screen next, boolean rebuild) {
         if (rebuild && !start()) {
-            if (minecraft.level == null) {
+            if (minecraft.level == null && !compilesOutsideWorld()) {
                 buildNow(minecraft);
             } else {
                 next = new ApplyingSettingsScreen(next);
@@ -94,7 +96,7 @@ public final class BackgroundRebuild {
         if (start()) {
             return;
         }
-        if (minecraft.level == null) {
+        if (minecraft.level == null && !compilesOutsideWorld()) {
             buildNow(minecraft);
         } else {
             minecraft.gui.setScreen(new ApplyingSettingsScreen(minecraft.gui.screen()));
@@ -102,8 +104,17 @@ public final class BackgroundRebuild {
     }
 
     /**
-     * The build outside a world: it only hands the description to the renderer (the compile waits for a frame, which
-     * only a world draws), so it is quick and needs no screen. The popup tells how it went.
+     * Whether a build outside a world has shaders to compile, which the wait screen then does: the renderer runs and
+     * traces (not with ray tracing off or in VR, where a world frame compiles nothing of the sort).
+     */
+    private static boolean compilesOutsideWorld() {
+        return RadianteRenderer.isActive() && RadianteRenderer.isRayTracingEnabled()
+            && !com.g2806.radiante.client.compat.vivecraft.VivecraftCompat.isVrActive();
+    }
+
+    /**
+     * The build outside a world that compiles nothing: it only hands the description to the renderer, so it is quick
+     * and needs no screen. The popup tells how it went.
      */
     private static void buildNow(Minecraft minecraft) {
         active = false;
@@ -170,8 +181,8 @@ public final class BackgroundRebuild {
     private static void fallBack() {
         active = false;
         fallbackPending = PipelineBuild.takeStructuralChange();
-        if (fallbackPending && Minecraft.getInstance().level == null) {
-            // No world to keep playing in, so no wait screen: build now.
+        if (fallbackPending && Minecraft.getInstance().level == null && !compilesOutsideWorld()) {
+            // No world to keep playing in and nothing to compile, so no wait screen: build now.
             buildNow(Minecraft.getInstance());
         }
     }

@@ -170,11 +170,19 @@ public final class PipelineWarmUp {
         start(minecraft);
     }
 
-    private static void start(Minecraft minecraft) {
+    /**
+     * The size the first world frame will ask the pipeline for: built at it outside a world, that frame does not build
+     * the pipeline again.
+     */
+    static int[] traceSize(Minecraft minecraft) {
         int width = minecraft.gameRenderer.mainRenderTarget().width;
         int height = minecraft.gameRenderer.mainRenderTarget().height;
-        int[] size = OutputResolution.byName(Options.outputResolution).outputSize(width, height,
+        return OutputResolution.byName(Options.outputResolution).outputSize(width, height,
             Options.outputResolutionPercent);
+    }
+
+    private static void start(Minecraft minecraft) {
+        int[] size = traceSize(minecraft);
         outcome.set(null);
         startedAt = System.nanoTime();
         // The renderer compiles shaders recursively, so the thread gets the same large stack its start-up has.
