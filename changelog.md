@@ -7,13 +7,19 @@ All notable changes to this project are documented in this file.
 - The first start no longer leaves the game "Not Responding" for minutes. With no shader cache yet, the GPU driver takes about four minutes (on an RTX 5070) to compile the ray tracing pipelines, and the game stood still for all of it: many players closed it by force. The compile now runs on a thread of its own, below the game's priority: within a few seconds the world opens drawn by Minecraft, with a popup counting the time, and ray tracing comes on by itself when the compile is done. The same goes for a new GPU or driver, and for any setting that compiles shaders. A cache file cut short or damaged (a crash while it was written) is compiled again instead of read.
 
 - Entering a world while the pipeline was being built kept the loading screen up for its whole 30 second timeout: the chunks loaded in the frame that waited for the build were never passed to Minecraft's own view of the world.
+
 - Carved Surfaces no longer breaks the light of torches, lanterns and the held light into bright specks and lines along block edges with the rest of the face dark: their shadow rays started below the face the surface was carved into and hit its back (#78).
 
 - Carved Surfaces works on every face of stairs and top slabs: the side faces of a stair's upper step and the sides and back of a top slab were taken for a layer drawn over another face (as the grass block's side overlay) and stayed flat (#79).
+
 - Lava looks molten: its bright texels glow hot yellow and orange over a darker red crust. Every texel glowed as brightly as the next, so a sheet of it was one flat red at night, in caves and in the Nether, and by day its bright texels showed as pale, whitish patches.
+
 - Rain costs far less to look at: over the sea in rain a frame took 16.8 ms looking out over the water and 19.1 ms looking down at it, and now takes 11.2 ms and 11.6 ms (RTX 5070); in a forest 10.9 ms became 10.3 ms. Every pixel with a streak of rain or a snowflake in it traced the whole world twice more, once to reach the streak and again past it; the camera's view now looks for the weather with a ray that only sees the weather, over the same stretch. The rain and the snow look as they did.
+
 - Horse armor shows on the horse's body: the armor's body is exactly the size of the horse's (Minecraft inflates both by the same amount), and level with it the horse showed through, so only the armor's legs and head were there. Every model drawn over an entity's earlier ones is now lifted a hair off them, as only a second pass of the same model was before.
+
 - A placed light block lights its surroundings with Bedrock materials off too: its light was only added with them on, and with them off the block lit nothing, though the same block held in the hand did.
+
 - Carved Depth (Performance, advanced): how deep Carved Surfaces carves textures with height maps, from flat to twice the usual depth, for packs whose height maps look too deep or too shallow (#83).
 
 - Iris 1.12.4 runs its shader packs on Vulkan, on the same device as the tracer, and with an Iris pack on the two drew over each other: a washed-out sky without terrain, at under half the frame rate. While Iris has a pack in use, ray tracing now waits and Iris draws its pack, with a notice; ray tracing returns when the Iris pack is turned off. Iris with no pack on, and Sodium, change nothing.
@@ -56,7 +62,9 @@ All notable changes to this project are documented in this file.
   - Each is a feature (`glass_frost`, `footprints`, `falling_weather`, `changes_every_frame`), and every pack's shaders now get `RADIANTE_FEATURE_<NAME>` for each feature the Radiante they run on has: code behind `#ifdef` uses a feature where it is there and the pack still runs where it is not. A feature listed with a `?` in `requires.features` no longer refuses the pack.
   - `radiantePaneTopOpen` and `radiantePaneBottomOpen` are false for anything that is not a pane.
   - Radiante PT without a pack compiles to the same shaders as before the three hooks (checked byte for byte).
+
 - Neon Dusk: Neon Weather (`Atmosphere`, live), rain that glows pink and cyan as it falls, snowflakes in both, and a faint cyan to the frost on windows.
+
 - Aether: Night Frost, the frost on windows also grows on clear nights where it is cold enough to snow and goes with the morning; Footprint Depth, deeper prints in sand, mud and snow, that hold water a while after rain.
 
 - Rain and snow are seen through glass and glass panes as through an open window: the view looks for the weather on its first two stretches only (so a pixel shows two streaks at most), and the two faces of a window used both up, so behind glass it looked as if it had stopped raining or snowing. The faces of glass no longer count, and a view through glass shaded as its own branch meets the weather too.
