@@ -266,7 +266,7 @@ jobs:
             found { print }' changelog.md > notes.md || true
           test -s notes.md || echo "Radiante ${{ needs.version.outputs.mod }}" > notes.md
           GITHUB_TOKEN="${{ secrets.GITHUB_TOKEN }}" python3 dev/release/credits.py --plain "${{ github.repository }}"             "${{ needs.version.outputs.mod }}" >> notes.md || true
-      # A branch that builds only some loaders (26.4 has no Forge yet) skips the others.
+      # A branch that builds only some loaders skips the others.
       - id: jar
         run: |
           if ls dist/radiante-${{ matrix.loader }}-*.jar >/dev/null 2>&1; then
