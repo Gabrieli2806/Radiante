@@ -353,6 +353,8 @@
   "options.radiante.tunable.translucency.tooltip": "Luz del sol y la luna que atraviesa hojas, plantas, hielo y nieve desde atrás. Más hace brillar más las hojas a contraluz; 0% ilumina solo su lado soleado.",
   "options.radiante.tunable.water_texture": "Textura del Agua",
   "options.radiante.tunable.water_texture.tooltip": "Cuánto se ve la textura de agua del resource pack sobre la superficie, como la dibuja Bedrock RTX. 0% es agua transparente, sin el patrón.",
+  "options.radiante.tunable.parallax_depth": "Profundidad del Relieve",
+  "options.radiante.tunable.parallax_depth.tooltip": "Cuánto hunde Relieve de Texturas las texturas con mapas de altura. 100% es la profundidad normal; menos es más plano, 0% es plano, más es más hondo.",
   "options.radiante.tunable.portal_transparency": "Transparencia del Portal",
   "options.radiante.tunable.portal_transparency.tooltip": "Cuánto de la transparencia del resource pack conserva un portal del Nether. 100% es como lo dibuja el pack, 0% es un portal opaco.",
   "options.radiante.tunable.rain_opacity": "Opacidad de la Lluvia",
