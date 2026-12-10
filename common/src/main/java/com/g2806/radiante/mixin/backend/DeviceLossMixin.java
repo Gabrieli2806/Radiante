@@ -1,7 +1,7 @@
 package com.g2806.radiante.mixin.backend;
 
 import com.g2806.radiante.client.render.GpuCrashGuard;
-import com.mojang.renderpearl.api.device.GpuDeviceLossException;
+import com.mojang.blaze3d.GpuDeviceLossException;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
