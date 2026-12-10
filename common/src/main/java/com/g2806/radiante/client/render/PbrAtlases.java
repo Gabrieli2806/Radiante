@@ -132,6 +132,7 @@ public final class PbrAtlases {
                     EmissionMaps.keepSetGlow(entry.getValue(), specular, width, height);
                     EmissionMaps.keepVisibleGlow(entry.getValue(), specular, derivedGlow, width, height);
                     EmissionMaps.softenSpecular(entry.getValue(), specular, width, height);
+                    EmissionMaps.dropHiddenSpecularGlow(entry.getValue(), specular, width, height);
                 }
                 any |= stitch(resources, entry.getKey(), entry.getValue(), "_n", normal, width, height);
                 if (any) {
