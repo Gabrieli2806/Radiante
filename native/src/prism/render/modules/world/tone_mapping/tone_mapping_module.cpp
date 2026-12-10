@@ -779,9 +779,14 @@ void ToneMappingModule::record(uint32_t frameIndex, gpu::CommandBuffer &commandB
     };
     pushToneMappingConstants();
 
-    commandBuffer.bindDescriptorTable(frame.descriptors, VK_PIPELINE_BIND_POINT_COMPUTE)
-        ->bindComputePipeline(histogramPipeline_);
-    vkCmdDispatch(cmd, groupsFor(width_), groupsFor(height_), 1);
+    commandBuffer.bindDescriptorTable(frame.descriptors, VK_PIPELINE_BIND_POINT_COMPUTE);
+    // Only the global and centre metering read the histogram (exposure.comp's meterHistogram); the others meter
+    // from the light meter, and need no full-resolution pass over the picture.
+    if (constants.exposureMeteringMode == TONE_MAPPING_EXPOSURE_METERING_MODE_GLOBAL ||
+        constants.exposureMeteringMode == TONE_MAPPING_EXPOSURE_METERING_MODE_CENTER) {
+        commandBuffer.bindComputePipeline(histogramPipeline_);
+        vkCmdDispatch(cmd, groupsFor(width_), groupsFor(height_), 1);
+    }
 
     if (exposureNeedsReset_) {
         // A new buffer holds no exposure yet. Zero makes exposure.comp start from the manual exposure instead of
