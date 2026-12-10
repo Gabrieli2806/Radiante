@@ -105,6 +105,19 @@ public final class DevAutomation {
         }
         long[] frames = java.util.Arrays.copyOf(FRAME_NS, n);
         long[] level = java.util.Arrays.copyOf(LEVEL_NS, n);
+        // The slowest frames in the order they came, each with its level render: whether a hitch was the renderer's
+        // or happened outside it (a tick, chunk work on the render thread, a collection).
+        Integer[] order = new Integer[n];
+        for (int i = 0; i < n; i++) {
+            order[i] = i;
+        }
+        java.util.Arrays.sort(order, (a, b) -> Long.compare(frames[b], frames[a]));
+        Integer[] slowest = java.util.Arrays.copyOf(order, Math.min(8, n));
+        java.util.Arrays.sort(slowest);
+        StringBuilder worst = new StringBuilder();
+        for (int i : slowest) {
+            worst.append(String.format(java.util.Locale.ROOT, " #%d %.1f/%.1f", i, frames[i] / 1e6, level[i] / 1e6));
+        }
         long total = 0L;
         for (long t : frames) {
             total += t;
@@ -130,6 +143,7 @@ public final class DevAutomation {
             frames[Math.min(n - 1, (int) (n * 0.99))] / 1e6, frames[n - 1] / 1e6, hitches, median / 1e6,
             level[n / 2] / 1e6, level[Math.min(n - 1, (int) (n * 0.99))] / 1e6,
             com.g2806.radiante.client.pipeline.Pipeline.gpuStats()));
+        RadianteClient.LOGGER.info("[dev] frames {} slowest (frame/level ms):{}", recordingLabel, worst);
     }
 
     /** Takes a glide's screenshot once the frame drawn at its last step is in the target. */
