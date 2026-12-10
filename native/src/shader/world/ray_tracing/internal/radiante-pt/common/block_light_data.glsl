@@ -74,7 +74,9 @@ float vptMeteredExposure() {
     // How far the eye may close here (main_light_meter.glsl's daylight.z; before its first frame, Bedrock's limit and
     // the Nether's, which exposure.comp marks with a negative daylight.w).
     float minEV = lightMeter.daylight.z < 0.0 ? lightMeter.daylight.z : (lightMeter.daylight.w < 0.0 ? -4.0 : -1.0);
-    return exp2(clamp(lightMeter.bedrockMeter.x, minEV, 6.0) + log2(clamp(lightMeter.daylight.y, 0.05, 1.0)));
+    // Less the stops the eye is closed for the lava in view (bedrockMeter.z).
+    return exp2(clamp(lightMeter.bedrockMeter.x, minEV, 6.0) - lightMeter.bedrockMeter.z +
+                log2(clamp(lightMeter.daylight.y, 0.05, 1.0)));
 }
 
 // How much more a lamp's light counts while the eye is closed down for a brighter place. A torch's light is a

@@ -77,7 +77,10 @@
             } else {
                 lightMeter.sampleHistory[meterSlot] = vec4(0.0);
             }
-            lightMeter.samples[meterSlot] = meterSample;
+            // A cell on lava is marked by a weight below -1 (-1 - weight), which exposure.comp reads back: how much
+            // of the view is lava is how far the eye closes past the light on what is around it.
+            bool meterLava = firstHitSelfLit && !psrHitSky && isHand == 0 && !meterMedium && meterWeight > 0.5;
+            lightMeter.samples[meterSlot] = meterLava ? vec4(meterSample.rgb, -1.0 - meterSample.a) : meterSample;
         }
         // How much of a day it is, by the sun's height: the eye may open far by day (a room, a cave) but not at
         // night, which is meant to stay dark. Other dimensions have no night.

@@ -18,6 +18,9 @@
     bool isFirstHitNoisy = false;
     bool firstHitWaterSurface = false;
     bool isFirstHitDiffuse = false;
+    // Lava, or another glow the hit shaders show by its colour and tell DLSS to take afresh (rayFavourCurrent with an
+    // emission): what the light meter counts as a bright source in view.
+    bool firstHitSelfLit = false;
     bool isFirstHitRefraction = false;
     bool isFirstHitTransparent = false;
     vec3 firstHitEmission = vec3(0.0);
