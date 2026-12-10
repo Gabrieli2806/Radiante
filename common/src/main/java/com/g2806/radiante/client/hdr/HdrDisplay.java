@@ -60,12 +60,18 @@ public final class HdrDisplay {
         return null;
     }
 
-    /** Hands the current HDR display state and nits to the native tone mapper. */
+    /** Hands the current HDR display state and nits to the native tone mapper, and frame generation its frames. */
     public static void syncTarget() {
         if (RadianteClient.isNativeLoaded()) {
             HdrProxy.setTarget(active || devOverrideActive, Options.hdrPaperWhiteNits, Options.hdrPeakNits);
+            if (active != pushedActive) {
+                pushedActive = active;
+                com.g2806.radiante.client.render.FrameGeneration.pushGeneratedFrames();
+            }
         }
     }
+
+    private static boolean pushedActive;
 
     /** Development override so automated runs can exercise the full HDR pipeline on an SDR desktop. */
     public static volatile boolean devOverrideActive;
