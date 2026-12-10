@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Iris 1.12.4 runs its shader packs on Vulkan, on the same device as the tracer, and with an Iris pack on the two drew over each other: a washed-out sky without terrain, at under half the frame rate. While Iris has a pack in use, ray tracing now waits and Iris draws its pack, with a notice; ray tracing returns when the Iris pack is turned off. Iris with no pack on, and Sodium, change nothing.
+
 - After the GPU crashes (a lost device) in two sessions in a row, the next starts in safe mode: the plain pipeline without an upscaler or frame generation, and the built-in pack at its defaults, with a notice. Nothing of it is saved; the player's settings return at the next start, and a session that closes normally or plays about ten minutes clears the count. Before, a setting that crashed the GPU at once crashed every start, before the settings could be reached.
 
 - Mods that change how an entity is drawn from Minecraft's entity submission now work under the tracer: the entities are collected inside that submission, and what mods add at its start or end is traced as well. Skin Deep's player turned into a block or a swarm of blocks showed as the ordinary player, both the model and, in first person, its shadow. Blocks other mods draw this way no longer come out half as bright as the same block in the terrain: the shading Minecraft multiplies into their colour is left out, as the tracer shades them itself.

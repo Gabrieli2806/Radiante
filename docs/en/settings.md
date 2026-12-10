@@ -64,6 +64,10 @@ generation and HDR stay as they are.
 - Packs you add to `radiante/shaderpacks/` (**Open Folder**), as a `.zip` or a folder. This is Radiante's own
   folder, not the `shaderpacks/` folder Iris and OptiFine use.
 
+Iris can be installed alongside. While Iris has one of its own shader packs on, ray tracing waits and Iris draws
+that pack, as the two drew over each other; a notice says so, and ray tracing returns when the Iris pack is turned
+off. Iris with no pack on changes nothing.
+
 Select a pack and press **Use**. If it fails to load or compile, Radiante goes back to Radiante PT and shows the
 error (**Copy Error** for the pack's author). Each pack keeps its own settings, and a pack other than Radiante PT
 adds a section named after it, with its presets and settings.

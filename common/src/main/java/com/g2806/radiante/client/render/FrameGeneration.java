@@ -35,7 +35,7 @@ public final class FrameGeneration {
      */
     public static boolean isActive() {
         return active && !HdrDisplay.isActive() && !com.g2806.radiante.client.photo.PhotoMode.isActive()
-            && com.g2806.radiante.client.option.Options.rayTracingEnabled;
+            && RadianteRenderer.isRayTracingEnabled();
     }
 
     /** How many frames this GPU can generate per rendered one; 0 when it cannot. */
