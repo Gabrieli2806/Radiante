@@ -24,6 +24,7 @@ All notable changes to this project are documented in this file.
 
 - Java PBR (LabPBR) packs keep the roughness they author: their smoothness was squared twice on its way to the reflection, so metals and polished stone came out as mirrors (a smoothness of 0.84 gave a GGX alpha of 0.001 where LabPBR means 0.025). Bedrock packs look as before; a pack converted by an earlier version is converted again (#76).
 - RTX 20 and 30 series cards no longer ask NVIDIA's NGX for DLSS frame generation when the device is made: they cannot run it, and on Linux with an RTX 3090 the question itself crashed the game at start (#75). `RADIANTE_NO_DLSS_FG` skips it on any card.
+- HDR settings follow what is running: with HDR Output on and the display in SDR, frame generation runs and its rows are offered again (they hid on the option alone); HDR Debug View shows only while HDR runs; while HDR runs frame generation no longer holds on to the world frame's images; and peak brightness and paper white load in the sliders' own ranges (200 to 4000, 80 to 400 nits). Those two sliders apply on Apply, as the HDR page now says (#71).
 
 - Iris 1.12.4 runs its shader packs on Vulkan, on the same device as the tracer, and with an Iris pack on the two drew over each other: a washed-out sky without terrain, at under half the frame rate. While Iris has a pack in use, ray tracing now waits and Iris draws its pack, with a notice; ray tracing returns when the Iris pack is turned off. Iris with no pack on, and Sodium, change nothing.
 

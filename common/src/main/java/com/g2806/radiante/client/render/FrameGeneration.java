@@ -103,9 +103,24 @@ public final class FrameGeneration {
     public static void setGeneratedFrames(int generatedFrames) {
         applyBackend();
         int frames = Options.frameGeneration ? Math.max(0, Math.min(generatedFrames, maxGeneratedFrames())) : 0;
-        RendererProxy.setGeneratedFrames(frames);
+        requestedFrames = frames;
+        pushGeneratedFrames();
         active = frames > 0;
     }
+
+    /**
+     * Hands the renderer the frames to generate: none while HDR output runs, which presents its own way, so it does
+     * not keep the world frame's images for a generation that never comes. Called again when HDR starts or stops.
+     */
+    public static void pushGeneratedFrames() {
+        try {
+            RendererProxy.setGeneratedFrames(HdrDisplay.isActive() ? 0 : requestedFrames);
+        } catch (UnsatisfiedLinkError e) {
+            // No renderer: nothing to tell.
+        }
+    }
+
+    private static volatile int requestedFrames;
 
     /** Called when the swapchain is (re)built. */
     public static void noteSwapchainConfigured() {

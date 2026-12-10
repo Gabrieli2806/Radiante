@@ -340,9 +340,9 @@ public class Options {
         number("outputResolutionPercent", () -> outputResolutionPercent,
             v -> outputResolutionPercent = com.g2806.radiante.client.render.OutputResolution.clampPercent(v)),
         bool("hdrOutput", () -> hdrOutput, v -> hdrOutput = v),
-        number("hdrPeakNits", () -> hdrPeakNits, v -> hdrPeakNits = Math.max(200, Math.min(10000, v))),
+        number("hdrPeakNits", () -> hdrPeakNits, v -> hdrPeakNits = Math.max(200, Math.min(4000, v))),
         number("hdrPaperWhiteNits", () -> hdrPaperWhiteNits,
-            v -> hdrPaperWhiteNits = Math.max(80, Math.min(500, v))));
+            v -> hdrPaperWhiteNits = Math.max(80, Math.min(400, v))));
 
     /**
      * Each setting's default, as the fields stand before the file is read. Only what differs from it is written
