@@ -224,6 +224,11 @@ vec3 restirGiResolve(ivec2 pixel,
     bool havePrevious = previousClip.w * currentW > 0.0 && abs(previousClip.w) > 1e-4;
     vec2 previousPixel = havePrevious ? (previousClip.xy / previousClip.w * 0.5 + 0.5) * vec2(size) : vec2(-1.0);
     float x1Distance = length(x1);
+    // The surfaces whose reservoirs were merged, and how many samples each brought, for the normalisation below.
+    vec3 domainX1[1 + RESTIR_GI_SPATIAL_SAMPLES];
+    vec3 domainN1[1 + RESTIR_GI_SPATIAL_SAMPLES];
+    float domainM[1 + RESTIR_GI_SPATIAL_SAMPLES];
+    int domainCount = 0;
     if (havePrevious) {
         ivec2 p = ivec2(floor(previousPixel));
         if (all(greaterThanEqual(p, ivec2(0))) && all(lessThan(p, size))) {
@@ -234,10 +239,15 @@ vec3 restirGiResolve(ivec2 pixel,
                 q.M = min(q.M, RESTIR_GI_MAX_M);
                 q.s.age += 1.0;
                 restirGiMerge(r, q, qx1, x1, n1, seed);
+                domainX1[domainCount] = qx1;
+                domainN1[domainCount] = qn1;
+                domainM[domainCount] = q.M;
+                domainCount++;
             }
         }
     }
     RestirGiReservoir temporal = r;
+    int temporalDomains = domainCount;
 
     // 3. Spatial reuse: a few of last frame's reservoirs around the same place, on (about) the same plane.
     bool fromNeighbour = false;
@@ -257,13 +267,31 @@ vec3 restirGiResolve(ivec2 pixel,
             if (restirGiMerge(r, q, qx1, x1, n1, seed)) {
                 fromNeighbour = true;
             }
+            domainX1[domainCount] = qx1;
+            domainN1[domainCount] = qn1;
+            domainM[domainCount] = q.M;
+            domainCount++;
         }
     }
 
     // A neighbour's sample may be hidden from this surface: then the reservoir before the neighbours stands.
-    if (fromNeighbour && !restirGiVisible(origin, r.s.x2, dot(r.s.n2, r.s.n2) < 0.5)) { r = temporal; }
+    if (fromNeighbour && !restirGiVisible(origin, r.s.x2, dot(r.s.n2, r.s.n2) < 0.5)) {
+        r = temporal;
+        domainCount = temporalDomains;
+    }
 
-    r.W = r.target > 0.0 ? r.wSum / (r.M * r.target) : 0.0;
+    // Normalised by the samples of only the surfaces that could have found the winner (Bitterli et al. 2020, the
+    // 1/Z of their unbiased combine), not all of them: a neighbour whose sample lies under this surface, or whose
+    // move here was refused, counted its M while bringing no weight, and every pixel near a corner or an edge came
+    // out darker than without ReSTIR.
+    float z = 1.0;
+    for (int i = 0; i < domainCount; i++) {
+        if (restirGiTarget(domainX1[i], domainN1[i], r.s) <= 0.0) { continue; }
+        float jacobian = restirGiJacobian(domainX1[i], x1, r.s);
+        if (jacobian > RESTIR_GI_MAX_JACOBIAN || jacobian < 1.0 / RESTIR_GI_MAX_JACOBIAN) { continue; }
+        z += domainM[i];
+    }
+    r.W = r.target > 0.0 ? r.wSum / (z * r.target) : 0.0;
     r.M = min(r.M, RESTIR_GI_MAX_M);
     restirGiStore(pixel, writeHalf, r, x1, n1);
 
