@@ -49,7 +49,9 @@ public final class PipelineWarmUp {
     private static final String FILE = "warmup.properties";
     private static final String KEY_FINGERPRINT = "fingerprint";
     private static final String KEY_VERSION = "version";
-    private static final String PIPELINE_CACHE = "cache/pipeline_cache.bin";
+    private static final String PIPELINE_CACHE = "cache/pipelines.bin";
+    /** The pipeline cache before its file had a checksum; the renderer reads it when the new one is missing. */
+    private static final String OLD_PIPELINE_CACHE = "cache/pipeline_cache.bin";
     /**
      * Ticks on the title screen before the warm-up starts (half a second, for the menu to settle): the compile can
      * take minutes on a first start, and the menus keep running beside it, so every second sooner is one the first
@@ -120,7 +122,8 @@ public final class PipelineWarmUp {
                     return;
                 }
                 currentFingerprint = hashing.join();
-                boolean cold = !Files.isRegularFile(RadianteClient.radianceDir.resolve(PIPELINE_CACHE));
+                boolean cold = !Files.isRegularFile(RadianteClient.radianceDir.resolve(PIPELINE_CACHE))
+                    && !Files.isRegularFile(RadianteClient.radianceDir.resolve(OLD_PIPELINE_CACHE));
                 if (!forced && !cold && currentFingerprint != null && currentFingerprint.equals(storedFingerprint())) {
                     state = State.FINISHED;
                     return;

@@ -430,6 +430,9 @@ void replaceFile(const std::filesystem::path &file, std::span<const char> data) 
 // the footer, as written before it existed, is taken as it is: refusing it would make every player compile again.
 constexpr uint64_t kCacheFooterMark = 0x31454843544E4452ull; // "RDNTCHE1"
 
+// The name of the pipeline cache file before it had the footer.
+constexpr const char *kOldPipelineCacheName = "pipeline_cache.bin";
+
 uint64_t hashBytes(std::span<const char> data) {
     uint64_t hash = 14695981039346656037ull;
     for (char byte : data) {
@@ -726,6 +729,10 @@ VkPipelineCache Device::pipelineCache() {
 
     const std::filesystem::path file = pipelineCachePath();
     std::vector<char> data = file.empty() ? std::vector<char>() : readFile(file);
+    // The first start after the footer was added reads the file versions before it wrote (kOldPipelineCacheName),
+    // which is left as it was: an older Radiante started on the same folder still reads it, and handed the new file
+    // with its footer the driver failed every pipeline.
+    if (data.empty() && !file.empty()) data = readFile(file.parent_path() / kOldPipelineCacheName);
     if (!takeCacheFooter(data)) {
         deviceLog() << "pipeline cache file is damaged; starting empty" << std::endl;
     }

@@ -68,7 +68,7 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy
     if (folderPath == nullptr) return;
     jni::guard("[Radiante] initFolderPath", [&] {
         Renderer::folderPath = jni::utf16(env, folderPath);
-        gpu::Device::setPipelineCacheFile(Renderer::folderPath / "cache" / "pipeline_cache.bin");
+        gpu::Device::setPipelineCacheFile(Renderer::folderPath / "cache" / "pipelines.bin");
         gpu::diagnostics::setLostDeviceMarker(Renderer::folderPath / "gpu_lost.pid");
     });
 }

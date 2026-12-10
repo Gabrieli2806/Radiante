@@ -142,8 +142,10 @@ std::string toHex(uint64_t value) {
     return std::string(text, converted.ptr);
 }
 
-// Bumped whenever decorateNonUniformResources (below) changes what it writes.
-constexpr std::string_view kSpirvPostProcessVersion = "nonuniform-1";
+// Bumped whenever decorateNonUniformResources (below) changes what it writes, or the cache file's layout changes: it is
+// part of every cache file's name. "-footer" since the files end with kCacheFooterMark and a hash; under the old names
+// a Radiante from before read them, handed the footer to the driver as SPIR-V and failed every pipeline.
+constexpr std::string_view kSpirvPostProcessVersion = "nonuniform-1-footer";
 
 // The name, without its .spv extension, of the cache file of one compile of a source, by its portable key
 // (SourceFile::hashKey). Nothing in it depends on where the game is installed: the same compile of the same files has
