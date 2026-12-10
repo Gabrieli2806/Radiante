@@ -618,9 +618,12 @@ public final class PbrAtlases {
     }
 
     /**
-     * Four LabPBR specular texels as one: the mean roughness (smoothness squared out and back), the strongest
-     * emission so a glowing speck stays lit from afar, and the reflectance or metal and the porosity of one texel,
-     * since those are codes as much as amounts (230 and up name a metal).
+     * Four LabPBR specular texels as one: the mean roughness (smoothness squared out and back), the mean emission
+     * (255, none, counting as 0), and the reflectance or metal and the porosity of one texel, since those are codes as
+     * much as amounts (230 and up name a metal). The emission was the strongest of the four, so that a glowing speck
+     * stayed lit from afar; but each level then glowed over up to four times the area of the one before, and a few
+     * specks spread over the whole sprite a few levels down: glow lichen a short way off was a flat, bright white
+     * square. The mean keeps a sprite's glow the same at any distance, its specks blending into a dimmer glow.
      */
     static int averageSpecular(int[] four, int picked) {
         if (four[0] == four[1] && four[0] == four[2] && four[0] == four[3]) {
@@ -632,11 +635,13 @@ public final class PbrAtlases {
             double rough = 1.0 - (texel & 0xFF) / 255.0;
             roughness += rough * rough;
             int alpha = texel >>> 24;
-            emission = Math.max(emission, alpha == 255 ? 0.0 : alpha / 254.0);
+            emission += alpha == 255 ? 0.0 : alpha / 254.0;
         }
+        emission /= 4.0;
         int smoothness = (int) Math.round((1.0 - Math.sqrt(roughness / 4.0)) * 255.0);
         // No emission keeps the picked texel's 0 or 255: an all-zero texel is a texture without a specular map.
-        int alpha = emission <= 0.0 ? picked >>> 24 : (int) Math.round(emission * 254.0);
+        // A faint mean still glows (1 at least): 0 would read as no emission.
+        int alpha = emission <= 0.0 ? picked >>> 24 : Math.max(1, (int) Math.round(emission * 254.0));
         return alpha << 24 | (picked & 0x00FFFF00) | Math.max(0, Math.min(255, smoothness));
     }
 
