@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Rain costs far less to look at: over the sea in rain a frame took 16.8 ms looking out over the water and 19.1 ms looking down at it, and now takes 11.2 ms and 11.6 ms (RTX 5070); in a forest 10.9 ms became 10.3 ms. Every pixel with a streak of rain or a snowflake in it traced the whole world twice more, once to reach the streak and again past it; the camera's view now looks for the weather with a ray that only sees the weather, over the same stretch. The rain and the snow look as they did.
+
 - Iris 1.12.4 runs its shader packs on Vulkan, on the same device as the tracer, and with an Iris pack on the two drew over each other: a washed-out sky without terrain, at under half the frame rate. While Iris has a pack in use, ray tracing now waits and Iris draws its pack, with a notice; ray tracing returns when the Iris pack is turned off. Iris with no pack on, and Sodium, change nothing.
 
 - After the GPU crashes (a lost device) in two sessions in a row, the next starts in safe mode: a fresh install's pipeline and built-in pack, without frame generation, with a notice. Left alone it saves nothing and the player's settings return at the next start; settings applied in that session end it and are saved, which is how a setting that crashes gets changed. A session that closes normally or plays about ten minutes clears the count. Before, a setting that crashed the GPU at once crashed every start, before the settings could be reached.
