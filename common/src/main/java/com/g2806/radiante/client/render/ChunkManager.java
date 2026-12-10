@@ -46,6 +46,8 @@ import static com.g2806.radiante.client.render.BlockKinds.*;
 public final class ChunkManager {
     /** Blocks a quad lying on another's plane is lifted: enough for the tracer to tell them apart, too little to see. */
     static final float COPLANAR_LIFT = 0.0008f;
+    /** How many faces per direction a block's quads are compared against for layers (stackedOnEarlierFace). */
+    private static final int FACES_KEPT = 8;
 
     static final int VERTEX_FORMAT_PBR = 12;
     public static final int GEOMETRY_TYPE_WORLD_SOLID = 1;
@@ -621,16 +623,9 @@ public final class ChunkManager {
             // A second face on the plane of one already written (the grass block's tinted side overlay over its side
             // texture) would tie with it for every ray: the tracer showed the untinted base on some blocks and the
             // overlay on others. Lifted a hair, the overlay always wins, as it is drawn over the base in vanilla.
-            Direction face = quad.direction();
-            float plane = face.getStepX() * quad.position0().x() + face.getStepY() * quad.position0().y()
-                + face.getStepZ() * quad.position0().z();
-            int faceIndex = face.ordinal();
-            boolean stacked = scratch.faceSeen[faceIndex] && Math.abs(scratch.facePlane[faceIndex] - plane) < 1.0E-4f;
-            if (!scratch.faceSeen[faceIndex]) {
-                scratch.faceSeen[faceIndex] = true;
-                scratch.facePlane[faceIndex] = plane;
-            }
-            quadWriter.layerOffset(stacked ? COPLANAR_LIFT : 0.0f);
+            // Only a face that covers part of the earlier one is such a layer: the two side faces of a stair's steps
+            // lie on one plane side by side, and the second, taken for a layer, lost its carved surface (#79).
+            quadWriter.layerOffset(scratch.stackedOnEarlierFace(quad) ? COPLANAR_LIFT : 0.0f);
             quadWriter.putBlockBakedQuad(x, y, z, quad, instance);
             quadWriter.layerOffset(0.0f);
             if (scratch.collectPanel || scratch.collectFrost) {
@@ -715,7 +710,7 @@ public final class ChunkManager {
                 scratch.collectPanel = blockState.is(BlockTags.DOORS) || blockState.is(BlockTags.TRAPDOORS);
                 scratch.collectFrost = glassFrost && scratch.blockIsGlass && snowsAt(minecraft, pos);
                 scratch.panelQuads.clear();
-                java.util.Arrays.fill(scratch.faceSeen, false);
+                java.util.Arrays.fill(scratch.facesSeen, 0);
                 int sx = SectionPos.sectionRelative(pos.getX());
                 int sy = SectionPos.sectionRelative(pos.getY());
                 int sz = SectionPos.sectionRelative(pos.getZ());
@@ -1022,9 +1017,60 @@ public final class ChunkManager {
         private boolean torchHalo;
         /** It is the wall torch, whose halo is painted with a texel a Bedrock texture leaves clear. */
         private boolean wallTorch;
-        /** Per face direction, whether this block has written one yet and the plane it lies on (see the quad output). */
-        private final boolean[] faceSeen = new boolean[6];
-        private final float[] facePlane = new float[6];
+        /**
+         * Per face direction, the faces this block has written so far: how many, and each one's plane and extent on
+         * that plane (see stackedOnEarlierFace). A block has few faces per direction; past FACES_KEPT the rest are
+         * compared with the first ones only.
+         */
+        private final int[] facesSeen = new int[6];
+        private final float[] faceBounds = new float[6 * FACES_KEPT * 5];
+
+        /**
+         * Whether this quad lies on a face this block has already written, over part of it (a layer drawn on that
+         * face), and records it for the quads after it.
+         */
+        boolean stackedOnEarlierFace(BakedQuad quad) {
+            Direction face = quad.direction();
+            int faceIndex = face.ordinal();
+            Vector3fc p0 = quad.position0();
+            float plane = face.getStepX() * p0.x() + face.getStepY() * p0.y() + face.getStepZ() * p0.z();
+            // Its extent on the two axes along the face.
+            Direction.Axis axis = face.getAxis();
+            float uMin = Float.MAX_VALUE;
+            float uMax = -Float.MAX_VALUE;
+            float vMin = Float.MAX_VALUE;
+            float vMax = -Float.MAX_VALUE;
+            for (int corner = 0; corner < 4; corner++) {
+                Vector3fc p = corner == 0 ? p0 : corner == 1 ? quad.position1()
+                    : corner == 2 ? quad.position2() : quad.position3();
+                float u = axis == Direction.Axis.X ? p.y() : p.x();
+                float v = axis == Direction.Axis.Z ? p.y() : p.z();
+                uMin = Math.min(uMin, u);
+                uMax = Math.max(uMax, u);
+                vMin = Math.min(vMin, v);
+                vMax = Math.max(vMax, v);
+            }
+            int seen = this.facesSeen[faceIndex];
+            int base = faceIndex * FACES_KEPT * 5;
+            boolean stacked = false;
+            for (int i = 0; i < Math.min(seen, FACES_KEPT) && !stacked; i++) {
+                int at = base + i * 5;
+                float[] b = this.faceBounds;
+                stacked = Math.abs(b[at] - plane) < 1.0E-4f
+                    && Math.min(uMax, b[at + 2]) - Math.max(uMin, b[at + 1]) > 1.0E-4f
+                    && Math.min(vMax, b[at + 4]) - Math.max(vMin, b[at + 3]) > 1.0E-4f;
+            }
+            if (seen < FACES_KEPT) {
+                int at = base + seen * 5;
+                this.faceBounds[at] = plane;
+                this.faceBounds[at + 1] = uMin;
+                this.faceBounds[at + 2] = uMax;
+                this.faceBounds[at + 3] = vMin;
+                this.faceBounds[at + 4] = vMax;
+            }
+            this.facesSeen[faceIndex] = seen + 1;
+            return stacked;
+        }
         private boolean collectPanel;
         private boolean fluidIsWater;
         private boolean fluidIsLava;

@@ -37,6 +37,19 @@ vec3 vptEmissiveColour(vec3 colour) {
     return mix(colour, vec3(luminance), VPT_EMISSIVE_DESATURATION);
 }
 
+// A carved surface's point lies below the face it was carved into (Carved Surfaces), and a shadow ray from it hit
+// that face's back first: only the highest texels were lit, in specks and along block edges (#78). Its block and
+// held lights' rays start on that face instead (g_lightShadowLift, set by the shading) and still end where they
+// did, just short of the light: moved along with the start, they ended in the light's own block (a lantern's frame).
+void vptLiftShadowRay(vec3 geometricNormal, inout vec3 origin, inout vec3 dir, inout float rayLength) {
+    if (g_lightShadowLift <= 0.0) { return; }
+    vec3 end = origin + dir * rayLength;
+    origin += geometricNormal * g_lightShadowLift;
+    vec3 span = end - origin;
+    rayLength = max(length(span), 0.0002);
+    dir = span / rayLength;
+}
+
 // Small lights (torches, lanterns, candles, fire) are a few small faces, so they cast far less than a glowing block
 // whose faces are whole: they lit their surroundings weakly next to glowstone. Lights under half a block face
 // (a triangle of a full face) are strengthened, up to 5x, toward the light a full block would cast.
@@ -218,9 +231,11 @@ vec3 sampleBlockLight(vec3 worldPos, vec3 geometricNormal, vec3 shadingNormal, v
     // reach past it, and half the rays aimed at it ended in the lantern itself - set down it lit a room less than
     // half as much as held in the hand, and less than a torch.
     float rayLength = max(chosenDistance - 0.02 - 0.7 * chosenRadius, 0.0002);
+    vec3 shadowDir = chosenDir;
+    vptLiftShadowRay(geometricNormal, origin, shadowDir, rayLength);
     vec3 estimate = chosenContribution / chosenTarget * (weightSum / float(candidates));
     if (g_deferShadowRays) {
-        ptDeferShadowRay(PT_SHADOW_BLOCK, origin, chosenDir, rayLength, WORLD_MASK | vptBlockLightPlayerMask(), BLOCK_LIGHT_QUERY,
+        ptDeferShadowRay(PT_SHADOW_BLOCK, origin, shadowDir, rayLength, WORLD_MASK | vptBlockLightPlayerMask(), BLOCK_LIGHT_QUERY,
                          VPT_INDIRECT_LIGHT_STRENGTH * worldUBO.emissionBrightness * estimate * mainRay.throughput);
         if (recordGrid) {
             g_shadowLightGridCell = gridCell.cellIndex;
@@ -236,7 +251,7 @@ vec3 sampleBlockLight(vec3 worldPos, vec3 geometricNormal, vec3 shadingNormal, v
     shadowRay.throughput = vec3(1.0);
     shadowRay.insideBoat = rayInsideBoat(mainRay) ? 1u : 0u;
     shadowRay.pad0 = BLOCK_LIGHT_QUERY;
-    traceRayEXT(topLevelAS, VPT_SHADOW_RAY_FLAGS, WORLD_MASK | vptBlockLightPlayerMask(), 0, 0, 0, origin, 0.0001, chosenDir,
+    traceRayEXT(topLevelAS, VPT_SHADOW_RAY_FLAGS, WORLD_MASK | vptBlockLightPlayerMask(), 0, 0, 0, origin, 0.0001, shadowDir,
                 rayLength, 1);
     shadowRay.pad0 = 0u;
     vec3 visibility = shadowRay.radiance * shadowRay.throughput;
@@ -559,9 +574,11 @@ vec3 sampleBlockLightRestir(vec3 worldPos, vec3 geometricNormal, vec3 shadingNor
             }
             vec3 origin = worldPos + geometricNormal * 0.0002;
             float rayLength = max(chosenDistance - 0.02, 0.0002);
+            vec3 shadowDir = chosenDir;
+            vptLiftShadowRay(geometricNormal, origin, shadowDir, rayLength);
             if (g_deferShadowRays) {
                 // Stored now with the winner's weight; the deferred ray clears it should the winner be occluded.
-                ptDeferShadowRay(PT_SHADOW_BLOCK, origin, chosenDir, rayLength, WORLD_MASK | vptBlockLightPlayerMask(),
+                ptDeferShadowRay(PT_SHADOW_BLOCK, origin, shadowDir, rayLength, WORLD_MASK | vptBlockLightPlayerMask(),
                                  BLOCK_LIGHT_QUERY,
                                  VPT_INDIRECT_LIGHT_STRENGTH * worldUBO.emissionBrightness *
                                      (chosenContribution * combined.W) * mainRay.throughput);
@@ -582,7 +599,7 @@ vec3 sampleBlockLightRestir(vec3 worldPos, vec3 geometricNormal, vec3 shadingNor
             shadowRay.insideBoat = rayInsideBoat(mainRay) ? 1u : 0u;
             shadowRay.pad0 = BLOCK_LIGHT_QUERY;
             traceRayEXT(topLevelAS, VPT_SHADOW_RAY_FLAGS, WORLD_MASK | vptBlockLightPlayerMask(), 0, 0, 0, origin, 0.0001,
-                        chosenDir, rayLength, 1);
+                        shadowDir, rayLength, 1);
             shadowRay.pad0 = 0u;
             vec3 visibility = shadowRay.radiance * shadowRay.throughput;
             if (recordGrid) {
@@ -653,8 +670,10 @@ vec3 sampleOneHeldLight(uint slot, vec4 heldPos, vec4 heldColor, vec3 worldPos, 
 
     vec3 origin = worldPos + geometricNormal * 0.0002;
     float rayLength = max(lightDistance - 0.02, 0.0002);
+    vec3 shadowDir = dir;
+    vptLiftShadowRay(geometricNormal, origin, shadowDir, rayLength);
     if (g_deferShadowRays) {
-        ptDeferShadowRay(slot, origin, dir, rayLength, WORLD_MASK, BLOCK_LIGHT_QUERY,
+        ptDeferShadowRay(slot, origin, shadowDir, rayLength, WORLD_MASK, BLOCK_LIGHT_QUERY,
                          VPT_INDIRECT_LIGHT_STRENGTH * worldUBO.heldLightBrightness * contribution * mainRay.throughput);
         return vec3(0.0);
     }
@@ -662,7 +681,7 @@ vec3 sampleOneHeldLight(uint slot, vec4 heldPos, vec4 heldColor, vec3 worldPos, 
     shadowRay.throughput = vec3(1.0);
     shadowRay.insideBoat = rayInsideBoat(mainRay) ? 1u : 0u;
     shadowRay.pad0 = BLOCK_LIGHT_QUERY;
-    traceRayEXT(topLevelAS, VPT_SHADOW_RAY_FLAGS, WORLD_MASK, 0, 0, 0, origin, 0.0001, dir, rayLength, 1);
+    traceRayEXT(topLevelAS, VPT_SHADOW_RAY_FLAGS, WORLD_MASK, 0, 0, 0, origin, 0.0001, shadowDir, rayLength, 1);
     shadowRay.pad0 = 0u;
     vec3 visibility = shadowRay.radiance * shadowRay.throughput;
 
