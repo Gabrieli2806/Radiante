@@ -360,7 +360,13 @@ public final class EntityManager {
             collectPassState(states.get(i));
         }
         if (shadowState != null) {
-            states.remove(states.size() - 1);
+            // By identity, from the end: a mod's code in the submission may have changed the list.
+            for (int i = states.size() - 1; i >= 0; i--) {
+                if (states.get(i) == shadowState) {
+                    states.remove(i);
+                    break;
+                }
+            }
         }
         passMinecraft = null;
         passCamera = null;
