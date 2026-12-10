@@ -20,6 +20,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.ChunkLoadingRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.client.renderer.state.level.ParticlesRenderState;
+import org.joml.Matrix4fc;
 import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -184,7 +185,7 @@ public class LevelRendererSkipMixin {
      * of Minecraft's own in it (SkyRendererMixin), for what other mods add to the sky there, which so lands on the
      * traced picture; ModBackdrop then puts the traced world back over it.
      */
-    @WrapOperation(method = "render", at = @At(value = "INVOKE",
+    @WrapOperation(method = "render", require = 0, at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/renderer/LevelRenderer;addSkyPass(Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder;Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))
     private void radiante$traceBeforeSkyPass(LevelRenderer levelRenderer, FrameGraphBuilder frame,
         CameraRenderState cameraState, GpuBufferSlice skyFog, Operation<Void> original) {
@@ -195,10 +196,25 @@ public class LevelRendererSkipMixin {
     }
 
     /**
+     * NeoForge for 26.2 patches render to call its own addSkyPass, with the sky's model view matrix added, in place of
+     * Minecraft's: the same trace pass goes before that call. Each loader has only one of the two calls, so neither
+     * is required; a frame where neither ran still gets the pass before the main pass, below.
+     */
+    @WrapOperation(method = "render", require = 0, at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/renderer/LevelRenderer;addSkyPass(Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder;Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Matrix4fc;)V"))
+    private void radiante$traceBeforeNeoForgeSkyPass(LevelRenderer levelRenderer, FrameGraphBuilder frame,
+        CameraRenderState cameraState, GpuBufferSlice skyFog, Matrix4fc skyPose, Operation<Void> original) {
+        if (RadianteRenderer.isOverlayFrame() && !this.radiante$traceAdded) {
+            this.radiante$addTracePass(frame);
+        }
+        original.call(levelRenderer, frame, cameraState, skyFog, skyPose);
+    }
+
+    /**
      * Or, in a frame without a sky pass, here: after Minecraft's own clear of its target and before its main pass,
      * which is where everything else other mods add is drawn.
      */
-    @WrapOperation(method = "render", at = @At(value = "INVOKE",
+    @WrapOperation(method = "render", require = 0, at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/renderer/LevelRenderer;addMainPass(Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lnet/minecraft/client/renderer/state/level/LevelRenderState;Lnet/minecraft/util/profiling/ProfilerFiller;Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;)V"))
     private void radiante$traceBeforeMainPass(LevelRenderer levelRenderer, FrameGraphBuilder frame,
         FeatureRenderDispatcher.PreparedFrame featureFrame, GpuBufferSlice terrainFog, LevelRenderState state,
@@ -209,6 +225,20 @@ public class LevelRendererSkipMixin {
         }
         this.radiante$traceAdded = false;
         original.call(levelRenderer, frame, featureFrame, terrainFog, state, profiler, chunkSectionsToRender);
+    }
+
+    /** NeoForge for 26.2's own addMainPass, with the model view matrix added: the same as above. */
+    @WrapOperation(method = "render", require = 0, at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/renderer/LevelRenderer;addMainPass(Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lnet/minecraft/client/renderer/state/level/LevelRenderState;Lnet/minecraft/util/profiling/ProfilerFiller;Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lorg/joml/Matrix4fc;)V"))
+    private void radiante$traceBeforeNeoForgeMainPass(LevelRenderer levelRenderer, FrameGraphBuilder frame,
+        FeatureRenderDispatcher.PreparedFrame featureFrame, GpuBufferSlice terrainFog, LevelRenderState state,
+        net.minecraft.util.profiling.ProfilerFiller profiler, ChunkSectionsToRender chunkSectionsToRender,
+        Matrix4fc modelView, Operation<Void> original) {
+        if (RadianteRenderer.isOverlayFrame() && !this.radiante$traceAdded) {
+            this.radiante$addTracePass(frame);
+        }
+        this.radiante$traceAdded = false;
+        original.call(levelRenderer, frame, featureFrame, terrainFog, state, profiler, chunkSectionsToRender, modelView);
     }
 
     /** Minecraft compiles no terrain of its own while the tracer has it. */
