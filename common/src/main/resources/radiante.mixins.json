@@ -11,6 +11,7 @@
     "compat.DistantHorizonsRenderSkipMixin",
     "compat.DistantHorizonsShutdownMixin",
     "backend.BackgroundFramerateMixin",
+    "backend.DeviceLossMixin",
     "backend.FailedStartFallbackMixin",
     "backend.HdrPresentMixin",
     "backend.PreferredGraphicsApiMixin",

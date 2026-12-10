@@ -994,5 +994,7 @@
   "options.radiante.compare.center.tooltip": "分隔线移到中间",
   "options.radiante.compare.before.tooltip": "点击选择左侧：不含 Radiante 的游戏画面，或用来拍摄的光影包。",
   "options.radiante.compare.after.tooltip": "点击选择右侧实时画面的光影包。",
-  "options.radiante.compare.hint": "点击标签进行选择 · 拖动分隔线 · 按住空格查看左侧 · Esc 返回"
+  "options.radiante.compare.hint": "点击标签进行选择 · 拖动分隔线 · 按住空格查看左侧 · Esc 返回",
+  "radiante.safe_mode.title": "Radiante：安全模式",
+  "radiante.safe_mode.message": "显卡连续崩溃两次：本次使用简单设置。下次启动时恢复你的设置。"
 }

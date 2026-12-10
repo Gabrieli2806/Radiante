@@ -1,5 +1,6 @@
 #include "prism/all_extern.hpp"
 #include "prism/gpu/device.hpp"
+#include "prism/gpu/diagnostics.hpp"
 #include "prism/gpu/instance.hpp"
 #include "prism/gpu/physical_device.hpp"
 #include "prism/gpu/queue_lock.hpp"
@@ -67,6 +68,7 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy
     jni::guard("[Radiante] initFolderPath", [&] {
         Renderer::folderPath = jni::utf16(env, folderPath);
         gpu::Device::setPipelineCacheFile(Renderer::folderPath / "cache" / "pipeline_cache.bin");
+        gpu::diagnostics::setLostDeviceMarker(Renderer::folderPath / "gpu_lost.pid");
     });
 }
 

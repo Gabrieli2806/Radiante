@@ -574,6 +574,15 @@ public class Pipeline {
     }
 
     public static void loadPipeline() {
+        if (com.g2806.radiante.client.render.GpuCrashGuard.safeMode()) {
+            // The GPU was lost in the sessions before: the plain pipeline, without an upscaler or frame generation,
+            // on the built-in pack at its defaults (PipelineShaderPack.settingsFileOf names no settings file now).
+            INSTANCE.mode = PipelineMode.PRESET;
+            String safe = processPresetName(Presets.RT_NRD.key);
+            assemblePreset(safe != null ? safe : getBestAvailablePresetName());
+            build();
+            return;
+        }
         PipelineConfigStorage storage = PipelineStore.loadConfigStorage();
 
         if (storage == null) {

@@ -35,6 +35,16 @@ memoria de vídeo. Cierra las demás instancias y reinicia. Si se repite, el log
 pasa cuando el juego usa Vulkan por software (`llvmpipe`): ver [Linux](#linux). Puedes seguir jugando con el
 renderizador de Minecraft.
 
+### "Radiante: modo seguro"
+
+Cuando la GPU falla (el driver se reinicia, el juego se cierra con el dispositivo perdido) en dos sesiones seguidas,
+la siguiente arranca en modo seguro: el pipeline sencillo, sin escalador ni generación de fotogramas, y Radiante PT
+de serie con sus valores por defecto. No se guarda nada de eso, y tampoco los cambios que hagas en esa sesión: tus
+ajustes vuelven al arrancar de nuevo. Una sesión que cierra el juego con normalidad, o que juega unos diez minutos sin
+fallos, pone la cuenta a cero. Si los fallos vuelven con tus ajustes, apaga lo último que cambiaste (un escalador,
+la generación de fotogramas, un paquete de shaders) y actualiza el driver. La cuenta está en
+`radiante/gpu_crashes.properties`.
+
 ### Mundo negro
 
 Busca `[native]` en el log: el renderizador dice qué falló. Un error que se repite cada fotograma sale una vez, con
