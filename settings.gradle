@@ -21,4 +21,6 @@ rootProject.name = 'radiante'
 
 // common: everything that is plain Minecraft. Each loader module compiles those sources together with its own
 // entrypoint and a RadiantePlatform implementation.
-include 'common', 'fabric', 'neoforge', 'forge'
+// mc/26.2: Fabric only. The loading screen of Forge and NeoForge for 26.2 keeps the game window for OpenGL, and
+// Vulkan cannot start on it. Their folders stay so that merges from the newer branches apply cleanly.
+include 'common', 'fabric'
