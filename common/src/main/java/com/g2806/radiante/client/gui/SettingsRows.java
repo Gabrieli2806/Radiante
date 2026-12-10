@@ -714,6 +714,7 @@ abstract class SettingsRows extends SettingsUpscalerRows {
             });
         group("materials");
         addRows(parallax, textureDetailOption());
+        addAdvanced(tunable(Tunable.PARALLAX_DEPTH, false));
         addAdvanced(packToggle(RtAttributes.BEDROCK_MATERIALS_ATTRIBUTE, "options.radiante.bedrock_materials"));
         group("tracing");
         addAdvanced(bounces, tunable(Tunable.MIRROR_BOUNCES, false), tunable(Tunable.MIRROR_SMOOTHNESS, false),
