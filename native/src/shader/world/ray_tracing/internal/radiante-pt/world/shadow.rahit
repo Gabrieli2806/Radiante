@@ -132,6 +132,51 @@ bool waterSurfaceLight(PositionVertex p0, PositionVertex p1, PositionVertex p2,
 // How far the frost on glass has grown, as a pack's hooks/glass_frost.glsl has it.
 #include "common/glass_frost.glsl"
 
+// A streak of rain or a snowflake on the camera's view (WEATHER_VIEW_QUERY, pt/pt_weather_view.glsl). Taken where
+// the view's own any-hit would take it (default.rahit: its texel at the cone's level is there at all), and read over
+// the pixel's footprint as the hit shader read it (ptRainPassThrough): where a streak is thinner than the pixel, one
+// read was there in one frame and gone in the next. The payload keeps the two nearest, as (distance, coverage, the
+// flake's brightness or 0 for rain), in radiance and throughput; the cone comes in waterTransmission.xy.
+void weatherViewHit(PositionVertex p0, PositionVertex p1, PositionVertex p2, MaterialVertex m0, MaterialVertex m1,
+                    MaterialVertex m2, vec3 bary, uint flags) {
+    bool snow = radianteIsSnowfall(flags);
+    if (!(radianteIsRain(flags) || snow) || !hasTexture(flags)) { return; }
+    // An any-hit may be called twice for one hit: the same streak twice would show twice as bright.
+    if (abs(gl_HitTEXT - shadowRay.radiance.x) < 1e-5 || abs(gl_HitTEXT - shadowRay.throughput.x) < 1e-5) { return; }
+    if (gl_HitTEXT >= shadowRay.throughput.x) { return; }
+    vec4 colour = vec4(1.0);
+    if (hasColorLayer(flags)) {
+        colour = bary.x * m0.colorLayer + bary.y * m1.colorLayer + bary.z * m2.colorLayer;
+    }
+    uint textureID = m0.textureID;
+    vec2 uv = bary.x * m0.textureUV + bary.y * m1.textureUV + bary.z * m2.textureUV;
+    vec3 dposdu, dposdv;
+    computedposduDv(p0.pos, p1.pos, p2.pos, m0.textureUV, m1.textureUV, m2.textureUV, dposdu, dposdv);
+    float coneRadiusWorld = shadowRay.waterTransmission.x + gl_HitTEXT * shadowRay.waterTransmission.y;
+    float lod = lodWithCone(textures[nonuniformEXT(textureID)], uv, coneRadiusWorld, dposdu, dposdv);
+    if (colour.a * sampleTexture(textures[nonuniformEXT(textureID)], uv, lod, false).a < 0.02) { return; }
+    ivec2 size = textureSize(textures[nonuniformEXT(textureID)], 0);
+    float footprint = clamp(max(coneRadiusWorld / max(length(dposdu), 1e-6) * float(size.x),
+                                coneRadiusWorld / max(length(dposdv), 1e-6) * float(size.y)), 1.0, 16.0);
+    vec4 texel = sampleTexture(textures[nonuniformEXT(textureID)], uv, 0.0, false);
+    if (footprint > 1.05) {
+        vec2 step = 0.35 * footprint / vec2(size);
+        texel = 0.25 * (sampleTexture(textures[nonuniformEXT(textureID)], uv + vec2(-step.x, -step.y), 0.0, false) +
+                        sampleTexture(textures[nonuniformEXT(textureID)], uv + vec2(step.x, -step.y), 0.0, false) +
+                        sampleTexture(textures[nonuniformEXT(textureID)], uv + vec2(-step.x, step.y), 0.0, false) +
+                        sampleTexture(textures[nonuniformEXT(textureID)], uv + vec2(step.x, step.y), 0.0, false));
+    }
+    float coverage = clamp(texel.a * colour.a, 0.0, 1.0);
+    float brightness = snow ? max(dot(texel.rgb * colour.rgb, vec3(1.0 / 3.0)), 1e-3) : 0.0;
+    vec3 hit = vec3(gl_HitTEXT, coverage, brightness);
+    if (gl_HitTEXT < shadowRay.radiance.x) {
+        shadowRay.throughput = shadowRay.radiance;
+        shadowRay.radiance = hit;
+    } else {
+        shadowRay.throughput = hit;
+    }
+}
+
 void main() {
     if (VPT_LOD_COVERED(ubo)) {
         ignoreIntersectionEXT;
@@ -145,6 +190,10 @@ void main() {
     vec3 bary = vec3(1.0 - (attribs.x + attribs.y), attribs.x, attribs.y);
 
     uint flags = m0.packedData;
+    if (shadowRay.pad0 == WEATHER_VIEW_QUERY) {
+        weatherViewHit(p0, p1, p2, m0, m1, m2, bary, flags);
+        ignoreIntersectionEXT;
+    }
     // A query for the open sky goes through water whatever its texture says (see below): chunk water, marked in its
     // vertices, is let through before anything of it is read.
     if ((shadowRay.pad0 == SKY_VISIBILITY_QUERY || shadowRay.pad0 == HAND_CLEARANCE_QUERY) && radianteIsWater(flags)) {

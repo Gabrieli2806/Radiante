@@ -199,6 +199,8 @@ void tracePrimary(vec3 eyePos,
     bool turnedBack = false;
     // Faces of glass (and other pass-throughs that are not weather) the view has gone through: preparePrimary.
     int glassSteps = 0;
+    // Streaks of rain or snow the view may still show (pt_weather_view.glsl).
+    int weatherBudget = 2;
     for (int step = 0; step < VPT_PRIMARY_TRACE_STEP_LIMIT; ++step) {
         resetMainRay(rayState, step);
         raySetCameraPath(rayState, cameraPath);
@@ -221,11 +223,21 @@ void tracePrimary(vec3 eyePos,
             mask &= ~PLAYER_MASK;
         }
 
+        // The weather is looked for with a ray of its own over the same stretch, once the stretch's end is known.
+        bool weatherHere = (mask & WEATHER_MASK) != 0u;
+        mask &= ~uint(WEATHER_MASK);
+
         vec3 tracedOrigin = rayState.origin;
         vec3 tracedDirection = rayState.direction;
+        float tracedConeWidth = rayState.coneWidth;
+        float tracedConeSpread = rayState.coneSpread;
         mainRay = rayState;
         VPT_TRACE_PATH(rayFlags, mask, 1, 1, missId, mainRay.origin, 0.0001, mainRay.direction, len);
         rayState = mainRay;
+        if (weatherHere) {
+            traceWeatherView(tracedOrigin, tracedDirection, rayState.hitT == INF_DISTANCE ? len : rayState.hitT,
+                             tracedConeWidth, tracedConeSpread, g_passThroughTint, weatherBudget);
+        }
         if (step == 0) {
             firstHit.cameraWaterDistance = rayState.hitT;
         }
