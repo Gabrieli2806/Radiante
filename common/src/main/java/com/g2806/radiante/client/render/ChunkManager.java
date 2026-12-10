@@ -748,8 +748,9 @@ public final class ChunkManager {
                     }
                     scratch.collectFrost = false;
                 }
-            } else if (pointLights && blockState.is(Blocks.LIGHT)) {
-                // The light block has no model to draw, only its light (BedrockPointLights).
+            } else if (blockState.is(Blocks.LIGHT)) {
+                // The light block has no model to draw, only its light (BedrockPointLights), and with Bedrock
+                // materials off no glowing texels either: its point light is its only source either way (#82).
                 BedrockPointLights.emit(blockState, SectionPos.sectionRelative(pos.getX()),
                     SectionPos.sectionRelative(pos.getY()), SectionPos.sectionRelative(pos.getZ()),
                     scratch.pointLightWriter(atlasId));
