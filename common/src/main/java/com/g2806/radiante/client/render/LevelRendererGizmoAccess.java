@@ -14,4 +14,12 @@ public interface LevelRendererGizmoAccess {
 
     /** The cloud renderer, whose cells (loaded from clouds.png) the ray traced clouds are built from. */
     net.minecraft.client.renderer.CloudRenderer radiante$cloudRenderer();
+
+    /**
+     * Minecraft's own entity submission ({@code LevelRenderer.submitEntities}), run by the tracer with its entity
+     * collection inside; see {@link EntityManager#collectEntityPass}.
+     */
+    void radiante$submitEntities(com.mojang.blaze3d.vertex.PoseStack poseStack,
+        net.minecraft.client.renderer.state.level.LevelRenderState levelRenderState,
+        net.minecraft.client.renderer.SubmitNodeCollector output);
 }

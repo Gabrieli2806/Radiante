@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Mods that change how an entity is drawn from Minecraft's entity submission now work under the tracer: the entities are collected inside that submission, and what mods add at its start or end is traced as well. Skin Deep's player turned into a block or a swarm of blocks showed as the ordinary player, both the model and, in first person, its shadow.
+
 - Changing the shader pack (or a setting that compiles shaders) outside a world no longer leaves the compile to the first frame of the next world, where the game stood still for it, minutes the first time a pack is used, with nothing on screen to say why. It goes through the same wait screen as in a world, with its progress in the window title, and the world opens with the pipeline built. The wait screen's text says the first time can take several minutes.
 
 - Downloading or updating DLSS or XeSS no longer offers Continue in the background: the window stays until the download ends and the game then asks for the restart it needs. Escape does nothing meanwhile; a failed download shows its error and a Back button.
