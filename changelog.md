@@ -10,6 +10,7 @@ All notable changes to this project are documented in this file.
 - Carved Surfaces no longer breaks the light of torches, lanterns and the held light into bright specks and lines along block edges with the rest of the face dark: their shadow rays started below the face the surface was carved into and hit its back (#78).
 
 - Carved Surfaces works on every face of stairs and top slabs: the side faces of a stair's upper step and the sides and back of a top slab were taken for a layer drawn over another face (as the grass block's side overlay) and stayed flat (#79).
+- Lava looks molten: its bright texels glow hot yellow and orange over a darker red crust. Every texel glowed as brightly as the next, so a sheet of it was one flat red at night, in caves and in the Nether, and by day its bright texels showed as pale, whitish patches.
 
 - Iris 1.12.4 runs its shader packs on Vulkan, on the same device as the tracer, and with an Iris pack on the two drew over each other: a washed-out sky without terrain, at under half the frame rate. While Iris has a pack in use, ray tracing now waits and Iris draws its pack, with a notice; ray tracing returns when the Iris pack is turned off. Iris with no pack on, and Sodium, change nothing.
 

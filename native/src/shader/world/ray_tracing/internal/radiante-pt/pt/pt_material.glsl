@@ -34,6 +34,18 @@ struct SampledSurface {
 #ifndef LAVA_LIT_SHARE
 #    define LAVA_LIT_SHARE 0.1
 #endif
+// How much brighter lava's light texels glow than its dark ones: each texel's glow goes with its luminance to this
+// power, against a mid texel of vanilla lava (LAVA_HEAT_MID, linear). At one steady glow every texel of the sheet
+// came out at nearly the same brightness, held by the tone mapper's shoulder: its red was the same everywhere and
+// only a green crushed by the grading told the texels apart. Lava read as one flat red at night, and by day its
+// bright texels as pale patches. Hot texels now glow past the shoulder, which keeps their hue, and show yellow and
+// orange over a darker red crust.
+#ifndef LAVA_HEAT
+#    define LAVA_HEAT 1.0
+#endif
+#ifndef LAVA_HEAT_MID
+#    define LAVA_HEAT_MID 0.25
+#endif
 
 // The most of a grass blade's or a fern's texels the snow whitens, once the ground round it is white: enough to read
 // as snow caught on the plant, and few enough that it still reads as grass.
@@ -51,8 +63,10 @@ void ptShapeLava(inout SampledSurface surface) {
     }
     surface.mat.albedo *= LAVA_LIT_SHARE;
     surface.mat.f0 *= LAVA_LIT_SHARE;
-    surface.mat.emission = LAVA_DISPLAY / (max(exposure, 1e-3) * VPT_BEDROCK_SEEN_EMISSION *
-                                            max(worldUBO.emissionBrightness, 1e-3));
+    // Held to a range: a pack's lava with a far darker or brighter texture is not taken to black or to white.
+    float heat = clamp(pow(max(luminance709(surface.tint), 1e-4) / LAVA_HEAT_MID, LAVA_HEAT), 0.2, 6.0);
+    surface.mat.emission = LAVA_DISPLAY * heat / (max(exposure, 1e-3) * VPT_BEDROCK_SEEN_EMISSION *
+                                                  max(worldUBO.emissionBrightness, 1e-3));
 }
 
 /**
