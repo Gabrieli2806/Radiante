@@ -38,11 +38,12 @@ renderizador de Minecraft.
 ### "Radiante: modo seguro"
 
 Cuando la GPU falla (el driver se reinicia, el juego se cierra con el dispositivo perdido) en dos sesiones seguidas,
-la siguiente arranca en modo seguro: el pipeline sencillo, sin escalador ni generación de fotogramas, y Radiante PT
-de serie con sus valores por defecto. No se guarda nada de eso, y tampoco los cambios que hagas en esa sesión: tus
-ajustes vuelven al arrancar de nuevo. Una sesión que cierra el juego con normalidad, o que juega unos diez minutos sin
-fallos, pone la cuenta a cero. Si los fallos vuelven con tus ajustes, apaga lo último que cambiaste (un escalador,
-la generación de fotogramas, un paquete de shaders) y actualiza el driver. La cuenta está en
+la siguiente arranca en modo seguro: los ajustes de una instalación nueva (pipeline, Radiante PT de serie con sus
+valores por defecto) sin generación de fotogramas. Si no tocas nada, no se guarda nada y tus ajustes vuelven al
+arrancar de nuevo. Para cambiar el ajuste que falla, cámbialo en esa sesión y pulsa **Aplicar** (o elige un paquete
+de shaders): el modo seguro termina y se guarda lo que aplicaste. Una sesión que cierra el juego con normalidad, o
+que juega unos diez minutos sin fallos, pone la cuenta a cero. Si los fallos vuelven, apaga lo último que cambiaste
+(un escalador, la generación de fotogramas, un paquete de shaders) y actualiza el driver. La cuenta está en
 `radiante/gpu_crashes.properties`.
 
 ### Mundo negro

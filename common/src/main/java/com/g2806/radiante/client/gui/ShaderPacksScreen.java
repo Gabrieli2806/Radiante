@@ -208,6 +208,7 @@ public final class ShaderPacksScreen extends PanelScreen {
             this.notice = Component.translatable("screen.radiante.shader_packs.needs_emission");
             return;
         }
+        com.g2806.radiante.client.render.GpuCrashGuard.leaveSafeMode();
         if (!PipelineShaderPack.selectShaderPack(entry.path())) {
             return;
         }
