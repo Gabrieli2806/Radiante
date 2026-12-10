@@ -34,6 +34,15 @@ ran short. Close the other instances and restart. If it repeats, the log says wh
 [requirements](getting-started.md#gpu) and update the driver. On Linux it also happens when the game runs on software
 Vulkan (`llvmpipe`): see [Linux](#linux). You can keep playing on Minecraft's renderer.
 
+### "Radiante: safe mode"
+
+When the GPU crashes (the driver resets, the game closes with a lost device) in two sessions in a row, the next one
+starts in safe mode: the plain pipeline without an upscaler or frame generation, and the built-in Radiante PT at its
+defaults. Nothing of it is saved, and changes made in that session are not kept either: your own settings come back
+at the next start. A session that closes the game normally, or plays about ten minutes without a crash, clears the
+count. If the crashes return with your settings, turn off what you changed last (an upscaler, frame generation, a
+shader pack) and update the driver. The count is in `radiante/gpu_crashes.properties`.
+
 ### Black world
 
 Search the log for `[native]`: the renderer says what failed. An error repeated every frame shows once, with its

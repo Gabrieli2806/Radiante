@@ -994,5 +994,7 @@
   "options.radiante.compare.center.tooltip": "Divider to the middle",
   "options.radiante.compare.before.tooltip": "Click to choose the left side: the game without Radiante, or a shader pack to take the picture with.",
   "options.radiante.compare.after.tooltip": "Click to choose the shader pack of the live picture on the right.",
-  "options.radiante.compare.hint": "Click a label to choose it · drag the line · hold Space for the left · Esc returns"
+  "options.radiante.compare.hint": "Click a label to choose it · drag the line · hold Space for the left · Esc returns",
+  "radiante.safe_mode.title": "Radiante: safe mode",
+  "radiante.safe_mode.message": "The GPU crashed twice: simple settings for this session. Yours return at the next start."
 }

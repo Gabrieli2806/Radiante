@@ -994,5 +994,7 @@
   "options.radiante.compare.center.tooltip": "Divisor al centro",
   "options.radiante.compare.before.tooltip": "Pulsa para elegir el lado izquierdo: el juego sin Radiante, o un shader pack con el que tomar la imagen.",
   "options.radiante.compare.after.tooltip": "Pulsa para elegir el shader pack de la imagen en vivo de la derecha.",
-  "options.radiante.compare.hint": "Pulsa una etiqueta para elegirla · arrastra la línea · Espacio para la izquierda · Esc vuelve"
+  "options.radiante.compare.hint": "Pulsa una etiqueta para elegirla · arrastra la línea · Espacio para la izquierda · Esc vuelve",
+  "radiante.safe_mode.title": "Radiante: modo seguro",
+  "radiante.safe_mode.message": "La GPU falló dos veces: ajustes sencillos en esta sesión. Los tuyos vuelven al reiniciar."
 }

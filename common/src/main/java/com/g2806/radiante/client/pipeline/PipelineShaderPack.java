@@ -98,9 +98,14 @@ public final class PipelineShaderPack {
     /**
      * The file a shader pack's settings are kept in: the pack's own name with {@code .txt} after it, next to the
      * pack. The pack is the one these attributes of the ray tracing module name, the built-in one when they name
-     * none. Null when that cannot be said (no folder of the mod's yet, a path the system cannot read).
+     * none. Null when that cannot be said (no folder of the mod's yet, a path the system cannot read), and in safe
+     * mode.
      */
     static Path settingsFileOf(List<AttributeConfig> attributes) {
+        if (com.g2806.radiante.client.render.GpuCrashGuard.safeMode()) {
+            // Safe mode runs the pack at its defaults, and neither reads nor writes the player's settings.
+            return null;
+        }
         String configuredPath = "";
         if (attributes != null) {
             for (AttributeConfig attribute : attributes) {

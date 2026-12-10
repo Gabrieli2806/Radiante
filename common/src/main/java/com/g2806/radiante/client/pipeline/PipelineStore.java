@@ -229,7 +229,8 @@ final class PipelineStore {
     }
 
     static void savePipeline() {
-        if (PIPELINE_CONFIG_PATH == null) {
+        // Safe mode's pipeline is for its session only: the player's own comes back at the next start.
+        if (PIPELINE_CONFIG_PATH == null || com.g2806.radiante.client.render.GpuCrashGuard.safeMode()) {
             return;
         }
 
