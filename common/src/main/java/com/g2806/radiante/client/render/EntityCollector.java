@@ -720,7 +720,39 @@ public class EntityCollector implements SubmitNodeCollector {
             this.forward.submitCustomGeometry(poseStack, renderType, customGeometryRenderer);
             return;
         }
-        customGeometryRenderer.render(poseStack.last(), this.writer(renderType));
+        VertexConsumer writer = this.writer(renderType);
+        if (renderType == RenderTypes.solidMovingBlock() || renderType == RenderTypes.cutoutMovingBlock()
+            || renderType == RenderTypes.translucentMovingBlock()) {
+            writer = new UnshadedBlockColors(writer);
+        }
+        customGeometryRenderer.render(poseStack.last(), writer);
+    }
+
+    /**
+     * Blocks other mods draw as custom geometry (Skin Deep's player turned into a block) come tesselated as Minecraft
+     * draws them, with the face's shade and the ambient occlusion multiplied into the vertex colour: grey where the
+     * block has no tint. The path tracer shades them itself, and with that grey taken as their colour they came out
+     * half as bright as the same block in the terrain, close to black on a face in shadow. A grey colour is taken
+     * for white, as Radiante's own moving blocks are tesselated without either; a tint (grass, leaves) is kept.
+     */
+    private static final class UnshadedBlockColors extends VertexConsumerWrapper {
+
+        UnshadedBlockColors(VertexConsumer delegate) {
+            super(delegate);
+        }
+
+        @Override
+        public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+            return red == green && green == blue ? super.setColor(255, 255, 255, alpha)
+                : super.setColor(red, green, blue, alpha);
+        }
+
+        @Override
+        public VertexConsumer setColor(int color) {
+            int red = color >>> 16 & 0xFF;
+            return red == (color >>> 8 & 0xFF) && red == (color & 0xFF) ? super.setColor(color | 0x00FFFFFF)
+                : super.setColor(color);
+        }
     }
 
     @Override

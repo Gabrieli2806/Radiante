@@ -141,6 +141,23 @@ public class LevelRendererSkipMixin {
         return com.g2806.radiante.client.render.EntityManager.dropModSubmits(collector);
     }
 
+    /**
+     * The entity submission is run by the tracer itself, with its entity collection inside (EntityManager), so what
+     * mods add around it is traced there once: the early pass leaves it out, and over the traced picture what they
+     * add is dropped as at the end of the feature submission. Skin Deep, for one, draws a player turned into blocks
+     * at its end and hides the player's own model only while it runs.
+     */
+    @WrapOperation(method = "submitFeatures", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/renderer/LevelRenderer;submitEntities(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/state/level/LevelRenderState;Lnet/minecraft/client/renderer/SubmitNodeCollector;)V"))
+    private void radiante$entitiesTracedOnce(LevelRenderer levelRenderer, PoseStack poseStack,
+        LevelRenderState state, SubmitNodeCollector collector, Operation<Void> original) {
+        if (this.radiante$earlyPass) {
+            return;
+        }
+        original.call(levelRenderer, poseStack, state, RadianteRenderer.isOverlayFrame()
+            ? com.g2806.radiante.client.render.EntityManager.dropModSubmits(collector) : collector);
+    }
+
     /** No block outline of Minecraft's: the tracer draws its own. */
     @ModifyVariable(method = "render", at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private boolean radiante$noOutlineOverTrace(boolean renderOutline) {
