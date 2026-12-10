@@ -4,13 +4,13 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
-- Beside lava or a fire at night, or in a cave, the blocks around are no longer burnt to one flat orange: the eye closes as far as it does in the Nether, so the source stands out and what is around it goes dark, as an eye does. Bedrock RTX holds the eye at one stop further than that; by day in the open nothing changes.
+- Beside lava at night, or in a cave, the eye closes for the lava in view, up to three stops further as more of the view is lava: the lava stands out and what is around it goes dark, where the hillside it lit was burnt to one flat orange as bright as the lava itself. At night and away from the sky the eye may also close past Bedrock RTX's limit, as far as in the Nether. By day in the open, and in the Nether, nothing changes.
 
 - Lava looks molten: its bright texels glow hot yellow and orange over a darker red crust. Every texel glowed as brightly as the next, so a sheet of it was one flat red at night, in caves and in the Nether, and by day its bright texels showed as pale, whitish patches.
 
 - Putting a torch (or any held light) away no longer flickers in first person. The light went off the moment the slot changed, while Minecraft still drew the torch for a few frames as it lowered out of view: its stick turned black, its flame floated as a speckled square and a speck of orange stayed where the flame had been. The light now follows the item drawn in the hand, and goes down with it as the hand lowers (a swap, the dip after a swing).
 
-- Glow lichen, and other blocks that glow in a few specks, no longer turn into a flat, bright square a short way off. The texture's smaller copies used at a distance took the brightest glow of every four texels, so a few specks spread over the whole block; they now take the mean, and the block glows as much from afar as up close.
+- Glow lichen no longer turns into a flat, bright square a short way off. Vanilla RTX gives it a strong glow under the holes of its texture (37 of 255, against 9 on the lichen); never seen up close, it showed in the smaller copies of the texture used at a distance, which now leave the holes dark. Those copies also take the mean glow of every four texels instead of the brightest, so blocks that glow in a few specks keep the same glow from afar.
 
 - Fire, soul fire and campfire flames glow hotter at the base and fade towards the tips, instead of glowing alike all over like a box of light. They light what is around them as before. By day, flames (fire, torches, lanterns, candles, campfires) are shown by their own glow rather than lit by the sun like paper: they keep their colour instead of washing out white.
 

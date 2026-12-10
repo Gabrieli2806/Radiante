@@ -105,6 +105,7 @@ public final class PbrAtlases {
                     if (merStitched) {
                         EmissionMaps.softenMer(entry.getValue(), rawMer, width, height);
                         EmissionTiles.uploadFromMer(albedoTextureId, entry.getValue(), rawMer, width, height);
+                        EmissionMaps.dropHiddenGlow(entry.getValue(), rawMer, width, height);
                     }
                 } else if (defaults && EmissionTiles.isLightSprite(entry.getValue())
                     && BedrockDefaults.glow(entry.getKey()) != null && coversVanilla(resources, entry.getKey())) {

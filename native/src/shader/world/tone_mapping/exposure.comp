@@ -37,8 +37,9 @@ layout(set = 0, binding = 5) buffer LightMeterBuffer {
     // in the End), z the least exposure the eye may close to in stops (0 before world.rgen writes it), w how far the
     // eye may open by day (0: maxExposure).
     vec4 daylight;
-    // Mode 4 only: x the metered level in stops, y the stops of the scale Bedrock RTX works at; w is 1 once they hold
-    // a value. Zero in every other mode.
+    // Mode 4 only: x the metered level in stops, y the stops of the scale Bedrock RTX works at, z the stops the eye is
+    // closed past the meter for the lava in view (eyeLavaStops); w is 1 once they hold a value. Zero in every other
+    // mode.
     vec4 bedrockMeter;
     // Mode 4: each sample's light accumulated over frames by world.rgen, and its frame count.
     vec4 sampleHistory[256];
@@ -119,8 +120,10 @@ bool incidentExposure(out float target) {
     float weight = 0.0;
     for (uint i = 0u; i < 256u; i++) {
         vec4 s = lightMeter.samples[i];
-        sum += s.rgb * s.a;
-        weight += s.a;
+        // A lava cell's weight comes as -1 - weight (main_light_meter.glsl).
+        float w = s.a < -0.5 ? -1.0 - s.a : s.a;
+        sum += s.rgb * w;
+        weight += w;
     }
     target = 0.0;
     if (weight < (pc.exposureMeteringMode == 4 ? 16.0 : 4.0)) return false;
@@ -129,6 +132,22 @@ bool incidentExposure(out float target) {
     // Mode 3 puts white at 0.75 on the scale the other modes put middle grey at 0.18 on.
     target = pc.exposureMeteringMode == 4 ? 0.75 / (m + 1e-6) : 0.75 * (pc.middleGrey / 0.18) / max(m, 1e-6);
     return true;
+}
+
+// How far the eye closes past the meter for the lava in view: up to EYE_LAVA_STOPS as lava fills a fifth of the
+// meter's cells. The meter takes the light falling on surfaces, not the light a source gives off, so beside a lava
+// fall at night it brought the hillside the lava lit up to the brightness of the lava itself (which is shown at a
+// steady brightness, ptShapeLava): the two read alike, and the hill was burnt to one flat orange. An eye looking at
+// so bright a source closes for it, and what is around goes dark. Where the eye may close past Bedrock's limit only
+// (main_light_meter.glsl's daylight.z): at night and away from the sky; not by day in the open, nor in the Nether,
+// which is lit by lava throughout.
+const float EYE_LAVA_STOPS = 3.0;
+float eyeLavaStops() {
+    if (lightMeter.daylight.w < 0.0 || lightMeter.daylight.z >= 0.0) return 0.0;
+    float cells = 0.0;
+    for (uint i = 0u; i < 256u; i++) { cells += lightMeter.samples[i].a < -0.5 ? 1.0 : 0.0; }
+    float dark = clamp((BEDROCK_MIN_EV - lightMeter.daylight.z) / 3.0, 0.0, 1.0);
+    return EYE_LAVA_STOPS * smoothstep(0.0, 0.2, cells / 256.0) * dark;
 }
 
 // Mode 4: the incident exposure in stops, held within Bedrock RTX's limits and approached by its rate each frame; the
@@ -148,7 +167,8 @@ void meterBedrock(float previous, bool fresh) {
     // one, Bedrock's limit, and the Nether's (a negative daylight.w).
     float minEV = lightMeter.daylight.z < 0.0 ? lightMeter.daylight.z
                                                : (lightMeter.daylight.w < 0.0 ? BEDROCK_MIN_EV - 3.0 : BEDROCK_MIN_EV);
-    float targetEV = clamp(log2(max(target, 1e-12)), minEV, BEDROCK_MAX_EV) + log2(darkness);
+    float lavaStops = eyeLavaStops();
+    float targetEV = clamp(log2(max(target, 1e-12)), minEV, BEDROCK_MAX_EV) - lavaStops + log2(darkness);
     expData.exposure = exp2(fresh ? targetEV : mix(previousEV, targetEV, bedrockAlpha()));
 
     // The two other values the game keeps from the same reading, for world.rgen.
@@ -160,8 +180,8 @@ void meterBedrock(float previous, bool fresh) {
         // The samples' histories start over with the meter, and are never read before they are written.
         for (uint i = 0u; i < 256u; i++) { lightMeter.sampleHistory[i] = vec4(0.0); }
     }
-    lightMeter.bedrockMeter = meterFresh ? vec4(meterEV, workingEV, 0.0, 1.0) :
-                                           vec4(mix(meter.xy, vec2(meterEV, workingEV), bedrockAlpha()), 0.0, 1.0);
+    lightMeter.bedrockMeter = meterFresh ? vec4(meterEV, workingEV, lavaStops, 1.0) :
+                                           vec4(mix(meter.xyz, vec3(meterEV, workingEV, lavaStops), bedrockAlpha()), 1.0);
 }
 
 // Modes 2 and 3.

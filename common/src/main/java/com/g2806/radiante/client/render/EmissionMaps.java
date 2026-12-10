@@ -198,6 +198,36 @@ final class EmissionMaps {
     }
 
     /**
+     * Takes the glow off the texels a sprite's colour cuts out, in a MER map, once the light has been taken from it.
+     * They are never hit up close, but the map's smaller copies used at a distance take one texel of four, and there
+     * the glow under the holes showed: Vanilla RTX gives glow lichen 37 of 255 under its holes and 9 on the lichen,
+     * so a short way off it was a flat, bright square. Animated sprites keep theirs: the atlas holds one frame of
+     * the map while the colour moves (fire), and a texel cut out in the first frame shows in the next.
+     */
+    static void dropHiddenGlow(TextureAtlasSprite sprite, ByteBuffer mer, int atlasWidth, int atlasHeight) {
+        if (sprite.contents().isAnimated() || EmissionTiles.isLava(sprite)) {
+            return;
+        }
+        ByteBuffer[] mips = ((SpriteContentsAccess) sprite.contents()).radiante$mipImages();
+        if (mips.length == 0 || mips[0] == null) {
+            return;
+        }
+        ByteBuffer pixels = mips[0];
+        int rowPixels = Math.max(1, ((SpriteContentsAccess) sprite.contents()).radiante$mipWidth(0));
+        int originX = Math.round(sprite.getU0() * atlasWidth);
+        int originY = Math.round(sprite.getV0() * atlasHeight);
+        for (int y = 0; y < sprite.contents().height(); y++) {
+            for (int x = 0; x < sprite.contents().width(); x++) {
+                int pixel = (y * rowPixels + x) * 4 + 3;
+                int index = ((originY + y) * atlasWidth + originX + x) * 4 + 1;
+                if (pixel < pixels.capacity() && (pixels.get(pixel) & 0xFF) < 128 && index < mer.capacity()) {
+                    mer.put(index, (byte) 0);
+                }
+            }
+        }
+    }
+
+    /**
      * The same softening for a block whose glow comes from a LabPBR specular map (alpha 1..254, linear) rather than a
      * MER one: the vanilla textures' own specks, and a pack's _s maps.
      */
