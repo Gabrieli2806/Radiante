@@ -237,7 +237,10 @@ public final class RadianteRenderer {
         }
 
         active = true;
-        FrameGeneration.setGeneratedFrames(Options.frameGeneration ? Options.generatedFrames : 0);
+        GpuCrashGuard.start(com.g2806.radiante.client.RadianteClient.radianceDir);
+        // Safe mode generates no frames either; the option itself is left as saved.
+        FrameGeneration.setGeneratedFrames(Options.frameGeneration && !GpuCrashGuard.safeMode()
+            ? Options.generatedFrames : 0);
         FrameGeneration.applyReflex();
         reserveFallbackTexture();
         // This runs inside the constructor of Minecraft's Vulkan device: anything thrown here ends the game before
@@ -275,6 +278,7 @@ public final class RadianteRenderer {
     public static void close() {
         if (active) {
             active = false;
+            GpuCrashGuard.onCleanClose();
             com.g2806.radiante.client.compat.distanthorizons.DistantHorizonsCompat.shutdown();
             ChunkManager.shutdown();
             RendererProxy.close();
@@ -375,7 +379,7 @@ public final class RadianteRenderer {
             return false;
         }
 
-        LEVEL_FRAMES.incrementAndGet();
+        GpuCrashGuard.onWorldFrame(LEVEL_FRAMES.incrementAndGet());
         DevProfiler.begin();
         boolean photo = com.g2806.radiante.client.photo.PhotoMode.isActive();
         Vec3 savedPos = cameraState.pos;

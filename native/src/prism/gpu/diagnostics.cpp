@@ -3,6 +3,7 @@
 #include "prism/util/logging.hpp"
 
 #include <atomic>
+#include <fstream>
 #include <iostream>
 #include <sstream>
 #include <cstdlib>
@@ -11,11 +12,32 @@
 #include <string>
 #include <vector>
 
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
+
 namespace gpu::diagnostics {
 namespace {
 
 std::atomic<bool> g_enabled{false};
 std::atomic<bool> g_reported{false};
+
+std::mutex g_markerMutex;
+std::filesystem::path g_marker;
+
+void writeLostDeviceMarker() {
+    std::lock_guard<std::mutex> lock(g_markerMutex);
+    if (g_marker.empty()) return;
+#ifdef _WIN32
+    const long long pid = _getpid();
+#else
+    const long long pid = getpid();
+#endif
+    std::ofstream out(g_marker, std::ios::binary | std::ios::trunc);
+    out << pid << '\n';
+}
 
 // Checkpoint markers are pointers that must outlive the command buffers: names are kept for the process.
 const char *intern(std::string_view name) {
@@ -68,8 +90,14 @@ void reportLostDevice(VkQueue queue, const char *queueName) {
     radiante::err() << text.str() << std::flush;
 }
 
+void setLostDeviceMarker(const std::filesystem::path &file) {
+    std::lock_guard<std::mutex> lock(g_markerMutex);
+    g_marker = file;
+}
+
 void onResult(VkResult result, VkQueue mainQueue, VkQueue secondaryQueue) {
     if (result != VK_ERROR_DEVICE_LOST || g_reported.exchange(true)) return;
+    writeLostDeviceMarker();
     reportLostDevice(mainQueue, "main");
     if (secondaryQueue != mainQueue) reportLostDevice(secondaryQueue, "secondary");
 }
