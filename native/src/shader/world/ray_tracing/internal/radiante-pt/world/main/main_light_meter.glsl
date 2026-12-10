@@ -89,12 +89,18 @@
             // And how dark the place is meant to look: the End is kept well below what the meter would bring it
             // to, a dim world against a near-black void as in vanilla.
             float darkness = worldUBO.skyType == 2 ? END_EXPOSURE_SCALE : (worldUBO.skyType == 0 ? NETHER_EXPOSURE_SCALE : 1.0);
-            // z: the camera is under water. The eye holds the exposure it had there (exposure.comp): the water
-            // darkens with depth on its own (water_medium.glsl), and an eye adapting to it brought the brightness
-            // back as the camera sank - dimming, then opening up again.
-            // Bedrock RTX's eye goes on metering under water: going in from a sunny pool, its picture brightens by
-            // about a stop over a second and a half (observed), and the water reads a bright blue.
-            float underWater = 0.0;
+            // The eye is not held under water; it goes on metering, as Bedrock RTX's does: going in from a sunny pool, its picture
+            // brightens by about a stop over a second and a half (observed), and the water reads a bright blue.
+            // z: the least exposure the eye may close to, in stops (negative), for exposure.comp and the glows that
+            // follow it. Bedrock RTX holds it at -1, which by day in the open leaves its sunlit look as it is. Beside a
+            // lava fall at night, a fire or a lava lake in a cave, the light on the blocks around is past that limit,
+            // and held there they were burnt to one flat orange around a source that did not look brighter than they
+            // did. As an eye does, it closes further there - as far as in the Nether - so the source stands out and
+            // what is around it goes dark: as far as it is not day in the open (the sky light at the camera, as the
+            // haze reads it), and not in the End, whose dark is its own.
+            float skyOpen = smoothstep(0.25, 0.85, clamp(skyUBO.biomeFogHeights.z, 0.0, 1.0));
+            float closeEV = worldUBO.skyType == 0 ? EYE_DARK_MIN_EV :
+                            (worldUBO.skyType == 1 ? mix(EYE_DARK_MIN_EV, EYE_DAY_MIN_EV, day * skyOpen) : EYE_DAY_MIN_EV);
             // The picture a little under what the meter brings it to, by day and by night (settings); w: how far the
             // eye may open by day at most, so a sealed room stays dark instead of being opened up to its faint
             // leftover light.
@@ -113,6 +119,6 @@
             // in any dimension alike.
             if (cameraInMedium) { darkness = cameraMediumExposure; }
             // w: a negative one marks the Nether for the tone mapper (exposure.comp); the other dimensions' day maximum.
-            lightMeter.daylight = vec4(day, darkness, underWater, worldUBO.skyType == 0 ? -1.0 : VPT_EXPOSURE_DAY_MAX);
+            lightMeter.daylight = vec4(day, darkness, closeEV, worldUBO.skyType == 0 ? -1.0 : VPT_EXPOSURE_DAY_MAX);
         }
     }

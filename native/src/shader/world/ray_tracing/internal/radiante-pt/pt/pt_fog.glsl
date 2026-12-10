@@ -131,6 +131,16 @@
 #    define END_EXPOSURE_SCALE 0.4
 #endif
 
+// The least exposure the eye may close to, in stops (main_light_meter.glsl): Bedrock RTX's limit by day in the open
+// and in the End, and three stops further in the Nether and wherever it is night or the sky is out of reach, where a
+// lava fall or a fire is the brightest light there is.
+#ifndef EYE_DAY_MIN_EV
+#    define EYE_DAY_MIN_EV -1.0
+#endif
+#ifndef EYE_DARK_MIN_EV
+#    define EYE_DARK_MIN_EV -4.0
+#endif
+
 // The colour of the glass (and sheets of water) the camera's ray passed straight through before what it shows; the
 // fog laid over the pixel afterwards lies mostly beyond that glass, so it is tinted by it as well.
 vec3 g_passThroughTint = vec3(1.0);

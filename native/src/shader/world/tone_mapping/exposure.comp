@@ -34,7 +34,8 @@ layout(set = 0, binding = 5) buffer LightMeterBuffer {
     // Per sample: the cube root of the light a white surface would show there (per channel), and the sample's weight.
     vec4 samples[256];
     // x how much of a day it is (1 by day), y the scale the picture is shown at against the meter's reading (below 1
-    // in the End), z 1 while the camera is under water, w how far the eye may open by day (0: maxExposure).
+    // in the End), z the least exposure the eye may close to in stops (0 before world.rgen writes it), w how far the
+    // eye may open by day (0: maxExposure).
     vec4 daylight;
     // Mode 4 only: x the metered level in stops, y the stops of the scale Bedrock RTX works at; w is 1 once they hold
     // a value. Zero in every other mode.
@@ -141,9 +142,12 @@ void meterBedrock(float previous, bool fresh) {
     expData.avgLogLum = log2(max(0.75 / max(target, 1e-12) - 1e-6, 1e-12));
     float previousEV = log2(previous);
     float darkness = clamp(lightMeter.daylight.y, 0.05, 1.0);
-    // The Nether (a negative daylight.w) may close the eye three stops further than Bedrock's limit: beside a sea
-    // of lava the light on the rock is past that limit, and held there the rock all around was burnt to one red.
-    float minEV = lightMeter.daylight.w < 0.0 ? BEDROCK_MIN_EV - 3.0 : BEDROCK_MIN_EV;
+    // How far the eye may close: the path tracer's meter says so in daylight.z (main_light_meter.glsl), three stops
+    // under Bedrock's limit in the Nether, at night and away from the sky, where beside lava or a fire the light on
+    // the blocks around is past that limit and held there they were burnt to one flat orange. Before it has written
+    // one, Bedrock's limit, and the Nether's (a negative daylight.w).
+    float minEV = lightMeter.daylight.z < 0.0 ? lightMeter.daylight.z
+                                               : (lightMeter.daylight.w < 0.0 ? BEDROCK_MIN_EV - 3.0 : BEDROCK_MIN_EV);
     float targetEV = clamp(log2(max(target, 1e-12)), minEV, BEDROCK_MAX_EV) + log2(darkness);
     expData.exposure = exp2(fresh ? targetEV : mix(previousEV, targetEV, bedrockAlpha()));
 
@@ -270,13 +274,6 @@ void main() {
     float stored = expData.exposure;
     bool fresh = isnan(stored) || isinf(stored) || stored <= 0.0;
     float previous = fresh ? clamp(pc.manualExposure, pc.minExposure, pc.maxExposure) : stored;
-
-    // Under water the exposure is held where it was when the camera went in (world.rgen sets daylight.z): deeper
-    // water is darker, as in Bedrock RTX, rather than brought back up by the eye.
-    if (lightMeter.daylight.z > 0.5) {
-        expData.exposure = previous;
-        return;
-    }
 
     if (pc.exposureMeteringMode == 4) {
         meterBedrock(previous, fresh);
