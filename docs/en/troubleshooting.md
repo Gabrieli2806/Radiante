@@ -113,6 +113,7 @@ Repeat after every driver update. Non-Flatpak launchers need nothing extra.
 | `GLIBC_2.xx not found` | The distribution is too old. |
 | `UnsatisfiedLinkError` | The renderer could not be loaded. Delete `libprismrt.so` from the game's `radiante/` folder and start again. |
 | `FSR3 CreateContext failed` | A renderer built without the Linux fixes. Use a release build. |
+| Closes right after `Enabling optional FeatureSet`, with no crash report | NVIDIA's DLSS library crashed while Radiante asked it about frame generation. Radiante now asks only RTX 40 and newer cards; start the game with the environment variable `RADIANTE_NO_DLSS_FG=1` to skip it on any card (DLSS frame generation is then unavailable, the rest works). |
 
 Wayland and X11 both work. If you see a black screen or flicker when switching windows, try the launcher on
 X11/XWayland. Also check that the launcher runs the instance you think: Flatpak and non-Flatpak Modrinth keep

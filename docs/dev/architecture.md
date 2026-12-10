@@ -524,6 +524,8 @@ step and CI are in [Building and releasing](building.md).
   - `RADIANTE_GPU_PROFILE`: GPU timings per pass (`render/gpu_profiler.*`).
   - `RADIANTE_GPU_CHECKPOINTS`: GPU checkpoints, to see how far the GPU got when a frame never completes.
   - `RADIANTE_NO_DEFERRED_COMPILE`: compile ray tracing pipelines on one thread.
+  - `RADIANTE_NO_DLSS_FG`: do not ask NGX for DLSS frame generation's device extensions (it is only asked of NVIDIA
+    GPUs from Ada on anyway; #75).
   - `RADIANTE_FRAME_GENERATION`, `RADIANTE_FG_DUMP`, `RADIANTE_FG_SHOW_GENERATED`: frame generation debugging.
 - **Hangs:** a watchdog in `render_framework.cpp` reports, when Minecraft stops handing frames over, how far the GPU
   got through the last submit and what the queue is doing, on stderr as well as the log.
