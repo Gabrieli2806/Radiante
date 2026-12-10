@@ -430,6 +430,13 @@ void ptShadeDefault(bool viewMark) {
     // Seen straight or through what the view passes (glass, the hot air over it): past the first step it lost its
     // steady glow and showed two brightnesses, split along the edge of whatever was in front.
     if (radianteIsLava(packedData) && (bounce == 0u || rayCameraPath(mainRay))) { ptShapeLava(surface); }
+    // A flame is shown by its own glow (VPT_FLAME_MIN_EMISSION): the light other things throw on it counts for little.
+    bool flame = alphaMode == ALPHA_MODE_CUTOUT && surface.mat.emission >= VPT_FLAME_MIN_EMISSION &&
+                 !radianteIsLava(packedData);
+    if (flame && (bounce == 0u || rayCameraPath(mainRay))) {
+        surface.mat.albedo *= VPT_FLAME_LIT_SHARE;
+        surface.mat.f0 *= VPT_FLAME_LIT_SHARE;
+    }
     // What the camera sees changes in a way its motion vector does not follow (lava's flowing texture, a translucent
     // particle, which drifts and is rebuilt each frame): DLSS is told to favour this frame there, seen straight or
     // through glass and water (a view chain). Rain and snow are not in the picture the denoiser takes at all: they
@@ -606,7 +613,10 @@ void ptShadeDefault(bool viewMark) {
         // What the camera sees glows at least as a flame does by day (vptSeenGlowFloor); lava has its own rule
         // (ptShapeLava). Light gathered by a bounce is lifted by day as the sampled lights are (vptDayLift).
         if (bounce == 0u || rayCameraPath(mainRay) || g_viewBounce) {
-            if (!radianteIsLava(packedData)) { seenEmission = max(seenEmission, vptSeenGlowFloor(seenEmission)); }
+            if (!radianteIsLava(packedData)) {
+                float floorEmission = flame ? seenEmission * VPT_FLAME_GLOW_BOOST : seenEmission;
+                seenEmission = max(seenEmission, vptSeenGlowFloor(floorEmission));
+            }
         } else {
             seenEmission *= vptDayLift();
         }

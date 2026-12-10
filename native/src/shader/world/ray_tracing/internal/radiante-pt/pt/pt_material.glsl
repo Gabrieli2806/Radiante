@@ -39,12 +39,13 @@ struct SampledSurface {
 // came out at nearly the same brightness, held by the tone mapper's shoulder: its red was the same everywhere and
 // only a green crushed by the grading told the texels apart. Lava read as one flat red at night, and by day its
 // bright texels as pale patches. Hot texels now glow past the shoulder, which keeps their hue, and show yellow and
-// orange over a darker red crust.
+// orange over a darker red crust. The mid texel is Vanilla RTX's (its median, 0.205): at 0.25, above it, most of the
+// sheet glowed under LAVA_DISPLAY and lava read dark for what it is.
 #ifndef LAVA_HEAT
 #    define LAVA_HEAT 1.0
 #endif
 #ifndef LAVA_HEAT_MID
-#    define LAVA_HEAT_MID 0.25
+#    define LAVA_HEAT_MID 0.2
 #endif
 
 // The most of a grass blade's or a fern's texels the snow whitens, once the ground round it is white: enough to read
