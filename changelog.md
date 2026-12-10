@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
-- Fire, soul fire and campfire flames glow hotter at the base and fade towards the tips, instead of glowing alike all over like a box of light. They light what is around them as before.
+- Fire, soul fire and campfire flames glow hotter at the base and fade towards the tips, instead of glowing alike all over like a box of light. They light what is around them as before. By day, flames (fire, torches, lanterns, candles, campfires) are shown by their own glow rather than lit by the sun like paper: they keep their colour instead of washing out white.
 
 - Iris 1.12.4 runs its shader packs on Vulkan, on the same device as the tracer, and with an Iris pack on the two drew over each other: a washed-out sky without terrain, at under half the frame rate. While Iris has a pack in use, ray tracing now waits and Iris draws its pack, with a notice; ray tracing returns when the Iris pack is turned off. Iris with no pack on, and Sodium, change nothing.
 

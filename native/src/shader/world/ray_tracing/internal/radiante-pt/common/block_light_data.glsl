@@ -111,6 +111,21 @@ float vptDayLift() {
 #ifndef VPT_GLOW_DISPLAY
 #    define VPT_GLOW_DISPLAY 0.9
 #endif
+// A flame: the glowing texels of a cut-out face (fire, a campfire, a torch, a lantern, a candle), past this emission
+// (a pack's faint all-over glow, as Vanilla RTX gives glow lichen at 0.001, is not one). It is shown by its own glow,
+// not as a surface the light falls on (VPT_FLAME_LIT_SHARE), and its glow floor counts its emission
+// VPT_FLAME_GLOW_BOOST times, as a small light's cast light is strengthened (vptCastLight). Vanilla RTX's fire glows
+// at 0.03: by day its floor was a sixth of its colour, the sun lit its pale texture as it lights paper, and fire was a
+// white shape with no light in it.
+#ifndef VPT_FLAME_MIN_EMISSION
+#    define VPT_FLAME_MIN_EMISSION 0.005
+#endif
+#ifndef VPT_FLAME_LIT_SHARE
+#    define VPT_FLAME_LIT_SHARE 0.2
+#endif
+#ifndef VPT_FLAME_GLOW_BOOST
+#    define VPT_FLAME_GLOW_BOOST 25.0
+#endif
 float vptSeenGlowFloor(float emission) {
     float exposure = vptMeteredExposure();
     if (exposure <= 0.0 || emission <= 0.0) { return 0.0; }
