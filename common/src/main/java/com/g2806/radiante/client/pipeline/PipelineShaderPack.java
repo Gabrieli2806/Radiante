@@ -101,6 +101,22 @@ public final class PipelineShaderPack {
      * none. Null when that cannot be said (no folder of the mod's yet, a path the system cannot read), and in safe
      * mode.
      */
+    /**
+     * Safe mode ended with settings the player applied: the ray tracing module takes its pack's settings file as
+     * the one its values came from. The next build then keeps the values it has (safe mode's defaults and what was
+     * just applied) and writes them there, rather than reading back the old file that safe mode set aside.
+     */
+    public static void adoptSettingsFile() {
+        for (Module module : INSTANCE.modules) {
+            if (module == null || !Objects.equals(module.name, RAY_TRACING_MODULE_NAME)) {
+                continue;
+            }
+            Path file = settingsFileOf(module.attributeConfigs != null
+                ? module.attributeConfigs : module.staticAttributeConfigs);
+            module.dynamicAttributeStoragePath = file == null ? null : file.toAbsolutePath().normalize().toString();
+        }
+    }
+
     static Path settingsFileOf(List<AttributeConfig> attributes) {
         if (com.g2806.radiante.client.render.GpuCrashGuard.safeMode()) {
             // Safe mode runs the pack at its defaults, and neither reads nor writes the player's settings.

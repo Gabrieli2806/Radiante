@@ -575,11 +575,12 @@ public class Pipeline {
 
     public static void loadPipeline() {
         if (com.g2806.radiante.client.render.GpuCrashGuard.safeMode()) {
-            // The GPU was lost in the sessions before: the plain pipeline, without an upscaler or frame generation,
-            // on the built-in pack at its defaults (PipelineShaderPack.settingsFileOf names no settings file now).
+            // The GPU was lost in the sessions before: a fresh install's pipeline, on the built-in pack at its
+            // defaults (PipelineShaderPack.settingsFileOf names no settings file now), without frame generation. Not
+            // a plainer preset: its shaders are not in the bundle compiled with Radiante, and building them held the
+            // first safe start for minutes with nothing on screen, much like the hang it stands in for.
             INSTANCE.mode = PipelineMode.PRESET;
-            String safe = processPresetName(Presets.RT_NRD.key);
-            assemblePreset(safe != null ? safe : getBestAvailablePresetName());
+            assembleDefault();
             build();
             return;
         }

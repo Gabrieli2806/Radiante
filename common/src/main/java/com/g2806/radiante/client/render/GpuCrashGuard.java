@@ -20,8 +20,9 @@ import java.util.Properties;
  * client stopped by a script, the task manager) counts neither way.
  *
  * <p>The count goes back to zero after a session that closes the game normally or traces
- * {@value #CLEAN_FRAMES} world frames without a loss. Safe mode lasts that one session and saves nothing: the
- * player's pipeline and shader pack settings come back at the next start.
+ * {@value #CLEAN_FRAMES} world frames without a loss. Safe mode lasts that one session and saves nothing unless the
+ * player applies settings (leaveSafeMode): left alone, their pipeline and shader pack settings come back at the next
+ * start.
  */
 public final class GpuCrashGuard {
 
@@ -77,13 +78,29 @@ public final class GpuCrashGuard {
         safeMode = count >= SAFE_MODE_AFTER;
         if (safeMode) {
             RadianteClient.LOGGER.warn("Radiante: the GPU was lost in the last {} sessions; this one starts in safe"
-                + " mode (the plain pipeline, the built-in shader pack at its defaults, nothing saved)", count);
+                + " mode (a fresh install's pipeline and built-in shader pack, no frame generation, nothing saved until settings are"
+                + " applied)", count);
         }
     }
 
     /** Whether this session runs on the safe pipeline. Set at start-up only. */
     public static boolean safeMode() {
         return safeMode;
+    }
+
+    /**
+     * The player applied settings (the settings screen, a shader pack, a settings code): safe mode ends and what
+     * they applied is saved, over the settings it set aside. Without this, a setting that crashed the GPU at once
+     * could never be changed: safe mode saved nothing, and the next start crashed again. The count stays, so a
+     * choice that still crashes brings safe mode back two sessions later.
+     */
+    public static void leaveSafeMode() {
+        if (!safeMode) {
+            return;
+        }
+        safeMode = false;
+        com.g2806.radiante.client.pipeline.PipelineShaderPack.adoptSettingsFile();
+        RadianteClient.LOGGER.info("Radiante: settings applied in safe mode; safe mode ends and they are saved");
     }
 
     /** Minecraft reported the device lost; called from the exception's constructor. */
