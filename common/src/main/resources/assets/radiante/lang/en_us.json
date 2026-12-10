@@ -996,5 +996,9 @@
   "options.radiante.compare.after.tooltip": "Click to choose the shader pack of the live picture on the right.",
   "options.radiante.compare.hint": "Click a label to choose it · drag the line · hold Space for the left · Esc returns",
   "radiante.safe_mode.title": "Radiante: safe mode",
-  "radiante.safe_mode.message": "The GPU crashed twice: simple settings for this session. Yours return at the next start."
+  "radiante.safe_mode.message": "The GPU crashed twice: simple settings for this session. Yours return at the next start.",
+  "radiante.iris_pack.on.title": "Iris shader pack in use",
+  "radiante.iris_pack.on.message": "Radiante's ray tracing waits until the Iris pack is turned off.",
+  "radiante.iris_pack.off.title": "Iris shader pack off",
+  "radiante.iris_pack.off.message": "Radiante traces the world again."
 }

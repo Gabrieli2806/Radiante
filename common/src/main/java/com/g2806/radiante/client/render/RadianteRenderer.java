@@ -163,9 +163,13 @@ public final class RadianteRenderer {
         return frameTraced;
     }
 
-    /** True when the ray tracer both works here and the player has it switched on. */
+    /**
+     * True when the ray tracer both works here and the player has it switched on, and no Iris shader pack is in use
+     * (IrisCompat: the two drew over each other).
+     */
     public static boolean isRayTracingEnabled() {
-        return active && Options.rayTracingEnabled;
+        return active && Options.rayTracingEnabled
+            && !com.g2806.radiante.client.compat.iris.IrisCompat.packInUse();
     }
 
     public static void lockQueue() {

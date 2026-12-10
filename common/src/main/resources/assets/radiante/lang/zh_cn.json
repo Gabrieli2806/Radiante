@@ -996,5 +996,9 @@
   "options.radiante.compare.after.tooltip": "点击选择右侧实时画面的光影包。",
   "options.radiante.compare.hint": "点击标签进行选择 · 拖动分隔线 · 按住空格查看左侧 · Esc 返回",
   "radiante.safe_mode.title": "Radiante：安全模式",
-  "radiante.safe_mode.message": "显卡连续崩溃两次：本次使用简单设置。下次启动时恢复你的设置。"
+  "radiante.safe_mode.message": "显卡连续崩溃两次：本次使用简单设置。下次启动时恢复你的设置。",
+  "radiante.iris_pack.on.title": "Iris 光影包已启用",
+  "radiante.iris_pack.on.message": "关闭 Iris 光影包之前，Radiante 的光线追踪会暂停。",
+  "radiante.iris_pack.off.title": "Iris 光影包已关闭",
+  "radiante.iris_pack.off.message": "Radiante 重新开始光线追踪。"
 }
