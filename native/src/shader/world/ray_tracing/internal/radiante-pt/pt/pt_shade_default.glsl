@@ -685,6 +685,9 @@ void ptShadeDefault(bool viewMark) {
         // by lamps came out a fifth darker on its walls and floor, and the light of a torch, which has no surface to
         // be found, stopped after the second bounce.
         if (!waterCrossedByLight) {
+            // The carved point's depth below the face it was hit on (0 on a flat face): its lights' shadow rays
+            // start on that face (g_lightShadowLift).
+            g_lightShadowLift = clamp(dot(planeHitWorldPos - litSurface.worldPos, litSurface.geometricNormal), 0.0, 0.25);
             vec3 blockLight = blockLightView && !blockLightPrimary ?
                 sampleBlockLight(litSurface.worldPos, litSurface.geometricNormal,
                                  litSurface.shadingNormal, currentViewDir, litSurface.mat, false) :
@@ -693,6 +696,7 @@ void ptShadeDefault(bool viewMark) {
             directLight += blockLight;
             directLight += sampleHeldLight(handShifted ? heldLightPos : litSurface.worldPos,
                                            litSurface.geometricNormal, litSurface.shadingNormal, litSurface.mat);
+            g_lightShadowLift = 0.0;
         }
         g_deferShadowRays = false;
         if (localBounce == 0) { mainRay.directLightRadiance = directLight; }
