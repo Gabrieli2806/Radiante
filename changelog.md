@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
-- Beside lava at night, or in a cave, the eye closes for the lava in view, up to three stops further as more of the view is lava: the lava stands out and what is around it goes dark, where the hillside it lit was burnt to one flat orange as bright as the lava itself. At night and away from the sky the eye may also close past Bedrock RTX's limit, as far as in the Nether. By day in the open, and in the Nether, nothing changes.
+- Beside lava at night, or in a cave, the eye closes for the lava in view, up to four stops further as more of the view is lava: the lava stands out and what is around it goes dark, where the hillside it lit was burnt to one flat orange as bright as the lava itself. At night and away from the sky the eye may also close past Bedrock RTX's limit, as far as in the Nether. By day in the open, and in the Nether, nothing changes.
 
 - Lava looks molten: its bright texels glow hot yellow and orange over a darker red crust. Every texel glowed as brightly as the next, so a sheet of it was one flat red at night, in caves and in the Nether, and by day its bright texels showed as pale, whitish patches.
 
