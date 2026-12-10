@@ -21,6 +21,7 @@ All notable changes to this project are documented in this file.
 - A placed light block lights its surroundings with Bedrock materials off too: its light was only added with them on, and with them off the block lit nothing, though the same block held in the hand did.
 
 - Carved Depth (Performance, advanced): how deep Carved Surfaces carves textures with height maps, from flat to twice the usual depth, for packs whose height maps look too deep or too shallow (#83).
+- Java PBR (LabPBR) packs keep the roughness they author: their smoothness was squared twice on its way to the reflection, so metals and polished stone came out as mirrors (a smoothness of 0.84 gave a GGX alpha of 0.001 where LabPBR means 0.025). Bedrock packs look as before; a pack converted by an earlier version is converted again (#76).
 
 - Iris 1.12.4 runs its shader packs on Vulkan, on the same device as the tracer, and with an Iris pack on the two drew over each other: a washed-out sky without terrain, at under half the frame rate. While Iris has a pack in use, ray tracing now waits and Iris draws its pack, with a notice; ray tracing returns when the Iris pack is turned off. Iris with no pack on, and Sodium, change nothing.
 

@@ -114,9 +114,11 @@ LabPBRMat convertLabPBRMaterial(vec4 texAlbedo, vec4 texSpecular, vec4 texNormal
     LabPBRMat mat;
 
     // Smoothness to roughness, then kept above a small floor (255 is meant to be very smooth, e.g. polished
-    // granite, not a perfect mirror).
-    mat.roughness = pow(1.0 - texSpecular.r, 2.0);
-    mat.roughness = mix(0.01, 1.0, mat.roughness);
+    // granite, not a perfect mirror). LabPBR's linear roughness, (1 - smoothness)^2, is already GGX's alpha, and
+    // Radiante squares its roughness into alpha (vptReflectionAlpha) as Bedrock does: the roughness kept here is
+    // the perceptual one, 1 - smoothness. Squared twice, a pack's metals and polished stone (smoothness 0.8 to 0.9)
+    // came out at alpha 0.001 to 0.002, mirrors, where LabPBR means 0.01 to 0.04 (#76).
+    mat.roughness = mix(0.01, 1.0, 1.0 - texSpecular.r);
 
     // Blue values below 65 are porosity, which is not used; 65-255 map to subsurface 0-1.
     float subsurfaceStart = 65.0 / 255.0;
