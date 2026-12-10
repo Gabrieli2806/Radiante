@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- The first start no longer leaves the game "Not Responding" for minutes. With no shader cache yet, the GPU driver takes about four minutes (on an RTX 5070) to compile the ray tracing pipelines, and the game stood still for all of it: many players closed it by force. The compile now runs on a thread of its own, below the game's priority: within a few seconds the world opens drawn by Minecraft, with a popup counting the time, and ray tracing comes on by itself when the compile is done. The same goes for a new GPU or driver, and for any setting that compiles shaders. A cache file cut short or damaged (a crash while it was written) is compiled again instead of read.
+
+- Entering a world while the pipeline was being built kept the loading screen up for its whole 30 second timeout: the chunks loaded in the frame that waited for the build were never passed to Minecraft's own view of the world.
+
 - Iris 1.12.4 runs its shader packs on Vulkan, on the same device as the tracer, and with an Iris pack on the two drew over each other: a washed-out sky without terrain, at under half the frame rate. While Iris has a pack in use, ray tracing now waits and Iris draws its pack, with a notice; ray tracing returns when the Iris pack is turned off. Iris with no pack on, and Sodium, change nothing.
 
 - After the GPU crashes (a lost device) in two sessions in a row, the next starts in safe mode: a fresh install's pipeline and built-in pack, without frame generation, with a notice. Left alone it saves nothing and the player's settings return at the next start; settings applied in that session end it and are saved, which is how a setting that crashes gets changed. A session that closes normally or plays about ten minutes clears the count. Before, a setting that crashed the GPU at once crashed every start, before the settings could be reached.

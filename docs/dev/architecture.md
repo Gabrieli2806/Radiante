@@ -124,9 +124,26 @@ Before it starts it:
 3. waits for the queue, then rebuilds; the driver's pipeline cache is saved when the rebuild ends.
 
 A failed rebuild sets `lastRebuildFailed()`; frames then draw no world until a later rebuild succeeds.
-`recreatePending()` lets Java run a pending rebuild from a worker thread while the render thread keeps the window
-alive (`ApplyingSettingsScreen`, only used inside a world when the change cannot be prewarmed; outside a
-world the build just hands the blueprint over and the compile happens with the first frame, see `BackgroundRebuild`).
+
+A rebuild never runs inside a frame on the render thread. Cold, the driver's compile of the two SHaRC ray tracing
+pipelines takes minutes (about 230 s on an RTX 5070 with an empty driver cache) and the render thread would answer
+no window messages meanwhile, so Windows would mark the game "not responding". `PipelineCompile` (Java) does
+instead:
+
+- before every world frame (`RadianteRenderer.record`) it asks `RendererProxy.rebuildPendingFor(w, h)` whether
+  the frame would rebuild. If so, it starts `warmUpPipeline(w, h)` on a worker thread of its own, below normal
+  priority (`prism::enterYieldingThread`, inherited by the threads the compile starts);
+- the frame waits for that build up to 3 s while pumping window events. Warm caches build within that time, and the
+  frame is traced as before. A longer build hands the world to Minecraft (`isRayTracingEnabled()` is false while
+  `handsWorldToVanilla()`) and shows a progress toast. Ray tracing comes back by itself once the build is done;
+- the texture calls the renderer would make meanwhile (`TextureProxy`) wait for the build's lock, so they are kept
+  in Java, coalesced by place, and replayed in order when it ends;
+- at shutdown the device is not destroyed under a running build: `RadianteRenderer.close()` waits for it a few
+  seconds, then leaves the device alone.
+
+The start-up warm-up (`PipelineWarmUp`) and `ApplyingSettingsScreen` start their builds the same way. The SPIR-V
+cache files and the driver's pipeline cache end with a checksum: a file cut short or damaged is compiled again
+rather than handed to the driver.
 
 ## The GPU layer (`native/src/prism/gpu`)
 

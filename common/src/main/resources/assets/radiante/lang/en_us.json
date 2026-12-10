@@ -413,6 +413,8 @@
   "toast.radiante.starting": "Preparing...",
   "toast.radiante.compiling": "Compiling shaders... %s%%",
   "toast.radiante.pipelines": "Building pipelines... %s%%",
+  "toast.radiante.pipelines.time": "Compiling for this GPU... %s",
+  "toast.radiante.compile.title": "Ray tracing: preparing",
   "toast.radiante.done": "Radiante: finished",
   "toast.radiante.done.detail": "Settings applied.",
   "toast.radiante.failed": "Radiante: failed",

@@ -53,10 +53,12 @@ void runEach(size_t count, uint32_t threads, Body &body) {
         }
     };
     if (threads > 1) {
-        // Helpers of background work are background work too (see background_work.hpp).
+        // Helpers of background or yielding work are that work too (see background_work.hpp).
         const bool background = isBackgroundThread();
-        const auto helper = [&work, background] {
+        const bool yielding = isYieldingThread();
+        const auto helper = [&work, background, yielding] {
             if (background) { enterBackgroundThread(); }
+            if (yielding) { enterYieldingThread(); }
             work();
         };
         std::vector<std::jthread> workers;

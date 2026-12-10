@@ -92,10 +92,11 @@ void Textures::bind(Framework &framework, uint32_t id, const Entry &entry) {
 }
 
 // Java calls in from its own threads. Besides this object's lock every call takes the framework's frame lock, so a
-// flush or a descriptor write never lands in the middle of a frame being recorded or of a rebuild.
+// flush or a descriptor write never lands in the middle of a frame being recorded or of a rebuild. Except this one:
+// an id is only a new entry, with nothing to bind or record, and the mod asks for one while a rebuild holds the frame
+// lock on a worker thread (it queues the rest of a texture's calls until the rebuild ends).
 uint32_t Textures::allocateTexture() {
-    auto framework = this->framework();
-    std::scoped_lock lock(mutex_, framework->recreateMtx());
+    std::scoped_lock lock(mutex_);
     entries_.emplace_back();
     return static_cast<uint32_t>(entries_.size() - 1);
 }

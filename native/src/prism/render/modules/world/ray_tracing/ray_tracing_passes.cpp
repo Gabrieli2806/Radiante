@@ -1,4 +1,5 @@
 #include "prism/render/modules/world/ray_tracing/ray_tracing_internal.hpp"
+#include "prism/util/background_work.hpp"
 
 // ---- RayTracingModule: passes
 
@@ -350,7 +351,15 @@ void RayTracingModule::buildPass(Pass &, RayTracingPass &pass, ShaderList shader
     if (pass.isSharcUpdatePass) {
         // The query and the update pipeline share every other shader and take as long each to compile: built side by
         // side, the driver compiles them at once.
-        auto update = std::async(std::launch::async, [&] { return buildPipeline(pass.rayGenUpdateShader); });
+        // The second thread carries on as this one runs (background_work.hpp): a build that gives way to the game
+        // gives way on both.
+        const bool background = prism::isBackgroundThread();
+        const bool yielding = prism::isYieldingThread();
+        auto update = std::async(std::launch::async, [&, background, yielding] {
+            if (background) prism::enterBackgroundThread();
+            if (yielding) prism::enterYieldingThread();
+            return buildPipeline(pass.rayGenUpdateShader);
+        });
         pass.queryPipeline = buildPipeline(pass.rayGenQueryShader);
         pass.updatePipeline = update.get();
         pass.sharcResolvePipeline = gpu::ComputePipelineBuilder{}

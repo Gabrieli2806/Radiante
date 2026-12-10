@@ -9,9 +9,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
- * Shown while the pipeline is rebuilt after a settings change. The rebuild compiles shaders on the render thread and
- * holds it for a few seconds (running it on another thread still left the window unresponsive: the native build and
- * the frame share the device and its queue); this puts a message on screen first so the game does not look hung.
+ * Shown while the pipeline is rebuilt after a settings change, for the change that cannot be compiled in the
+ * background with the old settings drawing (BackgroundRebuild). The message is drawn first; the build then runs on the
+ * worker of PipelineCompile and is waited for a few seconds, and one that takes longer goes on behind the game.
  */
 final class ApplyingSettingsScreen extends VersionCompat.DrawnScreen {
 
@@ -73,9 +73,37 @@ final class ApplyingSettingsScreen extends VersionCompat.DrawnScreen {
         }
         this.built = true;
         PipelineBuild.build();
-        rebuildKeepingWindowAlive();
-        BackgroundRebuild.finish(this.minecraft);
+        Boolean finished = buildOnWorker();
+        if (finished == null) {
+            rebuildKeepingWindowAlive();
+        }
+        if (Boolean.FALSE.equals(finished)) {
+            // Still compiling: its popup tells how that goes. Only a description that could not be made is said now.
+            if (PipelineBuild.takeStructuralChange()) {
+                RebuildToast.failed(this.minecraft, PipelineBuild.lastBuildError());
+            }
+        } else {
+            BackgroundRebuild.finish(this.minecraft);
+        }
         this.minecraft.gui.setScreen(this.next);
+    }
+
+    /**
+     * Builds the new pipeline on the worker every world frame builds on (PipelineCompile) and waits a few seconds for
+     * it; one that takes longer (a shader pack or a combination of settings compiled for the first time, minutes on a
+     * first start) carries on there while the game goes on, the world drawn without ray tracing meanwhile and a popup
+     * showing the progress. True when it finished while waited for, false when it goes on behind the game, null where
+     * the frames cannot do without tracing (VR, Photo Mode), which wait here as before.
+     */
+    private Boolean buildOnWorker() {
+        if (!com.g2806.radiante.client.render.RadianteRenderer.isActive()
+            || com.g2806.radiante.client.compat.vivecraft.VivecraftCompat.isVrActive()
+            || com.g2806.radiante.client.photo.PhotoMode.isActive()) {
+            return null;
+        }
+        int[] size = PipelineWarmUp.traceSize(this.minecraft);
+        PipelineCompile.start(size[0], size[1], true, "a settings change");
+        return PipelineCompile.waitOrHandOver(this.minecraft);
     }
 
     /**

@@ -443,14 +443,25 @@ void Framework::recreatePending() {
 bool Framework::warmUp(uint32_t traceWidth, uint32_t traceHeight) {
     std::unique_lock<std::recursive_mutex> lock(recreateMtx_);
     if (!running_) return false;
-    if (!(pipeline_->isRecreationNeeded || Renderer::options.needRecreate)) return !lastRebuildFailed_;
-    // The size the first world frame will ask for, so it does not build the pipeline again.
-    if (traceWidth > 0 && traceHeight > 0) {
-        const VkExtent2D extent = swapchain_->vkExtent();
-        if (extent.width != traceWidth || extent.height != traceHeight) swapchain_->reconstruct(traceWidth, traceHeight);
-    }
+    // The size the next world frame will ask for, so it does not build the pipeline again: a frame at another size
+    // builds it as a pending change does (renderFrame).
+    const VkExtent2D extent = swapchain_->vkExtent();
+    const bool resize =
+        traceWidth > 0 && traceHeight > 0 && (extent.width != traceWidth || extent.height != traceHeight);
+    if (!(resize || pipeline_->isRecreationNeeded || Renderer::options.needRecreate)) return !lastRebuildFailed_;
+    if (resize) swapchain_->reconstruct(traceWidth, traceHeight);
     recreate();
     return !lastRebuildFailed_;
+}
+
+bool Framework::rebuildPendingFor(uint32_t traceWidth, uint32_t traceHeight) {
+    std::unique_lock<std::recursive_mutex> lock(recreateMtx_, std::try_to_lock);
+    // Held by another thread: a build (the warm-up's, a worker's) is running.
+    if (!lock.owns_lock()) return true;
+    if (!running_) return false;
+    const VkExtent2D extent = swapchain_->vkExtent();
+    return extent.width != traceWidth || extent.height != traceHeight || pipeline_->isRecreationNeeded ||
+           Renderer::options.needRecreate;
 }
 
 void Framework::submitPartialFrame() {

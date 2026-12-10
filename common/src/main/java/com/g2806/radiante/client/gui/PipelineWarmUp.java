@@ -6,7 +6,6 @@ import com.g2806.radiante.client.option.Options;
 import com.g2806.radiante.client.pipeline.Pipeline;
 import com.g2806.radiante.client.pipeline.PipelineBuild;
 import com.g2806.radiante.platform.RadiantePlatform;
-import com.g2806.radiante.client.proxy.vulkan.RendererProxy;
 import com.g2806.radiante.client.render.OutputResolution;
 import com.g2806.radiante.client.render.RadianteRenderer;
 import java.io.IOException;
@@ -22,7 +21,6 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -38,9 +36,10 @@ import net.minecraft.network.chat.Component;
  * <p>The start-up compares a fingerprint of the installed internals (mod version, native library, shader files, GPU
  * and driver) with the one stored in {@code radiante/warmup.properties}. When it differs, or the pipeline cache file
  * is missing, a few seconds after the title screen shows (and while no world is open) the world pipeline is built on
- * a worker thread while the menus keep running, with {@link RebuildToast} showing the progress. The fingerprint is
- * stored only after a build succeeded, so a failure or a closed game tries again next start. A world opened meanwhile
- * waits for the build under the renderer's lock instead of starting a second one.
+ * a worker thread while the menus keep running ({@link PipelineCompile}), with {@link RebuildToast} showing the
+ * progress. The fingerprint is stored only after a build succeeded, so a failure or a closed game tries again next
+ * start. A world opened meanwhile is drawn without ray tracing until the build is done, instead of starting a second
+ * one.
  *
  * <p>Development: {@code -Dradiante.warmup=force} (or the {@code warmup} step of a dev script) runs it whatever the
  * fingerprint says, {@code -Dradiante.warmup=off} never runs it.
@@ -51,10 +50,12 @@ public final class PipelineWarmUp {
     private static final String KEY_FINGERPRINT = "fingerprint";
     private static final String KEY_VERSION = "version";
     private static final String PIPELINE_CACHE = "cache/pipeline_cache.bin";
-    /** Ticks on the title screen before the warm-up starts (4 s): the menus settle and the player may already be joining. */
-    private static final int DELAY_TICKS = 80;
-    /** Shares of the progress line: the driver's pipeline compile takes most of the time. */
-    private static final float SHADER_SHARE = 0.3f;
+    /**
+     * Ticks on the title screen before the warm-up starts (half a second, for the menu to settle): the compile can
+     * take minutes on a first start, and the menus keep running beside it, so every second sooner is one the first
+     * world does not wait for.
+     */
+    private static final int DELAY_TICKS = 10;
 
     private enum State {
         START, HASHING, WAITING, RUNNING, IN_WORLD, FINISHED
@@ -65,10 +66,7 @@ public final class PipelineWarmUp {
     private static String currentFingerprint;
     private static boolean forced;
     private static int titleTicks;
-    private static Thread worker;
-    /** The worker's outcome: null while it runs, then "" for success or the reason it failed. */
-    private static final AtomicReference<String> outcome = new AtomicReference<>();
-    private static long startedAt;
+    private static PipelineCompile.Run run;
 
     private PipelineWarmUp() {
     }
@@ -183,20 +181,7 @@ public final class PipelineWarmUp {
 
     private static void start(Minecraft minecraft) {
         int[] size = traceSize(minecraft);
-        outcome.set(null);
-        startedAt = System.nanoTime();
-        // The renderer compiles shaders recursively, so the thread gets the same large stack its start-up has.
-        worker = new Thread(null, () -> {
-            String result;
-            try {
-                result = RendererProxy.warmUpPipeline(size[0], size[1]) ? "" : "the pipeline could not be built";
-            } catch (Throwable e) {
-                result = e.toString();
-            }
-            outcome.set(result);
-        }, "Radiante warm-up", 512L * 1024L * 1024L);
-        worker.setDaemon(true);
-        worker.start();
+        run = PipelineCompile.start(size[0], size[1], false, "the start-up warm-up");
         state = State.RUNNING;
         RebuildToast.running(minecraft, 0.0f, Component.translatable("toast.radiante.warmup"),
             Component.translatable("toast.radiante.starting"));
@@ -204,12 +189,12 @@ public final class PipelineWarmUp {
     }
 
     private static void running(Minecraft minecraft) {
-        String result = outcome.get();
+        String result = run.outcome();
         if (result == null) {
-            showProgress(minecraft);
+            PipelineCompile.showProgress(minecraft, run, Component.translatable("toast.radiante.warmup"));
             return;
         }
-        long millis = (System.nanoTime() - startedAt) / 1_000_000L;
+        long millis = run.millis();
         if (result.isEmpty()) {
             remember();
             RebuildToast.done(minecraft, Component.translatable("toast.radiante.warmup.done"),
@@ -222,26 +207,6 @@ public final class PipelineWarmUp {
             RadianteClient.LOGGER.warn("[warmup] failed after {} ms: {}", millis, result);
         }
         state = State.FINISHED;
-    }
-
-    private static void showProgress(Minecraft minecraft) {
-        int raw = RendererProxy.rebuildProgress();
-        float progress;
-        Component status;
-        if (raw >= 1100) {
-            progress = 0.99f;
-            status = Component.translatable("toast.radiante.finishing");
-        } else if (raw >= 1000) {
-            int percent = raw - 1000;
-            progress = SHADER_SHARE + (1.0f - SHADER_SHARE) * percent / 100.0f;
-            status = Component.translatable("toast.radiante.pipelines", percent);
-        } else {
-            progress = SHADER_SHARE * raw / 100.0f;
-            status = raw > 0 ? Component.translatable("toast.radiante.compiling", raw)
-                : Component.translatable("toast.radiante.starting");
-        }
-        RebuildToast.running(minecraft, Math.min(progress, 0.99f), Component.translatable("toast.radiante.warmup"),
-            status);
     }
 
     // ---- the fingerprint

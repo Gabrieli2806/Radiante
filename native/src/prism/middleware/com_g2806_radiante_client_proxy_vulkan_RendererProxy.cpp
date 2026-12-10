@@ -17,6 +17,7 @@
 #include "prism/render/renderer.hpp"
 #include "prism/render/textures.hpp"
 #include "prism/render/world.hpp"
+#include "prism/util/background_work.hpp"
 #include "prism/util/logging.hpp"
 
 #include <algorithm>
@@ -297,9 +298,24 @@ JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererP
                                                                                                     jint width,
                                                                                                     jint height) {
     return jni::boolean(jni::guard("[Radiante] pipeline warm-up", false, [=] {
+        // Called on a worker of its own (PipelineCompile): the build gives way to the game's threads.
+        prism::enterYieldingThread();
         auto framework = jni::framework();
         return framework != nullptr && framework->warmUp(static_cast<uint32_t>(std::max(width, 0)),
                                                         static_cast<uint32_t>(std::max(height, 0)));
+    }));
+}
+
+// Whether a frame traced at this size would build the pipeline first, or a build is running (Framework::
+// rebuildPendingFor). Asked before every frame, so that such a build runs on a worker thread (warmUpPipeline).
+JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy_rebuildPendingFor(JNIEnv *,
+                                                                                                        jclass,
+                                                                                                        jint width,
+                                                                                                        jint height) {
+    return jni::boolean(jni::guard("[Radiante] rebuildPendingFor", false, [=] {
+        auto framework = jni::framework();
+        return framework != nullptr && framework->rebuildPendingFor(static_cast<uint32_t>(std::max(width, 0)),
+                                                                    static_cast<uint32_t>(std::max(height, 0)));
     }));
 }
 
