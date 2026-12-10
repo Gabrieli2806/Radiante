@@ -286,7 +286,7 @@ vec3 ptTraceDeferredShadowRay(uint slot) {
 #if VPT_RESTIR != 0
     if (slot == PT_SHADOW_BLOCK && g_shadowRestirStored) {
         g_shadowRestirStored = false;
-        if (dot(visibility, vec3(1.0)) <= 0.0) { vptRestirClearWeight(g_shadowRestirHalf); }
+        if (dot(visibility, vec3(1.0)) <= 0.0) { vptRestirMarkOccluded(g_shadowRestirHalf); }
     }
 #endif
     return visibility * g_shadowScale[slot];

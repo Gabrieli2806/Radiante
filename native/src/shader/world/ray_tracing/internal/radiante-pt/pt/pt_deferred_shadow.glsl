@@ -41,8 +41,8 @@ uint g_shadowQuery[PT_SHADOW_SLOTS];
 uint g_shadowInsideBoat[PT_SHADOW_SLOTS];
 // What the light that arrives is multiplied by: everything the sampling had, the path throughput included.
 vec3 g_shadowScale[PT_SHADOW_SLOTS];
-// ReSTIR stored this pixel's reservoir before its ray was traced: an occluded winner has its weight cleared after
-// (sampleBlockLightRestir keeps none for an occluded light).
+// ReSTIR stored this pixel's reservoir before its ray was traced: an occluded winner is marked after
+// (vptRestirMarkOccluded).
 bool g_shadowRestirStored = false;
 uint g_shadowRestirHalf = 0u;
 // Adaptive light grid feedback for PT_SHADOW_BLOCK, recorded once the deferred shadow ray resolves visibility.

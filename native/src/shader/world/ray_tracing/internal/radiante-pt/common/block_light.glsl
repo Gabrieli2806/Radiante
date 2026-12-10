@@ -406,7 +406,9 @@ VptReservoir vptRestirLoad(ivec2 pixel, uint halfIndex, out float surfaceDistanc
     r.index = uint(a.y + 0.5);
     r.xi = unpackUnorm2x16(floatBitsToUint(a.z));
     r.id = floatBitsToUint(a.w);
-    r.W = max(b.x, 0.0);
+    // Negative: the winner was occluded where it was stored (vptRestirMarkOccluded); the caller decides what that
+    // means for it.
+    r.W = b.x;
     r.M = b.y;
     return r;
 }
@@ -419,11 +421,18 @@ void vptRestirStore(ivec2 pixel, uint halfIndex, VptReservoir r, float surfaceDi
                vec4(r.W, r.M, surfaceDistance, uintBitsToFloat(packSnorm4x8(vec4(surfaceNormal, 0.0)))));
 }
 
-/** Clears the weight of the reservoir this pixel stored in halfIndex this frame: its winner turned out occluded. */
-void vptRestirClearWeight(uint halfIndex) {
+/**
+ * Marks the reservoir this pixel stored in halfIndex this frame as holding an occluded winner, by the sign of its
+ * weight. The weight itself is kept: the pixel's own next frame takes it as nothing (the light is hidden from that
+ * surface), but a neighbour, which may well see the light, takes it in full. Cleared outright, it still counted its
+ * candidates in every neighbour that merged it while bringing no light. (Part of why ReSTIR's direct light reads
+ * darker than the plain sampler's: 13 % in a room lit by three torches and a lantern before, 11.5 % after. The rest
+ * is neighbours whose lights cannot reach them counting their samples, issue #16.)
+ */
+void vptRestirMarkOccluded(uint halfIndex) {
     ivec3 texel = ivec3(ivec2(gl_LaunchIDEXT.xy), int(halfIndex * 2u + 1u));
     vec4 stored = imageLoad(vptRestirImage, texel);
-    imageStore(vptRestirImage, texel, vec4(0.0, stored.yzw));
+    imageStore(vptRestirImage, texel, vec4(-abs(stored.x), stored.yzw));
 }
 
 /** Whether a stored reservoir was made for (about) this surface. */
@@ -489,8 +498,8 @@ vec3 sampleBlockLightRestir(vec3 worldPos, vec3 geometricNormal, vec3 shadingNor
     }
     r.W = r.target > 0.0 ? r.wSum / (r.M * r.target) : 0.0;
 
-    // (No separate visibility ray for the new candidate: the final shadow ray below zeroes the stored weight of an
-    // occluded winner, which keeps occluded lights from spreading at half the rays.)
+    // (No separate visibility ray for the new candidate: the final shadow ray below marks an occluded winner, which
+    // keeps the pixel's own next frame from choosing a light hidden from it at half the rays.)
     vec3 chosenPoint, chosenNormal, chosenRadiance, chosenContribution, chosenDir;
     float chosenDistance, chosenFalloff;
 
@@ -531,6 +540,9 @@ vec3 sampleBlockLightRestir(vec3 worldPos, vec3 geometricNormal, vec3 shadingNor
             if (!vptRestirSimilar(storedDistance, storedNormal, expectedDistance, geometricNormal)) { continue; }
             // The previous frame's own reservoir counts for more than a neighbour's.
             q.M = min(q.M, s == 0 ? cap : cap * 0.25);
+            // Occluded here last frame: nothing for this surface. Occluded at a neighbour: the light may be in view
+            // here, and the shadow ray below decides.
+            q.W = s == 0 ? max(q.W, 0.0) : abs(q.W);
             vptRestirMerge(combined, q, worldPos, geometricNormal, shadingNormal, diffuse);
         }
     }
@@ -565,7 +577,7 @@ vec3 sampleBlockLightRestir(vec3 worldPos, vec3 geometricNormal, vec3 shadingNor
             float chosenRadius = chosenFalloff >= 0.0 ? chosenLight.normal.x : 0.0;
             float rayLength = max(chosenDistance - 0.02 - 0.7 * chosenRadius, 0.0002);
             if (g_deferShadowRays) {
-                // Stored now with the winner's weight; the deferred ray clears it should the winner be occluded.
+                // Stored now with the winner's weight; the deferred ray marks it should the winner be occluded.
                 ptDeferShadowRay(PT_SHADOW_BLOCK, origin, chosenDir, rayLength, WORLD_MASK | vptBlockLightPlayerMask(),
                                  BLOCK_LIGHT_QUERY,
                                  VPT_INDIRECT_LIGHT_STRENGTH * worldUBO.emissionBrightness *
@@ -594,8 +606,8 @@ vec3 sampleBlockLightRestir(vec3 worldPos, vec3 geometricNormal, vec3 shadingNor
                 vptRecordLightGridFeedback(gridCell.cellIndex, combined.slot, combined.index, combined.id,
                                            chosenIncident, visibility);
             }
-            if (dot(visibility, vec3(1.0)) <= 0.0) { combined.W = 0.0; }
             result = chosenContribution * combined.W * visibility;
+            if (dot(visibility, vec3(1.0)) <= 0.0) { combined.W = -combined.W; }
         }
     }
     vptRestirStore(pixel, writeHalf, combined, surfaceDistance, storeNormal);
