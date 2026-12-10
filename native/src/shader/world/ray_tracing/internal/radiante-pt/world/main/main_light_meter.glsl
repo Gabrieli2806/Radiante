@@ -95,11 +95,11 @@
             // follow it. Bedrock RTX holds it at -1, which by day in the open leaves its sunlit look as it is. Beside a
             // lava fall at night, a fire or a lava lake in a cave, the light on the blocks around is past that limit,
             // and held there they were burnt to one flat orange around a source that did not look brighter than they
-            // did. As an eye does, it closes further there - as far as in the Nether - so the source stands out and
+            // did. As an eye does, it closes further there (EYE_DARK_MIN_EV) so the source stands out and
             // what is around it goes dark: as far as it is not day in the open (the sky light at the camera, as the
             // haze reads it), and not in the End, whose dark is its own.
             float skyOpen = smoothstep(0.25, 0.85, clamp(skyUBO.biomeFogHeights.z, 0.0, 1.0));
-            float closeEV = worldUBO.skyType == 0 ? EYE_DARK_MIN_EV :
+            float closeEV = worldUBO.skyType == 0 ? EYE_NETHER_MIN_EV :
                             (worldUBO.skyType == 1 ? mix(EYE_DARK_MIN_EV, EYE_DAY_MIN_EV, day * skyOpen) : EYE_DAY_MIN_EV);
             // The picture a little under what the meter brings it to, by day and by night (settings); w: how far the
             // eye may open by day at most, so a sealed room stays dark instead of being opened up to its faint
