@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Horse armor shows on the horse's body: the armor's body is exactly the size of the horse's (Minecraft inflates both by the same amount), and level with it the horse showed through, so only the armor's legs and head were there. Every model drawn over an entity's earlier ones is now lifted a hair off them, as only a second pass of the same model was before.
+
 - Iris 1.12.4 runs its shader packs on Vulkan, on the same device as the tracer, and with an Iris pack on the two drew over each other: a washed-out sky without terrain, at under half the frame rate. While Iris has a pack in use, ray tracing now waits and Iris draws its pack, with a notice; ray tracing returns when the Iris pack is turned off. Iris with no pack on, and Sodium, change nothing.
 
 - After the GPU crashes (a lost device) in two sessions in a row, the next starts in safe mode: a fresh install's pipeline and built-in pack, without frame generation, with a notice. Left alone it saves nothing and the player's settings return at the next start; settings applied in that session end it and are saved, which is how a setting that crashes gets changed. A session that closes normally or plays about ten minutes clears the count. Before, a setting that crashed the GPU at once crashed every start, before the settings could be reached.

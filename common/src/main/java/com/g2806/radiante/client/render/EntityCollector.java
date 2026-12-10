@@ -96,6 +96,8 @@ public class EntityCollector implements SubmitNodeCollector {
     private int used;
     /** How many times each model has been submitted for the current entity; see submitModel. */
     private final java.util.Map<Object, Integer> modelLayers = new java.util.IdentityHashMap<>();
+    /** Each model of the entity by the order it was first submitted in: the body 0, its equipment after it. */
+    private final java.util.Map<Object, Integer> modelOrder = new java.util.IdentityHashMap<>();
     private record DeferredModel<S>(ModelFeatureRenderer.Submit<S> submit, int layer, boolean hasUvMapping,
                                     boolean waterMask, boolean nameTag) {
     }
@@ -151,6 +153,7 @@ public class EntityCollector implements SubmitNodeCollector {
     /** Drops the geometry of the previous entity, keeping the buffers for reuse. */
     public void reset() {
         this.modelLayers.clear();
+        this.modelOrder.clear();
         this.deferredModels.clear();
         this.flushingDeferred = false;
         this.writers.clear();
@@ -344,8 +347,16 @@ public class EntityCollector implements SubmitNodeCollector {
         // Every further submission of the same model (or same ModelPart via submitModelPart -> Model.Simple) for this
         // entity is a layer on top of the first (armor trims, sleeves, leather dye overlays, ETF emissive passes):
         // lift it a hair per layer so it is traced in front of the one below, as drawing order puts it in front.
+        // A model submitted after another is on top of it as well: horse armor is a model of its own whose body is
+        // the horse's body exactly (AbstractEquineModel.createBodyMesh inflates the body by its own 0.05 whatever
+        // the armor asks for), and level with it the horse's body showed instead of the armor (#80).
         Object layerKey = model instanceof Model.Simple ? model.root() : model;
-        int layer = this.modelLayers.merge(layerKey, 1, Integer::sum) - 1;
+        Integer order = this.modelOrder.get(layerKey);
+        if (order == null) {
+            order = this.modelOrder.size();
+            this.modelOrder.put(layerKey, order);
+        }
+        int layer = order + this.modelLayers.merge(layerKey, 1, Integer::sum) - 1;
         boolean waterMask = RenderTypeInfo.of(renderType).isWaterMask();
         ModelFeatureRenderer.Submit<S> submit = new ModelFeatureRenderer.Submit<>(renderType, poseStack.last().copy(),
             model, state, lightCoords, overlayCoords, tintedColor, uvMapping, null);
