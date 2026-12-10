@@ -16,7 +16,7 @@ All notable changes to this project are documented in this file.
 
 - Rain gathers on the ground as the snow does, in Minecraft's pixels: drops of a pixel or a few come down evenly over all the open ground at once, as the snow's first flakes, then puddles a few blocks across with ragged pixel edges grow among them and join into one sheet of water in a minute and a half or so of rain (it took about two and a half); after the rain the sheet breaks up into puddles that shrink to their last pixels, all of it gone within half a minute: Drying Time is 30 s by default (it was 180 s) and goes down to 10 s. The snow thaws on its own four minutes, as before, whatever the Drying Time. The puddles were ten blocks across and came late: the look of a wet street in a photograph. Grass and earth hold only the largest puddles. Aether, with Pixel Weather off, keeps the smooth patches.
 
-- Forge on 26.2 loads Radiante again: the mod asked for the Forge of 26.3 (66) and Forge 65 left it out, so the game crashed at start. Each version now asks for its own Forge.
+- Minecraft 26.2 is Fabric only: its Forge and NeoForge jars never started (the loading screen of both keeps the game window for OpenGL, where Vulkan cannot start), so they are no longer built. On 26.3 and 26.4 all three loaders work. Each version's Forge jar now also asks for its own Forge, not 26.3's.
 
 - Minecraft 26.4: built for the release (it was built for the snapshots), on Fabric, NeoForge and Forge (67.0.0). 26.4 is the version Radiante is developed on from here.
 

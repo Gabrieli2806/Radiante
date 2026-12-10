@@ -37,9 +37,11 @@ Elige el jar de tu versión de Minecraft y tu loader. Todos salen del mismo cód
 
 | Minecraft | Fabric | NeoForge | Forge |
 |---|---|---|---|
-| **26.4** | Loader 0.20.1+ y Fabric API (compilado con 0.169.2) | 26.4.0.0-beta+ | aún no ha salido |
+| **26.4** | Loader 0.20.1+ y Fabric API (compilado con 0.169.2) | 26.4.0.0-beta+ | 26.4-67.0.0+ |
 | 26.3 | Loader 0.19.5+ y Fabric API (compilado con 0.165.2) | 26.3.0.101+ | 26.3-66.0.3+ |
-| 26.2 | Loader 0.19.5+ y Fabric API | 26.2.0.93+ | 26.2-65.1.5+ |
+| 26.2 | Loader 0.19.5+ y Fabric API | — | — |
+
+En 26.2 solo Fabric: la pantalla de carga de Forge y NeoForge para 26.2 se queda la ventana del juego para OpenGL, y Radiante la necesita para Vulkan. Sus loaders para 26.3 no lo hacen.
 
 Fabric es el más probado. NeoForge y Forge ejecutan el mismo código, generación de fotogramas y Reflex incluidos.
 

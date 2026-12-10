@@ -183,7 +183,9 @@ in `native/src/shader/world/ray_tracing/internal/radiante-pt/`.
 ## Branches and releases
 
 - Every Minecraft version has its own branch, named after it: `mc/26.2`, `mc/26.3` and `mc/26.4`, the default
-  branch since 26.4 came out. Every branch builds Fabric, NeoForge and Forge (`settings.gradle`).
+  branch since 26.4 came out. `mc/26.4` and `mc/26.3` build Fabric, NeoForge and Forge; `mc/26.2` only Fabric, as
+  the loading screen of Forge and NeoForge for 26.2 keeps the window for OpenGL and Vulkan cannot start on it
+  (`settings.gradle`).
   Work on `mc/26.4` first, then port: merge it into the other version branches,
   adapt the API differences (in that branch's `VersionCompat`, the one file expected to conflict), run
   `./gradlew :common:test` (`MixinTargetsTest` looks the mixins' targets up in that version's jar, which the
