@@ -435,6 +435,18 @@ bool cacheDataFits(std::span<const char> data, const VkPhysicalDeviceProperties 
            std::memcmp(header.pipelineCacheUUID, properties.pipelineCacheUUID, VK_UUID_SIZE) == 0;
 }
 
+// Whether DLSS frame generation can run on this GPU: an NVIDIA GPU from Ada on. NVIDIA's PCI device ids grow with
+// each generation and Ada's start at 0x2680 (Turing and Ampere, and the data centre parts of their time, lie below).
+// An unknown vendor or a newer id is left to NGX's own answer.
+bool mayRunDlssFrameGeneration(VkPhysicalDevice physicalDevice) {
+    if (std::getenv("RADIANTE_NO_DLSS_FG") != nullptr) return false;
+    VkPhysicalDeviceProperties properties{};
+    vkGetPhysicalDeviceProperties(physicalDevice, &properties);
+    constexpr uint32_t kNvidia = 0x10DE;
+    constexpr uint32_t kFirstAdaDeviceId = 0x2680;
+    return properties.vendorID != kNvidia || properties.deviceID >= kFirstAdaDeviceId;
+}
+
 } // namespace
 
 // ---- creation
@@ -466,11 +478,20 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
         extensions.request(VK_KHR_PRESENT_ID_EXTENSION_NAME);
     }
 
-    // DLSS frame generation, driven through NGX directly.
-    const Requirement dlssFrameGeneration = ngxRequirement([&](std::vector<VkExtensionProperties> &list) {
-        return NgxContext::getDlssFrameGenerationRequiredDeviceExtensions(instance, physicalDevice, list);
-    });
-    extensions.requestNgx(dlssFrameGeneration);
+    // DLSS frame generation, driven through NGX directly. Only asked of a GPU that can run it: on Linux with an
+    // RTX 3090 NGX's own query crashed the process (#75), and before Ada there is nothing for it to find.
+    // RADIANTE_NO_DLSS_FG skips it on any GPU.
+    // Left unasked, the requirement stays unknown and frame generation is reported as unavailable.
+    Requirement dlssFrameGeneration;
+    if (mayRunDlssFrameGeneration(physicalDeviceHandle)) {
+        dlssFrameGeneration = ngxRequirement([&](std::vector<VkExtensionProperties> &list) {
+            return NgxContext::getDlssFrameGenerationRequiredDeviceExtensions(instance, physicalDevice, list);
+        });
+        extensions.requestNgx(dlssFrameGeneration);
+    } else {
+        deviceLog() << "dlss frame generation not asked for: this GPU cannot run it, or RADIANTE_NO_DLSS_FG is set"
+                    << std::endl;
+    }
     // The one extension FSR frame generation needs that the renderer does not request anyway.
     extensions.request(VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME);
 
