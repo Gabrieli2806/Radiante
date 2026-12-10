@@ -134,6 +134,20 @@ final class EmissionMaps {
      * the map while the colour moves (fire), and a texel cut out in the first frame shows in the next.
      */
     static void dropHiddenGlow(TextureAtlasSprite sprite, ByteBuffer mer, int atlasWidth, int atlasHeight) {
+        clearUnderHoles(sprite, mer, atlasWidth, atlasHeight, 1, (byte) 0);
+    }
+
+    /**
+     * The same for a LabPBR specular map (alpha 255: no glow), which the shaders read where the MER map's texel holds
+     * no material: Vanilla RTX's converted glow lichen carries the glow under its holes there too.
+     */
+    static void dropHiddenSpecularGlow(TextureAtlasSprite sprite, ByteBuffer specular, int atlasWidth,
+        int atlasHeight) {
+        clearUnderHoles(sprite, specular, atlasWidth, atlasHeight, 3, (byte) 255);
+    }
+
+    private static void clearUnderHoles(TextureAtlasSprite sprite, ByteBuffer map, int atlasWidth, int atlasHeight,
+        int channel, byte none) {
         if (sprite.contents().isAnimated() || EmissionTiles.isLava(sprite)) {
             return;
         }
@@ -148,9 +162,11 @@ final class EmissionMaps {
         for (int y = 0; y < sprite.contents().height(); y++) {
             for (int x = 0; x < sprite.contents().width(); x++) {
                 int pixel = (y * rowPixels + x) * 4 + 3;
-                int index = ((originY + y) * atlasWidth + originX + x) * 4 + 1;
-                if (pixel < pixels.capacity() && (pixels.get(pixel) & 0xFF) < 128 && index < mer.capacity()) {
-                    mer.put(index, (byte) 0);
+                int index = ((originY + y) * atlasWidth + originX + x) * 4 + channel;
+                if (pixel < pixels.capacity() && (pixels.get(pixel) & 0xFF) < 128 && index < map.capacity()) {
+                    int value = map.get(index) & 0xFF;
+                    // A LabPBR texel of all zeros is a texture without a map: it stays as it is.
+                    if (channel != 3 || (value != 0 && value != 255)) { map.put(index, none); }
                 }
             }
         }
