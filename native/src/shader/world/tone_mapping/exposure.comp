@@ -134,20 +134,20 @@ bool incidentExposure(out float target) {
     return true;
 }
 
-// How far the eye closes past the meter for the lava in view: up to EYE_LAVA_STOPS as lava fills a fifth of the
-// meter's cells. The meter takes the light falling on surfaces, not the light a source gives off, so beside a lava
+// How far the eye closes past the meter for the lava in view: up to EYE_LAVA_STOPS as lava fills an eighth of the
+// meter's cells (a lava fall a few blocks off; at three stops over a fifth, the hillside beside it stayed orange). The meter takes the light falling on surfaces, not the light a source gives off, so beside a lava
 // fall at night it brought the hillside the lava lit up to the brightness of the lava itself (which is shown at a
 // steady brightness, ptShapeLava): the two read alike, and the hill was burnt to one flat orange. An eye looking at
 // so bright a source closes for it, and what is around goes dark. Where the eye may close past Bedrock's limit only
 // (main_light_meter.glsl's daylight.z): at night and away from the sky; not by day in the open, nor in the Nether,
 // which is lit by lava throughout.
-const float EYE_LAVA_STOPS = 3.0;
+const float EYE_LAVA_STOPS = 4.0;
 float eyeLavaStops() {
     if (lightMeter.daylight.w < 0.0 || lightMeter.daylight.z >= 0.0) return 0.0;
     float cells = 0.0;
     for (uint i = 0u; i < 256u; i++) { cells += lightMeter.samples[i].a < -0.5 ? 1.0 : 0.0; }
     float dark = clamp((BEDROCK_MIN_EV - lightMeter.daylight.z) / 3.0, 0.0, 1.0);
-    return EYE_LAVA_STOPS * smoothstep(0.0, 0.2, cells / 256.0) * dark;
+    return EYE_LAVA_STOPS * smoothstep(0.0, 0.12, cells / 256.0) * dark;
 }
 
 // Mode 4: the incident exposure in stops, held within Bedrock RTX's limits and approached by its rate each frame; the
