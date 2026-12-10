@@ -1,7 +1,7 @@
 # Radiante
 
-**Path-traced rendering for Minecraft Java**, on Minecraft's own Vulkan backend. For Minecraft 26.4 (Fabric and
-NeoForge), 26.3 and 26.2 (Fabric, NeoForge and Forge).
+**Path-traced rendering for Minecraft Java**, on Minecraft's own Vulkan backend. For Minecraft 26.4 and 26.3 (Fabric,
+NeoForge and Forge) and 26.2 (Fabric).
 
 [Modrinth](https://modrinth.com/project/radiante) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/radiante) ·
 [Discord](https://discord.gg/DhBbAzugZ9) · [Documentation](docs/en/README.md) ·
