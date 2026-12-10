@@ -1,5 +1,5 @@
 modLoader = "javafml"
-loaderVersion = "[66,)"
+loaderVersion = "[${forge_major},)"
 license = "GPL-3.0"
 issueTrackerURL = "https://github.com/Gabrieli2806/Radiante/issues"
 clientSideOnly = true
@@ -17,7 +17,7 @@ description = '''Hardware ray-traced renderer with DLSS, FSR and XeSS running on
 [[dependencies.radiante]]
 modId = "forge"
 mandatory = true
-versionRange = "[66,)"
+versionRange = "[${forge_major},)"
 ordering = "NONE"
 side = "CLIENT"
 

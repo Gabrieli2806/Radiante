@@ -73,7 +73,10 @@ def jarJarMetadata = tasks.register('jarJarMetadata') {
 }
 
 processResources {
-	def props = [version: project.version, minecraft_version: rootProject.minecraft_version]
+	// The Forge major version (66 in 26.3-66.1.5) is the loader each version branch needs; a range written by hand
+	// was carried by merges to a branch on an older Forge, which then did not load the mod at all.
+	def forgeMajor = rootProject.forge_version.split('-')[1].tokenize('.')[0]
+	def props = [version: project.version, minecraft_version: rootProject.minecraft_version, forge_major: forgeMajor]
 	inputs.properties props
 	filesMatching("META-INF/mods.toml") {
 		expand props
