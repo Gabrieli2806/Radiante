@@ -272,9 +272,7 @@ public final class EntityManager {
         CACHE_CANDIDATES.clear();
 
         DevProfiler.partsBegin();
-        for (EntityRenderState state : levelRenderState.entityRenderStates) {
-            collect(minecraft, cameraState, state);
-        }
+        collectEntityPass(minecraft, levelRenderState, cameraState);
         DevProfiler.part(0);
 
         List<BlockEntityRenderState> blockEntityStates = collectBlockEntityStates(minecraft, levelRenderState,
@@ -285,7 +283,6 @@ public final class EntityManager {
         }
         DevProfiler.part(2);
 
-        collectPlayerShadow(minecraft, levelRenderState, cameraState);
         collectBlockBreaking(minecraft, levelRenderState);
         collectParticles(levelRenderState, cameraState);
         collectExternal(levelRenderState, cameraState);
@@ -311,6 +308,89 @@ public final class EntityManager {
         }
         com.g2806.radiante.client.compat.emfetf.EmfEtfCompat.endFrame();
         DevProfiler.part(5);
+    }
+
+    /**
+     * What mods submit in Minecraft's entity submission besides the entities: at its start or end, camera-relative,
+     * as Skin Deep draws a player turned into blocks. Traced as one object at the camera, like MOD_SUBMITS.
+     */
+    static final EntityCollector ENTITY_PASS_EXTRAS =
+        com.g2806.radiante.platform.RadiantePlatform.INSTANCE.createEntityCollector();
+    static final int ENTITY_PASS_ID = "radiante:entity_pass".hashCode();
+    static final PoseStack ENTITY_PASS_POSE = new PoseStack();
+    /** Set while the tracer runs the entity submission; see collectInEntityPass. */
+    static boolean inEntityPass;
+    static Minecraft passMinecraft;
+    static CameraRenderState passCamera;
+    /** The first person player, added to the submission for its shadow; see collectPlayerShadow. */
+    static EntityRenderState passShadowState;
+    /** How many of the submission's states were collected, for when a mod's code in it throws. */
+    static int passCollected;
+
+    /**
+     * The entities are collected inside Minecraft's own entity submission ({@code LevelRenderer.submitEntities}),
+     * not in a loop of Radiante's. Mods that change how an entity is drawn hook that method and decide by whether it
+     * is running: Skin Deep hides the model of a player turned into blocks only inside it, and draws the blocks at
+     * its end. Collected in a loop of their own, such a player was traced with their ordinary model.
+     */
+    static void collectEntityPass(Minecraft minecraft, LevelRenderState levelRenderState,
+        CameraRenderState cameraState) {
+        List<EntityRenderState> states = levelRenderState.entityRenderStates;
+        EntityRenderState shadowState = playerShadowState(minecraft, levelRenderState, cameraState);
+        if (shadowState != null) {
+            states.add(shadowState);
+        }
+        ENTITY_PASS_EXTRAS.reset();
+        ENTITY_PASS_EXTRAS.forward(null);
+        ENTITY_PASS_POSE.setIdentity();
+        passMinecraft = minecraft;
+        passCamera = cameraState;
+        passShadowState = shadowState;
+        passCollected = 0;
+        inEntityPass = true;
+        try {
+            ((LevelRendererGizmoAccess) minecraft.levelRenderer).radiante$submitEntities(ENTITY_PASS_POSE,
+                levelRenderState, ENTITY_PASS_EXTRAS);
+        } catch (RuntimeException e) {
+            // Another mod failing in the submission costs what it adds there, not the entities after it.
+        } finally {
+            inEntityPass = false;
+        }
+        for (int i = passCollected; i < states.size(); i++) {
+            collectPassState(states.get(i));
+        }
+        if (shadowState != null) {
+            states.remove(states.size() - 1);
+        }
+        passMinecraft = null;
+        passCamera = null;
+        passShadowState = null;
+
+        // Lines and outlines stay Minecraft's, drawn over the traced picture.
+        ENTITY_PASS_EXTRAS.drainGizmoGroups();
+        if (!ENTITY_PASS_EXTRAS.isEmpty()) {
+            Vec3 camera = cameraState.pos;
+            addPending(ENTITY_PASS_EXTRAS, ENTITY_PASS_ID, camera.x(), camera.y(), camera.z(), RAY_TRACING_WORLD,
+                false);
+        }
+    }
+
+    /** Called for each entity of Minecraft's entity submission; false when the tracer is not the one running it. */
+    public static boolean collectInEntityPass(EntityRenderState state) {
+        if (!inEntityPass) {
+            return false;
+        }
+        collectPassState(state);
+        return true;
+    }
+
+    private static void collectPassState(EntityRenderState state) {
+        passCollected++;
+        if (state == passShadowState) {
+            collectPlayerShadow(passMinecraft, passCamera, state);
+        } else {
+            collect(passMinecraft, passCamera, state);
+        }
     }
 
     static void collect(Minecraft minecraft, CameraRenderState cameraState, EntityRenderState state) {
@@ -654,18 +734,21 @@ public final class EntityManager {
      * The player, in first person. Minecraft draws nothing of them then - no model is extracted for the camera
      * entity - so the world around the player had no shadow of them in it and they were missing from every
      * reflection. Their model is submitted here under the mask camera rays skip and shadow rays and later bounces
-     * keep. Off with the "First Person Shadow" option.
+     * keep. Off with the "First Person Shadow" option. It is collected in the entity submission, as the other
+     * entities are (collectEntityPass), so mods that change the player's model there change its shadow too.
      */
-    static void collectPlayerShadow(Minecraft minecraft, LevelRenderState levelRenderState,
+    static EntityRenderState playerShadowState(Minecraft minecraft, LevelRenderState levelRenderState,
         CameraRenderState cameraState) {
         PlayerRenderState playerState = levelRenderState.playerRenderState;
         if (!Options.firstPersonShadow || !playerState.hasPlayer || playerState.avatarRenderState == null
             || !minecraft.options.getCameraType().isFirstPerson() || cameraState.entityRenderState.isSleeping
             || minecraft.gameMode == null || minecraft.gameMode.getPlayerMode() == GameType.SPECTATOR) {
-            return;
+            return null;
         }
+        return playerState.avatarRenderState;
+    }
 
-        EntityRenderState state = playerState.avatarRenderState;
+    static void collectPlayerShadow(Minecraft minecraft, CameraRenderState cameraState, EntityRenderState state) {
         COLLECTOR.reset();
         COLLECTOR.rigidInstancing(true);
         configureHeldLights(minecraft, COLLECTOR, state);
