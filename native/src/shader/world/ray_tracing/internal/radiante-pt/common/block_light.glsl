@@ -545,7 +545,8 @@ vec3 sampleBlockLightRestir(vec3 worldPos, vec3 geometricNormal, vec3 shadingNor
         float target = vptRestirTarget(worldPos, geometricNormal, shadingNormal, diffuse, chosenPoint, chosenNormal,
                                        chosenRadiance, chosenFalloff, chosenContribution, chosenDir, chosenDistance);
         if (target > 0.0) {
-            float area = VptPackedLightBuffer(vptSlotLightAddress(combined.slot)).lights[combined.index].p0Area.w;
+            VptPackedLight chosenLight = VptPackedLightBuffer(vptSlotLightAddress(combined.slot)).lights[combined.index];
+            float area = chosenLight.p0Area.w;
             float cosSurface = max(dot(chosenDir, shadingNormal), 0.0);
             float cosLight = chosenFalloff >= 0.0 ? 1.0 : max(dot(chosenNormal, -chosenDir), 0.0);
             float geomTerm = cosSurface *
@@ -558,7 +559,11 @@ vec3 sampleBlockLightRestir(vec3 worldPos, vec3 geometricNormal, vec3 shadingNor
                                      vptPointLightBrdf(mat, diffuseWeight, viewDir, shadingNormal, chosenDir);
             }
             vec3 origin = worldPos + geometricNormal * 0.0002;
-            float rayLength = max(chosenDistance - 0.02, 0.0002);
+            // Stops as short of a point light as sampleBlockLight does: the ray to a point on the sphere ended inside
+            // the torch or lantern around it, which cleared the weight of the whole reservoir and darkened every room
+            // lit by them with ReSTIR on.
+            float chosenRadius = chosenFalloff >= 0.0 ? chosenLight.normal.x : 0.0;
+            float rayLength = max(chosenDistance - 0.02 - 0.7 * chosenRadius, 0.0002);
             if (g_deferShadowRays) {
                 // Stored now with the winner's weight; the deferred ray clears it should the winner be occluded.
                 ptDeferShadowRay(PT_SHADOW_BLOCK, origin, chosenDir, rayLength, WORLD_MASK | vptBlockLightPlayerMask(),
