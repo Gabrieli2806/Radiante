@@ -18,7 +18,8 @@ What it does:
   3. Starts ./gradlew :<loader>:runClient with it and waits for the client to quit.
   4. Checks, and exits with status 1 when one fails:
        - the renderer started, and no shader failed to compile;
-       - no error from the renderer in the log;
+       - no error from the renderer in the log, and no pipeline that could not be built;
+       - every picture was ray traced (the path tracer's pass is in its GPU times);
        - every screenshot was taken, and none is black or one flat colour;
        - each toggle's two pictures differ.
      With --golden, each picture is also compared with the one of the same name in that folder (kept per GPU vendor,
@@ -209,6 +210,10 @@ def main():
     for line in lines:
         if "failed to compile" in line or "UnsatisfiedLinkError" in line:
             failures.append("log: " + line.strip()[:220])
+        # Written as warnings, and the screenshots still come: of Minecraft's own picture, or of the settings screen
+        # waiting on a build that failed.
+        elif ("could not be built" in line or "going back to the built-in pack" in line) and "[native]" not in line:
+            failures.append("log: " + line.strip()[:220])
         elif ("/ERROR]" in line or "Unreported exception" in line) and not any(word in line for word in HARMLESS):
             failures.append("log: " + line.strip()[:220])
     rates = {}
@@ -223,6 +228,9 @@ def main():
         source = screenshots / f"smoke_{name}.png"
         row = {"name": name, "what": scene.get("what", ""), "problems": [], "file": None,
                "fps": rates.get(name, (None, ""))[0], "gpu": rates.get(name, (None, ""))[1]}
+        if name in rates and " world " not in f" {row['gpu']} ":
+            # No time for the path tracer's pass: the picture is not ray traced.
+            row["problems"].append("no ray tracing in this frame (no world pass in the GPU times)")
         if not source.is_file():
             row["problems"].append("no screenshot was taken")
         else:

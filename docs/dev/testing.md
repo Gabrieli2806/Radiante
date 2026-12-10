@@ -95,7 +95,8 @@ python dev/smoke/smoke.py
 It starts a development client, opens the test world `RadianteSmokeSuite`, builds the showcase gallery
 (`/radiante showcase`) and takes a picture of each of its rooms, by day and at night, then of each feature in
 `toggles` off and on. It fails when the renderer did not start, a shader did not compile, the renderer logged an
-error, a picture is black or one flat colour, or a feature's two pictures do not differ. The pictures, each
+error or a pipeline that could not be built, a picture was not ray traced (no `world` pass in its GPU times), a
+picture is black or one flat colour, or a feature's two pictures do not differ. The pictures, each
 view's frame rate and GPU times, and what to look at are in `build/smoke/<time>/report.html`: read it, the
 automatic checks only catch what is plainly broken. About five minutes; it needs the native renderer built, a GPU
 that can ray trace, and Python with Pillow and numpy. It backs up the development settings and puts them back.
