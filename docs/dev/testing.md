@@ -50,6 +50,9 @@ RADIANTE_DEV_PRESCRIPT="100:testworld=RadianteSmoke" RADIANTE_DEV_SCRIPT="400:qu
   development folder, and the next start finds it.
 - Use `testworld=`, not `join=`: `join=` hangs on the experimental-features prompt, `testworld=` answers it.
 - Scripts stop by themselves in a world whose name does not start with `Radiante`.
+- While a pipeline is built on its worker and the world is drawn without ray tracing (a cold driver cache, a
+  shader change), the world script waits, so its pictures and `fps=` lines are of the tracer; the log says
+  `script held` and `script resumed`. `holdforrt=false` (in the prescript) lets it run on, as `cold_start.py` does.
 - `RADIANTE_DEV_SCRIPT="@<file>"` reads the script from that file, for one too long for an environment variable.
   Its steps may be on lines of their own.
 - `opt=<field>=<value>` sets a Radiante option for the run. It goes through the option's own setter when it has one

@@ -82,7 +82,8 @@ if world.is_dir():
 script_file = out / 'script.txt'
 script_file.write_text(a.script.replace('\\n', '\n'))
 env = dict(os.environ)
-env['RADIANTE_DEV_PRESCRIPT'] = a.prescript or f'20:testworld={a.world}'
+# The script runs on while the world is drawn without ray tracing: that wait is what this run looks at.
+env['RADIANTE_DEV_PRESCRIPT'] = '1:holdforrt=false;' + (a.prescript or f'20:testworld={a.world}')
 env['RADIANTE_DEV_SCRIPT'] = '@' + str(script_file)
 if not a.keep_driver_cache:
     dc = out / 'driver-cache'

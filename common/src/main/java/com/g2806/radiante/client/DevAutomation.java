@@ -27,6 +27,14 @@ public final class DevAutomation {
     private static int clientTicks = -1;
     private static int nextPre;
     private static int worldTicks = -1;
+    /**
+     * Whether the world script waits while its pipeline is built on the worker and the world is drawn without ray
+     * tracing (PipelineCompile): a script's pictures and frame times are of the tracer, and with a cold driver cache
+     * they were all taken of Minecraft's own picture. Off (holdforrt=false) for cold_start.py, which watches that
+     * wait itself.
+     */
+    private static boolean holdForRayTracing = true;
+    private static boolean holding;
     private static int next;
     private static boolean active;
 
@@ -273,6 +281,16 @@ public final class DevAutomation {
             active = false;
             return;
         }
+        boolean hold = holdForRayTracing && worldTicks >= 0
+            && com.g2806.radiante.client.gui.PipelineCompile.handsWorldToVanilla();
+        if (hold != holding) {
+            holding = hold;
+            RadianteClient.LOGGER.info(hold ? "[dev] script held while the pipeline is built"
+                : "[dev] script resumed: ray tracing is back");
+        }
+        if (hold) {
+            return;
+        }
         worldTicks++;
         while (next < STEPS.size() && STEPS.get(next).tick() <= worldTicks) {
             run(minecraft, STEPS.get(next++).action());
@@ -511,6 +529,11 @@ public final class DevAutomation {
                 Boolean.parseBoolean(action.substring(7));
             RadianteClient.LOGGER.info("[dev] emfetf forcePipeline={}",
                 com.g2806.radiante.client.compat.emfetf.EmfEtfCompat.devForcePipeline);
+            return;
+        }
+        if (action.startsWith("holdforrt=")) {
+            holdForRayTracing = Boolean.parseBoolean(action.substring(10));
+            RadianteClient.LOGGER.info("[dev] hold for ray tracing {}", holdForRayTracing);
             return;
         }
         if (action.startsWith("hdrshot=")) {
