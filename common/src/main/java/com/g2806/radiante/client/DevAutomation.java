@@ -47,6 +47,12 @@ public final class DevAutomation {
     private static final double[] GLIDE_STEP = new double[5];
     private static String glideShot;
     private static String pendingHdrShot;
+    // burst=<name>,<frames>,<switch frame>,<slot>: a screenshot of every frame drawn, the hotbar slot changed after one.
+    private static String burstName;
+    private static int burstFrames;
+    private static int burstLeft;
+    private static int burstSwitchFrame;
+    private static int burstSlot;
 
     private DevAutomation() {
     }
@@ -93,6 +99,17 @@ public final class DevAutomation {
             String shotName = pendingHdrShot;
             pendingHdrShot = null;
             captureHdrPreview(minecraft, shotName);
+        }
+        if (burstLeft > 0) {
+            int index = burstFrames - burstLeft;
+            String name = String.format("%s_%02d.png", burstName, index);
+            Screenshot.grab(minecraft.gameDirectory, name, minecraft.gameRenderer.mainRenderTarget(), 1,
+                message -> RadianteClient.LOGGER.info("[dev] screenshot {}", name));
+            if (index == burstSwitchFrame && minecraft.player != null) {
+                minecraft.player.getInventory().setSelectedSlot(burstSlot);
+                RadianteClient.LOGGER.info("[dev] burst slot {} after frame {}", burstSlot, index);
+            }
+            burstLeft--;
         }
         if (glideFrames != 0 || glideShot == null) {
             return;
@@ -577,7 +594,14 @@ public final class DevAutomation {
             }
             return;
         }
-        if (action.startsWith("shot=")) {
+        if (action.startsWith("burst=")) {
+            String[] v = action.substring(6).split(",");
+            burstName = v[0];
+            burstFrames = Integer.parseInt(v[1]);
+            burstSwitchFrame = Integer.parseInt(v[2]);
+            burstSlot = Integer.parseInt(v[3]);
+            burstLeft = burstFrames;
+        } else if (action.startsWith("shot=")) {
             String name = action.substring(5) + ".png";
             Screenshot.grab(minecraft.gameDirectory, name, minecraft.gameRenderer.mainRenderTarget(), 1,
                 message -> RadianteClient.LOGGER.info("[dev] screenshot {}", name));
