@@ -424,6 +424,38 @@ void replaceFile(const std::filesystem::path &file, std::span<const char> data) 
     if (error) std::filesystem::remove(temporary, error);
 }
 
+// The pipeline cache file ends with this mark, the size of the driver's data before it and a hash of that data. The
+// driver checks only part of what it is handed, and a damaged file (a disk, an antivirus, a copy cut short) could
+// crash it; one that fails the check starts the cache empty, which costs a compile and nothing more. A file without
+// the footer, as written before it existed, is taken as it is: refusing it would make every player compile again.
+constexpr uint64_t kCacheFooterMark = 0x31454843544E4452ull; // "RDNTCHE1"
+
+uint64_t hashBytes(std::span<const char> data) {
+    uint64_t hash = 14695981039346656037ull;
+    for (char byte : data) {
+        hash ^= static_cast<unsigned char>(byte);
+        hash *= 1099511628211ull;
+    }
+    return hash;
+}
+
+// Drops the footer of the file's data; false when it is there and does not match (the data is then left empty).
+bool takeCacheFooter(std::vector<char> &data) {
+    constexpr size_t footer = 3 * sizeof(uint64_t);
+    if (data.size() < footer) return true;
+    uint64_t mark = 0, size = 0, hash = 0;
+    std::memcpy(&mark, data.data() + data.size() - sizeof(uint64_t), sizeof(uint64_t));
+    if (mark != kCacheFooterMark) return true;
+    std::memcpy(&size, data.data() + data.size() - footer, sizeof(uint64_t));
+    std::memcpy(&hash, data.data() + data.size() - 2 * sizeof(uint64_t), sizeof(uint64_t));
+    if (size != data.size() - footer || hashBytes(std::span<const char>(data.data(), size)) != hash) {
+        data.clear();
+        return false;
+    }
+    data.resize(size);
+    return true;
+}
+
 // Whether cache data was written by this GPU and driver. The driver would start empty on data from another one anyway;
 // checking first also keeps a file with a damaged header from reaching it.
 bool cacheDataFits(std::span<const char> data, const VkPhysicalDeviceProperties &properties) {
@@ -694,6 +726,9 @@ VkPipelineCache Device::pipelineCache() {
 
     const std::filesystem::path file = pipelineCachePath();
     std::vector<char> data = file.empty() ? std::vector<char>() : readFile(file);
+    if (!takeCacheFooter(data)) {
+        deviceLog() << "pipeline cache file is damaged; starting empty" << std::endl;
+    }
     if (!data.empty() && physicalDevice_ != nullptr && !cacheDataFits(data, physicalDevice_->properties())) {
         deviceLog() << "pipeline cache file does not match this GPU and driver; starting empty" << std::endl;
         data.clear();
@@ -735,6 +770,8 @@ void Device::savePipelineCache() {
     std::vector<char> data(size);
     if (vkGetPipelineCacheData(device_, cache, &size, data.data()) != VK_SUCCESS) return;
     data.resize(size);
+    const uint64_t footer[3] = {static_cast<uint64_t>(size), hashBytes(data), kCacheFooterMark};
+    data.insert(data.end(), reinterpret_cast<const char *>(footer), reinterpret_cast<const char *>(footer) + sizeof(footer));
     replaceFile(file, data);
 }
 

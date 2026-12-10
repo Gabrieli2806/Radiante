@@ -5,6 +5,7 @@
 #include "prism/util/logging.hpp"
 
 #include <spirv-tools/optimizer.hpp>
+#include <cstdlib>
 
 #include "mz.h"
 #include "mz_strm.h"
@@ -33,6 +34,32 @@ namespace fs = std::filesystem;
 
 constexpr uint32_t kSpirvMagic = 0x07230203u;
 constexpr size_t kMaxCachedShaders = 1500;
+// A cache file (and a bundle entry, which is one) ends with this word and a hash of the SPIR-V before it. The rename
+// into place keeps a crash from leaving half a file, but not a disk, an antivirus or a copy that cuts or alters one, and
+// the driver is handed whatever is read: damaged SPIR-V crashed it or failed the whole pipeline. A file without them
+// (written before they were added) is compiled again once.
+constexpr uint32_t kCacheFooterMark = 0x544E4452u; // "RDNT"
+
+uint32_t hashWords(std::span<const uint32_t> words) {
+    uint32_t hash = 2166136261u;
+    for (uint32_t word : words) {
+        for (int shift = 0; shift < 32; shift += 8) {
+            hash ^= (word >> shift) & 0xFFu;
+            hash *= 16777619u;
+        }
+    }
+    return hash;
+}
+
+// Checks and drops the footer of a cache file's words; false (the words left as they were) when it is missing or
+// does not match.
+bool takeCacheFooter(std::vector<uint32_t> &words) {
+    if (words.size() < 3 || words[words.size() - 2] != kCacheFooterMark) { return false; }
+    const uint32_t stored = words.back();
+    if (hashWords(std::span<const uint32_t>(words.data(), words.size() - 2)) != stored) { return false; }
+    words.resize(words.size() - 2);
+    return words.front() == kSpirvMagic;
+}
 
 std::ostream &shaderOut() {
     return radiante::out() << "[Shader] ";
@@ -345,7 +372,7 @@ void readBundle(SpirvBundle &bundle) {
             }
             std::vector<uint32_t> words(static_cast<size_t>(length) / 4);
             if (mz_zip_reader_entry_save_buffer(reader, words.data(), length) != MZ_OK) { continue; }
-            if (words.empty() || words.front() != 0x07230203u) { continue; }
+            if (!takeCacheFooter(words)) { continue; }
             bundle.files.emplace(name, std::move(words));
         }
         mz_zip_reader_close(reader);
@@ -391,6 +418,8 @@ bool storeSpirv(const fs::path &path, std::span<const uint32_t> spirv) {
         std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
         if (!file) { return false; }
         file.write(reinterpret_cast<const char *>(spirv.data()), static_cast<std::streamsize>(spirv.size_bytes()));
+        const uint32_t footer[2] = {kCacheFooterMark, hashWords(spirv)};
+        file.write(reinterpret_cast<const char *>(footer), sizeof(footer));
         file.close();
         if (!file) {
             fs::remove(temporary, error);
@@ -684,7 +713,7 @@ std::vector<uint32_t> ShaderSpirvCache::readCachedSpirv(const std::filesystem::p
     std::ifstream file(path, std::ios::binary | std::ios::ate);
     if (!file) { return {}; }
     std::vector<uint32_t> spirv = readWords(file);
-    if (spirv.empty() || spirv.front() != kSpirvMagic) { return {}; }
+    if (!takeCacheFooter(spirv)) { return {}; }
     return spirv;
 }
 
