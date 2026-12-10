@@ -37,11 +37,12 @@ Vulkan (`llvmpipe`): see [Linux](#linux). You can keep playing on Minecraft's re
 ### "Radiante: safe mode"
 
 When the GPU crashes (the driver resets, the game closes with a lost device) in two sessions in a row, the next one
-starts in safe mode: the plain pipeline without an upscaler or frame generation, and the built-in Radiante PT at its
-defaults. Nothing of it is saved, and changes made in that session are not kept either: your own settings come back
-at the next start. A session that closes the game normally, or plays about ten minutes without a crash, clears the
-count. If the crashes return with your settings, turn off what you changed last (an upscaler, frame generation, a
-shader pack) and update the driver. The count is in `radiante/gpu_crashes.properties`.
+starts in safe mode: a fresh install's settings (pipeline, built-in Radiante PT at its defaults) without frame
+generation. Left alone, nothing of it is saved and your own settings come back at the next start. To change the
+setting that crashes, change it in that session and press **Apply** (or choose a shader pack): safe mode ends and
+what you applied is saved. A session that closes the game normally, or plays about ten minutes without a crash,
+clears the count. If the crashes come back, turn off what you changed last (an upscaler, frame generation, a shader
+pack) and update the driver. The count is in `radiante/gpu_crashes.properties`.
 
 ### Black world
 

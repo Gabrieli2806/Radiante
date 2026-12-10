@@ -420,6 +420,35 @@ public final class DevAutomation {
                 () -> new com.g2806.radiante.client.gui.RadianteOptionsScreen(null, options)));
             return;
         }
+        if (action.startsWith("iris=")) {
+            // iris=on|off: Iris's shaders switched through its API, as its own menu does (IrisCompat's round trip).
+            try {
+                Object api = Class.forName("net.irisshaders.iris.api.v0.IrisApi").getMethod("getInstance").invoke(null);
+                Object config = api.getClass().getMethod("getConfig").invoke(api);
+                config.getClass().getMethod("setShadersEnabledAndApply", boolean.class)
+                    .invoke(config, action.substring(5).equals("on"));
+                RadianteClient.LOGGER.info("[dev] iris shaders {}", action.substring(5));
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                RadianteClient.LOGGER.warn("[dev] iris shaders not switched", e);
+            }
+            return;
+        }
+        if (action.equals("devicelost")) {
+            // Makes (does not throw) Minecraft's lost-device exception, so its mixin and GpuCrashGuard's count run
+            // without losing the GPU. The class moved between versions.
+            for (String name : new String[] {"com.mojang.renderpearl.api.device.GpuDeviceLossException",
+                "com.mojang.blaze3d.GpuDeviceLossException"}) {
+                try {
+                    Class.forName(name).getConstructor(String.class).newInstance("[dev] simulated");
+                    RadianteClient.LOGGER.info("[dev] made {}", name);
+                    return;
+                } catch (ReflectiveOperationException ignored) {
+                    // The other version's name.
+                }
+            }
+            RadianteClient.LOGGER.warn("[dev] no lost-device exception class found");
+            return;
+        }
         if (action.equals("dumpattrs")) {
             // The ray tracing attributes a build of the active pack compiles with, as name=value lines in the log: the
             // SPIR-V bundle's variants (native/src/shader/spirv_bundle_variants.json) are taken from them.

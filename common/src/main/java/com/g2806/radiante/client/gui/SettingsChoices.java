@@ -604,6 +604,8 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
             return false;
         }
         this.applied = true;
+        // What the player applies in safe mode is kept: it is how a setting that crashes the GPU gets changed.
+        com.g2806.radiante.client.render.GpuCrashGuard.leaveSafeMode();
         applyStaged();
         com.g2806.radiante.client.render.BlockEmissionControls.apply(this.pendingBlockEmissions);
         if (!this.pendingAddons.isEmpty()) {

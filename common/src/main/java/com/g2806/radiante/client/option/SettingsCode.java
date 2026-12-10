@@ -291,6 +291,7 @@ public final class SettingsCode {
      * are handed to the renderer here instead.
      */
     public static boolean apply(Parsed parsed) {
+        com.g2806.radiante.client.render.GpuCrashGuard.leaveSafeMode();
         // The old sun path switch goes first: the path settings, in a code that has them, say more exactly.
         String oldSunPath = parsed.options.get(Options.OLD_SUN_PATH_KEY);
         if (oldSunPath != null) {
