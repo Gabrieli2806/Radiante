@@ -193,8 +193,9 @@ void traceSecondary(inout MainRay rayState,
         // glow and direct light included. Asked after the shading, as it was, the surface's direct light and shadow
         // rays were paid for and then counted next to the cache's, and its bounce sampled for nothing - the third
         // surface of a path cost as much as the first two, and 3 bounces as much as 4. Only where the cache has
-        // nothing is the surface traced again and shaded in full.
-        bool cacheProbe = VPT_CACHE_DEEP_BOUNCES != 0 && b > startBounce && !viewChain;
+        // nothing is the surface traced again and shaded in full. Not while the camera still sees the path (only mirrors
+        // and glass so far): what it sees is never taken from the cache (sharcAllowQuery).
+        bool cacheProbe = VPT_CACHE_DEEP_BOUNCES != 0 && b > startBounce && !viewChain && !isPrimaryCameraPath;
         if (cacheProbe) {
             MainRay probeStart = mainRay;
             mainRay.stateBits |= rayCacheProbeBit;
