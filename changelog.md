@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- One Bounce + Cache is removed. It traced a single bounce and took the rest of the light from the radiance cache, as Bedrock RTX does, but with Cache Deep Bounces on (the default) it no longer saved anything outdoors: the extra bounce it gave water and glass made it slower than Light Bounces at 2 (the world pass of a 1080p frame 26 ms against 18 over land), and it left uncached spots dark for a moment. Light Bounces is the setting for that trade now. Its tooltip and page no longer say more than 4 bounces costs a lot: with Cache Deep Bounces on, 8 and 16 cost the same as 4 (47.0, 47.1 and 47.3 ms a frame in a torch-lit room at 1080p without an upscaler).
+
 - Iris 1.12.4 runs its shader packs on Vulkan, on the same device as the tracer, and with an Iris pack on the two drew over each other: a washed-out sky without terrain, at under half the frame rate. While Iris has a pack in use, ray tracing now waits and Iris draws its pack, with a notice; ray tracing returns when the Iris pack is turned off. Iris with no pack on, and Sodium, change nothing.
 
 - After the GPU crashes (a lost device) in two sessions in a row, the next starts in safe mode: a fresh install's pipeline and built-in pack, without frame generation, with a notice. Left alone it saves nothing and the player's settings return at the next start; settings applied in that session end it and are saved, which is how a setting that crashes gets changed. A session that closes normally or plays about ten minutes clears the count. Before, a setting that crashed the GPU at once crashed every start, before the settings could be reached.

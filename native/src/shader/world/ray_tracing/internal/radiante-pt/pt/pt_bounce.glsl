@@ -96,9 +96,6 @@ const float VIEW_CHAIN_MAX_ROUGHNESS = 0.3;
 #ifndef VPT_EXPOSURE_DAY_MAX
 #    define VPT_EXPOSURE_DAY_MAX 2.5
 #endif
-#ifndef VPT_BEDROCK_ONE_BOUNCE
-#    define VPT_BEDROCK_ONE_BOUNCE 0
-#endif
 #ifndef VPT_TRANSPARENT_CHECKERBOARD
 #    define VPT_TRANSPARENT_CHECKERBOARD 0
 #endif
@@ -139,14 +136,10 @@ void traceSecondary(inout MainRay rayState,
     bool viewChain = false;
     // The view chain has been off a mirror-like surface at least once, not only through see-through ones.
     bool viewReflected = false;
-    bool clearView = false;
     // Counted from the surface the camera first stops at: each glass face the view crossed on its way there is one
     // step of startBounce, and a wall seen through two blocks of glass had used up the whole budget before its first
     // bounce and came out black.
     int budget = VPT_NUM_RAY_BOUNCES + max(startBounce - 1, 0);
-    // Bedrock RTX's budget everywhere (VPT_BEDROCK_ONE_BOUNCE): one bounce traced past the first surface, the rest of
-    // the light from the radiance cache where it lands (below). Mirrors and clear glass still get their extra bounces.
-    if (VPT_BEDROCK_ONE_BOUNCE != 0) { budget = min(budget, startBounce + 1); }
     for (int b = startBounce; b < budget + extraBounces; b++) {
         if (rayShouldStop(rayState)) break;
 
@@ -164,12 +157,6 @@ void traceSecondary(inout MainRay rayState,
                     (leavingLobeType == 2u ||
                      (leavingLobeType == 1u && rayLoadMaterial(rayState).roughness < VIEW_CHAIN_MAX_ROUGHNESS));
         viewReflected = viewChain && (viewReflected || leavingLobeType == 1u);
-        // The surface this ray leaves is one the camera sees clearly: the first hit, or one seen through water or
-        // glass or in a smooth mirror (the floor of a pool, a wall in a mirror) - not one met by a glossy bounce off a
-        // rough surface, which is light gathered for that surface (see the extra bounce below).
-        bool fromSeenSurface = b == startBounce || clearView;
-        clearView = fromSeenSurface &&
-                    (leavingLobeType == 2u || (leavingLobeType == 1u && rayLoadMaterial(rayState).roughness < 0.08));
         // Through glass or water, seen straight: the rain and the snow behind it are seen too, as the camera sees
         // them in the open (two streaks a pixel at most), for as long as the view goes straight on through what it
         // passes (the far face of a glass block, more glass). prepareSecondaryBase leaves the weather out of bounces,
@@ -223,14 +210,10 @@ void traceSecondary(inout MainRay rayState,
             vec3 hitWorldPos = tracedOrigin + tracedDirection * rayState.hitT;
 #if SHARC_QUERY && USE_SHARC
             vec3 positionWorld = hitWorldPos + vec3(worldUBO.cameraPos.xyz);
-            // With one bounce (VPT_BEDROCK_ONE_BOUNCE) a diffuse bounce off a surface the camera sees already lands
-            // where the camera does not look: the cache answers there, as Bedrock's irradiance cache does.
-            bool cacheFirstBounce = VPT_BEDROCK_ONE_BOUNCE != 0 && fromSeenSurface && leavingLobeType == 0u;
             // Not where the ray only passed through (glass crossed by light on its way): nothing is cached there,
             // and what another surface in the same cell holds is not what lies behind the glass.
             if (!rayIsPassThrough(rayState) &&
-                sharcAllowQuery(isPrimaryCameraPath && !cacheFirstBounce,
-                                (VPT_CACHE_DEEP_BOUNCES != 0 && b > startBounce) || cacheFirstBounce, rayState.hitT,
+                sharcAllowQuery(isPrimaryCameraPath, VPT_CACHE_DEEP_BOUNCES != 0 && b > startBounce, rayState.hitT,
                                 hitMat.roughness, rayLobeType(rayState), sharcParameters, positionWorld)) {
                 SharcHitData sharcHitData;
                 sharcHitData.positionWorld = positionWorld;
@@ -266,14 +249,6 @@ void traceSecondary(inout MainRay rayState,
                     extraBounces++;
                     mirrorBounce = true;
                 }
-            }
-            // One bounce is the budget of each surface the camera sees, not of the path: a surface seen through
-            // water or glass, or in a reflection, gets its own bounce as the first hit does. Ended here, the floor
-            // of every pool and sea and everything reflected in them had their sunlight and nothing else - no sky,
-            // no light off the walls - and water read far darker than Bedrock RTX's.
-            // (Only where it scatters next: the chain then ends, so a hall of mirrors stays bounded.)
-            if (VPT_BEDROCK_ONE_BOUNCE != 0 && clearView && !mirrorBounce && rayLobeType(rayState) == 0u) {
-                extraBounces++;
             }
         }
 

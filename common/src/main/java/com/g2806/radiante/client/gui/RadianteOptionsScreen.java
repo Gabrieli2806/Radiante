@@ -366,7 +366,6 @@ public class RadianteOptionsScreen extends SettingsRows {
         java.util.Map.entry(O + "cloud_mode", List.of(O + "cloud_height", O + "cloud_shadows", T + "cloud_coverage",
             T + "cloud_density", T + "cloud_quality")),
         java.util.Map.entry(O + "parallax", List.of(O + "parallax_transparent_edges")),
-        java.util.Map.entry(O + "bedrock_one_bounce", List.of(O + "ray_bounces")),
         java.util.Map.entry(O + "preset", List.of(T + "fsr_sharpness")),
         java.util.Map.entry(O + "quality", List.of(O + "dlss_mode", O + "upscaler_mode", O + "block_light_sampling",
             O + "volumetric_fog", O + "cloud_mode", O + "ray_bounces", O + "parallax", O + "volumetric_fog_samples")));
@@ -528,8 +527,6 @@ public class RadianteOptionsScreen extends SettingsRows {
                 volumetricClouds ? null : needsValue(O + "cloud_mode", volumetricCloudMode);
             case "parallax_transparent_edges" ->
                 Boolean.FALSE.equals(this.pendingParallax) ? needs(O + "parallax") : null;
-            case "ray_bounces" ->
-                packToggleOn(RtAttributes.BEDROCK_ONE_BOUNCE_ATTRIBUTE) ? overriddenBy(O + "bedrock_one_bounce") : null;
             case "tunable.fsr_sharpness" -> this.pendingPreset == Presets.RT_NRD_FSR ? null
                 : needsValue(O + "preset", Presets.RT_NRD_FSR.key);
             case "tunable.exposure_adaptation", "tunable.exposure_speed", "tunable.low_light_boost" ->
@@ -545,7 +542,7 @@ public class RadianteOptionsScreen extends SettingsRows {
                 WATER_SURFACE)) ? null : needsValue(WATER_SURFACE, WATER_REALISTIC);
             case "tunable.texture_contrast" -> exactTextures
                 ? overriddenBy("render_pipeline.module.ray_tracing.attribute.albedo_srgb_exact") : null;
-            case "cache_deep_bounces", "bedrock_one_bounce" -> radianceCache ? null
+            case "cache_deep_bounces" -> radianceCache ? null
                 : needs("render_pipeline.module.ray_tracing.attribute.use_sharc");
             default -> null;
         };

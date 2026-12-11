@@ -442,9 +442,6 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         if (PipelineSettings.supportsShaderPackToggle(RtAttributes.CACHE_DEEP_BOUNCES_ATTRIBUTE)) {
             this.pendingPackToggles.put(RtAttributes.CACHE_DEEP_BOUNCES_ATTRIBUTE, Boolean.TRUE);
         }
-        if (PipelineSettings.supportsShaderPackToggle(RtAttributes.BEDROCK_ONE_BOUNCE_ATTRIBUTE)) {
-            this.pendingPackToggles.put(RtAttributes.BEDROCK_ONE_BOUNCE_ATTRIBUTE, Boolean.FALSE);
-        }
         Component presetLabel = Component.translatable(result.preset().key);
         Component qualityLabel = Component.translatable(result.quality().key);
         if (result.liveMeasured()) {

@@ -47,15 +47,6 @@
       ]
     },
     {
-      "name": "one_bounce_plus_cache",
-      "actions": [
-        "pipe=attr:render_pipeline.module.ray_tracing.attribute.bedrock_one_bounce:render_pipeline.true"
-      ],
-      "undo": [
-        "pipe=attr:render_pipeline.module.ray_tracing.attribute.bedrock_one_bounce:render_pipeline.false"
-      ]
-    },
-    {
       "name": "no_deep_bounce_cache",
       "actions": [
         "pipe=attr:render_pipeline.module.ray_tracing.attribute.cache_deep_bounces:render_pipeline.false"

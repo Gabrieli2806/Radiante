@@ -10,7 +10,7 @@ Defaults are radiante-pt's, the Bedrock RTX look ([bedrock-rtx.md](../bedrock-rt
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
-| **Light Bounces** | 1 – 128 | 4 | How many times light bounces. 4 to 2 is about +50% FPS. Above 4 costs a lot and is for strong GPUs; mirrors and clear glass get extra bounces on their own. Grey while One Bounce + Cache is on. |
+| **Light Bounces** | 1 – 128 | 4 | How many times light bounces. 4 to 2 is about +50% FPS, but the view from under water or through glass can go dark. With Cache Deep Bounces on, diffuse light past the second bounce comes from the radiance cache, so 3, 8 or 16 cost the same as 4; without it, more than 4 costs a lot. Mirrors and clear glass get extra bounces on their own. |
 | **Mirror Reflections** | 0 – 64 | 8 | How many reflections inside reflections are traced on top of Light Bounces: mirrors facing each other, glass behind glass, water seen in a mirror. Only surfaces that are almost perfectly smooth count, so it needs a PBR resource pack; water and glass always count. Costs frame rate only where mirrors face each other. |
 | **Mirror Smoothness Limit** | 0% – 200% | 30% | Metals at least this smooth are drawn as clean, sharp mirrors. 0% turns this off. |
 | **Water Texture** | 0% – 100% | 10% | How much of the resource pack's water texture shows over the surface, as Bedrock RTX draws it. 0% is clear, see-through water without the pattern. |
@@ -19,7 +19,6 @@ Defaults are radiante-pt's, the Bedrock RTX look ([bedrock-rtx.md](../bedrock-rt
 | **Rain Opacity** | 0% – 100% | 0% | How much of each rain streak shows. Low is thin, nearly clear falling water that catches the light; 100% is the pack's rain texture as an opaque sheet. |
 | **Rain Streaks** | 0% – 200% | 100% | How much rain streaks catch the light of the overcast sky over them. 0% leaves the rain invisible. |
 | **Cache Deep Bounces** | On / Off | On | After the first bounce, light comes from the radiance cache instead of more tracing, and bounced surfaces skip block light lookups, as in Bedrock RTX. Much faster with many lights; bounced light may look slightly softer. Grey when the radiance cache (Use SHaRC, Advanced) is off. |
-| **One Bounce + Cache** | On / Off | Off | Like Bedrock RTX: only one bounce of light is traced everywhere, and the rest comes from the radiance cache where it lands. The biggest gain; indirect light in uncached spots is a little darker for a moment. Grey when the radiance cache (Use SHaRC, Advanced) is off. |
 | **Glass/Water Checkerboard** | On / Off | Off | Water and glass trace either their reflection or their refraction per pixel, alternating in a checkerboard, instead of both: one ray per pixel instead of two, as Bedrock RTX does. Off by default, as Bedrock's full-resolution picture needs both. |
 | **Carved Surfaces** (parallax) | On / Off | On | Depth on resource pack textures that have height maps — bricks and stones stand out. Off: flat textures and somewhat faster. Without a pack that has height maps, this control changes nothing visually. |
 | **Bedrock Pack Materials** | On / Off | On | Bedrock RTX packs (`.mcpack`): metal, roughness and what glows are read straight from the pack's MER maps at full detail, as Bedrock does, instead of from the converted copy (ore specks and metal edges keep their reflections). No effect on Java packs. |
