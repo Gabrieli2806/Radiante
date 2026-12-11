@@ -31,6 +31,8 @@ class Device : public SharedObject<Device> {
     bool isFsrFrameGenerationDeviceExtensionsCompatible() const;
     // VK_EXT_opacity_micromap with its micromap feature, and the deepest subdivision level it takes in both formats.
     bool isOpacityMicromapEnabled() const;
+    // VK_KHR_ray_query with its feature: shaders may trace rays inline.
+    bool isRayQueryEnabled() const;
     uint32_t opacityMicromapMaxSubdivisionLevel() const;
     // VK_EXT_memory_budget: the allocator reports the driver's budget (Pipeline.sceneStats).
     bool isMemoryBudgetEnabled() const;

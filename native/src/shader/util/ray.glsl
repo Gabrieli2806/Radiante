@@ -40,6 +40,10 @@ const uint rayLobeShift = 12u;
 const uint rayLobeMask = 0x3u << rayLobeShift;
 const uint raySkipFogBit = 1u << 14u;
 const uint rayIgnoreWaterSelfBit = 1u << 15u;
+// The bounce loop asks the hit shader for the surface only, to take the radiance cache's light there (pt_bounce.glsl),
+// and the hit shader answers that it stopped before shading. Both live for one trace.
+const uint rayCacheProbeBit = 1u << 16u;
+const uint rayCacheProbeAnsweredBit = 1u << 17u;
 const uint rayIndirectVolumetricCloudBit = 1u << 19u;
 // The surface the ray just left gathered its block light from the light list, and the ray left it through the
 // diffuse lobe, so a light the ray now runs into has been counted already. Survives bounces (resetMainRay keeps it).

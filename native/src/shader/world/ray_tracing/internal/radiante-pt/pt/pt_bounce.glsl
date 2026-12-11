@@ -186,7 +186,42 @@ void traceSecondary(inout MainRay rayState,
             missId = VPT_WORLD_MISS_INDEX;
         }
         RADIANTE_DEBUG_COUNT_BOUNCE();
-        VPT_TRACE_PATH(VPT_RAY_FLAGS, mask, 1, 1, missId, mainRay.origin, 0.001, mainRay.direction, len);
+        bool probeMissed = false;
+#if SHARC_QUERY && USE_SHARC
+        // A deep bounce asks for its surface first and takes the cache's light there before anything is shaded, as
+        // the radiance cache is meant to be read: what it holds for a surface is all the light leaving it, its own
+        // glow and direct light included. Asked after the shading, as it was, the surface's direct light and shadow
+        // rays were paid for and then counted next to the cache's, and its bounce sampled for nothing - the third
+        // surface of a path cost as much as the first two, and 3 bounces as much as 4. Only where the cache has
+        // nothing is the surface traced again and shaded in full.
+        bool cacheProbe = VPT_CACHE_DEEP_BOUNCES != 0 && b > startBounce && !viewChain;
+        if (cacheProbe) {
+            MainRay probeStart = mainRay;
+            mainRay.stateBits |= rayCacheProbeBit;
+            VPT_TRACE_PATH(VPT_RAY_FLAGS, mask, 1, 1, missId, mainRay.origin, 0.001, mainRay.direction, len);
+            bool answered = (mainRay.stateBits & rayCacheProbeAnsweredBit) != 0u;
+            mainRay.stateBits &= ~(rayCacheProbeBit | rayCacheProbeAnsweredBit);
+            if (answered) {
+                SharcHitData probeHit;
+                probeHit.positionWorld = tracedOrigin + tracedDirection * mainRay.hitT + vec3(worldUBO.cameraPos.xyz);
+                probeHit.normalWorld = mainRay.normal;
+                vec3 cachedRadiance = vec3(0.0);
+                if (SharcGetCachedRadiance(sharcParameters, probeHit, cachedRadiance, false)) {
+                    rayState = mainRay;
+                    rayState.radiance += cachedRadiance * rayState.throughput;
+                    sharcCacheHit = true;
+                    sharcDebugBounceCount = max(sharcDebugBounceCount, b + 1);
+                    break;
+                }
+                probeMissed = true;
+                mainRay = probeStart;
+                VPT_TRACE_PATH(VPT_RAY_FLAGS, mask, 1, 1, missId, mainRay.origin, 0.001, mainRay.direction, len);
+            }
+        } else
+#endif
+        {
+            VPT_TRACE_PATH(VPT_RAY_FLAGS, mask, 1, 1, missId, mainRay.origin, 0.001, mainRay.direction, len);
+        }
         rayState = mainRay;
         raySetIgnoreWaterSelf(rayState, false);
         if (weatherView) {
@@ -212,7 +247,7 @@ void traceSecondary(inout MainRay rayState,
             vec3 positionWorld = hitWorldPos + vec3(worldUBO.cameraPos.xyz);
             // Not where the ray only passed through (glass crossed by light on its way): nothing is cached there,
             // and what another surface in the same cell holds is not what lies behind the glass.
-            if (!rayIsPassThrough(rayState) &&
+            if (!probeMissed && !rayIsPassThrough(rayState) &&
                 sharcAllowQuery(isPrimaryCameraPath, VPT_CACHE_DEEP_BOUNCES != 0 && b > startBounce, rayState.hitT,
                                 hitMat.roughness, rayLobeType(rayState), sharcParameters, positionWorld)) {
                 SharcHitData sharcHitData;

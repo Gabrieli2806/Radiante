@@ -41,6 +41,7 @@ struct CreatedDevice {
     bool fsrFrameGeneration = false;
     bool opacityMicromap = false;
     uint32_t opacityMicromapMaxLevel = 0;
+    bool rayQuery = false;
     bool xess = false;
     bool memoryBudget = false;
 };
@@ -502,6 +503,9 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
     const bool micromapWanted = std::getenv("RADIANTE_NO_OMM") == nullptr;
     const bool micromapOffered = extensions.offered(VK_EXT_OPACITY_MICROMAP_EXTENSION_NAME);
     if (micromapWanted && micromapOffered) extensions.request(VK_EXT_OPACITY_MICROMAP_EXTENSION_NAME);
+    // Ray queries: shadow rays that only ask whether something is in the way, traced inline in the shader that
+    // asks instead of through the shadow hit group.
+    if (extensions.offered(VK_KHR_RAY_QUERY_EXTENSION_NAME)) extensions.request(VK_KHR_RAY_QUERY_EXTENSION_NAME);
     // The driver's own budget of video memory for the game, other programs' use taken off; without it the allocator
     // takes four fifths of the card's memory, and Automatic Texture Detail could not tell a card shared with a
     // browser and a video from an idle one.
@@ -577,6 +581,20 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
         }
     }
 
+    VkPhysicalDeviceRayQueryFeaturesKHR rayQuery{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR};
+    bool rayQueryEnabled = false;
+    if (extensions.enabled(VK_KHR_RAY_QUERY_EXTENSION_NAME)) {
+        VkPhysicalDeviceRayQueryFeaturesKHR supportedRayQuery{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR};
+        VkPhysicalDeviceFeatures2 query{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &supportedRayQuery};
+        vkGetPhysicalDeviceFeatures2(physicalDeviceHandle, &query);
+        rayQueryEnabled = supportedRayQuery.rayQuery == VK_TRUE;
+        if (rayQueryEnabled) {
+            rayQuery.rayQuery = VK_TRUE;
+            rayQuery.pNext = enabled.features2.pNext;
+            enabled.features2.pNext = &rayQuery;
+        }
+    }
+
     // Minecraft's queues, layers and flags as it asked for them.
     VkDeviceCreateInfo createInfo = *baseInfo;
     createInfo.pNext = &enabled.features2;
@@ -602,6 +620,7 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
         .fsrFrameGeneration = fsrFrameGenerationCompatible,
         .opacityMicromap = micromapEnabled,
         .opacityMicromapMaxLevel = micromapMaxLevel,
+        .rayQuery = rayQueryEnabled,
         .xess = xessCompatible,
         .memoryBudget = extensions.enabled(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME),
     };
@@ -665,6 +684,10 @@ bool Device::isDlssFrameGenerationDeviceExtensionsCompatible() const {
 
 bool Device::isFsrFrameGenerationDeviceExtensionsCompatible() const {
     return g_created.handle == device_ && g_created.fsrFrameGeneration;
+}
+
+bool Device::isRayQueryEnabled() const {
+    return g_created.handle == device_ && g_created.rayQuery;
 }
 
 bool Device::isOpacityMicromapEnabled() const {

@@ -163,6 +163,8 @@ void RayTracingModule::collectShaders(Pass &,
         auto owner = framework_.lock();
         shaderDefinitions["VPT_OMM_SUPPORTED"] =
             owner != nullptr && owner->device()->isOpacityMicromapEnabled() ? "1" : "0";
+        shaderDefinitions["VPT_RAY_QUERY_SUPPORTED"] =
+            owner != nullptr && owner->device()->isRayQueryEnabled() ? "1" : "0";
     }
 
     // The miss shaders, then each hit group's closest-hit, any-hit and intersection shaders, as it has them. The

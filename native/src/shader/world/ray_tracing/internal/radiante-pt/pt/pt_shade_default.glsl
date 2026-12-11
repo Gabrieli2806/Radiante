@@ -223,6 +223,9 @@ void ptHookMoveReflection(inout vec3 origin, inout vec3 direction, vec3 shadedPo
 }
 #endif
 
+// The bounce loop asked for the surface only (rayCacheProbeBit, see pt_bounce.glsl).
+bool g_cacheProbe = false;
+
 // The old closest-hit main(), unchanged in order, reading the hit through g_hit and handing its results back
 // through pt_side_channels.glsl. viewMark: the ray belongs to a view chain (traced with RAY_VIEW_BOUNCE_MARK).
 void ptShadeDefault(bool viewMark) {
@@ -575,6 +578,14 @@ void ptShadeDefault(bool viewMark) {
         return;
     }
 
+    // Asked for the surface only: a diffuse-looking opaque surface stops here, its light to come from the radiance
+    // cache, which holds all the light leaving it (its own glow and direct light too).
+    if (g_cacheProbe && !isWaterMaterial && surface.mat.transmission <= EPS &&
+        (surface.mat.metallic < 0.5 || surface.mat.roughness >= 0.3)) {
+        mainRay.stateBits |= rayCacheProbeAnsweredBit;
+        return;
+    }
+
     SampledSurface currentSurface = surface;
     vec3 currentViewDir = g_hookViewDir;
     // What the camera's own hand holds up against a wall is lit from the open side of it (see ptHandLightPos).
@@ -872,6 +883,8 @@ void ptShadeDefault(bool viewMark) {
 #ifdef PT_IN_HIT_STAGE
 void main() {
     ptHitContextFromBuiltins();
+    g_cacheProbe = (mainRay.stateBits & rayCacheProbeBit) != 0u;
+    mainRay.stateBits &= ~rayCacheProbeBit;
     // The view mark is read as the ray arrives: the shading later writes its own data over pad0 (ptStoreAux).
     ptShadeDefault(mainRay.pad0 == RAY_VIEW_BOUNCE_MARK);
     // Last, when the shading keeps nothing else across the traces (see pt_deferred_shadow.glsl).

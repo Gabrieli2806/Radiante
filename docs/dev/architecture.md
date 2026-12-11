@@ -299,6 +299,18 @@ live. A ray traced from the middle of the shading made the hit shader keep every
 which cost more than the rays themselves: 15 ms against 8 for the world pass of a torch-lit room at 1280x720 on an
 RTX 5070, a fifth to a quarter of it in daylight.
 
+Where the device has ray queries (`VK_KHR_ray_query`, `VPT_RAY_QUERY_SUPPORTED`), those deferred rays are traced
+inline (`ptShadowRayQuery` in `pt_direct.glsl`): a ray that meets only opaque surfaces (cut-out terrain counts,
+through its opacity micromaps) is answered without a call, and `common/shadow_miss.glsl`, which the shadow miss shader
+calls too, gives it its light. As soon as a surface would need `shadow.rahit` (glass, water, clouds) the query stops
+and the ray is traced through the shadow hit group as before, so the answer is the same. Inline, the world pass of
+the torch-lit room took 26.1 ms against 36.9 at 1920x1080 on an RTX 5070.
+
+With Cache Deep Bounces, a bounce past the first asks the hit shader for its surface only (`rayCacheProbeBit`) and
+takes the radiance cache's light there before anything is shaded, as the cache is meant to be read: it holds all the
+light leaving a surface, its direct light included. Only where the cache has nothing is the surface traced again and
+shaded in full.
+
 This keeps every shader small. A design where the hit shaders only record the hit and the raygen shades it was tried
 and measured: with the whole shading inlined into one raygen and all of a pixel's traces funnelled through one loop,
 the world pass took about 2.5x as long on an RTX 5070 (13 ms against 5 ms per frame at 1280x720 with DLSS), so it was
