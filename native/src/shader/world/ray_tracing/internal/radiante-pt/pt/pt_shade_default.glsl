@@ -226,6 +226,69 @@ void ptHookMoveReflection(inout vec3 origin, inout vec3 direction, vec3 shadedPo
 // The bounce loop asked for the surface only (rayCacheProbeBit, see pt_bounce.glsl).
 bool g_cacheProbe = false;
 
+// Whether a cache probe can be answered before the surface's textures are read. What keeps a probe from being
+// answered (water, a see-through surface, a shiny metal: see the answer further down) is told here by the hit's
+// flags and, for metal, by a read of its material maps a few mip levels down (CACHE_PROBE_MATERIAL_LOD). Rain and snow,
+// a torch's halo, glass and blended blocks are let through or bent on further down, and a pack's flag map may mark
+// water: those are sampled in full first. Answered after the surface was sampled, the probe still paid for every
+// texture read of it, and a bounce that took its light from the cache cost almost as much as one shaded.
+// Far enough down the mip chain that a deep bounce's scattered reads hit the texture cache: whether a block is a
+// polished metal is the same over its face, and the mip still tells an ore's metal specks apart from its stone.
+const float CACHE_PROBE_MATERIAL_LOD = 3.0;
+bool ptCacheProbeAnswersEarly(uint packedData) {
+#ifndef RADIANTE_HOOK_SURFACE_DEFAULT
+    // A pack's hookSurface may make the surface something its flags and maps do not say.
+    return false;
+#else
+    // Only a surface whose coverage is decided (opaque, cut-out, frost on glass): every other alpha mode may leave a
+    // texel see-through, which the material then gives transmission (convertLabPBRMaterial).
+    uint alphaMode = getAlphaMode(packedData);
+    if (alphaMode != ALPHA_MODE_OPAQUE && alphaMode != ALPHA_MODE_CUTOUT && alphaMode != ALPHA_MODE_GLASS_FROST) {
+        return false;
+    }
+    if (radianteIsWater(packedData) || radianteIsGlass(packedData) || radianteIsBlend(packedData) ||
+        radianteIsRain(packedData) || radianteIsSnowfall(packedData) || radianteIsSplash(packedData)) {
+        return false;
+    }
+    if (!hasTexture(packedData)) { return true; }
+    TextureMapEntry textureMap = mapping.entries[g_hit.m0.textureID];
+    if (textureMap.flag >= 0) { return false; }
+    vec2 uv = g_hit.bary.x * g_hit.m0.textureUV + g_hit.bary.y * g_hit.m1.textureUV + g_hit.bary.z * g_hit.m2.textureUV;
+    float metallic = 0.0;
+    float roughness = 1.0;
+    if (textureMap.specular >= 0) {
+        vec4 specular =
+            sampleTexture(textures[nonuniformEXT(textureMap.specular)], uv, CACHE_PROBE_MATERIAL_LOD, false);
+        LabPBRMat mat = convertLabPBRMaterial(vec4(1.0), specular, vec4(0.0));
+        metallic = mat.metallic;
+        roughness = mat.roughness;
+    }
+#    if defined(VPT_BEDROCK_MATERIALS) && VPT_BEDROCK_MATERIALS != 0
+    if (textureMap.rawMer >= 0) {
+        vec4 mer = sampleTexture(textures[nonuniformEXT(textureMap.rawMer)], uv, CACHE_PROBE_MATERIAL_LOD, false);
+        if (mer.a > 0.5 / 255.0) {
+            metallic = mer.r;
+            roughness = mer.b;
+        }
+    }
+#    endif
+    return metallic < 0.5 || roughness >= 0.3;
+#endif
+}
+
+// The normal the radiance cache files a surface under: its triangle's, turned to the ray. The paths that fill the
+// cache, the probes and the bounces that read it after shading all hand it this one (see where mainRay.normal is
+// set). Filed under the shading normal, a face with a normal map was split among the cache's normal directions texel
+// by texel, and a probe, which knows only the triangle, missed it and traced the surface a second time.
+#ifndef VPT_RESTIR_GI
+#    define VPT_RESTIR_GI 0
+#endif
+vec3 ptCacheNormal() {
+    vec3 normal = normalizeF(g_hit.normalMatrix * cross(g_hit.p1.pos - g_hit.p0.pos, g_hit.p2.pos - g_hit.p0.pos),
+                             vec3(0.0, 1.0, 0.0));
+    return dot(normal, g_hit.rayDir) > 0.0 ? -normal : normal;
+}
+
 // The old closest-hit main(), unchanged in order, reading the hit through g_hit and handing its results back
 // through pt_side_channels.glsl. viewMark: the ray belongs to a view chain (traced with RAY_VIEW_BOUNCE_MARK).
 void ptShadeDefault(bool viewMark) {
@@ -254,6 +317,15 @@ void ptShadeDefault(bool viewMark) {
     g_viewBounce = viewMark;
 
     ptWaterMediumAtHit(bounce);
+
+    // A cache probe answered before anything is sampled (ptCacheProbeAnswersEarly), after the water the ray crossed
+    // to get here.
+    if (g_cacheProbe && ptCacheProbeAnswersEarly(packedData)) {
+        mainRay.hitT = g_hit.hitT;
+        mainRay.normal = ptCacheNormal();
+        mainRay.stateBits |= rayCacheProbeAnsweredBit;
+        return;
+    }
 
     float albedoEmission =
         baryCoords.x * m0.albedoEmission + baryCoords.y * m1.albedoEmission + baryCoords.z * m2.albedoEmission;
@@ -529,7 +601,13 @@ void ptShadeDefault(bool viewMark) {
     vec3 emissionTint = baryCoords.x * m0.emissionTint + baryCoords.y * m1.emissionTint + baryCoords.z * m2.emissionTint;
     vec3 appearanceTint = rayEmissionTint(mainRay, emissionTint, g_viewBounce);
     float emissionMultiplier = max(appearanceTint.r, max(appearanceTint.g, appearanceTint.b));
-    mainRay.normal = surface.shadingNormal;
+    // Past the first bounce, out of the camera's view, the normal is only the radiance cache's to read
+    // (pt_bounce.glsl): the one it files the surface under (ptCacheNormal). The paths that fill the cache hand it
+    // the same. ReSTIR GI reads the first bounce's shading normal, and this shader cannot tell that bounce from a
+    // later one after glass, so with ReSTIR GI the shading normal stays.
+    bool cacheNormal = rayCacheUpdate(mainRay) ||
+                       (VPT_RESTIR_GI == 0 && bounce > 0u && !rayCameraPath(mainRay) && !g_viewBounce);
+    mainRay.normal = cacheNormal ? ptCacheNormal() : surface.shadingNormal;
     ptStoreMaterial(surface.albedoValue, surface.mat.f0, surface.mat.roughness, surface.mat.metallic,
                     surface.mat.transmission, surface.mat.ior, surface.mat.emission * emissionMultiplier);
     // Save the incoming medium before the sampled bounce changes it. The deterministic split needs it too.
@@ -582,6 +660,7 @@ void ptShadeDefault(bool viewMark) {
     // cache, which holds all the light leaving it (its own glow and direct light too).
     if (g_cacheProbe && !isWaterMaterial && surface.mat.transmission <= EPS &&
         (surface.mat.metallic < 0.5 || surface.mat.roughness >= 0.3)) {
+        mainRay.normal = ptCacheNormal();
         mainRay.stateBits |= rayCacheProbeAnsweredBit;
         return;
     }

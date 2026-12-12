@@ -309,7 +309,14 @@ the torch-lit room took 26.1 ms against 36.9 at 1920x1080 on an RTX 5070.
 With Cache Deep Bounces, a bounce past the first asks the hit shader for its surface only (`rayCacheProbeBit`) and
 takes the radiance cache's light there before anything is shaded, as the cache is meant to be read: it holds all the
 light leaving a surface, its direct light included. Only where the cache has nothing is the surface traced again and
-shaded in full.
+shaded in full. The hit shader answers such a probe before it reads any texture when the hit's flags say what the
+surface is (not water, glass, rain or a see-through sheet) and a read of its material maps a few mips down says it is
+no polished metal (`ptCacheProbeAnswersEarly`); a pack that replaces `hooks/surface.glsl` keeps the answer after the
+surface is sampled. The probes, the paths that fill the cache and the bounces that read it after shading all file a
+surface under its triangle's normal turned to the ray (`ptCacheNormal`), not the shading normal: a probe knows only
+the triangle, and with a pack's normal maps it missed the cache and traced the surface twice. (With ReSTIR GI the
+bounces keep the shading normal, which it reads.) In the torch-lit room about 93% of the probes are answered
+from the cache; answering them before the textures took the world pass from about 22 to 20.5 ms.
 
 This keeps every shader small. A design where the hit shaders only record the hit and the raygen shades it was tried
 and measured: with the whole shading inlined into one raygen and all of a pixel's traces funnelled through one loop,
