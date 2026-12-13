@@ -19,9 +19,9 @@ struct State {
     std::mutex mutex;
     VkDevice device = VK_NULL_HANDLE;
     bool supported = false; // the extensions and present ids are enabled on the device
-    bool enabled = false;   // the player's choice
+    int mode = 0;           // the player's choice: 0 off, 1 low latency, 2 low latency with Boost
     VkSwapchainKHR swapchain = VK_NULL_HANDLE;
-    // The sleep mode last given to the swapchain (0 off, 1 low latency); -1 until this swapchain has one.
+    // The mode last given to the swapchain; -1 until this swapchain has one.
     int appliedMode = -1;
     // Signalled by the driver when the CPU should start the next frame.
     VkSemaphore sleepSemaphore = VK_NULL_HANDLE;
@@ -41,7 +41,7 @@ struct State {
 
     // Reflex is on and has a swapchain to pace.
     bool pacing() const {
-        return enabled && usable() && swapchain != VK_NULL_HANDLE;
+        return mode != 0 && usable() && swapchain != VK_NULL_HANDLE;
     }
 
     bool ensureSleepSemaphore() {
@@ -109,9 +109,9 @@ bool Reflex::isSupported() {
     return g_state.usable();
 }
 
-void Reflex::setEnabled(bool enabled) {
+void Reflex::setMode(int mode) {
     std::scoped_lock lock(g_state.mutex);
-    g_state.enabled = enabled;
+    g_state.mode = std::clamp(mode, 0, 2);
 }
 
 void Reflex::chainSwapchainCreate(void *createInfo) {
@@ -143,18 +143,18 @@ void Reflex::beginFrame() {
     std::scoped_lock lock(g_state.mutex);
     if (!g_state.usable() || g_state.swapchain == VK_NULL_HANDLE) return;
 
-    const int mode = g_state.enabled ? 1 : 0;
+    const int mode = g_state.mode;
     if (mode != g_state.appliedMode) {
         VkLatencySleepModeInfoNV sleepMode{VK_STRUCTURE_TYPE_LATENCY_SLEEP_MODE_INFO_NV};
-        sleepMode.lowLatencyMode = g_state.enabled ? VK_TRUE : VK_FALSE;
-        sleepMode.lowLatencyBoost = g_state.enabled ? VK_TRUE : VK_FALSE;
+        sleepMode.lowLatencyMode = mode != 0 ? VK_TRUE : VK_FALSE;
+        sleepMode.lowLatencyBoost = mode == 2 ? VK_TRUE : VK_FALSE;
         sleepMode.minimumIntervalUs = 0;
         if (vkSetLatencySleepModeNV(g_state.device, g_state.swapchain, &sleepMode) == VK_SUCCESS) {
             g_state.appliedMode = mode;
-            reflexOut() << (g_state.enabled ? "low latency" : "off") << std::endl;
+            reflexOut() << (mode == 2 ? "low latency + boost" : mode == 1 ? "low latency" : "off") << std::endl;
         }
     }
-    if (!g_state.enabled || !g_state.ensureSleepSemaphore()) return;
+    if (mode == 0 || !g_state.ensureSleepSemaphore()) return;
 
     g_state.frameId++;
     // The sleep is what lowers latency: the driver signals the semaphore when the CPU should start the frame, so input

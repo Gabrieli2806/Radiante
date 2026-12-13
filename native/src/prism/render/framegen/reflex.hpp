@@ -15,8 +15,9 @@ class Reflex {
     static void setDevice(VkDevice device, bool enabled);
     static bool isSupported();
 
-    // The player's choice; it applies from the next frame.
-    static void setEnabled(bool enabled);
+    // The player's choice, 0 off, 1 low latency, 2 low latency with Boost (the GPU's clocks kept up even while it
+    // waits on the CPU); it applies from the next frame.
+    static void setMode(int mode);
 
     // Chains VkSwapchainLatencyCreateInfoNV into Minecraft's VkSwapchainCreateInfoKHR (given by address).
     static void chainSwapchainCreate(void *createInfo);

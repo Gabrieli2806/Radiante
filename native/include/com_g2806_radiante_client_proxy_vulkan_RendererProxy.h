@@ -169,11 +169,11 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy
 
 /*
  * Class:     com_g2806_radiante_client_proxy_vulkan_RendererProxy
- * Method:    setReflexEnabled
- * Signature: (Z)V
+ * Method:    setReflexMode
+ * Signature: (I)V
  */
-JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy_setReflexEnabled
-  (JNIEnv *, jclass, jboolean);
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy_setReflexMode
+  (JNIEnv *, jclass, jint);
 
 /*
  * Class:     com_g2806_radiante_client_proxy_vulkan_RendererProxy

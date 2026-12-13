@@ -90,7 +90,11 @@ public final class RadianteDebugEntries {
                 if (!com.g2806.radiante.client.render.FrameGeneration.isReflexSupported()) {
                     reflex = "unavailable";
                 } else {
-                    reflex = Options.reflex ? "On" : "Off";
+                    reflex = switch (Options.reflexMode) {
+                        case Options.REFLEX_ON -> "On";
+                        case Options.REFLEX_BOOST -> "On + Boost";
+                        default -> "Off";
+                    };
                 }
                 displayer.addToGroup(DebugGroups.MISC, "NVIDIA Reflex: " + reflex);
             }

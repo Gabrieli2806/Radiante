@@ -76,3 +76,8 @@ Evita que la CPU encole fotogramas por delante de la GPU, así lo que haces lleg
 generación de fotogramas; las dos juntas son la combinación recomendada. Necesita una GPU NVIDIA con un driver
 reciente (`VK_NV_low_latency2`); en otras el ajuste no aparece. Funciona en Windows y Linux, con cualquier pipeline,
 sin reiniciar.
+
+**Activado + Boost** además mantiene altos los relojes de la GPU mientras espera a la CPU. Eso quita un poco más de
+retardo cuando es la CPU la que frena el juego (una escena ligera, ajustes bajos); con trazado de rayos la que manda
+casi siempre es la GPU, así que **Activado** da casi la misma latencia con menos consumo y calor. Unos ajustes de antes
+de esta opción con Reflex activado pasan a Activado + Boost, que es lo que hacía entonces.

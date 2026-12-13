@@ -898,6 +898,12 @@ public final class DevAutomation {
             } catch (ReflectiveOperationException | RuntimeException e) {
                 RadianteClient.LOGGER.warn("[dev] option {} not set", action, e);
             }
+        } else if (action.startsWith("reflex=")) {
+            // reflex=N: NVIDIA Reflex off (0), on (1) or on with Boost (2), handed over as the settings screen does.
+            // Not saved.
+            com.g2806.radiante.client.option.Options.reflexMode = Integer.parseInt(action.substring(7));
+            com.g2806.radiante.client.render.FrameGeneration.applyReflex();
+            RadianteClient.LOGGER.info("[dev] reflex mode {}", com.g2806.radiante.client.option.Options.reflexMode);
         } else if (action.startsWith("framegen=")) {
             // framegen=N: N generated frames per rendered one (0 off), as the settings screen applies it. Not saved.
             int frames = Integer.parseInt(action.substring(9));

@@ -132,7 +132,9 @@ public final class FrameGeneration {
     }
 
     public static void beginClientFrame() {
-        if (reflexActive()) {
+        // Also with Reflex off: the renderer sets the swapchain's sleep mode there, and turned off it still has to
+        // hear so once, or the swapchain stayed in low latency mode with Boost on.
+        if (isReflexSupported()) {
             RendererProxy.beginFrameGenerationFrame();
         }
     }
@@ -145,7 +147,8 @@ public final class FrameGeneration {
 
     /** Reflex paces frames from the markers above (VK_NV_low_latency2, on NVIDIA GPUs). */
     private static boolean reflexActive() {
-        return Options.reflex && RadianteRenderer.isActive() && RendererProxy.isReflexSupported();
+        return Options.reflexMode != Options.REFLEX_OFF && RadianteRenderer.isActive()
+            && RendererProxy.isReflexSupported();
     }
 
     /** Whether this GPU has NVIDIA Reflex; false before the renderer is up. */
@@ -156,7 +159,7 @@ public final class FrameGeneration {
     /** Hands the player's Reflex choice to the renderer; it takes effect on the next frame. */
     public static void applyReflex() {
         if (RadianteRenderer.isActive()) {
-            RendererProxy.setReflexEnabled(Options.reflex);
+            RendererProxy.setReflexMode(Options.reflexMode);
         }
     }
 }

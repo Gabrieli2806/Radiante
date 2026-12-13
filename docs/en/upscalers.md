@@ -74,3 +74,8 @@ Keeps the CPU from queuing frames ahead of the GPU, so your input reaches the sc
 frame generation; the two together are the recommended combination. Needs an NVIDIA GPU with a recent driver
 (`VK_NV_low_latency2`); elsewhere the setting does not show. Works on Windows and Linux, with any pipeline, without a
 restart.
+
+**On + Boost** also keeps the GPU's clocks up while it waits on the CPU. That shaves a little more lag where the CPU
+holds the game back (a light scene, low settings); with ray tracing the GPU is usually the one that waits for nothing,
+so **On** gives almost the same latency for less power and heat. Settings from before this choice existed, with Reflex
+on, become On + Boost, which is what on did then.

@@ -216,10 +216,10 @@ JNIEXPORT jint JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy
                       [] { return static_cast<jint>(NativeFrameGeneration::instance().presentedFrameRate()); });
 }
 
-JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy_setReflexEnabled(JNIEnv *,
-                                                                                                  jclass,
-                                                                                                  jboolean enabled) {
-    jni::guard("[Radiante] setReflexEnabled", [enabled] { Reflex::setEnabled(jni::isTrue(enabled)); });
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy_setReflexMode(JNIEnv *,
+                                                                                               jclass,
+                                                                                               jint mode) {
+    jni::guard("[Radiante] setReflexMode", [mode] { Reflex::setMode(static_cast<int>(mode)); });
 }
 
 JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy_isReflexSupported(JNIEnv *,
