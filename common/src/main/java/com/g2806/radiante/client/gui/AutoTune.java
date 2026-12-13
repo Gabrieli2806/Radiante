@@ -286,10 +286,6 @@ public final class AutoTune {
 
         int bounces = parsePositiveInt(PipelineSettings.getShaderPackValue(RtAttributes.RAY_BOUNCES_ATTRIBUTE));
         if (bounces <= 0) bounces = 3;
-        if (PipelineSettings.supportsShaderPackToggle(RtAttributes.BEDROCK_ONE_BOUNCE_ATTRIBUTE)
-            && PipelineSettings.isShaderPackToggleOn(RtAttributes.BEDROCK_ONE_BOUNCE_ATTRIBUTE)) {
-            bounces = 1;
-        }
         double bounceFactor = switch (bounces) {
             case 1 -> 0.65;
             case 2 -> 0.82;

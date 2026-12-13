@@ -249,7 +249,9 @@ def collect(root, config):
                 own.update(pass_[key])
         post = str(pass_.get("stage", "ray_tracing")).lower() == "post_render"
         if type_ == "ray_tracing":
-            base = dict(own, VPT_OMM_SUPPORTED="0")
+            # The renderer turns ray queries on where the device has them (VPT_RAY_QUERY_SUPPORTED); the hit
+            # shaders are checked both ways.
+            base = dict(own, VPT_OMM_SUPPORTED="0", VPT_RAY_QUERY_SUPPORTED="1")
             for miss in pass_.get("miss", []):
                 requests.append((root / miss["shader"], base, False))
             hit_files = set()
@@ -263,6 +265,7 @@ def collect(root, config):
                     hit_files.add(path)
             for path in sorted(hit_files):
                 requests.append((path, base, False))
+                requests.append((path, dict(base, VPT_RAY_QUERY_SUPPORTED="0"), False))
             rgen = dict(base)
             query = dict(rgen)
             if pass_.get("query_sharc"):
@@ -346,6 +349,8 @@ def main():
         os.close(fd)
         Path(temp).write_text("\n".join(lines), encoding="utf-8")
         tag = "_".join(f"{k}" for k in ("USE_SHARC", "SHARC_QUERY", "SHARC_UPDATE") if own.get(k) == "1")
+        if own.get("VPT_RAY_QUERY_SUPPORTED") == "0":
+            tag = "_".join(t for t in (tag, "NO_RAY_QUERY") if t)
         name = str(path.relative_to(root)).replace(os.sep, "_").replace("/", "_") + (f".{tag}" if tag else "") + ".spv"
         spv = (out / name) if out else Path(temp + ".spv")
         command = [args.glslang, "-V", "--target-env", "vulkan1.4", f"-I{PUBLIC_INCLUDE}", f"-I{root}", "-o", str(spv),

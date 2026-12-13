@@ -25,6 +25,12 @@ extern "C" {
 #define com_g2806_radiante_client_option_Options_MIN_CLOUD_HEIGHT_OFFSET -96L
 #undef com_g2806_radiante_client_option_Options_MAX_CLOUD_HEIGHT_OFFSET
 #define com_g2806_radiante_client_option_Options_MAX_CLOUD_HEIGHT_OFFSET 320L
+#undef com_g2806_radiante_client_option_Options_REFLEX_OFF
+#define com_g2806_radiante_client_option_Options_REFLEX_OFF 0L
+#undef com_g2806_radiante_client_option_Options_REFLEX_ON
+#define com_g2806_radiante_client_option_Options_REFLEX_ON 1L
+#undef com_g2806_radiante_client_option_Options_REFLEX_BOOST
+#define com_g2806_radiante_client_option_Options_REFLEX_BOOST 2L
 /*
  * Class:     com_g2806_radiante_client_option_Options
  * Method:    nativeSetChunkBuildingBatchSize

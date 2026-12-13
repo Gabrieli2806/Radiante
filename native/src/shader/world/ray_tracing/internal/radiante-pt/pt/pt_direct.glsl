@@ -1,5 +1,8 @@
 #ifndef VPT_PT_DIRECT_GLSL
 #define VPT_PT_DIRECT_GLSL
+#if defined(VPT_RAY_QUERY_SUPPORTED) && VPT_RAY_QUERY_SUPPORTED != 0
+#    extension GL_EXT_ray_query : require
+#endif
 
 // Light arriving at a surface: the sun or moon (one shadow ray), the block lights (block_light.glsl), the sky seen
 // along a direction, a blended face's own light in Radiante PT, and last frame's position of the hit
@@ -256,6 +259,35 @@ vec3 sampleSurfaceDirectLight(SampledSurface surface,
 #include "common/block_light.glsl"
 #include "util/wind.glsl"
 
+#if defined(VPT_RAY_QUERY_SUPPORTED) && VPT_RAY_QUERY_SUPPORTED != 0
+#    include "common/shadow_miss.glsl"
+#endif
+
+/**
+ * Traces a shadow ray inline, as a ray query, where it meets only opaque surfaces (cut-out terrain counts, through its
+ * opacity micromaps): it is stopped, or it reaches its light and shadowRay gets what the miss shader would give it.
+ * Returns false, with nothing traced, as soon as a surface would need the shadow any-hit shader (glass, water,
+ * clouds), and the ray is then traced through the shadow hit group as before. The same answer either way; inline it
+ * spares the hit shader the call of a ray trace, the costliest part of a shadow ray there.
+ */
+bool ptShadowRayQuery(uint mask, vec3 origin, vec3 direction, float tMax) {
+#if defined(VPT_RAY_QUERY_SUPPORTED) && VPT_RAY_QUERY_SUPPORTED != 0
+    rayQueryEXT query;
+    rayQueryInitializeEXT(query, topLevelAS, gl_RayFlagsTerminateOnFirstHitEXT | VPT_OMM_2STATE_FLAG, mask, origin,
+                          0.0001, direction, tMax);
+    if (rayQueryProceedEXT(query)) {
+        rayQueryTerminateEXT(query);
+        return false;
+    }
+    if (rayQueryGetIntersectionTypeEXT(query, true) == gl_RayQueryCommittedIntersectionNoneEXT) {
+        vptShadowMiss(shadowRay, origin);
+    }
+    return true;
+#else
+    return false;
+#endif
+}
+
 /** Traces the ray left for later in one slot and returns the light it lets through; nothing when none is waiting. */
 vec3 ptTraceDeferredShadowRay(uint slot) {
     if (!g_shadowPending[slot]) { return vec3(0.0); }
@@ -268,8 +300,10 @@ vec3 ptTraceDeferredShadowRay(uint slot) {
         shadowRay.nearestWaterT = 1000.0;
         shadowRay.waterTransmission = vec3(1.0);
     }
-    traceRayEXT(topLevelAS, VPT_SHADOW_RAY_FLAGS, g_shadowMask[slot], 0, 0, 0, g_shadowOrigin[slot], 0.0001,
-                g_shadowDirection[slot], g_shadowLength[slot], 1);
+    if (!ptShadowRayQuery(g_shadowMask[slot], g_shadowOrigin[slot], g_shadowDirection[slot], g_shadowLength[slot])) {
+        traceRayEXT(topLevelAS, VPT_SHADOW_RAY_FLAGS, g_shadowMask[slot], 0, 0, 0, g_shadowOrigin[slot], 0.0001,
+                    g_shadowDirection[slot], g_shadowLength[slot], 1);
+    }
     shadowRay.pad0 = 0u;
     // The miss shader gives the sun's or moon's light already through what the ray crossed.
     if (slot == PT_SHADOW_CELESTIAL) { return shadowRay.radiance * g_shadowScale[slot]; }

@@ -311,13 +311,21 @@ abstract class SettingsRows extends SettingsUpscalerRows {
 
     private void addQualityOptions(OptionInstance<Presets> preset, OptionInstance<String> dlssMode,
         OptionInstance<Integer> frameGeneration) {
-        OptionInstance<Boolean> reflex = null;
-        // Reflex (VK_NV_low_latency2) is only there on NVIDIA GPUs; it applies at once.
+        OptionInstance<Integer> reflex = null;
+        // Reflex (VK_NV_low_latency2) is only there on NVIDIA GPUs; it applies at once. Off, On and On + Boost, as
+        // NVIDIA asks games to offer it.
         if (FrameGeneration.isReflexSupported()) {
-            reflex = OptionInstance.createBoolean("options.radiante.reflex",
+            reflex = new OptionInstance<>("options.radiante.reflex",
                 OptionInstance.cachedConstantTooltip(Component.translatable("options.radiante.reflex.tooltip")),
-                this.pendingReflex, value -> {
-                    this.pendingReflex = value;
+                (caption, value) -> Component.translatable(switch (value) {
+                    case Options.REFLEX_ON -> "options.radiante.reflex.on";
+                    case Options.REFLEX_BOOST -> "options.radiante.reflex.boost";
+                    default -> "options.radiante.reflex.off";
+                }),
+                new OptionInstance.Enum<>(List.of(Options.REFLEX_OFF, Options.REFLEX_ON, Options.REFLEX_BOOST),
+                    Codec.intRange(Options.REFLEX_OFF, Options.REFLEX_BOOST)),
+                this.pendingReflexMode, value -> {
+                    this.pendingReflexMode = value;
                     refreshQualityLater();
                 });
         }
@@ -718,7 +726,6 @@ abstract class SettingsRows extends SettingsUpscalerRows {
         group("tracing");
         addAdvanced(bounces, tunable(Tunable.MIRROR_BOUNCES, false), tunable(Tunable.MIRROR_SMOOTHNESS, false),
             packToggle(RtAttributes.CACHE_DEEP_BOUNCES_ATTRIBUTE, "options.radiante.cache_deep_bounces"),
-            packToggle(RtAttributes.BEDROCK_ONE_BOUNCE_ATTRIBUTE, "options.radiante.bedrock_one_bounce"),
             packToggle(RtAttributes.TRANSPARENT_CHECKERBOARD_ATTRIBUTE, "options.radiante.transparent_checkerboard"),
             fogSamples);
         group("world");

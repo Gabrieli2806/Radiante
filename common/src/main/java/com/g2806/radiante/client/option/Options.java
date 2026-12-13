@@ -177,8 +177,13 @@ public class Options {
     public static volatile int generatedFrames = 1;
     /** Which frame generation to use: 0 automatic (DLSS where it runs, else FSR), 1 DLSS, 2 FSR. */
     public static volatile int frameGenerationBackend = 0;
-    /** NVIDIA Reflex low latency mode. Loads Streamline at startup, so turning it on takes a restart. */
-    public static volatile boolean reflex = false;
+    /** NVIDIA Reflex: REFLEX_OFF, REFLEX_ON or REFLEX_BOOST (on, and the GPU's clocks kept up). Applies at once. */
+    public static volatile int reflexMode = 0;
+    public static final int REFLEX_OFF = 0;
+    public static final int REFLEX_ON = 1;
+    public static final int REFLEX_BOOST = 2;
+    /** The key Reflex was saved under while it was only on or off; on then was on with Boost. */
+    private static final String OLD_REFLEX_KEY = "reflex";
     /**
      * The size the world is rendered and upscaled to before a final FSR 1 upscale to the window, by
      * com.g2806.radiante.client.render.OutputResolution name. NATIVE renders at the window's size; CUSTOM at
@@ -335,7 +340,7 @@ public class Options {
         bool("frameGeneration", () -> frameGeneration, v -> frameGeneration = v),
         number("generatedFrames", () -> generatedFrames, v -> generatedFrames = v),
         number("frameGenerationBackend", () -> frameGenerationBackend, v -> frameGenerationBackend = v),
-        bool("reflex", () -> reflex, v -> reflex = v),
+        number("reflexMode", () -> reflexMode, v -> reflexMode = Math.max(REFLEX_OFF, Math.min(REFLEX_BOOST, v))),
         new Entry("outputResolution", () -> outputResolution, v -> setOutputResolution(v.trim())),
         number("outputResolutionPercent", () -> outputResolutionPercent,
             v -> outputResolutionPercent = com.g2806.radiante.client.render.OutputResolution.clampPercent(v)),
@@ -458,6 +463,10 @@ public class Options {
         // A file from before the path settings has only their on/off switch: off was the tilted path.
         if (!props.containsKey("sunPathTilt") && "false".equals(props.getProperty(OLD_SUN_PATH_KEY))) {
             sunPathTilt = SUN_PATH_TILTED_DEGREES;
+        }
+        // Reflex used to be a switch whose on also boosted the clocks; a config from before keeps it as it was.
+        if (!props.containsKey("reflexMode") && "true".equals(props.getProperty(OLD_REFLEX_KEY))) {
+            reflexMode = REFLEX_BOOST;
         }
         // Held lights used to follow the block setting; a config from before keeps them where they were.
         if (!props.containsKey("heldLightBrightness")) {

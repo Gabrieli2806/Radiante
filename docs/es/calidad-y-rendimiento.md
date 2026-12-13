@@ -34,7 +34,7 @@ Medido en una escena, desde DLSS Ultra Performance (~150 fps) o Balanced (~80 fp
 | Control | Coste | Notas |
 |---|---|---|
 | **Modo del escalador** | Performance −45%, Quality −65% (desde Ultra Performance) | La palanca más grande. Tócala primero. |
-| **Rebotes de Luz** (4 por defecto) | De 4 a 2 gana ~55% | Poco cambio visible. **Caché en Rebotes Profundos** (activado) y **Un rebote + caché** ahorran más. |
+| **Rebotes de Luz** (4 por defecto) | De 4 a 2 gana ~55% | Poco cambio visible, pero la vista desde debajo del agua puede verse oscura. Con **Caché en Rebotes Profundos** (activado), más de 4 cuesta casi lo mismo que 4. |
 | **Distancia de render** | 24 chunks cuesta ~30% más que 16 | |
 | **Niebla Volumétrica** | ~10% | 32 muestras cuestan ~30% más que 16. |
 | **Muestreo de Luz de Bloques** | ~20% | Sin él hay mucho más ruido de noche y en cuevas. Suele merecer la pena dejarlo. |

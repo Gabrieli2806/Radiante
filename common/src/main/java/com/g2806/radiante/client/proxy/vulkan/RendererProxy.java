@@ -64,8 +64,8 @@ public class RendererProxy {
     /** Latency marker for Reflex (see FrameGeneration.Marker). */
     public static native void frameGenerationMarker(int marker);
 
-    /** NVIDIA Reflex low latency; only has an effect where Streamline is loaded and the GPU supports it. */
-    public static native void setReflexEnabled(boolean enabled);
+    /** NVIDIA Reflex: 0 off, 1 low latency, 2 low latency with Boost; nothing where the GPU lacks it. */
+    public static native void setReflexMode(int mode);
 
     /**
      * Runs the pipeline rebuild a settings change asked for, now and on the calling thread, instead of inside the
@@ -89,6 +89,9 @@ public class RendererProxy {
 
     /** Diagnostic lines the renderer wrote since the last call (null when none), while Debug logging is on. */
     public static native String drainNativeInfo();
+
+    /** NVIDIA Reflex's latency timings of the last frames in ms (FrameGeneration.reflexLatencyMs); -1 without. */
+    public static native float reflexLatencyMs(int part);
 
     /** True once the device has NVIDIA Reflex (VK_NV_low_latency2). */
     public static native boolean isReflexSupported();
