@@ -61,10 +61,13 @@ float vptFlameFalloff(float d2) {
     return 1.024 / (2.0 + exp2(0.9 * log2(max(d2, 1e-4))));
 }
 
-// How a point light's strength falls off at scenePos.
+// How a point light's strength falls off at scenePos. The light lava's surface casts from over each block
+// (normal.y 1, emission.cpp) falls off as the square of the distance, as the face's own lights did: a lake of it is a
+// light every block, and with a flame's long reach they lit a whole field as brightly as the lava itself.
 float vptPointLightFalloff(VptPackedLight light, vec3 scenePos) {
     vec3 toCentre = light.p0Area.xyz - vec3(worldUBO.cameraPos.xyz) - scenePos;
-    return vptFlameFalloff(dot(toCentre, toCentre));
+    float d2 = dot(toCentre, toCentre);
+    return light.normal.y > 0.5 ? 1.0 / max(d2, 0.25) : vptFlameFalloff(d2);
 }
 
 // The exposure the picture is shown at, as Radiante PT's meter tells it (exposure.comp), or a negative value where
