@@ -8,8 +8,6 @@ All notable changes to this project are documented in this file.
 
 - The NRD pipelines' denoiser, NRD, is 4.18.0 (it was 4.17.3).
 
-
-
 - The DLSS SDK is 310.9.16 (it was 310.9.1); the game offers the DLSS update once, as the frame generation library changed. The radiance cache, SHaRC, is 1.8.3 (it was 1.6.5), which fixes a read past the end of its table and makes its update pass about 0.25 ms shorter. SHaRC 1.7 removed the filter that held back bright samples: the light bounced from the sun is no longer clipped, and open views come out a little brighter (about 8% in the average brightness of the test field, 2% in a torch-lit room).
 
 - Faster: at 1920x1080 without an upscaler on an RTX 5070, the GPU time of a frame in a torch-lit room went from 43.6 to 27.9 ms (23 to 36 fps), over land from 34.4 to 29.4 ms and in a field from 29.9 to 24.7 ms. Shadow rays that meet only opaque surfaces are traced inline as ray queries, without the call of a ray trace from the hit shader, which cost more than the rays themselves; one that meets glass, water or a cloud is traced as before. And with Cache Deep Bounces, a surface the light reaches past its first bounce takes the radiance cache's light before it is shaded instead of after: its direct light, shadow rays and next bounce were worked out and then mostly answered by the cache anyway, so the third surface of a path cost as much as the first two. The shadow rays give the same picture as before; reading the cache first changes the light that comes from the third bounce on a little (a few tenths of a level in the average brightness, below what the eye picks out in the test views).
@@ -22,6 +20,30 @@ All notable changes to this project are documented in this file.
 - With frame generation on, the F3 screen's first line shows the frames on screen next to Minecraft's count of the rendered ones (`35 fps (71 on screen, frame generation 2x)`), instead of a separate line further down. Reflex's line shows the time to the rendered frame's present there, timed by the renderer: the rendered frame goes out on frame generation's own thread, where the driver's PC latency cannot follow it and read hundreds of milliseconds. Measured with Reflex Off / On / On + Boost in the torch room: 46 / 37 / 41 ms at 2x (about 68 fps on screen from 34 rendered), 57 / 52 / 54 ms at 4x (about 125 from 32).
 
 - One Bounce + Cache is removed. It traced a single bounce and took the rest of the light from the radiance cache, as Bedrock RTX does, but with Cache Deep Bounces on (the default) it no longer saved anything outdoors: the extra bounce it gave water and glass made it slower than Light Bounces at 2 (the world pass of a 1080p frame 26 ms against 18 over land), and it left uncached spots dark for a moment. Light Bounces is the setting for that trade now. Its tooltip and page no longer say more than 4 bounces costs a lot: with Cache Deep Bounces on, 8 and 16 cost the same as 4 (47.0, 47.1 and 47.3 ms a frame in a torch-lit room at 1080p without an upscaler).
+
+- Carved Surfaces no longer breaks the light of torches, lanterns and the held light into bright specks and lines along block edges with the rest of the face dark: their shadow rays started below the face the surface was carved into and hit its back (#78).
+
+- Carved Surfaces works on every face of stairs and top slabs: the side faces of a stair's upper step and the sides and back of a top slab were taken for a layer drawn over another face (as the grass block's side overlay) and stayed flat (#79).
+
+- Lava looks molten: its bright texels glow hot yellow and orange over a darker red crust. Every texel glowed as brightly as the next, so a sheet of it was one flat red at night, in caves and in the Nether, and by day its bright texels showed as pale, whitish patches.
+
+- Rain costs far less to look at: over the sea in rain a frame took 16.8 ms looking out over the water and 19.1 ms looking down at it, and now takes 11.2 ms and 11.6 ms (RTX 5070); in a forest 10.9 ms became 10.3 ms. Every pixel with a streak of rain or a snowflake in it traced the whole world twice more, once to reach the streak and again past it; the camera's view now looks for the weather with a ray that only sees the weather, over the same stretch. The rain and the snow look as they did.
+
+- Horse armor shows on the horse's body: the armor's body is exactly the size of the horse's (Minecraft inflates both by the same amount), and level with it the horse showed through, so only the armor's legs and head were there. Every model drawn over an entity's earlier ones is now lifted a hair off them, as only a second pass of the same model was before.
+
+- A placed light block lights its surroundings with Bedrock materials off too: its light was only added with them on, and with them off the block lit nothing, though the same block held in the hand did.
+
+- Carved Depth (Performance, advanced): how deep Carved Surfaces carves textures with height maps, from flat to twice the usual depth, for packs whose height maps look too deep or too shallow (#83).
+
+- The first start no longer leaves the game "Not Responding" for minutes. With no shader cache yet, the GPU driver takes about four minutes (on an RTX 5070) to compile the ray tracing pipelines, and the game stood still for all of it: many players closed it by force. The compile now runs on a thread of its own, below the game's priority: within a few seconds the world opens drawn by Minecraft, with a popup counting the time, and ray tracing comes on by itself when the compile is done. The same goes for a new GPU or driver, and for any setting that compiles shaders. A cache file cut short or damaged (a crash while it was written) is compiled again instead of read.
+
+- Entering a world while the pipeline was being built kept the loading screen up for its whole 30 second timeout: the chunks loaded in the frame that waited for the build were never passed to Minecraft's own view of the world.
+
+- Java PBR (LabPBR) packs keep the roughness they author: their smoothness was squared twice on its way to the reflection, so metals and polished stone came out as mirrors (a smoothness of 0.84 gave a GGX alpha of 0.001 where LabPBR means 0.025). Bedrock packs look as before; a pack converted by an earlier version is converted again (#76).
+
+- RTX 20 and 30 series cards no longer ask NVIDIA's NGX for DLSS frame generation when the device is made: they cannot run it, and on Linux with an RTX 3090 the question itself crashed the game at start (#75). `RADIANTE_NO_DLSS_FG` skips it on any card.
+
+- HDR settings follow what is running: with HDR Output on and the display in SDR, frame generation runs and its rows are offered again (they hid on the option alone); HDR Debug View shows only while HDR runs; while HDR runs frame generation no longer holds on to the world frame's images; and peak brightness and paper white load in the sliders' own ranges (200 to 4000, 80 to 400 nits). Those two sliders apply on Apply, as the HDR page now says (#71).
 
 - Iris 1.12.4 runs its shader packs on Vulkan, on the same device as the tracer, and with an Iris pack on the two drew over each other: a washed-out sky without terrain, at under half the frame rate. While Iris has a pack in use, ray tracing now waits and Iris draws its pack, with a notice; ray tracing returns when the Iris pack is turned off. Iris with no pack on, and Sodium, change nothing.
 

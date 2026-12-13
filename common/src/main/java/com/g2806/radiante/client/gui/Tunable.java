@@ -72,6 +72,9 @@ enum Tunable {
     WATER_CLEAR_TEAL(null, "render_pipeline.module.ray_tracing.attribute.water_clear_teal", 0.01, 0, 100, 0,
         Format.PERCENT),
     // How much of the pack's see-through share a nether portal keeps: 100% as the pack authors it, 0% opaque.
+    // How deep Carved Surfaces carves a texture with a height map: 100% as now, 0% flat, 200% twice as deep (#83).
+    PARALLAX_DEPTH(null, "render_pipeline.module.ray_tracing.attribute.parallax_depth", 0.01, 0, 200, 100,
+        Format.PERCENT),
     PORTAL_TRANSPARENCY(null, "render_pipeline.module.ray_tracing.attribute.portal_transparency", 0.01, 0, 100, 50,
         Format.PERCENT),
     // How much of a rain streak shows: thin, nearly clear falling water at the default, an opaque sheet at 100%.

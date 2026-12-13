@@ -14,6 +14,12 @@ namespace prism {
 // Marks the calling thread as background work and lowers its priority. Idempotent.
 void enterBackgroundThread();
 bool isBackgroundThread();
+// Work the player is waiting for that still must not take the game's threads from it: the pipeline build a first
+// start runs while the world is drawn without ray tracing (Framework::warmUp from PipelineCompile). It keeps every
+// core, but below normal priority, as do the threads its loops start: at normal priority its compile on every core
+// starved the game's chunk builders, and the world's loading screen waited out its whole timeout.
+void enterYieldingThread();
+bool isYieldingThread();
 // The most threads one background loop may use: half the hardware threads, at least one.
 uint32_t backgroundThreadLimit();
 

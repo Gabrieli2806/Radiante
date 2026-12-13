@@ -722,6 +722,7 @@ abstract class SettingsRows extends SettingsUpscalerRows {
             });
         group("materials");
         addRows(parallax, textureDetailOption());
+        addAdvanced(tunable(Tunable.PARALLAX_DEPTH, false));
         addAdvanced(packToggle(RtAttributes.BEDROCK_MATERIALS_ATTRIBUTE, "options.radiante.bedrock_materials"));
         group("tracing");
         addAdvanced(bounces, tunable(Tunable.MIRROR_BOUNCES, false), tunable(Tunable.MIRROR_SMOOTHNESS, false),
@@ -788,7 +789,7 @@ abstract class SettingsRows extends SettingsUpscalerRows {
             this.page.addAll(group.options());
         }
         // Tints the SDR parts of the picture, so it says nothing while the output is not HDR.
-        if (staged("hdrOutput", Options.hdrOutput)) {
+        if (com.g2806.radiante.client.hdr.HdrDisplay.isActive()) {
             addRows(OptionInstance.createBoolean("options.radiante.hdr_debug_view",
                 tooltip("options.radiante.hdr_debug_view"), staged("hdrDebugView", Options.hdrDebugView),
                 value -> stage("hdrDebugView", value)));

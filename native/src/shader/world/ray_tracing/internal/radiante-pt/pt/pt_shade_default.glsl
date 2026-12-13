@@ -14,6 +14,11 @@
 #    define VPT_WATER_TEXTURE_LAYER 0.1
 #endif
 
+// How deep Carved Surfaces carves a height-mapped texture (the Carved Depth slider): 1 as the tile's size puts it.
+#ifndef VPT_PARALLAX_DEPTH
+#    define VPT_PARALLAX_DEPTH 1.0
+#endif
+
 #ifndef PT_PARALLAX_ALLOWED
 #    error "pt_shade_default.glsl: the including shader must define PT_PARALLAX_ALLOWED (1 or 0)"
 #endif
@@ -421,7 +426,9 @@ void ptShadeDefault(bool viewMark) {
         }
 
         if (!isWaterMaterial && parallaxEnabled && bounce == 0u && textureMap.normal >= 0 && coordinate != 1u) {
-            maxDepthWorld = heightMapMaxDepthWorld(atlasUvMin, atlasUvMax, dPduWorld, dPdvWorld);
+            // Packs author their height maps for different depths; the player scales the carve to suit (#83).
+            maxDepthWorld = heightMapMaxDepthWorld(atlasUvMin, atlasUvMax, dPduWorld, dPdvWorld) *
+                            clamp(float(VPT_PARALLAX_DEPTH), 0.0, 2.0);
             hasHeightMapSurface =
                 maxDepthWorld > heightMapMinWorldDepth && dot(baseViewDir, baseGeoNormal) > VPT_PARALLAX_MIN_VIEW_DOT;
         }
@@ -775,6 +782,9 @@ void ptShadeDefault(bool viewMark) {
         // by lamps came out a fifth darker on its walls and floor, and the light of a torch, which has no surface to
         // be found, stopped after the second bounce.
         if (!waterCrossedByLight) {
+            // The carved point's depth below the face it was hit on (0 on a flat face): its lights' shadow rays
+            // start on that face (g_lightShadowLift).
+            g_lightShadowLift = clamp(dot(planeHitWorldPos - litSurface.worldPos, litSurface.geometricNormal), 0.0, 0.25);
             vec3 blockLight = blockLightView && !blockLightPrimary ?
                 sampleBlockLight(litSurface.worldPos, litSurface.geometricNormal,
                                  litSurface.shadingNormal, currentViewDir, litSurface.mat, false) :
@@ -783,6 +793,7 @@ void ptShadeDefault(bool viewMark) {
             directLight += blockLight;
             directLight += sampleHeldLight(handShifted ? heldLightPos : litSurface.worldPos,
                                            litSurface.geometricNormal, litSurface.shadingNormal, litSurface.mat);
+            g_lightShadowLift = 0.0;
         }
         g_deferShadowRays = false;
         if (localBounce == 0) { mainRay.directLightRadiance = directLight; }

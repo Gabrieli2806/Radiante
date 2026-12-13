@@ -31,6 +31,8 @@ final class CacheTrim {
         Path cache = radianceDir.resolve("cache");
         try {
             trimShaders(cache.resolve("shaders"), SHADER_CACHE_LIMIT);
+            trimPipelineCache(cache.resolve("pipelines.bin"), PIPELINE_CACHE_LIMIT);
+            // The file Radiante kept before its cache files had a checksum, still read by an older Radiante.
             trimPipelineCache(cache.resolve("pipeline_cache.bin"), PIPELINE_CACHE_LIMIT);
         } catch (IOException | RuntimeException e) {
             // A cache left as it is costs disk space, not a start.

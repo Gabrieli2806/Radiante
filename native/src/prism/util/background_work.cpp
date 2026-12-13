@@ -24,6 +24,7 @@ namespace prism {
 namespace {
 
 thread_local bool g_background = false;
+thread_local bool g_yielding = false;
 
 void lowerCurrentThreadPriority() {
 #ifdef _WIN32
@@ -44,6 +45,16 @@ void enterBackgroundThread() {
 
 bool isBackgroundThread() {
     return g_background;
+}
+
+void enterYieldingThread() {
+    if (g_yielding || g_background) return;
+    g_yielding = true;
+    lowerCurrentThreadPriority();
+}
+
+bool isYieldingThread() {
+    return g_yielding;
 }
 
 uint32_t backgroundThreadLimit() {

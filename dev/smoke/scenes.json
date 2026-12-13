@@ -195,6 +195,29 @@
       "settle_ticks": 160
     },
     {
+      "name": "lava_pool_day",
+      "what": "The same pool of lava by day: orange and glowing with its darker crust pattern, not washed out to a pale, whitish sheet.",
+      "actions": [
+        "cmd=/kill @e[type=!player]",
+        "cmd=/time set 6000",
+        "cmd=/tp @s 3026.5 203 16.5 0 40"
+      ],
+      "settle_ticks": 160
+    },
+    {
+      "name": "lava_close_night",
+      "what": "Lava close up at night: bright yellow-orange swirls over a deep red-orange, no part of it burnt to white.",
+      "actions": [
+        "cmd=/kill @e[type=!player]",
+        "cmd=/time set 18000",
+        "cmd=/tp @s 3026.5 201.5 20.5 0 55"
+      ],
+      "settle_ticks": 160,
+      "after": [
+        "cmd=/time set 6000"
+      ]
+    },
+    {
       "name": "beacon_night",
       "what": "An active beacon at night from the platform: the beam and its light on the blocks near it; the ground far from it as dark and as calm as without it.",
       "actions": [

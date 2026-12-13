@@ -7,6 +7,10 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+#undef com_g2806_radiante_client_proxy_vulkan_TextureProxy_VK_FORMAT_R8_UNORM
+#define com_g2806_radiante_client_proxy_vulkan_TextureProxy_VK_FORMAT_R8_UNORM 9L
+#undef com_g2806_radiante_client_proxy_vulkan_TextureProxy_VK_FORMAT_R16G16B16A16_SFLOAT
+#define com_g2806_radiante_client_proxy_vulkan_TextureProxy_VK_FORMAT_R16G16B16A16_SFLOAT 97L
 /*
  * Class:     com_g2806_radiante_client_proxy_vulkan_TextureProxy
  * Method:    generateTextureId
@@ -25,34 +29,34 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_
 
 /*
  * Class:     com_g2806_radiante_client_proxy_vulkan_TextureProxy
- * Method:    setFilter
+ * Method:    setFilterNative
  * Signature: (III)V
  */
-JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_setFilter
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_setFilterNative
   (JNIEnv *, jclass, jint, jint, jint);
 
 /*
  * Class:     com_g2806_radiante_client_proxy_vulkan_TextureProxy
- * Method:    queueUpload
+ * Method:    queueUploadNative
  * Signature: (JIIIIIIIIII)V
  */
-JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_queueUpload
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_queueUploadNative
   (JNIEnv *, jclass, jlong, jint, jint, jint, jint, jint, jint, jint, jint, jint, jint);
 
 /*
  * Class:     com_g2806_radiante_client_proxy_vulkan_TextureProxy
- * Method:    beginCutoutCoverage
+ * Method:    beginCutoutCoverageNative
  * Signature: (III)V
  */
-JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_beginCutoutCoverage
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_beginCutoutCoverageNative
   (JNIEnv *, jclass, jint, jint, jint);
 
 /*
  * Class:     com_g2806_radiante_client_proxy_vulkan_TextureProxy
- * Method:    finishCutoutCoverage
+ * Method:    finishCutoutCoverageNative
  * Signature: (I[I)V
  */
-JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_finishCutoutCoverage
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_finishCutoutCoverageNative
   (JNIEnv *, jclass, jint, jintArray);
 
 /*
