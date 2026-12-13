@@ -26,8 +26,8 @@ void ptWaterMediumAtHit(uint bounce) {
             // behind glass glowed with the open sky along every long sight line through it.
             uint mediumBounce = g_viewBounce || rayCameraPath(mainRay) ? min(bounce, 1u) : bounce;
             float waterDistance = VPT_MEDIUM_DISTANCE_CLAMP != 0 ? min(g_hit.hitT, 50.0) : g_hit.hitT;
-            waterMediumSegmentBedrock(waterDistance, waterMediumBounceDensity(mediumBounce), g_hit.rayOrigin,
-                                      g_hit.rayDir, waterTransmittance, waterScatter);
+            waterMediumSegmentTinted(waterDistance, waterMediumBounceDensity(mediumBounce), g_hit.rayOrigin,
+                                     g_hit.rayDir, mainRay.waterTint, waterTransmittance, waterScatter);
             float waterAmbient = max(waterMediumBounceAmbient(mediumBounce), 0.0);
             // Not for light crossing a thin stretch on its way to a surface (through a waterfall, across the corner
             // of a pool): the water scatters next to nothing into so short a stretch, and the ray to the sky that

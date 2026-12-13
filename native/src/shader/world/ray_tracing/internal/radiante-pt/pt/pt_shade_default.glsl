@@ -754,11 +754,22 @@ void ptShadeDefault(bool viewMark) {
         // glint on the water, the texture's layer).
         bool waterCrossedByLight = isWaterMaterial && currentSurface.mat.transmission > EPS && bounce > 0u &&
                                    !rayCameraPath(mainRay) && !g_viewBounce;
+        // The camera's own first hit on water from above or the side, which the ray generation splits into a
+        // reflection and a refraction (useTransparentSplit, main_paths.glsl): it keeps those two and the texture's
+        // layer (directLightRadiance), and drops the radiance gathered here. The surface's own light sampled for it
+        // (the sun's shadow ray above all) was traced for nothing; the reflection shows the sun's glint itself.
+        // The layer's light is sampled below in its place, on the rays this sampling would have used.
+        vec3 waterUp = currentSurface.shadingNormal.y >= 0.0 ? currentSurface.shadingNormal :
+                                                               -currentSurface.shadingNormal;
+        bool waterSplitByView = isWaterMaterial && currentSurface.mat.transmission > 0.95 && bounce == 0u &&
+                                VPT_TRANSPARENT_SPLIT_MODE == VPT_TRANSPARENT_SPLIT_MODE_DETERMINISTIC &&
+                                !rayInWater(mainRay) && dot(currentViewDir, waterUp) >= 0.0;
+        bool skipSurfaceLight = waterCrossedByLight || waterSplitByView;
         // The shadow rays of the lights sampled here are traced as the hit shader ends (main below, see
         // pt_deferred_shadow.glsl); the light they let through is added there.
         g_deferShadowRays = true;
         g_deferredToDirect = localBounce == 0;
-        vec3 directLight = waterCrossedByLight ? vec3(0.0) :
+        vec3 directLight = skipSurfaceLight ? vec3(0.0) :
             sampleSurfaceDirectLight(litSurface, currentViewDir, textureUV, planeHitWorldPos, atlasUvMin, atlasUvMax,
                                      dPduWorld, dPdvWorld, baseGeoNormal, traceLocalHeight && !handShifted,
                                      textureMap.normal, maxDepthWorld, hasFftWaterSurface);
@@ -781,7 +792,7 @@ void ptShadeDefault(bool viewMark) {
         // and, from far away, at a level of detail where the average of greens squared undercounts it - a room lit
         // by lamps came out a fifth darker on its walls and floor, and the light of a torch, which has no surface to
         // be found, stopped after the second bounce.
-        if (!waterCrossedByLight) {
+        if (!skipSurfaceLight) {
             // The carved point's depth below the face it was hit on (0 on a flat face): its lights' shadow rays
             // start on that face (g_lightShadowLift).
             g_lightShadowLift = clamp(dot(planeHitWorldPos - litSurface.worldPos, litSurface.geometricNormal), 0.0, 0.25);
@@ -843,10 +854,29 @@ void ptShadeDefault(bool viewMark) {
                 g_deferredToDirect = false;
             }
             bool waterFromAir = !fromBelow && !rayInWater(mainRay) && !rayCrossedGlass(mainRay);
+            // Going into the water through its top: the stretch beyond takes this block's vanilla water colour, the
+            // biome's as vanilla blends it (mat.albedo, pt_material.glsl), not the camera's biome's.
+            if (!fromBelow && !sideFace && !rayInWater(mainRay)) {
+                mainRay.waterTint = packUnorm4x8(vec4(clamp(currentSurface.mat.albedo, vec3(0.0), vec3(1.0)), 1.0));
+            }
             if (localBounce == 0 && waterFromAir && (bounce == 0u || rayCameraPath(mainRay) || g_viewBounce)) {
                 float waterOpacity = clamp(currentSurface.albedoValue.a * 2.0 - 1.0, 0.0, 1.0) *
                                      clamp(VPT_WATER_TEXTURE_LAYER, 0.0, 1.0);
-                if (waterOpacity > 0.0) {
+                if (waterOpacity > 0.0 && waterSplitByView) {
+                    // The surface's own light was not sampled (waterSplitByView): the layer's shadow rays and its
+                    // sky ray take its slots and are traced as the shader ends, into directLightRadiance. Traced
+                    // here, from the middle of the shading, they cost the view of open water as much as both of its
+                    // branches (6 ms of 14 looking down at the sea, 1080p with DLSS Performance on an RTX 5070).
+                    g_deferShadowRays = true;
+                    g_deferredToDirect = true;
+                    g_skyToDirect = true;
+                    vec3 layer = bedrockBlendedFaceLight(currentSurface.worldPos, baseGeoNormal, currentViewDir,
+                                                         currentSurface.albedoValue.rgb,
+                                                         waterOpacity * (1.0 - fresnel));
+                    g_deferShadowRays = false;
+                    mainRay.directLightRadiance = layer;
+                    mainRay.radiance += layer;
+                } else if (waterOpacity > 0.0) {
                     vec3 layer = bedrockBlendedFaceLight(currentSurface.worldPos, baseGeoNormal, currentViewDir,
                                                          currentSurface.albedoValue.rgb, waterOpacity) *
                                  (1.0 - fresnel);
@@ -981,7 +1011,9 @@ void main() {
     vec3 deferredLight = ptTraceDeferredShadowRays();
     mainRay.radiance += deferredLight;
     if (g_deferredToDirect) { mainRay.directLightRadiance += deferredLight; }
-    mainRay.radiance += ptTraceDeferredShadowRay(PT_SHADOW_SKY);
+    vec3 skyLight = ptTraceDeferredShadowRay(PT_SHADOW_SKY);
+    mainRay.radiance += skyLight;
+    if (g_skyToDirect) { mainRay.directLightRadiance += skyLight; }
 }
 #endif
 

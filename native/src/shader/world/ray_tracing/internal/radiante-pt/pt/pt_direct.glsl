@@ -416,11 +416,16 @@ float skyVisibilityAlong(vec3 position, vec3 direction) {
 
 // The sky's light off a face, for a surface that returns all of it: the sky out from the face, leaning up (a wall's
 // half of the sky is the half over the ground), and at a slant around that; none where a ray that way meets a roof.
-vec3 bedrockFaceSkyLight(vec3 position, vec3 normal) {
+// scale is what the light is multiplied by. With g_deferShadowRays the ray is left to the PT_SHADOW_SKY slot, traced as
+// the hit shader ends, and nothing is returned.
+vec3 bedrockFaceSkyLight(vec3 position, vec3 normal, vec3 scale) {
     if (worldUBO.skyType != 1) { return vec3(0.0); }
     vec3 towards = normalize(normal + vec3(0.0, 0.6, 0.0));
-    float open = skyVisibilityAlong(position + normal * 0.01, towards);
-    if (open <= 0.0) { return vec3(0.0); }
+    float open = 1.0;
+    if (!g_deferShadowRays) {
+        open = skyVisibilityAlong(position + normal * 0.01, towards);
+        if (open <= 0.0) { return vec3(0.0); }
+    }
     vec3 side = normalize(abs(towards.y) < 0.9 ? cross(towards, vec3(0.0, 1.0, 0.0)) : vec3(1.0, 0.0, 0.0));
     vec3 other = cross(towards, side);
     vec3 sky = texture(skyFull, towards).rgb * 0.4 +
@@ -429,7 +434,15 @@ vec3 bedrockFaceSkyLight(vec3 position, vec3 normal) {
                    0.15;
     vec3 rainy = vec3(0.1) * smoothstep(-0.3, 0.3, celestialSunDirection().y);
     // The sky as it is, as the bounced light sees it there (world_miss_eval_impl.glsl).
-    return mix(sky, rainy, skyUBO.rainGradient) * open;
+    vec3 light = mix(sky, rainy, skyUBO.rainGradient) * scale;
+    if (g_deferShadowRays) {
+        // The same ray as skyVisibilityAlong's: it starts 0.01 along, deferred rays at 0.0001.
+        ptDeferShadowRay(PT_SHADOW_SKY, position + normal * 0.01 + towards * 0.0099, towards, 256.0 - 0.0099,
+                         WORLD_MASK, SKY_VISIBILITY_QUERY, light);
+        g_shadowInsideBoat[PT_SHADOW_SKY] = 0u;
+        return vec3(0.0);
+    }
+    return light * open;
 }
 
 // What a texel drawn blended (glass, ice, slime, honey) shows of itself, already multiplied by the path throughput.
@@ -467,7 +480,7 @@ vec3 bedrockBlendedFaceLight(vec3 position, vec3 normal, vec3 viewDir, vec3 colo
                                           vec3(0.0, 0.0, 1.0), normal, false, -1, 0.0, false);
     light += sampleBlockLight(position, normal, normal, viewDir, face.mat, false);
     light += sampleHeldLight(position, normal, normal, face.mat);
-    light += mainRay.throughput * face.mat.albedo * bedrockFaceSkyLight(position, normal);
+    light += bedrockFaceSkyLight(position, normal, mainRay.throughput * face.mat.albedo);
     g_translucencyKind = translucencyKind;
     g_translucency = translucency;
     return light;

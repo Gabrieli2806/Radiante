@@ -24,6 +24,11 @@ struct MainRay {
 
     T_VEC3 directLightRadiance;
     T_UINT pad0;
+
+    // The vanilla water colour (packUnorm4x8, alpha 1) of the water surface the ray last went into from outside; 0
+    // before it has met one. The water medium is coloured by it (water_medium.glsl), as vanilla tints each block of
+    // water by its own biome.
+    T_UINT waterTint;
 };
 
 struct MaterialInfo {

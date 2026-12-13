@@ -78,6 +78,7 @@ final class BiomeWater {
             waterExtinction.set(0.0f);
             waterAlbedo.set(0.0f);
             waterFog.set(0.0f);
+            waterTint.set(0.0f);
             hasWater = false;
             wasInWater = false;
             return;
@@ -85,9 +86,16 @@ final class BiomeWater {
         Vector3f extinction = new Vector3f();
         Vector3f albedo = new Vector3f();
         Vector4f fog = new Vector4f(0.0f);
+        Vector3f tint = new Vector3f();
         for (int i = 0; i < SAMPLES; i++) {
             Water water = waterOf(sampled[i], styled);
             float weight = SAMPLE_WEIGHT[i];
+            // Minecraft's own water colour of the biome, the one it tints the water's faces with: the shaders compare
+            // it with each water face's tint (water_medium.glsl). A Bedrock pack's colour is not used here, as the
+            // faces carry Minecraft's.
+            int colour = sampled[i].value().getWaterColor();
+            tint.add((colour >> 16 & 0xFF) / 255.0f * weight, (colour >> 8 & 0xFF) / 255.0f * weight,
+                (colour & 0xFF) / 255.0f * weight);
             extinction.add(water.extinctionR() * weight, water.extinctionG() * weight, water.extinctionB() * weight);
             albedo.add(water.albedoR() * weight, water.albedoG() * weight, water.albedoB() * weight);
             fog.add(water.fogR() * weight, water.fogG() * weight, water.fogB() * weight,
@@ -102,11 +110,13 @@ final class BiomeWater {
             waterExtinction.set(extinction, 1.0f);
             waterAlbedo.set(albedo, 0.0f);
             waterFog.set(fog);
+            waterTint.set(tint);
             hasWater = true;
         } else {
             waterExtinction.lerp(new Vector4f(extinction, 1.0f), blend);
             waterAlbedo.lerp(new Vector4f(albedo, 0.0f), blend);
             waterFog.lerp(fog, blend);
+            waterTint.lerp(tint, blend);
         }
         // w: 1 plus how deep the camera is under the water, so the shaders dim the light filling the water around it
         // the deeper it goes (water_medium.glsl).

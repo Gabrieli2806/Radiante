@@ -455,7 +455,8 @@ struct SkyUBO {
     T_VEC4 playerMotion;
 
     // ---- Interactive water and puddle ripples (384..911), WaterRipples on the Java side.
-    // waterRippleControl.x: active ripple count (0..PRISM_WATER_RIPPLE_MAX), yzw: unused.
+    // waterRippleControl.x: active ripple count (0..PRISM_WATER_RIPPLE_MAX), yzw: the vanilla water colour of the
+    // camera's biome, eased (BiomeWater), which radiante-pt shifts the water medium from (water_medium.glsl).
     // waterRipplePos[i]: xyz position relative to the camera (blocks), w radial propagation speed (blocks/s).
     // waterRippleData[i]: x age (s), y amplitude, z max lifetime (s), w kind (0 = water surface, 1 = ground puddle).
     T_VEC4 waterRippleControl;
