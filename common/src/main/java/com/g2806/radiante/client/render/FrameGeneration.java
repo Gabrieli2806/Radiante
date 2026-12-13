@@ -8,7 +8,8 @@ import com.g2806.radiante.client.proxy.vulkan.RendererProxy;
 
 /**
  * Frame generation runs in the renderer itself (DLSS through NGX on NVIDIA, FSR elsewhere), so it needs no
- * Streamline and no restart. Streamline is still what provides Reflex, which paces frames from the markers below.
+ * Streamline and no restart. NVIDIA Reflex (VK_NV_low_latency2, called on the driver) paces frames from the markers
+ * below.
  */
 public final class FrameGeneration {
 
@@ -20,6 +21,9 @@ public final class FrameGeneration {
     public static final int PRESENT_END = 5;
 
     private static boolean active;
+    /** Whether this frame's simulation and render submission were marked as begun and not yet as ended. */
+    private static boolean simulationOpen;
+    private static boolean renderSubmitOpen;
     /** Whether the swapchain was last configured with frame generation on; a change asks for a new one. */
     private static boolean configuredActive;
     private static boolean configuredOnce;
@@ -131,21 +135,76 @@ public final class FrameGeneration {
         return isActive() ? Math.min(Options.generatedFrames, Math.max(1, maxGeneratedFrames())) + 1 : 1;
     }
 
+    // A client frame (Minecraft.runTick) is ticks and the level's update, then the render, the submission and the
+    // present, then the frame limiter. Reflex wants each phase marked in that order: the simulation ends where the
+    // render begins, and the render submission where the present begins, past the final submit. The markers go out
+    // with Reflex off too, as NVIDIA asks (and its latency timings need them); only the sleep follows the setting,
+    // and the renderer applies the setting there, off included.
+
+    /** The client frame begins: Reflex's sleep, then its simulation. */
     public static void beginClientFrame() {
-        if (reflexActive()) {
-            RendererProxy.beginFrameGenerationFrame();
+        if (!isReflexSupported()) {
+            return;
+        }
+        RendererProxy.beginFrameGenerationFrame();
+        simulationOpen = true;
+        renderSubmitOpen = false;
+        RendererProxy.frameGenerationMarker(SIMULATION_START);
+    }
+
+    /** GameRenderer.render begins. */
+    public static void beginRender() {
+        if (!isReflexSupported()) {
+            return;
+        }
+        endSimulation();
+        renderSubmitOpen = true;
+        RendererProxy.frameGenerationMarker(RENDER_SUBMIT_START);
+    }
+
+    /** The window surface is about to present. */
+    public static void beginPresent() {
+        if (!isReflexSupported()) {
+            return;
+        }
+        endRenderSubmit();
+        RendererProxy.frameGenerationMarker(PRESENT_START);
+    }
+
+    public static void endPresent() {
+        if (isReflexSupported()) {
+            RendererProxy.frameGenerationMarker(PRESENT_END);
         }
     }
 
-    public static void marker(int marker) {
-        if (reflexActive()) {
-            RendererProxy.frameGenerationMarker(marker);
+    /** The client frame ends; closes what a frame without a render or a present left open. */
+    public static void endClientFrame() {
+        if (isReflexSupported()) {
+            endSimulation();
+            endRenderSubmit();
         }
     }
 
-    /** Reflex paces frames from the markers above (VK_NV_low_latency2, on NVIDIA GPUs). */
-    private static boolean reflexActive() {
-        return Options.reflex && RadianteRenderer.isActive() && RendererProxy.isReflexSupported();
+    private static void endSimulation() {
+        if (simulationOpen) {
+            simulationOpen = false;
+            RendererProxy.frameGenerationMarker(SIMULATION_END);
+        }
+    }
+
+    private static void endRenderSubmit() {
+        if (renderSubmitOpen) {
+            renderSubmitOpen = false;
+            RendererProxy.frameGenerationMarker(RENDER_SUBMIT_END);
+        }
+    }
+
+    /**
+     * The driver's latency of the last frames in milliseconds, -1 without Reflex or before any was timed: part 0 from
+     * the simulation's start to the GPU's end of the frame, 1 the simulation, 2 the render submission, 3 the GPU.
+     */
+    public static float reflexLatencyMs(int part) {
+        return isReflexSupported() ? RendererProxy.reflexLatencyMs(part) : -1.0f;
     }
 
     /** Whether this GPU has NVIDIA Reflex; false before the renderer is up. */
@@ -156,7 +215,7 @@ public final class FrameGeneration {
     /** Hands the player's Reflex choice to the renderer; it takes effect on the next frame. */
     public static void applyReflex() {
         if (RadianteRenderer.isActive()) {
-            RendererProxy.setReflexEnabled(Options.reflex);
+            RendererProxy.setReflexMode(Options.reflexMode);
         }
     }
 }

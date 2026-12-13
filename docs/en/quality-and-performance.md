@@ -34,7 +34,7 @@ Measured on one scene, from DLSS Ultra Performance (~150 fps) or Balanced (~80 f
 | Control | Cost | Notes |
 |---|---|---|
 | **Upscaler mode** | Performance −45%, Quality −65% (from Ultra Performance) | The biggest lever. Touch it first. |
-| **Light Bounces** (default 4) | 4 → 2 gains ~55% | Little visible change. **Cache Deep Bounces** (on) and **One Bounce + Cache** save more. |
+| **Light Bounces** (default 4) | 4 → 2 gains ~55% | Little visible change, but the view from under water can go dark. With **Cache Deep Bounces** (on), more than 4 costs about the same as 4. |
 | **Render distance** | 24 chunks costs ~30% more than 16 | |
 | **Volumetric Fog** | ~10% | 32 samples cost ~30% more than 16. |
 | **Block Light Sampling** | ~20% | Off is much noisier at night and in caves. Usually worth keeping. |

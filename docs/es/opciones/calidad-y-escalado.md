@@ -17,7 +17,7 @@
 | **Escala de Salida** | 25% – 99% | 75% | Solo con Resolución de Salida en Personalizada: qué parte del tamaño de la ventana se renderiza. Muestra el tamaño que resulta. |
 | **Tipo de Generación de Fotogramas** | Auto · DLSS · FSR | Auto | Aparece donde la GPU soporta ambos. Auto elige DLSS si la GPU lo soporta, FSR si no. FSR funciona con cualquier escalador pero solo duplica. |
 | **Generación de Fotogramas** | Apagado · 2x … 4x | Apagado | Fotogramas extra entre los renderizados. Oculto con Salida HDR. Ver [Generación de fotogramas](../escaladores.md#generación-de-fotogramas). |
-| **NVIDIA Reflex** | Activado / Desactivado | Desactivado | Baja latencia. Solo NVIDIA con `VK_NV_low_latency2`; oculto en otras GPUs. Sin reinicio. |
+| **NVIDIA Reflex** | Desactivado / Activado / Activado + Boost | Desactivado | Baja latencia; Activado + Boost además mantiene altos los relojes de la GPU (más consumo). Solo NVIDIA con `VK_NV_low_latency2`; oculto en otras GPUs. Sin reinicio. |
 
 ## Los pipelines
 

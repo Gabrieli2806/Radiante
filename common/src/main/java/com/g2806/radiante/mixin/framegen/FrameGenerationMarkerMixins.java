@@ -20,11 +20,10 @@ public class FrameGenerationMarkerMixins {
         @WrapMethod(method = "runTick")
         private void radiante$markSimulation(boolean renderLevel, Operation<Void> original) {
             FrameGeneration.beginClientFrame();
-            FrameGeneration.marker(FrameGeneration.SIMULATION_START);
             try {
                 original.call(renderLevel);
             } finally {
-                FrameGeneration.marker(FrameGeneration.SIMULATION_END);
+                FrameGeneration.endClientFrame();
             }
         }
     }
@@ -35,12 +34,9 @@ public class FrameGenerationMarkerMixins {
         @WrapMethod(method = "render")
         private void radiante$markRenderSubmit(net.minecraft.client.DeltaTracker deltaTracker, boolean advanceGameTime,
             Operation<Void> original) {
-            FrameGeneration.marker(FrameGeneration.RENDER_SUBMIT_START);
-            try {
-                original.call(deltaTracker, advanceGameTime);
-            } finally {
-                FrameGeneration.marker(FrameGeneration.RENDER_SUBMIT_END);
-            }
+            // The submission goes on past this call, to the submit before the present, where it is marked ended.
+            FrameGeneration.beginRender();
+            original.call(deltaTracker, advanceGameTime);
         }
     }
 
@@ -49,11 +45,11 @@ public class FrameGenerationMarkerMixins {
 
         @WrapMethod(method = "present")
         private void radiante$markPresent(Operation<Void> original) {
-            FrameGeneration.marker(FrameGeneration.PRESENT_START);
+            FrameGeneration.beginPresent();
             try {
                 original.call();
             } finally {
-                FrameGeneration.marker(FrameGeneration.PRESENT_END);
+                FrameGeneration.endPresent();
             }
         }
     }

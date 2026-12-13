@@ -43,9 +43,6 @@ public final class RtAttributes {
     /** Past the first bounce, diffuse light taken from the radiance cache instead of traced further. */
     public static final String CACHE_DEEP_BOUNCES_ATTRIBUTE =
         "render_pipeline.module.ray_tracing.attribute.cache_deep_bounces";
-    /** One bounce traced everywhere, the rest of the light from the radiance cache, as Bedrock RTX does. */
-    public static final String BEDROCK_ONE_BOUNCE_ATTRIBUTE =
-        "render_pipeline.module.ray_tracing.attribute.bedrock_one_bounce";
     /** Water and glass trace their reflection or their refraction per pixel on a checkerboard, not both. */
     public static final String TRANSPARENT_CHECKERBOARD_ATTRIBUTE =
         "render_pipeline.module.ray_tracing.attribute.transparent_checkerboard";

@@ -44,6 +44,17 @@ public final class DevAutomation {
      * then x, y, z in blocks), and the screenshot taken once it has stopped.
      */
     private static int glideFrames;
+    /**
+     * Frame times ({@code frames=} step): the time from one traced frame to the next, and the part of it spent in the
+     * level's render on the render thread (Radiante's CPU work and any wait on the GPU there), so -1 when not
+     * recording. Preallocated, so recording allocates nothing per frame.
+     */
+    private static final long[] FRAME_NS = new long[30000];
+    private static final long[] LEVEL_NS = new long[30000];
+    private static int recordedFrames = -1;
+    private static long lastFrameNs;
+    private static long levelStartNs;
+    private static String recordingLabel = "";
     private static final double[] GLIDE_STEP = new double[5];
     private static String glideShot;
     private static String pendingHdrShot;
@@ -59,6 +70,9 @@ public final class DevAutomation {
      * camera of a frame is placed before this runs.
      */
     public static void frame() {
+        if (recordedFrames >= 0) {
+            levelStartNs = System.nanoTime();
+        }
         Minecraft minecraft = Minecraft.getInstance();
         if (!active || minecraft.player == null || glideFrames == 0) {
             return;
@@ -83,10 +97,78 @@ public final class DevAutomation {
         glideFrames--;
     }
 
+    private static void logFrameTimes(Minecraft minecraft) {
+        int n = recordedFrames;
+        if (n < 10) {
+            RadianteClient.LOGGER.info("[dev] frames {}: only {} frames", recordingLabel, n);
+            return;
+        }
+        long[] frames = java.util.Arrays.copyOf(FRAME_NS, n);
+        long[] level = java.util.Arrays.copyOf(LEVEL_NS, n);
+        // The slowest frames in the order they came, each with its level render: whether a hitch was the renderer's
+        // or happened outside it (a tick, chunk work on the render thread, a collection).
+        Integer[] order = new Integer[n];
+        for (int i = 0; i < n; i++) {
+            order[i] = i;
+        }
+        java.util.Arrays.sort(order, (a, b) -> Long.compare(frames[b], frames[a]));
+        Integer[] slowest = java.util.Arrays.copyOf(order, Math.min(8, n));
+        java.util.Arrays.sort(slowest);
+        StringBuilder worst = new StringBuilder();
+        for (int i : slowest) {
+            worst.append(String.format(java.util.Locale.ROOT, " #%d %.1f/%.1f", i, frames[i] / 1e6, level[i] / 1e6));
+        }
+        long total = 0L;
+        for (long t : frames) {
+            total += t;
+        }
+        java.util.Arrays.sort(frames);
+        java.util.Arrays.sort(level);
+        long median = frames[n / 2];
+        int worstCount = Math.max(1, n / 100);
+        long worstTotal = 0L;
+        for (int i = n - worstCount; i < n; i++) {
+            worstTotal += frames[i];
+        }
+        int hitches = 0;
+        for (long t : frames) {
+            if (t > 2L * median) {
+                hitches++;
+            }
+        }
+        RadianteClient.LOGGER.info(String.format(java.util.Locale.ROOT,
+            "[dev] frames %s: %d frames, avg %.1f fps (%.2f ms), 1%% low %.1f fps, p99 %.2f ms, max %.2f ms, "
+                + "hitches %d, median %.2f ms, level render median %.2f ms p99 %.2f ms; gpu %s",
+            recordingLabel, n, n * 1e9 / total, total / 1e6 / n, worstCount * 1e9 / worstTotal,
+            frames[Math.min(n - 1, (int) (n * 0.99))] / 1e6, frames[n - 1] / 1e6, hitches, median / 1e6,
+            level[n / 2] / 1e6, level[Math.min(n - 1, (int) (n * 0.99))] / 1e6,
+            com.g2806.radiante.client.pipeline.Pipeline.gpuStats()));
+        RadianteClient.LOGGER.info("[dev] frames {} slowest (frame/level ms):{}", recordingLabel, worst);
+        float latency = com.g2806.radiante.client.render.FrameGeneration.reflexLatencyMs(0);
+        if (latency > 0.0f) {
+            // The driver's timings of the last frames it kept (up to 64), not of the whole recording.
+            RadianteClient.LOGGER.info(String.format(java.util.Locale.ROOT,
+                "[dev] frames %s reflex mode %d: pc latency %.2f ms (simulation %.2f, render submit %.2f, gpu %.2f)",
+                recordingLabel, com.g2806.radiante.client.option.Options.reflexMode, latency,
+                com.g2806.radiante.client.render.FrameGeneration.reflexLatencyMs(1),
+                com.g2806.radiante.client.render.FrameGeneration.reflexLatencyMs(2),
+                com.g2806.radiante.client.render.FrameGeneration.reflexLatencyMs(3)));
+        }
+    }
+
     /** Takes a glide's screenshot once the frame drawn at its last step is in the target. */
     public static void frameDrawn() {
         if (!active) {
             return;
+        }
+        if (recordedFrames >= 0 && recordedFrames < FRAME_NS.length) {
+            long now = System.nanoTime();
+            if (lastFrameNs != 0L) {
+                FRAME_NS[recordedFrames] = now - lastFrameNs;
+                LEVEL_NS[recordedFrames] = now - levelStartNs;
+                recordedFrames++;
+            }
+            lastFrameNs = now;
         }
         Minecraft minecraft = Minecraft.getInstance();
         if (pendingHdrShot != null && glideFrames == 0) {
@@ -612,6 +694,20 @@ public final class DevAutomation {
                 minecraft.getFps(), com.g2806.radiante.client.render.FrameGeneration.presentedFrameRate(),
                 com.g2806.radiante.client.pipeline.Pipeline.gpuStats(),
                 com.g2806.radiante.client.pipeline.Pipeline.sceneStats()[2]);
+        } else if (action.startsWith("frames=")) {
+            // frames=start:<label> ... frames=stop: every traced frame's time in between, logged as the average
+            // frame rate, the 1% low (the frame rate of the slowest hundredth of the frames), the 99th percentile and
+            // worst frame time, the frames over twice the median (hitches), and the median time of the level's render
+            // on the render thread, with the GPU's own times.
+            String arg = action.substring(7);
+            if (arg.startsWith("start")) {
+                recordingLabel = arg.length() > 6 ? arg.substring(6) : "";
+                lastFrameNs = 0L;
+                recordedFrames = 0;
+            } else {
+                logFrameTimes(minecraft);
+                recordedFrames = -1;
+            }
         } else if (action.startsWith("rainmv=")) {
             com.g2806.radiante.client.render.EntityWeather.rainMotion = Boolean.parseBoolean(action.substring(7));
         } else if (action.startsWith("hold=") || action.startsWith("release=")) {
@@ -812,6 +908,12 @@ public final class DevAutomation {
             } catch (ReflectiveOperationException | RuntimeException e) {
                 RadianteClient.LOGGER.warn("[dev] option {} not set", action, e);
             }
+        } else if (action.startsWith("reflex=")) {
+            // reflex=N: NVIDIA Reflex off (0), on (1) or on with Boost (2), handed over as the settings screen does.
+            // Not saved.
+            com.g2806.radiante.client.option.Options.reflexMode = Integer.parseInt(action.substring(7));
+            com.g2806.radiante.client.render.FrameGeneration.applyReflex();
+            RadianteClient.LOGGER.info("[dev] reflex mode {}", com.g2806.radiante.client.option.Options.reflexMode);
         } else if (action.startsWith("framegen=")) {
             // framegen=N: N generated frames per rendered one (0 off), as the settings screen applies it. Not saved.
             int frames = Integer.parseInt(action.substring(9));

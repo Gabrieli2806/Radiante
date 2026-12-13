@@ -19,5 +19,8 @@
 // changes_every_frame: #ifdef RADIANTE_FEATURE_CHANGES_EVERY_FRAME round the call keeps the pack working on a
 // Radiante without it.
 void hookSurface(inout SampledSurface surface, uint surfaceFlags, uint bounce) {}
+// radiante-pt's own, empty hook: a pack's surface may be something else than its flags and material maps say, and
+// then no hit is answered before it is sampled (ptCacheProbeAnswersEarly).
+#define RADIANTE_HOOK_SURFACE_DEFAULT 1
 
 #endif

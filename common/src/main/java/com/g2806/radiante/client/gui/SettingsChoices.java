@@ -82,7 +82,7 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
     Boolean pendingBedrockAtmosphere;
     Integer pendingFogSamples;
     Boolean pendingDepthOfField;
-    boolean pendingReflex = Options.reflex;
+    int pendingReflexMode = Options.reflexMode;
     /** Numeric pipeline settings, read once per screen; a setting the pipeline lacks has no entry. */
     java.util.EnumMap<Tunable, Integer> pendingTunables;
     PictureStyle.ToneMethod pendingToneMethod;
@@ -214,7 +214,7 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         this.pendingBedrockAtmosphere = previous.pendingBedrockAtmosphere;
         this.pendingFogSamples = previous.pendingFogSamples;
         this.pendingDepthOfField = previous.pendingDepthOfField;
-        this.pendingReflex = previous.pendingReflex;
+        this.pendingReflexMode = previous.pendingReflexMode;
         this.pendingDebugLogging = previous.pendingDebugLogging;
         this.pendingDebugView = previous.pendingDebugView;
         this.pendingGpuTimings = previous.pendingGpuTimings;
@@ -435,15 +435,13 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         this.pendingCollectEmission = true;
         this.pendingChunkAuto = true;
         syncChunkAuto();
-        this.pendingReflex = result.reflex();
+        // On without Boost: a ray traced frame waits on the GPU, so higher clocks would gain little for their power.
+        this.pendingReflexMode = result.reflex() ? Options.REFLEX_ON : Options.REFLEX_OFF;
         if (PipelineSettings.supportsShaderPackToggle(RtAttributes.FROXEL_FOG_ATTRIBUTE)) {
             this.pendingFroxelFog = Boolean.TRUE;
         }
         if (PipelineSettings.supportsShaderPackToggle(RtAttributes.CACHE_DEEP_BOUNCES_ATTRIBUTE)) {
             this.pendingPackToggles.put(RtAttributes.CACHE_DEEP_BOUNCES_ATTRIBUTE, Boolean.TRUE);
-        }
-        if (PipelineSettings.supportsShaderPackToggle(RtAttributes.BEDROCK_ONE_BOUNCE_ATTRIBUTE)) {
-            this.pendingPackToggles.put(RtAttributes.BEDROCK_ONE_BOUNCE_ATTRIBUTE, Boolean.FALSE);
         }
         Component presetLabel = Component.translatable(result.preset().key);
         Component qualityLabel = Component.translatable(result.quality().key);
@@ -536,7 +534,7 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
             this.pendingPackToggles.put(RtAttributes.DOF_AUTO_FOCUS_ATTRIBUTE, Boolean.TRUE);
         }
         this.pendingDepthOfField = Boolean.FALSE;
-        this.pendingReflex = false;
+        this.pendingReflexMode = Options.REFLEX_OFF;
         // The shader pack's own defaults.
         this.pendingBounces = this.pendingBounces == null ? null : 4;
         this.pendingParallax = this.pendingParallax == null ? null : Boolean.TRUE;
@@ -636,8 +634,8 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         if (this.pendingEntityLightReach != Options.entityLightReach) {
             Options.setEntityLightReach(this.pendingEntityLightReach, false);
         }
-        if (this.pendingReflex != Options.reflex) {
-            Options.reflex = this.pendingReflex;
+        if (this.pendingReflexMode != Options.reflexMode) {
+            Options.reflexMode = this.pendingReflexMode;
             FrameGeneration.applyReflex();
         }
         Options.biomeAmbianceStrength = this.pendingBiomeAmbianceStrength;
