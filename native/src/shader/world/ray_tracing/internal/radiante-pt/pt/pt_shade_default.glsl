@@ -796,7 +796,12 @@ void ptShadeDefault(bool viewMark) {
             // The carved point's depth below the face it was hit on (0 on a flat face): its lights' shadow rays
             // start on that face (g_lightShadowLift).
             g_lightShadowLift = clamp(dot(planeHitWorldPos - litSurface.worldPos, litSurface.geometricNormal), 0.0, 0.25);
-            vec3 blockLight = blockLightView && !blockLightPrimary ?
+            // Lava the camera sees is shown by its own glow (ptShapeLava), not lit by the block lights: its own light
+            // hangs just over it (emission.cpp), and lit by a sea of it the surface came out one flat red, its hot
+            // swirls gone.
+            bool lavaSeen = radianteIsLava(packedData) && (bounce == 0u || rayCameraPath(mainRay));
+            vec3 blockLight = lavaSeen ? vec3(0.0) :
+                blockLightView && !blockLightPrimary ?
                 sampleBlockLight(litSurface.worldPos, litSurface.geometricNormal,
                                  litSurface.shadingNormal, currentViewDir, litSurface.mat, false) :
                 sampleBlockLightAt(litSurface.worldPos, litSurface.geometricNormal,
