@@ -181,7 +181,7 @@ void RayTracingModule::updateSharcConfig(uint32_t frameIndex) {
     config.staleFrameNumMax = settings_.sharcStaleFrameNumMax;
     config.capacity = sharcCapacity;
     config.frameIndex = sharcFrameIndex_;
-    config.enableAntiFireflyFilter = 1;
+    config.responsiveFrameNum = config.accumulationFrameNum;
     config.useLockBuffer = 0;
     config.debugMode = settings_.sharcDebugMode;
     config.updateDownsampleFactor = sharcDownsample_;

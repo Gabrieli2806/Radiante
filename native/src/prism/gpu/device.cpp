@@ -510,7 +510,13 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
     // takes four fifths of the card's memory, and Automatic Texture Detail could not tell a card shared with a
     // browser and a video from an idle one.
     if (extensions.offered(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME)) extensions.request(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
-    if (diagnostics::checkpointsRequested() && extensions.offered(VK_NV_DEVICE_DIAGNOSTIC_CHECKPOINTS_EXTENSION_NAME)) {
+    // Nsight Aftermath crash dumps (RADIANTE_AFTERMATH, development only): the driver's diagnostics configuration
+    // makes it keep shader debug information and track resources, which the dump of a lost device then carries.
+    const bool aftermath = diagnostics::enableAftermath() &&
+                           extensions.offered(VK_NV_DEVICE_DIAGNOSTICS_CONFIG_EXTENSION_NAME);
+    if (aftermath) extensions.request(VK_NV_DEVICE_DIAGNOSTICS_CONFIG_EXTENSION_NAME);
+    if ((aftermath || diagnostics::checkpointsRequested()) &&
+        extensions.offered(VK_NV_DEVICE_DIAGNOSTIC_CHECKPOINTS_EXTENSION_NAME)) {
         extensions.request(VK_NV_DEVICE_DIAGNOSTIC_CHECKPOINTS_EXTENSION_NAME);
     }
 
@@ -598,6 +604,15 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
     // Minecraft's queues, layers and flags as it asked for them.
     VkDeviceCreateInfo createInfo = *baseInfo;
     createInfo.pNext = &enabled.features2;
+    VkDeviceDiagnosticsConfigCreateInfoNV aftermathConfig{VK_STRUCTURE_TYPE_DEVICE_DIAGNOSTICS_CONFIG_CREATE_INFO_NV};
+    if (extensions.enabled(VK_NV_DEVICE_DIAGNOSTICS_CONFIG_EXTENSION_NAME)) {
+        aftermathConfig.flags = VK_DEVICE_DIAGNOSTICS_CONFIG_ENABLE_AUTOMATIC_CHECKPOINTS_BIT_NV |
+                                VK_DEVICE_DIAGNOSTICS_CONFIG_ENABLE_RESOURCE_TRACKING_BIT_NV |
+                                VK_DEVICE_DIAGNOSTICS_CONFIG_ENABLE_SHADER_DEBUG_INFO_BIT_NV |
+                                VK_DEVICE_DIAGNOSTICS_CONFIG_ENABLE_SHADER_ERROR_REPORTING_BIT_NV;
+        aftermathConfig.pNext = createInfo.pNext;
+        createInfo.pNext = &aftermathConfig;
+    }
     createInfo.pEnabledFeatures = nullptr;
     createInfo.enabledExtensionCount = static_cast<uint32_t>(enabledExtensions.size());
     createInfo.ppEnabledExtensionNames = enabledExtensions.data();

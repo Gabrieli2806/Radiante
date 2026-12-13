@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- DLSS Ray Reconstruction runs its second model (preset F, DLSS 4.5) in every mode: in motion it keeps textures sharper than the model it used (E), for about 0.25 ms more a frame at 1080p Performance on an RTX 5070 (1.87 against 1.62 ms for the DLSS pass). DLAA already ran it, as NGX's default.
+
+- The NRD pipelines' denoiser, NRD, is 4.18.0 (it was 4.17.3).
+
+
+
+- The DLSS SDK is 310.9.16 (it was 310.9.1); the game offers the DLSS update once, as the frame generation library changed. The radiance cache, SHaRC, is 1.8.3 (it was 1.6.5), which fixes a read past the end of its table and makes its update pass about 0.25 ms shorter. SHaRC 1.7 removed the filter that held back bright samples: the light bounced from the sun is no longer clipped, and open views come out a little brighter (about 8% in the average brightness of the test field, 2% in a torch-lit room).
+
 - Faster: at 1920x1080 without an upscaler on an RTX 5070, the GPU time of a frame in a torch-lit room went from 43.6 to 27.9 ms (23 to 36 fps), over land from 34.4 to 29.4 ms and in a field from 29.9 to 24.7 ms. Shadow rays that meet only opaque surfaces are traced inline as ray queries, without the call of a ray trace from the hit shader, which cost more than the rays themselves; one that meets glass, water or a cloud is traced as before. And with Cache Deep Bounces, a surface the light reaches past its first bounce takes the radiance cache's light before it is shaded instead of after: its direct light, shadow rays and next bounce were worked out and then mostly answered by the cache anyway, so the third surface of a path cost as much as the first two. The shadow rays give the same picture as before; reading the cache first changes the light that comes from the third bounce on a little (a few tenths of a level in the average brightness, below what the eye picks out in the test views).
 - Faster again with Cache Deep Bounces: a surface that takes its light from the radiance cache is answered before any of its textures is read, unless it is water, glass, rain, a see-through sheet or a polished metal. About 1.5 to 2.5 ms less per frame in the torch-lit room and over the sea with Vanilla RTX (1920x1080, RTX 5070), with the same picture. The cache now files every surface under the face's own direction rather than the bumps of a pack's normal map, so with such a pack the cached light is shared across a face instead of split among its bumps, and fewer of its lookups come back empty; in the test view with a 128x pack the picture came out about 1% darker.
 

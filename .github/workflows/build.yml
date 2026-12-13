@@ -17,7 +17,7 @@ env:
   VULKAN_SDK_VERSION: 1.4.341.1
   # NVIDIA's DLSS SDK, for the NGX libraries the renderer links against (native/extern/DLSS ignores lib/). Its
   # runtimes are not shipped: players download DLSS (and XeSS) in game, see UpscalerDownloads.
-  DLSS_SDK_TAG: v310.9.1
+  DLSS_SDK_TAG: v310.9.16
 
 jobs:
   version:

@@ -46,7 +46,7 @@ float2 PackData1( float diffAccumSpeed, float specAccumSpeed )
     r.y = saturate( round( specAccumSpeed ) / REBLUR_MAX_ACCUM_FRAME_NUM );
 
     // Allow R8_UNORM for specular only denoiser
-    #if( NRD_DIFF == 0 )
+    #if( NRD_HAS_DIFF == 0 )
         r.x = r.y;
     #endif
 
@@ -56,7 +56,7 @@ float2 PackData1( float diffAccumSpeed, float specAccumSpeed )
 REBLUR_DATA1_TYPE UnpackData1( float2 p )
 {
     // Allow R8_UNORM for specular only denoiser
-    #if( NRD_DIFF == 0 )
+    #if( NRD_HAS_DIFF == 0 )
         p.y = p.x;
     #endif
 
@@ -66,7 +66,7 @@ REBLUR_DATA1_TYPE UnpackData1( float2 p )
     return round( p * REBLUR_MAX_ACCUM_FRAME_NUM );
 }
 
-#if( NRD_SPEC == 0 )
+#if( NRD_HAS_SPEC == 0 )
     #define smbAllowCatRomBit 4 // 8-bits storage
 #else
     #define smbAllowCatRomBit 15 // 32-bits storage
@@ -141,12 +141,10 @@ float GetLumaScale( float currLuma, float newLuma )
     // is not used. But we can't use "saturate" because otherwise fast history clamping won't be able to
     // increase energy ( i.e. clamp a lower value to a bigger one from fast history ).
 
-    return ( newLuma + NRD_EPS ) / ( currLuma + NRD_EPS );
+    return newLuma / max( currLuma, NRD_EPS );
 }
 
-#if( NRD_MODE == OCCLUSION )
-
-    #define REBLUR_TYPE float
+#if( NRD_MODE == NRD_MODE_OCCLUSION )
 
     float MixHistoryAndCurrent( float history, float current, float f, float roughness = 1.0 )
     {
@@ -167,9 +165,7 @@ float GetLumaScale( float currLuma, float newLuma )
     float ClampNegativeToZero( float input )
     { return ClampNegativeHitDistToZero( input ); }
 
-#elif( NRD_MODE == DO )
-
-    #define REBLUR_TYPE float4
+#elif( NRD_MODE == NRD_MODE_DO )
 
     float4 MixHistoryAndCurrent( float4 history, float4 current, float f, float roughness = 1.0 )
     {
@@ -193,8 +189,6 @@ float GetLumaScale( float currLuma, float newLuma )
     { return ChangeLuma( input, ClampNegativeHitDistToZero( input.w ) ); }
 
 #else
-
-    #define REBLUR_TYPE float4
 
     float4 MixHistoryAndCurrent( float4 history, float4 current, float f, float roughness = 1.0 )
     {
@@ -244,7 +238,8 @@ float ComputeAntilag( float h, float a, float sigma, float accumSpeed )
 {
     // Tests 4, 36, 44, 47, 95 ( no SHARC, stop animation )
     float s = sigma * gAntilagSettings.x;
-    float magic = gAntilagSettings.y * gFramerateScale * gFramerateScale;
+    float scale = 2.0 * gFrameRateScaleSmoothed;
+    float magic = gAntilagSettings.y * scale * scale;
 
     #if( REBLUR_ANTILAG_MODE == 0 )
         // Old mode, but uses better threshold ( not bad )
@@ -321,24 +316,15 @@ float2 GetTemporalAccumulationParams( float isInScreenMulFootprintQuality, float
     w *= float( REBLUR_SHOW == 0 );
     w *= antilag;
 
-    return float2( w, 1.0 + 3.0 * gFramerateScale * w );
+    return float2( w, 1.0 + w * 3.0 * 2.0 * gFrameRateScaleSmoothed );
 }
 
 // Filtering
 
-void BicubicFilterNoCornersWithFallbackToBilinearFilterWithCustomWeights1(
-    float2 samplePos, float2 invResourceSize,
-    float4 bilinearCustomWeights, bool useBicubic,
-    Texture2D<float> tex0, out float c0 ) // CatRom
-{
-    _BicubicFilterNoCornersWithFallbackToBilinearFilterWithCustomWeights_Init;
-    _BicubicFilterNoCornersWithFallbackToBilinearFilterWithCustomWeights_Color( c0, tex0 );
-}
-
 void BicubicFilterNoCornersWithFallbackToBilinearFilterWithCustomWeights(
     float2 samplePos, float2 invResourceSize,
     float4 bilinearCustomWeights, bool useBicubic,
-    Texture2D<REBLUR_TYPE> tex0, out REBLUR_TYPE c0 ) // CatRom
+    Texture2D<float> tex0, out float c0 ) // CatRom
 {
     _BicubicFilterNoCornersWithFallbackToBilinearFilterWithCustomWeights_Init;
     _BicubicFilterNoCornersWithFallbackToBilinearFilterWithCustomWeights_Color( c0, tex0 );

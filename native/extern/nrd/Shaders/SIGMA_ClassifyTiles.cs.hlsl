@@ -22,7 +22,7 @@ groupshared uint s_Mask;
 groupshared uint s_Radius;
 
 [numthreads( 8, 4, 1 )]
-NRD_EXPORT void NRD_CS_MAIN( uint2 threadPos : SV_GroupThreadId, uint2 tilePos : SV_GroupId, uint threadIndex : SV_GroupIndex )
+NRD_EXPORT void NRD_CS_MAIN( uint2 threadPos : SV_GroupThreadID, uint2 tilePos : SV_GroupID, uint threadIndex : SV_GroupIndex )
 {
     if( threadIndex == 0 )
     {
@@ -30,7 +30,7 @@ NRD_EXPORT void NRD_CS_MAIN( uint2 threadPos : SV_GroupThreadId, uint2 tilePos :
         s_Radius = 0;
     }
 
-    GroupMemoryBarrier();
+    GroupMemoryBarrierWithGroupSync();
 
     uint2 pixelPos = tilePos * 16 + threadPos * uint2( 2, 4 );
 
@@ -43,36 +43,43 @@ NRD_EXPORT void NRD_CS_MAIN( uint2 threadPos : SV_GroupThreadId, uint2 tilePos :
         [unroll]
         for( uint j = 0; j < 4; j++ )
         {
-            uint2 pos = pixelPos + uint2( i, j );
-            float h = gIn_Penumbra[ pos ];
-            float viewZ = UnpackViewZ( gIn_ViewZ[ WithRectOrigin( pos ) ] );
+            int2 pos = pixelPos + int2( i, j );
+            int2 clampedPos = min( pos, gRectSizeMinusOne );
+            int2 inputPos = clampedPos;
+            #if( NRD_SUPPORTS_CHECKERBOARD == 1 )
+                inputPos.x >>= gCheckerboard == 2 ? 0 : 1;
+            #endif
 
-            bool isInf = !IsInDenoisingRange( viewZ );
-            bool isShadow = h == 0;
+            float h = NRD_SURFACE( gIn_Penumbra, inputPos );
+            float viewZ = UnpackViewZ( NRD_SURFACE( gIn_ViewZ, clampedPos ) );
+
+            bool isInf = any( pos > gRectSizeMinusOne ) || !IsInDenoisingRange( viewZ );
+            bool isBackfaced = IsBackfaced( h );
             bool isLit = IsLit( h );
 
             bool isOpaque = true;
             #if( TRANSLUCENCY == 1 )
-                float3 translucency = gIn_Shadow_Translucency[ pos ].yzw;
+                float3 translucency = NRD_SURFACE( gIn_Shadow_Translucency, inputPos ).yzw;
                 isOpaque = Color::Luminance( translucency ) < 0.003; // TODO: replace with a uniformity test?
             #endif
 
-            mask += ( ( isLit || isInf || isShadow ) ? 1 : 0 ) << 0;
-            mask += ( ( ( !isLit && isOpaque ) || isInf || isShadow ) ? 1 : 0 ) << 9;
+            mask += ( ( isLit || isInf || isBackfaced ) ? 1 : 0 ) << 0;
+            mask += ( ( ( !isLit && isOpaque ) || isInf || isBackfaced ) ? 1 : 0 ) << 9;
             mask += ( isInf ? 1 : 0 ) << 18;
 
-            float hitDist = ( isLit || isInf ) ? 0 : h;
-            float pixelSize = PixelRadiusToWorld( gUnproject, gOrthoMode, 1.0, viewZ );
-            float pixelRadius = GetKernelRadiusInPixels( hitDist, pixelSize );
-
-            maxRadius = max( pixelRadius, maxRadius );
+            if( !isLit && !isInf )
+            {
+                float pixelSize = PixelRadiusToWorld( gUnproject, gOrthoMode, 1.0, viewZ );
+                float pixelRadius = GetKernelRadiusInPixels( h, pixelSize );
+                maxRadius = max( pixelRadius, maxRadius );
+            }
         }
     }
 
     InterlockedAdd( s_Mask, mask );
     InterlockedMax( s_Radius, asuint( maxRadius ) );
 
-    GroupMemoryBarrier();
+    GroupMemoryBarrierWithGroupSync();
 
     if( threadIndex == 0 )
     {
@@ -86,6 +93,6 @@ NRD_EXPORT void NRD_CS_MAIN( uint2 threadPos : SV_GroupThreadId, uint2 tilePos :
         result.z = isInf ? 1.0 : 0.0;
         result.w = 0.0;
 
-        gOut_Tiles[ tilePos ] = result;
+        NRD_SURFACE( gOut_Tiles, tilePos ) = result;
     }
 }

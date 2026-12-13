@@ -8,40 +8,8 @@ distribution of this software and related documentation without an express
 license agreement from NVIDIA CORPORATION is strictly prohibited.
 */
 
-//==================================================================================================================
-// Naming convention
-//==================================================================================================================
-// g[In/Prev/History/Out]_[A]_[B]
-// gIn_         - an input
-// gPrev_       - an input from the previous frame ( looks better than "gInPrev_" )
-// gHistory_    - an input from the previous frame, which is a history buffer ( looks better than "gInHistory_" )
-// gOut_        - an output
-// _            - means "and" ( when used in-between A and B )
-// s_           - shared memory
-// Fast         - fast history
-// Noisy        - noisy input, where an emphasis needed
-
-#include "Poisson.hlsli"
-
-// Constants
-
-#define NRD_NONE                                                0 // bad
-#define NRD_FRAME                                               1 // good
-#define NRD_PIXEL                                               2 // better, but leads to divergence
-#define NRD_RANDOM                                              3 // for experiments only
-
-// FP16
-
-#ifdef __hlsl_dx_compiler
-    #define half_float float16_t
-    #define half_float2 float16_t2
-    #define half_float3 float16_t3
-    #define half_float4 float16_t4
-#else
-    #define half_float float
-    #define half_float2 float2
-    #define half_float3 float3
-    #define half_float4 float4
+#ifndef NRD_INTERNAL
+    #error "'NRD_INTERNAL' is not defined, but expected!"
 #endif
 
 //==================================================================================================================
@@ -69,6 +37,19 @@ license agreement from NVIDIA CORPORATION is strictly prohibited.
     #define NRD_SUPPORTS_ANTIFIREFLY                            1
 #endif
 
+#ifndef NRD_SUPPORTS_QUAD_INTRINSICS
+    #if( defined( NRD_COMPILER_DXC ) || defined( NRD_COMPILER_PSSLC ) )
+        #define NRD_SUPPORTS_QUAD_INTRINSICS                    1
+    #else
+        #define NRD_SUPPORTS_QUAD_INTRINSICS                    0
+    #endif
+#else
+    #if( defined( NRD_COMPILER_FXC ) )
+        #undef NRD_SUPPORTS_QUAD_INTRINSICS
+        #define NRD_SUPPORTS_QUAD_INTRINSICS                    0
+    #endif
+#endif
+
 // Switches ( default 1 )
 #define NRD_USE_TILE_CHECK                                      1 // significantly improves performance by skipping computations in "empty" regions
 #define NRD_USE_DENANIFICATION                                  1 // needed only if inputs have NAN / INF outside of viewport or denoising range
@@ -76,10 +57,11 @@ license agreement from NVIDIA CORPORATION is strictly prohibited.
 // Switches ( default 0 )
 #define NRD_USE_QUADRATIC_DISTRIBUTION                          0
 #define NRD_USE_EXPONENTIAL_WEIGHTS                             0
+#define NRD_USE_PREV_WORLD_SPACE_MATRIX                         0 // was added for Portal RTX to support entering / leaving portals without a full history reset ( not needed )
 
 // Settings
 #define NRD_DISOCCLUSION_THRESHOLD                              0.02 // normalized % // TODO: use CommonSettings::disocclusionThreshold?
-#define NRD_CATROM_SHARPNESS                                    0.5  // [ 0; 1 ], 0.5 matches Catmull-Rom // TODO: use 0.6?
+#define NRD_CATROM_SHARPNESS                                    0.5  // [ 0; 1 ], 0.5 matches Catmull-Rom ( do not change! )
 #define NRD_RADIANCE_COMPRESSION_MODE                           3    // 0-4, specular color compression for spatial passes
 #define NRD_EXP_WEIGHT_DEFAULT_SCALE                            3.0
 #define NRD_ROUGHNESS_SENSITIVITY                               0.01 // smaller => more sensitive
@@ -99,14 +81,47 @@ license agreement from NVIDIA CORPORATION is strictly prohibited.
     #define STOCHASTIC_BILINEAR_FILTER                          gLinearClamp
 #endif
 
+// Constants
+#define NRD_NONE                                                0 // bad
+#define NRD_FRAME                                               1 // good
+#define NRD_PIXEL                                               2 // better, but leads to divergence
+#define NRD_RANDOM                                              3 // for experiments only
+
+// FP16
+#ifdef __hlsl_dx_compiler
+    #define half_float float16_t
+    #define half_float2 float16_t2
+    #define half_float3 float16_t3
+    #define half_float4 float16_t4
+#else
+    #define half_float float
+    #define half_float2 float2
+    #define half_float3 float3
+    #define half_float4 float4
+#endif
+
+//==================================================================================================================
+// Naming convention
+//==================================================================================================================
+
+// g[In/Prev/History/Out]_[A]_[B]
+// gIn_         - an input
+// gPrev_       - an input from the previous frame ( looks better than "gInPrev_" )
+// gHistory_    - an input from the previous frame, which is a history buffer ( looks better than "gInHistory_" )
+// gOut_        - an output
+// _            - means "and" ( when used in-between A and B )
+// s_           - shared memory
+// Fast         - fast history
+// Noisy        - noisy input, where an emphasis needed
+
 //==================================================================================================================
 // CTA & preloading
 //==================================================================================================================
 
 // CTA swizzling
-#define NRD_CS_MAIN_ARGS                                        int2 threadPos : SV_GroupThreadId, uint2 groupPos : SV_GroupId, int2 _pixelPos : SV_DispatchThreadId, uint threadIndex : SV_GroupIndex
+#define NRD_CS_MAIN_ARGS                                        int2 threadPos : SV_GroupThreadID, uint2 groupPos : SV_GroupID, int2 _pixelPos : SV_DispatchThreadID, uint threadIndex : SV_GroupIndex
 
-// IMPORTANT: incompatible with "USE_PREV_DIMS", "IGNORE_RS" and dispatches with "downsampleFactor > 1"
+// IMPORTANT: incompatible with "USE_PREV_DIMS" and dispatches with "downsampleFactor > 1"
 #if 1
     // Helps to reuse data already stored in caches
     #define NRD_CTA_ORDER_REVERSED \
@@ -176,6 +191,8 @@ Usage:
 // KERNELS
 //==================================================================================================================
 
+#include "Poisson.hlsli"
+
 static const float3 g_Special6[ 6 ] =
 {
     // https://www.desmos.com/calculator/e5mttzlg6v
@@ -205,14 +222,6 @@ static const float3 g_Special8[ 8 ] =
 //==================================================================================================================
 
 // Texture access
-
-#if( NRD_SUPPORTS_VIEWPORT_OFFSET == 1 )
-    #define WithRectOrigin( pos )               ( gRectOrigin + pos )
-    #define WithRectOffset( uv )                ( gRectOffset + uv )
-#else
-    #define WithRectOrigin( pos )               ( pos )
-    #define WithRectOffset( uv )                ( uv )
-#endif
 
 #if( NRD_USE_DENANIFICATION == 1 )
     // clamp( uv * gRectSize, 0.0, gRectSize - 0.5 ) * gResourceSizeInv
@@ -305,11 +314,9 @@ float2 MirrorUv( float2 uv )
 float4 IsInScreenBilinear( float2 footprintOrigin, float2 rectSize )
 {
     float4 p = footprintOrigin.xyxy + float4( 0, 0, 1, 1 );
+    bool4 r = ( p >= 0.0 ) & ( p < rectSize.xyxy );
 
-    float4 r = float4( p >= 0.0 );
-    r *= float4( p < rectSize.xyxy );
-
-    return r.xzxz * r.yyww;
+    return float4( r.xzxz & r.yyww );
 }
 
 float2 ApplyCheckerboardShift( float2 pos, uint mode, uint counter, uint frameIndex )
@@ -564,7 +571,7 @@ float GetGaussianWeight( float r )
 float GetEncodingAwareNormalWeight( float3 Ncurr, float3 Nprev, float maxAngle, float curvatureAngle, float thresholdAngle )
 {
     float cosa = dot( Ncurr, Nprev );
-    float angle = Math::AcosApprox( cosa );
+    float angle = Math::AcosApproxPositive( cosa );
     float w = Math::SmoothStep01( 1.0 - ( angle - curvatureAngle - thresholdAngle ) / maxAngle );
 
     // Needed to mitigate potential issues due to encoding mismatch, small "maxAngle" or imprecise "acos" ( test 3, 43 if roughness is low )
@@ -611,7 +618,7 @@ float GetDisocclusionThreshold( float disocclusionThreshold, float frustumSize, 
     uv01 *= invResourceSize.xyxy; \
     uv23 *= invResourceSize.xyxy; \
     uv4 *= invResourceSize; \
-    int3 bilinearOrigin = int3( centerPos, 0 );
+    int3 bilinearOrigin = int3( int2( centerPos ), 0 );
 
 /*
 IMPORTANT:

@@ -88,7 +88,7 @@ struct SharcConfig {
     uint staleFrameNumMax;
     uint capacity;
     uint frameIndex;
-    uint enableAntiFireflyFilter;
+    uint responsiveFrameNum;
     uint useLockBuffer;
     uint debugMode;
     uint updateDownsampleFactor;

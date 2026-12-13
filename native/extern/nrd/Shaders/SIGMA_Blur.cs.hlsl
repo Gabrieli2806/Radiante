@@ -21,27 +21,77 @@ license agreement from NVIDIA CORPORATION is strictly prohibited.
 groupshared float2 s_Penumbra_ViewZ[ BUFFER_Y ][ BUFFER_X ];
 groupshared SIGMA_TYPE s_Shadow_Translucency[ BUFFER_Y ][ BUFFER_X ];
 
+SIGMA_TYPE LoadInput( int2 globalPos, out float penumbra )
+{
+    int2 inputPos = globalPos;
+    #if( NRD_SUPPORTS_CHECKERBOARD == 1 && FIRST_PASS == 1 )
+        inputPos.x >>= gCheckerboard == 2 ? 0 : 1;
+    #endif
+
+    penumbra = NRD_SURFACE( gIn_Penumbra, inputPos );
+
+    SIGMA_TYPE shadowTranslucency;
+    #if( FIRST_PASS == 0 || TRANSLUCENCY == 1 )
+        shadowTranslucency = NRD_SURFACE( gIn_Shadow_Translucency, inputPos );
+    #else
+        shadowTranslucency = float( IsLit( penumbra ) );
+    #endif
+
+    #if( FIRST_PASS == 0 )
+        shadowTranslucency = SIGMA_BackEnd_UnpackShadow( shadowTranslucency );
+    #endif
+
+    return shadowTranslucency;
+}
+
 void Preload( uint2 sharedPos, int2 globalPos )
 {
     globalPos = clamp( globalPos, 0, gRectSizeMinusOne );
 
     float2 data;
-    data.x = gIn_Penumbra[ globalPos ];
-    data.y = UnpackViewZ( gIn_ViewZ[ WithRectOrigin( globalPos ) ] );
+    SIGMA_TYPE s = LoadInput( globalPos, data.x );
+    data.y = UnpackViewZ( NRD_SURFACE( gIn_ViewZ, globalPos ) );
+
+    #if( NRD_SUPPORTS_CHECKERBOARD == 1 && FIRST_PASS == 1 )
+        uint checkerboard = Sequence::CheckerBoard( globalPos, gFrameIndex );
+        if( gCheckerboard != 2 && checkerboard != gCheckerboard )
+        {
+            int3 checkerboardPos = globalPos.xxy + int3( -1, 1, 0 );
+            checkerboardPos.x = max( checkerboardPos.x, 0 );
+            checkerboardPos.y = min( checkerboardPos.y, gRectSizeMinusOne.x );
+            float viewZ0 = UnpackViewZ( NRD_SURFACE( gIn_ViewZ, checkerboardPos.xz ) );
+            float viewZ1 = UnpackViewZ( NRD_SURFACE( gIn_ViewZ, checkerboardPos.yz ) );
+            float frustumSize = GetFrustumSize( gMinRectDimMulUnproject, gOrthoMode, data.y );
+            float disocclusionThreshold = GetDisocclusionThreshold( NRD_DISOCCLUSION_THRESHOLD, frustumSize, 1.0 );
+            float2 wc = GetDisocclusionWeight( float2( viewZ0, viewZ1 ), data.y, disocclusionThreshold );
+            wc.x = ( !IsInDenoisingRange( viewZ0 ) || globalPos.x < 1 ) ? 0.0 : wc.x;
+            wc.y = ( !IsInDenoisingRange( viewZ1 ) || globalPos.x >= gRectSizeMinusOne.x ) ? 0.0 : wc.y;
+            wc *= Math::PositiveRcp( wc.x + wc.y );
+
+            float penumbra0;
+            SIGMA_TYPE s0 = LoadInput( checkerboardPos.xz, penumbra0 );
+
+            float penumbra1;
+            SIGMA_TYPE s1 = LoadInput( checkerboardPos.yz, penumbra1 );
+
+            // Exclude lit samples from penumbra radius reconstruction
+            float2 penumbraWeights = wc * float2( !IsLit( penumbra0 ), !IsLit( penumbra1 ) );
+            float penumbraWeight = penumbraWeights.x + penumbraWeights.y;
+
+            // If only valid lit samples remain, preserve the lit sentinel. If no depth-compatible sample remains, resolve to 0.
+            data.x = penumbraWeight == 0.0 ? NRD_FP16_MAX * float( any( wc != 0.0 ) ) : dot( float2( penumbra0, penumbra1 ), penumbraWeights ) / penumbraWeight;
+
+            // A lit / unlit pair is a shadow boundary. Keep at least a 1-pixel radius to avoid the hard-shadow early out
+            bool hasLit = ( wc.x != 0.0 && IsLit( penumbra0 ) ) || ( wc.y != 0.0 && IsLit( penumbra1 ) );
+            bool hasUnlit = ( wc.x != 0.0 && !IsLit( penumbra0 ) ) || ( wc.y != 0.0 && !IsLit( penumbra1 ) );
+            if( hasLit && hasUnlit )
+                data.x = max( data.x, PixelRadiusToWorld( gUnproject, gOrthoMode, 1.0, data.y ) );
+
+            s = s0 * wc.x + s1 * wc.y;
+        }
+    #endif
 
     s_Penumbra_ViewZ[ sharedPos.y ][ sharedPos.x ] = data;
-
-    SIGMA_TYPE s;
-    #if( FIRST_PASS == 0 || TRANSLUCENCY == 1 )
-        s = gIn_Shadow_Translucency[ globalPos ];
-    #else
-        s = IsLit( data.x );
-    #endif
-
-    #if( FIRST_PASS == 0 )
-        s = SIGMA_BackEnd_UnpackShadow( s );
-    #endif
-
     s_Shadow_Translucency[ sharedPos.y ][ sharedPos.x ] = s;
 }
 
@@ -55,7 +105,7 @@ NRD_EXPORT void NRD_CS_MAIN( NRD_CS_MAIN_ARGS )
 #endif
 
     // Preload
-    float isSky = gIn_Tiles[ pixelPos >> 4 ].x;
+    float isSky = NRD_SURFACE( gIn_Tiles, pixelPos >> 4 ).x;
     PRELOAD_INTO_SMEM_WITH_TILE_CHECK;
 
     // Tile-based early out
@@ -76,14 +126,14 @@ NRD_EXPORT void NRD_CS_MAIN( NRD_CS_MAIN_ARGS )
     float2 pixelUv = float2( pixelPos + 0.5 ) * gRectSizeInv;
     float tileValue = TextureCubic( gIn_Tiles, pixelUv * gResolutionScale ).y;
 
-    if( ( tileValue == 0.0 && NRD_USE_TILE_CHECK ) || centerPenumbra == 0.0 )
+    if( CanSkipSpatial( tileValue ) || IsBackfaced( centerPenumbra ) )
     {
     #if( FIRST_PASS == 0 )
         if( gStabilizationStrength != 0 )
     #endif
-            gOut_Penumbra[ pixelPos ] = centerPenumbra;
+            NRD_SURFACE( gOut_Penumbra, pixelPos ) = centerPenumbra;
 
-        gOut_Shadow_Translucency[ pixelPos ] = PackShadow( s_Shadow_Translucency[ smemPos.y ][ smemPos.x ] );
+        NRD_SURFACE( gOut_Shadow_Translucency, pixelPos ) = PackShadow( s_Shadow_Translucency[ smemPos.y ][ smemPos.x ] );
 
         return;
     }
@@ -92,7 +142,7 @@ NRD_EXPORT void NRD_CS_MAIN( NRD_CS_MAIN_ARGS )
     float3 Xv = Geometry::ReconstructViewPosition( pixelUv, gFrustum, viewZ, gOrthoMode );
 
     // Normal
-    float4 normalAndRoughness = NRD_FrontEnd_UnpackNormalAndRoughness( gIn_Normal_Roughness[ WithRectOrigin( pixelPos ) ] );
+    float4 normalAndRoughness = NRD_FrontEnd_UnpackNormalAndRoughness( NRD_SURFACE( gIn_Normal_Roughness, pixelPos ) );
     float3 N = normalAndRoughness.xyz;
     float3 Nv = Geometry::RotateVector( gWorldToView, N );
 
@@ -104,10 +154,11 @@ NRD_EXPORT void NRD_CS_MAIN( NRD_CS_MAIN_ARGS )
     float2 geometryWeightParams = GetGeometryWeightParams( gPlaneDistSensitivity, frustumSize, Xv, Nv );
 
     // Estimate penumbra size and filter shadow ( dense )
+    float invCenterPenumbraInPixels = pixelSize / centerPenumbra;
+
     float2 sum = 0;
     float penumbra = 0;
     SIGMA_TYPE result = 0;
-    SIGMA_TYPE centerTap;
 
     [unroll]
     for( j = 0; j <= NRD_BORDER * 2; j++ )
@@ -126,25 +177,24 @@ NRD_EXPORT void NRD_CS_MAIN( NRD_CS_MAIN_ARGS )
 
             // Sample weight
             float w = 1.0;
-            if( i == NRD_BORDER && j == NRD_BORDER )
-                centerTap = s;
-            else
+            if( i != NRD_BORDER || j != NRD_BORDER )
             {
                 float2 uv = pixelUv + float2( i - NRD_BORDER, j - NRD_BORDER ) * gRectSizeInv;
                 float3 Xvs = Geometry::ReconstructViewPosition( uv, gFrustum, zs, gOrthoMode );
                 float NoX = dot( Nv, Xvs );
 
-                w *= AreBothLitOrUnlit( centerPenumbra, penum );
-                w *= GetGaussianWeight( length( float2( i - NRD_BORDER, j - NRD_BORDER ) / NRD_BORDER ) );
+                w *= !IsBackfaced( penum );
+                w *= GetGaussianWeight( length( float2( i - NRD_BORDER, j - NRD_BORDER ) * invCenterPenumbraInPixels ) );
                 w = ApplyGeometryWeightLast( w, zs, NoX, geometryWeightParams );
             }
 
-            // Accumulate
+            // Accumulate shadow
             result += w == 0.0 ? 0.0 : s * w;
             sum.x += w;
 
-            w *= pixelSize / ( pixelSize + penum ); // prefer smaller penumbra, same as "w /= 1.0 + penumInPixels", where penumInPixels = penum / pixelSize
-            w *= !IsLit( penum );
+            // Accumulate penumbra
+            w *= pixelSize / ( pixelSize + penum * SIGMA_PRESERVE_SHADOWS_IN_PENUMBRA ); // prefer smaller penumbra, same as "w /= 1.0 + penumInPixels", where penumInPixels = penum / pixelSize
+            w *= float( !IsLit( penum ) );
 
             penumbra += w == 0.0 ? 0.0 : penum * w;
             sum.y += w;
@@ -157,21 +207,9 @@ NRD_EXPORT void NRD_CS_MAIN( NRD_CS_MAIN_ARGS )
     penumbra /= max( sum.y, NRD_EPS ); // yes, without patching
     sum.y = float( sum.y != 0.0 );
 
-    // Avoid blurry result if penumbra size < NRD_BORDER
-    float penumbraInPixels = penumbra / pixelSize;
-    float f = Math::SmoothStep( 0.0, NRD_BORDER, penumbraInPixels );
-    result = lerp( centerTap, result, f ); // TODO: not the best solution
-
 #if( SIGMA_USE_SPARSE_BLUR == 1 )
-    // Avoid unnecessary weight increase for the unfiltered center sample if the blur radius is small
-    f = lerp( 4.0, 1.0, f ); // TODO: adds blurriness
-
-    result *= f;
-    penumbra *= f;
-    sum *= f;
-
-    // Blur radius
-    float blurRadius = GetKernelRadiusInPixels( penumbra, pixelSize, tileValue );
+    // Blur radius ( actually 2x larger to suppress noise better )
+    float blurRadius = GetKernelRadiusInPixels( penumbra, pixelSize, 0.5 + tileValue * 0.5 ); // fade to 1x in "black" shadows
 
     // Tangent basis with anisotropy
     #if( FIRST_PASS == 1 )
@@ -217,56 +255,71 @@ NRD_EXPORT void NRD_CS_MAIN( NRD_CS_MAIN_ARGS )
     [unroll]
     for( uint n = 0; n < SIGMA_POISSON_SAMPLE_NUM; n++ )
     {
-        // Sample coordinates
         float3 offset = SIGMA_POISSON_SAMPLES[ n ];
 
+        // Sample coordinates
         #if( SIGMA_USE_SCREEN_SPACE_SAMPLING == 1 )
             float2 uv = pixelUv + Geometry::RotateVector( scaledRotator, offset.xy );
         #else
             float2 uv = GetKernelSampleCoordinates( gViewToClip, offset, Xv, Tv, Bv, rotator );
         #endif
 
-        // Snap to the pixel center!
-        uv = ( floor( uv * gRectSize ) + 0.5 ) * gRectSizeInv;
+        // Apply "mirror" to not waste taps going outside of the screen
+        float2 mirrorUv = MirrorUv( uv );
+        float w = any( uv != mirrorUv ) ? 1.0 : GetGaussianWeight( offset.z );
 
-        // Texture coordinates
-        float2 uvScaled = ClampUvToViewport( uv );
+        // "uv" to "pos"
+        int2 pos = int2( mirrorUv * gRectSize );
+
+        // Move to a "valid" pixel in checkerboard mode
+        int checkerboardX = pos.x;
+        #if( NRD_SUPPORTS_CHECKERBOARD == 1 && FIRST_PASS == 1 )
+            if( gCheckerboard != 2 )
+            {
+                const int shift = ( ( n & 0x1 ) == 0 ) ? -1 : 1;
+
+                bool isShifted = Sequence::CheckerBoard( pos, gFrameIndex ) != gCheckerboard;
+                pos.x += isShifted ? shift : 0;
+                mirrorUv.x += isShifted * gRectSizeInv.x * shift;
+
+                checkerboardX = pos.x >> 1;
+                w = pos.x < 0.0 || pos.x > gRectSizeMinusOne.x ? 0.0 : w; // "pos.x" clamping can make the sample "invalid"
+            }
+        #endif
 
         // Fetch data
-        float penum = gIn_Penumbra.SampleLevel( gNearestClamp, uvScaled, 0 );
+        int2 inputPos = int2( checkerboardX, pos.y );
+        float penum = NRD_SURFACE( gIn_Penumbra, inputPos );
 
-        float zs = UnpackViewZ( gIn_ViewZ.SampleLevel( gNearestClamp, WithRectOffset( uvScaled ), 0 ) );
-        float3 Xvs = Geometry::ReconstructViewPosition( uv, gFrustum, zs, gOrthoMode );
+        float zs = UnpackViewZ( NRD_SURFACE( gIn_ViewZ, pos ) );
+        float3 Xvs = Geometry::ReconstructViewPosition( mirrorUv, gFrustum, zs, gOrthoMode ); // use "mirrorUv" instead of "pos" to avoid expensive "itof"
+        float NoX = dot( Nv, Xvs );
+
+        // Sample weight
+        w *= !IsBackfaced( penum );
+        w *= saturate( penum * invEstimatedPenumbra ); // Avoid umbra leaking inside wide penumbra, it works surprisingly well, keep an eye on it!
+        w = ApplyGeometryWeightLast( w, zs, NoX, geometryWeightParams );
 
         SIGMA_TYPE s;
         #if( FIRST_PASS == 0 || TRANSLUCENCY == 1 )
-            s = gIn_Shadow_Translucency.SampleLevel( gNearestClamp, uvScaled, 0 );
+            s = NRD_SURFACE( gIn_Shadow_Translucency, inputPos );
         #else
-            s = IsLit( penum );
+            s = float( IsLit( penum ) );
         #endif
 
         #if( FIRST_PASS == 0 )
             s = SIGMA_BackEnd_UnpackShadow( s );
         #endif
 
-        // Sample weight
-        float NoX = dot( Nv, Xvs );
+        s = Denanify( w, s );
 
-        float w = IsInScreenNearest( uv );
-        w *= AreBothLitOrUnlit( centerPenumbra, penum );
-        w *= GetGaussianWeight( offset.z );
-
-        // Avoid umbra leaking inside wide penumbra
-        w *= saturate( penum * invEstimatedPenumbra ); // TODO: it works surprisingly well, keep an eye on it!
-
-        w = ApplyGeometryWeightLast( w, zs, NoX, geometryWeightParams );
-
-        // Accumulate
-        result += w == 0.0 ? 0.0 : s * w;
+        // Accumulate shadow
+        result += s * w;
         sum.x += w;
 
-        w *= pixelSize / ( pixelSize + penum ); // prefer smaller penumbra, same as "w /= 1.0 + penumInPixels", where penumInPixels = penum / pixelSize
-        w *= !IsLit( penum );
+        // Accumulate penumbra
+        w *= pixelSize / ( pixelSize + penum * SIGMA_PRESERVE_SHADOWS_IN_PENUMBRA ); // prefer smaller penumbra, same as "w /= 1.0 + penumInPixels", where penumInPixels = penum / pixelSize
+        w *= float( !IsLit( penum ) );
 
         penumbra += w == 0.0 ? 0.0 : penum * w;
         sum.y += w;
@@ -280,7 +333,7 @@ NRD_EXPORT void NRD_CS_MAIN( NRD_CS_MAIN_ARGS )
 #if( FIRST_PASS == 0 )
     if( gStabilizationStrength != 0 )
 #endif
-        gOut_Penumbra[ pixelPos ] = penumbra;
+        NRD_SURFACE( gOut_Penumbra, pixelPos ) = penumbra;
 
-    gOut_Shadow_Translucency[ pixelPos ] = PackShadow( result );
+    NRD_SURFACE( gOut_Shadow_Translucency, pixelPos ) = PackShadow( result );
 }

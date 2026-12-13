@@ -6,11 +6,11 @@
 
 #if USE_SHARC
 SharcParameters makeSharcParameters() {
-    HashMapData hashMapData;
-    hashMapData.capacity = sharcConfig.capacity;
-    hashMapData.hashEntriesBuffer = RWStructuredBuffer_uint64_t(sharcConfig.hashEntriesAddress);
+    HashGridData hashGridData;
+    hashGridData.capacity = sharcConfig.capacity;
+    hashGridData.hashEntriesBuffer = RWStructuredBuffer_uint64_t(sharcConfig.hashEntriesAddress);
 #    if !HASH_GRID_ENABLE_64_BIT_ATOMICS
-    hashMapData.lockBuffer = RWStructuredBuffer_uint(sharcConfig.lockAddress);
+    hashGridData.lockBuffer = RWStructuredBuffer_uint(sharcConfig.lockAddress);
 #    endif
 
     HashGridParameters gridParameters;
@@ -20,10 +20,9 @@ SharcParameters makeSharcParameters() {
     gridParameters.levelBias = SHARC_GRID_LEVEL_BIAS;
 
     SharcParameters sharcParameters;
-    sharcParameters.gridParameters = gridParameters;
-    sharcParameters.hashMapData = hashMapData;
+    sharcParameters.hashGridParameters = gridParameters;
+    sharcParameters.hashGridData = hashGridData;
     sharcParameters.radianceScale = sharcConfig.radianceScale;
-    sharcParameters.enableAntiFireflyFilter = sharcConfig.enableAntiFireflyFilter != 0;
     sharcParameters.accumulationBuffer = RWStructuredBuffer_SharcAccumulationData(sharcConfig.accumulationAddress);
     sharcParameters.resolvedBuffer = RWStructuredBuffer_SharcPackedData(sharcConfig.resolvedAddress);
     return sharcParameters;
@@ -41,8 +40,8 @@ bool sharcAllowQuery(bool isPrimaryCameraPath,
     // Bedrock RTX's irradiance cache does, instead of tracing on. Cheaper on every bounce, and the cost of a frame stops
     // growing with how much light bounces around.
     if (deepBounce && lobeType == 0u) return true;
-    uint level = HashGridGetLevel(positionWorld, sharcParameters.gridParameters);
-    float voxelSize = HashGridGetVoxelSize(level, sharcParameters.gridParameters);
+    uint level = HashGridGetLevel(positionWorld, sharcParameters.hashGridParameters);
+    float voxelSize = HashGridGetVoxelSize(level, sharcParameters.hashGridParameters);
     if (hitT <= voxelSize) return false;
     if (lobeType == 0) return true;
     float roughness2 = roughness * roughness;

@@ -25,11 +25,11 @@ void Preload( uint2 sharedPos, int2 globalPos )
 {
     globalPos = clamp( globalPos, 0, gRectSizeMinusOne );
 
-    SIGMA_TYPE s = gIn_Shadow_Translucency[ globalPos ];
+    SIGMA_TYPE s = NRD_SURFACE( gIn_Shadow_Translucency, globalPos );
     s = SIGMA_BackEnd_UnpackShadow( s );
 
     s_Shadow_Translucency[ sharedPos.y ][ sharedPos.x ] = s;
-    s_Penumbra[ sharedPos.y ][ sharedPos.x ] = gIn_Penumbra[ globalPos ];
+    s_Penumbra[ sharedPos.y ][ sharedPos.x ] = NRD_SURFACE( gIn_Penumbra, globalPos );
 }
 
 uint PackViewZAndHistoryLength( float viewZ, float historyLength )
@@ -55,27 +55,31 @@ NRD_EXPORT void NRD_CS_MAIN( NRD_CS_MAIN_ARGS )
     NRD_CTA_ORDER_DEFAULT;
 
     // Preload
-    float isSky = gIn_Tiles[ pixelPos >> 4 ].x;
+    float isSky = NRD_SURFACE( gIn_Tiles, pixelPos >> 4 ).x;
     PRELOAD_INTO_SMEM_WITH_TILE_CHECK;
+
+    // Tile-based early out
+    if( isSky != 0.0 || any( pixelPos > gRectSizeMinusOne ) )
+        return;
 
     // Center data
     int2 smemPos = threadPos + NRD_BORDER;
     float centerPenumbra = s_Penumbra[ smemPos.y ][ smemPos.x ];
-    float viewZ = UnpackViewZ( gIn_ViewZ[ WithRectOrigin( pixelPos ) ] );
+    float viewZ = UnpackViewZ( NRD_SURFACE( gIn_ViewZ, pixelPos ) );
 
     // Early out #1
-    if( isSky != 0.0 || any( pixelPos > gRectSizeMinusOne ) || !IsInDenoisingRange( viewZ ) )
+    if( !IsInDenoisingRange( viewZ ) )
         return;
 
     // Early out #2
     float2 pixelUv = float2( pixelPos + 0.5 ) * gRectSizeInv;
     float tileValue = TextureCubic( gIn_Tiles, pixelUv * gResolutionScale ).y;
-    bool isHardShadow = ( ( tileValue == 0.0 && NRD_USE_TILE_CHECK ) || centerPenumbra == 0.0 ) && SIGMA_USE_EARLY_OUT_IN_TS;
+    bool earlyOut = CanSkipTemporal( tileValue ) || IsBackfaced( centerPenumbra );
 
-    if( isHardShadow && SIGMA_SHOW == 0 )
+    if( earlyOut && SIGMA_SHOW == 0 )
     {
-        gOut_Shadow_Translucency[ pixelPos ] = PackShadow( s_Shadow_Translucency[ smemPos.y ][ smemPos.x ] );
-        gOut_HistoryLength[ pixelPos ] = PackViewZAndHistoryLength( viewZ, SIGMA_MAX_ACCUM_FRAME_NUM ); // TODO: yes, SIGMA_MAX_ACCUM_FRAME_NUM to allow accumulation in neighbors
+        NRD_SURFACE( gOut_Shadow_Translucency, pixelPos ) = PackShadow( s_Shadow_Translucency[ smemPos.y ][ smemPos.x ] );
+        NRD_SURFACE( gOut_HistoryLength, pixelPos ) = PackViewZAndHistoryLength( viewZ, SIGMA_MAX_ACCUM_FRAME_NUM ); // TODO: yes, SIGMA_MAX_ACCUM_FRAME_NUM to allow accumulation in neighbors
 
         return;
     }
@@ -102,7 +106,7 @@ NRD_EXPORT void NRD_CS_MAIN( NRD_CS_MAIN_ARGS )
             {
                 float penum = s_Penumbra[ pos.y ][ pos.x ];
 
-                w = AreBothLitOrUnlit( centerPenumbra, penum );
+                w = float( IsBackfaced( centerPenumbra ) == IsBackfaced( penum ) );
                 w *= GetGaussianWeight( length( float2( i - NRD_BORDER, j - NRD_BORDER ) / NRD_BORDER ) );
             }
 
@@ -121,7 +125,7 @@ NRD_EXPORT void NRD_CS_MAIN( NRD_CS_MAIN_ARGS )
     float3 Xv = Geometry::ReconstructViewPosition( pixelUv, gFrustum, viewZ, gOrthoMode );
     float3 X = Geometry::RotateVectorInverse( gWorldToView, Xv );
 
-    float3 mv = gIn_Mv[ WithRectOrigin( pixelPos ) ] * gMvScale.xyz;
+    float3 mv = NRD_SURFACE( gIn_Mv, pixelPos ) * gMvScale.xyz + gMvBias.xyz;
     float3 Xprev = X;
     float2 smbPixelUv = pixelUv + mv.xy;
 
@@ -143,7 +147,7 @@ NRD_EXPORT void NRD_CS_MAIN( NRD_CS_MAIN_ARGS )
 
     // History length
     Filtering::Bilinear smbBilinearFilter = Filtering::GetBilinearFilter( smbPixelUv, gRectSizePrev );
-    float2 smbBilinearGatherUv = ( smbBilinearFilter.origin + 1.0 ) * gResourceSizeInvPrev;
+    float2 smbBilinearGatherUv = ( NRD_PIXEL_POS( gIn_HistoryLength, smbBilinearFilter.origin ) + 1.0 ) * gResourceSizeInvPrev;
     uint4 prevData = gIn_HistoryLength.GatherRed( gNearestClamp, smbBilinearGatherUv ).wzxy;
     float4 prevViewZ = asfloat( prevData & ~7 );
     float4 prevHistoryLength = float4( prevData & 7 );
@@ -173,7 +177,7 @@ NRD_EXPORT void NRD_CS_MAIN( NRD_CS_MAIN_ARGS )
     history = SIGMA_BackEnd_UnpackShadow( history );
 
     // Clamp history
-    sigma *= lerp( SIGMA_TS_SIGMA_SCALE, 1.0, 1.0 / ( 1.0 + historyLength ) ); // TODO: lerp( SIGMA_TS_SIGMA_SCALE, 1.0, 0.125 ) != SIGMA_TS_SIGMA_SCALE
+    sigma *= lerp( SIGMA_TS_SIGMA_SCALE, 1.0, 1.0 / ( 1.0 + historyLength ) );
 
     SIGMA_TYPE inputMin = m1 - sigma;
     SIGMA_TYPE inputMax = m1 + sigma;
@@ -181,32 +185,25 @@ NRD_EXPORT void NRD_CS_MAIN( NRD_CS_MAIN_ARGS )
 
     // Antilag
     float antilag = abs( historyClamped.x - history.x );
-    #if( SIGMA_ADJUST_HISTORY_LENGTH_BY_ANTILAG == 1 )
-        antilag = Math::Sqrt01( antilag );
-    #endif
-    antilag = saturate( 1.0 - antilag );
-
-    #if( SIGMA_ADJUST_HISTORY_LENGTH_BY_ANTILAG == 1 )
-        historyLength *= antilag; // TODO: reduce influence if history is short?
-    #endif
+    antilag = 1.0 - Math::Sqrt01( antilag );
+    historyLength *= antilag;
 
     // History weight
     float historyWeight = historyLength / ( 1.0 + historyLength );
-    #if( SIGMA_ADJUST_HISTORY_LENGTH_BY_ANTILAG == 0 )
-        historyWeight *= antilag;
-    #endif
-
-    // Street magic ( helps to smooth out "penumbra to 1" regions )
-    float streetMagic = 0.6 * historyWeight * antilag; // TODO: * historyClamped.x? previously was without "* antilag"
-    historyClamped = lerp( historyClamped, history, streetMagic );
 
     // Combine with the current frame
-    SIGMA_TYPE result = lerp( input, historyClamped, min( gStabilizationStrength, historyWeight ) );
+    float stabilizationWeight = 1.0 - min( gStabilizationStrength, historyWeight );
+    #if( NRD_SUPPORTS_CHECKERBOARD == 1 )
+        if( gCheckerboard != 2 && Sequence::CheckerBoard( pixelPos, gFrameIndex ) != gCheckerboard )
+            stabilizationWeight *= lerp( 1.0 - gCheckerboardResolveAccumSpeed, 1.0, stabilizationWeight );
+    #endif
+
+    SIGMA_TYPE result = lerp( historyClamped, input, stabilizationWeight );
 
     // Debug ( don't forget that ".x" is used in antilag computations! )
     #if( SIGMA_SHOW == SIGMA_SHOW_TILES )
-        tileValue = gIn_Tiles[ pixelPos >> 4 ].y;
-        tileValue = float( tileValue != 0.0 ); // optional, just to show fully discarded tiles
+        tileValue = NRD_SURFACE( gIn_Tiles, pixelPos >> 4 ).y;
+        tileValue = !CanSkipSpatial( tileValue ); // optional, just to show fully discarded tiles
 
         #if( TRANSLUCENCY == 1 )
             result = lerp( float4( 0, 0, 1, 0 ), result, tileValue );
@@ -217,7 +214,7 @@ NRD_EXPORT void NRD_CS_MAIN( NRD_CS_MAIN_ARGS )
         result *= all( ( pixelPos & 15 ) != 0 );
     #elif( SIGMA_SHOW == SIGMA_SHOW_HISTORY_WEIGHT )
         #if( TRANSLUCENCY == 1 )
-            result.yzw = historyWeight * float( !isHardShadow );
+            result.yzw = historyWeight * float( !earlyOut );
         #endif
     #elif( SIGMA_SHOW == SIGMA_SHOW_HISTORY_LENGTH )
         #if( TRANSLUCENCY == 1 )
@@ -231,6 +228,6 @@ NRD_EXPORT void NRD_CS_MAIN( NRD_CS_MAIN_ARGS )
     historyLength = min( historyLength + 1.0, SIGMA_MAX_ACCUM_FRAME_NUM );
 
     // Output
-    gOut_Shadow_Translucency[ pixelPos ] = PackShadow( result );
-    gOut_HistoryLength[ pixelPos ] = PackViewZAndHistoryLength( viewZ, historyLength );
+    NRD_SURFACE( gOut_Shadow_Translucency, pixelPos ) = PackShadow( result );
+    NRD_SURFACE( gOut_HistoryLength, pixelPos ) = PackViewZAndHistoryLength( viewZ, historyLength );
 }

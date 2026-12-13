@@ -345,7 +345,19 @@ A single NRD instance can now include any combination of denoisers, including re
   - removed `NRD_SUPPORTS_BASECOLOR_METALNESS`, `CommonSettings::isBaseColorMetalnessAvailable` and `ResourceType::IN_BASECOLOR_METALNESS` (modern upscaling techniques work well with common (surface) motion, the idea of MV patching was largely misunderstood and misused, additionally, patching was not optimal for pixels containing 50% diffuse and 50% of specular)
   - `ReblurResponsiveAccumulationSettings` renamed to `ReblurReblurResponsiveAccumulationSettings` (no changes in meaning)
   - added `ReblurConvergenceSettings`
-  - explained that `REBLUR_FrontEnd_GetNormHitDist` must be used only if a diffuse or specular lobe is not skipped due to probabilistic selection because `0` is reserved for "no data". Passing `0` inside this function is fine, it will be offset a bit under the hood
+
+## To v4.18
+- *API*:
+  - renamed `CommonSettings::rectOrigin` to `CommonSettings::inputRectOrigin` and applied it to `IN_` resources, excluding `IN_DIFF_CONFIDENCE`, `IN_SPEC_CONFIDENCE` and `IN_DISOCCLUSION_THRESHOLD_MIX`
+  - added `CommonSettings::outputRectOrigin`, enabled by `NRD_SUPPORTS_VIEWPORT_OFFSET`. It is applied to all `OUT_` resources and resources from `PERMANENT_POOL` on both reads and writes, including previous-frame history. Changing it assumes `AccumulationMode::CLEAR_AND_RESTART`
+  - added `CommonSettings::motionVectorBias` for post-scale unpacking and de-jittering of `IN_MV`
+  - clarified `GetMaxAccumulatedFrameNum` usage: pass low pass filtered FPS to keep the accumulation duration stable
+- *REBLUR*:
+  - Validation: added projection matrix jittering detection to the "jitter" nano viewport
+- *REBLUR/RELAX*:
+  - Validation: added likely `IN_MV` jittering detection to the "MV" viewport
+- *Custom shader compilation*:
+  - `NRD_INPUT` and `NRD_OUTPUT` now take `policy` as the 6th argument and must invoke `NRD_DECLARE_RESOURCE`
 
 ## Custom shader compilation
 - since v4.16 `NRDConfig.hlsli` is included into every shader (including `NRD.hlsli`), delivering shared compile-time options. So there is no need to "copy-paste" anything from CMake
