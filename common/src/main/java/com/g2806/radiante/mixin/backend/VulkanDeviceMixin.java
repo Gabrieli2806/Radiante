@@ -16,9 +16,15 @@ public class VulkanDeviceMixin {
         RadianteRenderer.onDeviceCreated((VulkanDevice) (Object) this);
     }
 
-    @Inject(method = "close", at = @At("HEAD"))
+    /**
+     * A pipeline build still running at shutdown is inside the driver on a worker thread, where it cannot be stopped:
+     * the device is then not destroyed under it but left to the end of the process, which is ending.
+     */
+    @Inject(method = "close", at = @At("HEAD"), cancellable = true)
     private void radiante$closeRenderer(CallbackInfo ci) {
-        RadianteRenderer.close();
+        if (!RadianteRenderer.close()) {
+            ci.cancel();
+        }
     }
 
     /**

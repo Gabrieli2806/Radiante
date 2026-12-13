@@ -81,6 +81,12 @@ public class RendererProxy {
      */
     public static native boolean warmUpPipeline(int traceWidth, int traceHeight);
 
+    /**
+     * Whether a frame traced at this size would build the pipeline first (a change pending, another size, nothing
+     * built yet), or a build is running on another thread. Never waits: asked before every frame (PipelineCompile).
+     */
+    public static native boolean rebuildPendingFor(int traceWidth, int traceHeight);
+
     /** Rebuild progress: 0-100 while shaders compile, 1000-1100 while the passes' pipelines are created. */
     public static native int rebuildProgress();
 

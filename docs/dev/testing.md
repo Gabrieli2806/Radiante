@@ -50,6 +50,9 @@ RADIANTE_DEV_PRESCRIPT="100:testworld=RadianteSmoke" RADIANTE_DEV_SCRIPT="400:qu
   development folder, and the next start finds it.
 - Use `testworld=`, not `join=`: `join=` hangs on the experimental-features prompt, `testworld=` answers it.
 - Scripts stop by themselves in a world whose name does not start with `Radiante`.
+- While a pipeline is built on its worker and the world is drawn without ray tracing (a cold driver cache, a
+  shader change), the world script waits, so its pictures and `fps=` lines are of the tracer; the log says
+  `script held` and `script resumed`. `holdforrt=false` (in the prescript) lets it run on, as `cold_start.py` does.
 - `RADIANTE_DEV_SCRIPT="@<file>"` reads the script from that file, for one too long for an environment variable.
   Its steps may be on lines of their own.
 - `opt=<field>=<value>` sets a Radiante option for the run. It goes through the option's own setter when it has one
@@ -58,6 +61,30 @@ RADIANTE_DEV_PRESCRIPT="100:testworld=RadianteSmoke" RADIANTE_DEV_SCRIPT="400:qu
 - `vopt=<accessor>=<value>` sets one of Minecraft's own options by its accessor on `Options` (`ambientOcclusion`,
   `mipmapLevels`, `entityShadows`, `textureFiltering=ANISOTROPIC`...), as its button would. Not saved.
 - The other actions (`hud=`, `fov=`, `slot=`, `debug=`, `rejoin=`...) are listed in `DevAutomation.run`.
+- Steps are separated by `;` (a script file may put them on lines of their own). A newline inside the variable
+  is not a separator: the second step becomes part of the first one's value.
+
+## First start without caches
+
+What a new player sees the first time: the driver compiles the ray tracing pipelines for minutes, during which the
+world must be drawn by Minecraft, with the progress toast, and the window must never be "not responding"
+(`PipelineCompile`, see the architecture page). Close every client, then:
+
+```sh
+python dev/smoke/cold_start.py fabric build/cold-start
+```
+
+It moves the mod's caches, settings and warm-up record aside, points the driver's shader cache at an empty folder
+(the player's own is left alone), creates `RadianteColdJoin` afresh and joins it while the warm-up compiles; it
+checks the window for "Not Responding" every half second and puts everything back at the end. It prints the build's
+log lines and the hung seconds (`hung.txt`, `client.log` in the output folder). What to see: 0 hung seconds; the
+loading screen over within seconds, with no `Timed out while waiting for the client to load chunks`; the world drawn
+without ray tracing and the toast counting time; `[compile] built after N ms`, and ray tracing back by itself.
+`--script` takes the world script (screenshots, `fps`, `quit`); by default it quits after half a minute, before the
+build ends.
+
+`RADIANTE_DEV_SLOW_BUILD=<ms>` holds every build on its worker that long before it starts: with
+`--keep-driver-cache --keep-radiante-cache` the same sequence takes a minute, for checking the waiting itself.
 
 ## Smoke test
 

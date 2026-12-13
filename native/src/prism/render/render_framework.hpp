@@ -118,6 +118,10 @@ class Framework : public SharedObject<Framework> {
     // instead of spending many seconds on them. Waits for (and so shares the result of) a frame or rebuild already
     // running; does nothing when the pipeline is up to date. False when the build failed.
     bool warmUp(uint32_t traceWidth, uint32_t traceHeight);
+    // Whether a frame traced at this size would build the pipeline first (a change pending, another size, nothing
+    // built yet), or a build is running now. Never waits for the frame lock: the mod asks before every frame, so that
+    // such a build runs on a worker thread (warmUp) instead of holding the render thread for its whole compile.
+    bool rebuildPendingFor(uint32_t traceWidth, uint32_t traceHeight);
     // Also destroys everything retired so far (gpu::retire::drain).
     void waitDeviceIdle();
     void waitRenderQueueIdle();

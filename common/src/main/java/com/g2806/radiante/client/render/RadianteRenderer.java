@@ -165,12 +165,14 @@ public final class RadianteRenderer {
     }
 
     /**
-     * True when the ray tracer both works here and the player has it switched on, and no Iris shader pack is in use
-     * (IrisCompat: the two drew over each other).
+     * True when the ray tracer both works here and the player has it switched on, no Iris shader pack is in use
+     * (IrisCompat: the two drew over each other) and its pipeline is not being built at length on a worker thread
+     * (PipelineCompile: Minecraft draws the world meanwhile).
      */
     public static boolean isRayTracingEnabled() {
         return active && Options.rayTracingEnabled
-            && !com.g2806.radiante.client.compat.iris.IrisCompat.packInUse();
+            && !com.g2806.radiante.client.compat.iris.IrisCompat.packInUse()
+            && !com.g2806.radiante.client.gui.PipelineCompile.handsWorldToVanilla();
     }
 
     public static void lockQueue() {
@@ -279,7 +281,20 @@ public final class RadianteRenderer {
         MemoryUtil.memFree(white);
     }
 
-    public static void close() {
+    /**
+     * Closes the renderer with the game's device. False when a pipeline build is still running on its worker thread
+     * (PipelineCompile) a few seconds on: it cannot be stopped inside the driver, so neither the renderer nor the device
+     * may be destroyed under it, and both are left to the end of the process.
+     */
+    public static boolean close() {
+        if (active && !com.g2806.radiante.client.gui.PipelineCompile.awaitEnd(CLOSE_WAIT_MS)) {
+            active = false;
+            // Not a crash: the next start must not take it for one (GPU safe mode).
+            GpuCrashGuard.onCleanClose();
+            LOGGER.warn("Radiante: closing while the pipeline is still being compiled; the device is left to the end "
+                + "of the process");
+            return false;
+        }
         if (active) {
             active = false;
             GpuCrashGuard.onCleanClose();
@@ -287,7 +302,11 @@ public final class RadianteRenderer {
             ChunkManager.shutdown();
             RendererProxy.close();
         }
+        return true;
     }
+
+    /** How long closing waits for a running pipeline build. */
+    private static final long CLOSE_WAIT_MS = 3000L;
 
     /** Frames of the world this renderer has drawn since the level was opened. See {@link #levelFrames()}. */
     private static final java.util.concurrent.atomic.AtomicInteger LEVEL_FRAMES =
@@ -376,6 +395,10 @@ public final class RadianteRenderer {
 
     private static boolean record(GameRenderer gameRenderer, LevelRenderState levelRenderState, boolean withDepth) {
         Minecraft minecraft = Minecraft.getInstance();
+        // First, whatever this frame does: a frame left untraced (the pipeline still building, see below) lost the
+        // chunks loaded in it, and handed to Minecraft the world's loading screen waited out its whole timeout for
+        // the section under the player, which Minecraft's graph never learnt was there.
+        keepOcclusionGraphFed(minecraft, levelRenderState);
         CameraRenderState cameraState = levelRenderState.cameraRenderState;
         RenderTarget mainTarget = gameRenderer.mainRenderTarget();
         GpuTexture colorTexture = mainTarget.getColorTexture();
@@ -383,9 +406,16 @@ public final class RadianteRenderer {
             return false;
         }
 
+        boolean photo = com.g2806.radiante.client.photo.PhotoMode.isActive();
+        // A frame that would build the pipeline builds it on a worker instead; nothing of the frame reaches the native
+        // side before, as all of it waits for the renderer's lock that build holds. VR and Photo Mode build in the
+        // frame, as they cannot go without tracing.
+        if (!com.g2806.radiante.client.gui.PipelineCompile.beforeTrace(minecraft,
+            !photo && !com.g2806.radiante.client.compat.vivecraft.VivecraftCompat.isVrActive())) {
+            return false;
+        }
         GpuCrashGuard.onWorldFrame(LEVEL_FRAMES.incrementAndGet());
         DevProfiler.begin();
-        boolean photo = com.g2806.radiante.client.photo.PhotoMode.isActive();
         Vec3 savedPos = cameraState.pos;
         net.minecraft.core.BlockPos savedBlockPos = cameraState.blockPos;
         Matrix4f savedViewRot = photo ? new Matrix4f(cameraState.viewRotationMatrix) : null;
@@ -417,7 +447,6 @@ public final class RadianteRenderer {
             com.g2806.radiante.client.compat.distanthorizons.DistantHorizonsCompat.update(minecraft, cameraState.pos);
             DevProfiler.mark(2);
 
-            keepOcclusionGraphFed(minecraft, levelRenderState);
             DevProfiler.mark(3);
 
             BedrockPointLights.reloadPackLightsIfNeeded(minecraft);
