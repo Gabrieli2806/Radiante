@@ -525,6 +525,12 @@ step and CI are in [Building and releasing](building.md).
     averages every 300 frames; also profiles world preparation.
   - `RADIANTE_GPU_PROFILE`: GPU timings per pass (`render/gpu_profiler.*`).
   - `RADIANTE_GPU_CHECKPOINTS`: GPU checkpoints, to see how far the GPU got when a frame never completes.
+  - `RADIANTE_AFTERMATH`: the path of the Nsight Aftermath SDK's `GFSDK_Aftermath_Lib.x64.dll` (it ships in Nsight
+    Graphics under `SDKs/NsightAftermathSDK`, and is not part of Radiante). A lost device then leaves a crash dump and the
+    driver's shader debug information in `RADIANTE_AFTERMATH_DIR`, or `aftermath/` in the game folder: page fault or hang,
+    the faulting address and access, and the shaders that were running. Decode it with the SDK's
+    `GFSDK_Aftermath_GpuCrashDump_GenerateJSON` or open it in Nsight Graphics. The driver tracks more while it is on, so
+    frame times measured with it are not comparable.
   - `RADIANTE_NO_DEFERRED_COMPILE`: compile ray tracing pipelines on one thread.
   - `RADIANTE_FRAME_GENERATION`, `RADIANTE_FG_DUMP`, `RADIANTE_FG_SHOW_GENERATED`: frame generation debugging.
 - **Hangs:** a watchdog in `render_framework.cpp` reports, when Minecraft stops handing frames over, how far the GPU

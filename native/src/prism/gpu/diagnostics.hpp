@@ -22,4 +22,11 @@ void onResult(VkResult result, VkQueue mainQueue, VkQueue secondaryQueue);
 // (GpuCrashGuard.NATIVE_MARKER), checkpoints or not: the JVM may not live to count the loss itself.
 void setLostDeviceMarker(const std::filesystem::path &file);
 
+// Nsight Aftermath GPU crash dumps, for development only. RADIANTE_AFTERMATH names the SDK's
+// GFSDK_Aftermath_Lib.x64.dll (it is not shipped or linked); when it loads, a lost device leaves a crash dump
+// (page fault or hang, the faulting address, the shaders that were running) and the driver's shader debug
+// information in RADIANTE_AFTERMATH_DIR, or aftermath/ under the game folder. Called before the device is created.
+bool enableAftermath();
+bool aftermathEnabled();
+
 } // namespace gpu::diagnostics
