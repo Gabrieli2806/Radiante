@@ -144,6 +144,11 @@ public final class DevAutomation {
             level[n / 2] / 1e6, level[Math.min(n - 1, (int) (n * 0.99))] / 1e6,
             com.g2806.radiante.client.pipeline.Pipeline.gpuStats()));
         RadianteClient.LOGGER.info("[dev] frames {} slowest (frame/level ms):{}", recordingLabel, worst);
+        int onScreen = com.g2806.radiante.client.render.FrameGeneration.presentedFrameRate();
+        if (onScreen > 0) {
+            RadianteClient.LOGGER.info("[dev] frames {} frame generation {}x: {} fps on screen", recordingLabel,
+                com.g2806.radiante.client.render.FrameGeneration.multiplier(), onScreen);
+        }
         float latency = com.g2806.radiante.client.render.FrameGeneration.reflexLatencyMs(0);
         if (latency > 0.0f) {
             // The driver's timings of the last frames it kept (up to 64), not of the whole recording.
@@ -153,6 +158,12 @@ public final class DevAutomation {
                 com.g2806.radiante.client.render.FrameGeneration.reflexLatencyMs(1),
                 com.g2806.radiante.client.render.FrameGeneration.reflexLatencyMs(2),
                 com.g2806.radiante.client.render.FrameGeneration.reflexLatencyMs(3)));
+        }
+        float toPresent = com.g2806.radiante.client.render.FrameGeneration.reflexLatencyMs(4);
+        if (toPresent > 0.0f) {
+            RadianteClient.LOGGER.info(String.format(java.util.Locale.ROOT,
+                "[dev] frames %s: %.2f ms from the simulation's start to the rendered frame's present", recordingLabel,
+                toPresent));
         }
     }
 
@@ -917,6 +928,9 @@ public final class DevAutomation {
         } else if (action.startsWith("framegen=")) {
             // framegen=N: N generated frames per rendered one (0 off), as the settings screen applies it. Not saved.
             int frames = Integer.parseInt(action.substring(9));
+            if (frames > 0) {
+                com.g2806.radiante.client.option.Options.generatedFrames = frames;
+            }
             com.g2806.radiante.client.render.FrameGeneration.setGeneratedFrames(frames);
             RadianteClient.LOGGER.info("[dev] frame generation {} (max {})", frames,
                 com.g2806.radiante.client.render.FrameGeneration.maxGeneratedFrames());
@@ -967,6 +981,10 @@ public final class DevAutomation {
                 case "chunkborders" -> net.minecraft.client.gui.components.debug.DebugScreenEntries.CHUNK_BORDERS;
                 default -> null;
             };
+            // debug=overlay: the F3 screen, shown or hidden as F3 does.
+            if (value.equals("overlay")) {
+                minecraft.debugEntries.toggleDebugOverlay();
+            }
             if (entry != null) {
                 minecraft.debugEntries.toggleStatus(entry);
             }

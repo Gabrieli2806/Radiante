@@ -4,6 +4,7 @@
 #include "prism/gpu/physical_device.hpp"
 #include "prism/gpu/queue_lock.hpp"
 #include "prism/render/framegen/generator.hpp"
+#include "prism/render/framegen/reflex.hpp"
 #include "prism/render/render_framework.hpp"
 
 #include <algorithm>
@@ -245,6 +246,7 @@ PresentThread::Outcome PresentThread::show(const Job &job) {
         }
         shown.status = std::max(shown.status, result);
         shown.presented++;
+        if (k + 1 == job.images.size()) Reflex::presentedOnThread(job.frameId);
     }
     return shown;
 }
