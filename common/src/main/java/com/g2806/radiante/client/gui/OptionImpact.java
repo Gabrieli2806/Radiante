@@ -40,6 +40,7 @@ enum OptionImpact {
         Map.entry("options.radiante.restir", MEDIUM),
         Map.entry("options.radiante.restir_gi", MEDIUM),
         Map.entry("options.radiante.parallax", LOW),
+        Map.entry("options.radiante.tunable.parallax_depth", NONE),
         Map.entry("options.radiante.motion_blur", LOW),
         Map.entry("options.radiante.depth_of_field", LOW),
         Map.entry("options.radiante.tunable.dof_strength", LOW),

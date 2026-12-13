@@ -353,6 +353,8 @@
   "options.radiante.tunable.translucency.tooltip": "Sun and moonlight through leaves, plants, ice and snow from behind. Higher makes backlit leaves glow more; 0% lights only their sunny side.",
   "options.radiante.tunable.water_texture": "Water Texture",
   "options.radiante.tunable.water_texture.tooltip": "How much of the resource pack's water texture shows over the surface, as Bedrock RTX draws it. 0% is clear, see-through water without the pattern.",
+  "options.radiante.tunable.parallax_depth": "Carved Depth",
+  "options.radiante.tunable.parallax_depth.tooltip": "How deep Carved Surfaces carves textures with height maps. 100% is the usual depth, lower is shallower, 0% is flat, higher is deeper.",
   "options.radiante.tunable.portal_transparency": "Portal Transparency",
   "options.radiante.tunable.portal_transparency.tooltip": "How much of the pack's see-through share a Nether portal keeps. 100% is as the resource pack draws it, 0% is an opaque portal.",
   "options.radiante.tunable.rain_opacity": "Rain Opacity",

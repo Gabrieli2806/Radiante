@@ -353,6 +353,8 @@
   "options.radiante.tunable.translucency.tooltip": "日光和月光从背后透过树叶、植物、冰和雪。越高，逆光的树叶越亮；0% 只照亮朝阳的一面。",
   "options.radiante.tunable.water_texture": "水面纹理",
   "options.radiante.tunable.water_texture.tooltip": "资源包的水纹理在水面上显示的程度，与基岩版 RTX 一致。0% 为无纹理的清澈透明水面。",
+  "options.radiante.tunable.parallax_depth": "浮雕深度",
+  "options.radiante.tunable.parallax_depth.tooltip": "视差浮雕对带高度图的纹理雕刻的深度。100% 为默认深度，越低越浅，0% 为平面，越高越深。",
   "options.radiante.tunable.portal_transparency": "传送门透明度",
   "options.radiante.tunable.portal_transparency.tooltip": "下界传送门保留资源包透明度的程度。100% 为资源包原样，0% 为不透明。",
   "options.radiante.tunable.rain_opacity": "雨滴不透明度",
