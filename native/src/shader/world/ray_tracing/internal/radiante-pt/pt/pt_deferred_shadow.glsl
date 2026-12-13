@@ -57,6 +57,9 @@ float g_shadowLightIncident = 0.0;
 // The deferred light also goes into the direct light the ray generation reads (mainRay.directLightRadiance), unless
 // the shading replaced that after sampling it (water does).
 bool g_deferredToDirect = false;
+// The same for the PT_SHADOW_SKY slot, which the water medium's in-scatter leaves out of it: on when the slot holds
+// the sky over the water texture's layer (bedrockFaceSkyLight), which is all direct light.
+bool g_skyToDirect = false;
 
 void ptDeferShadowRay(uint slot, vec3 origin, vec3 direction, float rayLength, uint mask, uint query, vec3 scale) {
 #ifndef RADIANTE_HOOK_RAY_ORIGINS_DEFAULT

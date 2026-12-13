@@ -154,9 +154,36 @@ const float BEDROCK_WATER_SUN_SHARE = 1.6;
 // origin and direction are the stretch's start and direction relative to the camera. How deep the start lies is
 // known while the camera is in the same water (its depth under the surface); from above, a stretch starts at the
 // surface the view came in through, or on what lies under it, and is taken as starting at the top.
-void waterMediumSegmentBedrock(float distance, float density, vec3 origin, vec3 direction, out vec3 transmittance,
-                               out vec3 inScatter) {
-    vec3 sigmaLight = max(skyUBO.waterExtinction.rgb, vec3(0.0));
+// The camera's biome's vanilla water colour, eased as the medium is (skyUBO.waterRippleControl.yzw, BiomeWater on the
+// Java side); zero when there is none.
+vec3 waterCameraTint() {
+    return clamp(skyUBO.waterRippleControl.yzw, vec3(0.0), vec3(1.0));
+}
+
+// Per block, how much of the colours a biome's water is not gets absorbed: BiomeWater.VANILLA_WATER_ABSORPTION.
+const float WATER_TINT_ABSORPTION = 0.22;
+
+// The medium of water whose vanilla colour is tint (MainRay.waterTint), from the camera's: the coefficients the Java
+// side gives are for the water around the camera (a Bedrock pack's for its biome, or its vanilla colour's), and water
+// of another biome in view takes them shifted by how its colour differs, as vanilla tints each block of water by its
+// own biome. A swamp seen from the plains beside it is olive, a warm ocean from a beach turquoise.
+void waterMediumOf(uint tint, out vec3 extinction, out vec3 albedo) {
+    extinction = max(skyUBO.waterExtinction.rgb, vec3(0.0));
+    albedo = clamp(skyUBO.waterAlbedo.rgb, vec3(0.0), vec3(1.0));
+    vec3 cameraTint = waterCameraTint();
+    if (tint == 0u || max(cameraTint.r, max(cameraTint.g, cameraTint.b)) <= 0.0) { return; }
+    vec3 local = unpackUnorm4x8(tint).rgb;
+    extinction = max(extinction + WATER_TINT_ABSORPTION * (cameraTint - local), vec3(0.02));
+    // What it scatters follows its colour squared, as the vanilla water's does (BiomeWater.vanillaWater).
+    vec3 ratio = (local + 0.05) / (cameraTint + 0.05);
+    albedo = clamp(albedo * clamp(ratio * ratio, vec3(0.25), vec3(4.0)), vec3(0.0), vec3(1.0));
+}
+
+void waterMediumSegmentTinted(float distance, float density, vec3 origin, vec3 direction, uint tint,
+                              out vec3 transmittance, out vec3 inScatter) {
+    vec3 sigmaLight;
+    vec3 waterAlbedo;
+    waterMediumOf(tint, sigmaLight, waterAlbedo);
     vec3 sigmaT = sigmaLight * max(density, 0.0);
     transmittance = exp(-sigmaT * max(distance, 0.0));
     float startDepth = skyUBO.cameraSubmersionType == 1 ? max(waterCameraDepth() - origin.y, 0.0) : 0.0;
@@ -165,7 +192,7 @@ void waterMediumSegmentBedrock(float distance, float density, vec3 origin, vec3 
     vec3 sigmaCombined = max(sigmaT + sigmaLight * descent, sigmaT * 0.05 + 1e-4);
     float span = min(max(distance, 0.0), 4096.0);
     vec3 along = (vec3(1.0) - exp(-sigmaCombined * span)) / sigmaCombined;
-    vec3 sigmaS = sigmaLight * clamp(skyUBO.waterAlbedo.rgb, vec3(0.0), vec3(1.0));
+    vec3 sigmaS = sigmaLight * waterAlbedo;
     vec3 zenith = waterMediumSky(vec3(0.0, 1.0, 0.0));
     vec3 horizon = waterMediumSky(normalize(vec3(0.7, 0.35, 0.6)));
     // The sky's light counts for less than an even phase gives it and the sun's for more: the sky's comes in at a
@@ -176,6 +203,11 @@ void waterMediumSegmentBedrock(float distance, float density, vec3 origin, vec3 
                      (1.0 - skyUBO.rainGradient * 0.65);
     inScatter = VPT_BEDROCK_WATER_SCATTER_GAIN * sigmaS * max(light, vec3(0.0)) * exp(-sigmaLight * startDepth) *
                 along;
+}
+
+void waterMediumSegmentBedrock(float distance, float density, vec3 origin, vec3 direction, out vec3 transmittance,
+                               out vec3 inScatter) {
+    waterMediumSegmentTinted(distance, density, origin, direction, 0u, transmittance, inScatter);
 }
 
 #endif

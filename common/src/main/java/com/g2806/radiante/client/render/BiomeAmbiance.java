@@ -371,6 +371,8 @@ public final class BiomeAmbiance {
     static final Vector4f waterExtinction = new Vector4f(0.0f);
     static final Vector4f waterAlbedo = new Vector4f(0.0f);
     static final Vector4f waterFog = new Vector4f(0.0f);
+    /** The vanilla water colour of the biomes around the camera, eased with the rest of the water (BiomeWater). */
+    static final Vector3f waterTint = new Vector3f(0.0f);
     static boolean hasWater;
     /** The sky light over the water the camera is in, 0 to 1, eased; and what it is this frame. */
     static float waterSky = 1.0f;
@@ -413,6 +415,14 @@ public final class BiomeAmbiance {
      */
     public static Vector4f waterFog() {
         return new Vector4f(waterFog);
+    }
+
+    /**
+     * The vanilla water colour of the camera's biome, eased, each channel 0 to 1 (0 before a world): the shaders
+     * colour water of another biome in view by how its own colour differs from this one (water_medium.glsl).
+     */
+    public static Vector3f waterTint() {
+        return new Vector3f(waterTint);
     }
 
     /** Where the stars start getting clearer with height, and where they are at their clearest. */
