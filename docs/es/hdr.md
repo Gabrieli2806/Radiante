@@ -15,8 +15,8 @@ quedarse en un blanco plano.
 | Control | Rango | Por defecto | Se aplica |
 |---|---|---|---|
 | Salida HDR | Sí / No | No | Tras reiniciar |
-| Brillo Máximo HDR | 200 – 4000 nits | 1000 | Al momento |
-| Blanco de Papel HDR | 80 – 400 nits | 200 | Al momento |
+| Brillo Máximo HDR | 200 – 4000 nits | 1000 | Al aplicar |
+| Blanco de Papel HDR | 80 – 400 nits | 200 | Al aplicar |
 
 - **Brillo Máximo:** lo más brillante que puede mostrar tu pantalla. Usa la especificación del monitor o la
   Calibración HDR de Windows. El sol y la lava de cerca se ajustan por debajo.
