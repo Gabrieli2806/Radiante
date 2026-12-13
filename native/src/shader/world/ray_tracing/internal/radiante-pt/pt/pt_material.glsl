@@ -24,12 +24,36 @@ struct SampledSurface {
 
 // How much of lava's colour its surface shows once the exposure is applied (linear, before
 // the tone curve), and the share of its colour that is left to the light other things throw on it.
-// Under 1: at 1.3 the bright swirls of its texture were over white, where the tone mapper keeps the hue and gives
-// up the rest, and the whole sheet came out one pale, flat peach (and, with bloom starting at white, in a haze of
-// its own). At 0.95 its brightest texels just reached white, and a sea of it read as one flat orange; at 0.8 its
-// texture shows across the sheet, the bright swirls over the deep orange.
+// At 0.8 lava came out darker than the ground it lit: a dim red goes through the tone mapper's filmic saturation,
+// which takes its little green away, and the crust showed a dark crimson (148, 2, 0 on screen) where vanilla's
+// texture is an orange red (203, 62, 8). Over white the tone mapper keeps the ratio of the channels (its chroma
+// shoulder) instead of clipping them to a pale peach, so lava is shown bright: the crust a full orange red, the
+// texture told apart by its yellow, as in Bedrock RTX and the shader packs it was compared with.
 #ifndef LAVA_DISPLAY
-#    define LAVA_DISPLAY 0.8
+#    define LAVA_DISPLAY 2.4
+#endif
+// How much yellower lava's hottest texels show than its texture has them: their green is raised by up to this share,
+// in step with how far the texel's luminance is from LAVA_HOT_FROM to LAVA_HOT_TO (linear). Shown as bright as the
+// crust, the bright swirls differ from it by their green alone, and vanilla's (230, 150, 53) read as a pale orange.
+#ifndef LAVA_HOT_YELLOW
+#    define LAVA_HOT_YELLOW 1.5
+#endif
+// The shares of that brightness and of that yellow the Nether keeps. Its tone mapper starts the shoulder early and
+// holds the brightest channel lower (tone_mapping.frag's NETHER_SHOULDER_KNEE and NETHER_HUE_HOLD), so lava there
+// was already shown nearer white: at the Overworld's brightness a sea of it went a pale salmon and its hot swirls a
+// cream (230, 227, 90). At these shares it is a full orange with yellow swirls, and its crust no longer the dark
+// crimson it was at 0.8.
+#ifndef NETHER_LAVA_DISPLAY_SHARE
+#    define NETHER_LAVA_DISPLAY_SHARE 0.6
+#endif
+#ifndef NETHER_LAVA_HOT_SHARE
+#    define NETHER_LAVA_HOT_SHARE 0.4
+#endif
+#ifndef LAVA_HOT_FROM
+#    define LAVA_HOT_FROM 0.15
+#endif
+#ifndef LAVA_HOT_TO
+#    define LAVA_HOT_TO 0.5
 #endif
 #ifndef LAVA_LIT_SHARE
 #    define LAVA_LIT_SHARE 0.1
@@ -64,10 +88,19 @@ void ptShapeLava(inout SampledSurface surface) {
     }
     surface.mat.albedo *= LAVA_LIT_SHARE;
     surface.mat.f0 *= LAVA_LIT_SHARE;
+    bool nether = worldUBO.skyType == 0;
+    float luminance = luminance709(surface.tint);
     // Held to a range: a pack's lava with a far darker or brighter texture is not taken to black or to white.
-    float heat = clamp(pow(max(luminance709(surface.tint), 1e-4) / LAVA_HEAT_MID, LAVA_HEAT), 0.2, 6.0);
-    surface.mat.emission = LAVA_DISPLAY * heat / (max(exposure, 1e-3) * VPT_BEDROCK_SEEN_EMISSION *
-                                                  max(worldUBO.emissionBrightness, 1e-3));
+    float heat = clamp(pow(max(luminance, 1e-4) / LAVA_HEAT_MID, LAVA_HEAT), 0.2, 6.0);
+    float hot = clamp((luminance - LAVA_HOT_FROM) / (LAVA_HOT_TO - LAVA_HOT_FROM), 0.0, 1.0);
+    surface.tint.g *= 1.0 + LAVA_HOT_YELLOW * (nether ? NETHER_LAVA_HOT_SHARE : 1.0) * hot;
+    // The colour recorded for the hit too: the light meter takes the glow back out of what the surface shows by that
+    // colour (main_light_meter.glsl), and with the old green it read the yellow as light falling on the lava and
+    // closed the eye three stops, the cavern round a lava sea gone dark.
+    surface.albedoValue.rgb = surface.tint;
+    float display = LAVA_DISPLAY * (nether ? NETHER_LAVA_DISPLAY_SHARE : 1.0);
+    surface.mat.emission = display * heat / (max(exposure, 1e-3) * VPT_BEDROCK_SEEN_EMISSION *
+                                             max(worldUBO.emissionBrightness, 1e-3));
 }
 
 /**
