@@ -92,6 +92,8 @@ bool initTransparent(MainRay rayState,
 const int GATHER_FREE_CROSSINGS = 2;
 // How rough a surface may be for its reflection to count as what the camera sees (traceSecondary's viewChain).
 const float VIEW_CHAIN_MAX_ROUGHNESS = 0.3;
+// How much of the pixel a view past its first surface must still carry to go on as one (traceSecondary's viewChain).
+const float VIEW_CHAIN_MIN_THROUGHPUT = 0.1;
 
 #ifndef VPT_EXPOSURE_DAY_MAX
 #    define VPT_EXPOSURE_DAY_MAX 2.5
@@ -153,9 +155,19 @@ void traceSecondary(inout MainRay rayState,
         // the view on (VIEW_CHAIN_MAX_ROUGHNESS). Counted as a view whatever the roughness, the light off every wet
         // or polished floor was shaded as what the camera sees, with all the lights sampled in full, bounce after
         // bounce.
+        // Nor one that carries next to nothing of the pixel: a pool reflects a wall whose pack makes it glossy, and
+        // the wall reflects the pool again. Seen as a view, that pool in the reflection was shaded as the camera's
+        // own - its light, the water texture's layer, every lamp's candidates, the view on into the water - for a
+        // few hundredths of the pixel, and a pool before a wall cost 5 ms more than the open sea (13.5 ms against
+        // 7.8 for the world pass, 1080p with DLSS Performance on an RTX 5070). Past the first surface of the view
+        // (the camera's, or a branch's first ray) it goes on as light gathered, which crosses water untouched and
+        // asks the radiance cache. A mirror, clear glass and water at a slant keep far more than that.
         viewChain = (b == startBounce || viewChain) &&
                     (leavingLobeType == 2u ||
-                     (leavingLobeType == 1u && rayLoadMaterial(rayState).roughness < VIEW_CHAIN_MAX_ROUGHNESS));
+                     (leavingLobeType == 1u && rayLoadMaterial(rayState).roughness < VIEW_CHAIN_MAX_ROUGHNESS)) &&
+                    (b == startBounce ||
+                     max(rayState.throughput.r, max(rayState.throughput.g, rayState.throughput.b)) >=
+                         VIEW_CHAIN_MIN_THROUGHPUT);
         viewReflected = viewChain && (viewReflected || leavingLobeType == 1u);
         // Through glass or water, seen straight: the rain and the snow behind it are seen too, as the camera sees
         // them in the open (two streaks a pixel at most), for as long as the view goes straight on through what it

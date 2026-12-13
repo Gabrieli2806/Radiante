@@ -634,6 +634,11 @@ public final class RadianteRenderer {
         float[] ripplesAndPrints = java.util.Arrays.copyOf(waterRipples, waterRipples.length + snowPrints.length);
         System.arraycopy(snowPrints, 0, ripplesAndPrints, waterRipples.length, snowPrints.length);
         waterRipples = ripplesAndPrints;
+        // The ripples' control vec4 carries the camera's vanilla water colour in yzw (water_medium.glsl).
+        Vector3f waterTint = BiomeAmbiance.waterTint();
+        waterRipples[1] = waterTint.x;
+        waterRipples[2] = waterTint.y;
+        waterRipples[3] = waterTint.z;
 
         BufferProxy.updateSkyUniform(new BufferProxy.SkyUniform(skyColor, horizonColor, sunDirection, skyType,
             Mth.sin(sunAngle) >= 0.0f && horizonColor.w() > 0.0f, VersionCompat.drawsDarkDisc(sky),

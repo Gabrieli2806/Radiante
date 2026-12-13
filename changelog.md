@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Water costs far less to look at: the world pass of a 1080p frame with DLSS Performance (RTX 5070) went from 13.9 to 7.3 ms looking down at the sea, from 8.6 to 4.8 ms looking out over it, from 8.8 to 5.8 ms over the sea in rain, from 10.7 to 7.9 ms for a pool in a room at night and from 15.4 to 11.6 ms for a pool before a wall with a waterfall (54 to 87 fps and 78 to 113 fps for the two sea views). The camera's own view of water is split into a reflection and a refraction, and the surface was also lit as a third path whose light was then thrown away; only the water texture's layer is kept from it now, with its shadow rays traced once the hit shader is done. And water seen in the reflection of a glossy wall, which carries a few hundredths of the pixel, is no longer shaded as if the camera looked at it. The pictures are the same.
+
+- Water takes the vanilla colour of its own biome: a swamp's pool is grey-green and a warm ocean turquoise wherever the camera stands, and a pool across two biomes shows both. It used to take the colour of the biome the camera was in. Under water the colour is still the camera's biome's.
+
 - DLSS Ray Reconstruction runs its second model (preset F, DLSS 4.5) in every mode: in motion it keeps textures sharper than the model it used (E), for about 0.25 ms more a frame at 1080p Performance on an RTX 5070 (1.87 against 1.62 ms for the DLSS pass). DLAA already ran it, as NGX's default.
 
 - The NRD pipelines' denoiser, NRD, is 4.18.0 (it was 4.17.3).
