@@ -523,8 +523,9 @@ NVSDK_NGX_Result DlssRR::init(std::shared_ptr<gpu::Device> device,
     create.InFeatureCreateFlags = NVSDK_NGX_DLSS_Feature_Flags_IsHDR | NVSDK_NGX_DLSS_Feature_Flags_MVLowRes;
     create.InPerfQualityValue = info.quality;
 
-    // The model each mode runs. DLAA is given none and runs NGX's default.
-    for (const char *mode : {NVSDK_NGX_Parameter_RayReconstruction_Hint_Render_Preset_Quality,
+    // The model each mode runs, the same in all of them.
+    for (const char *mode : {NVSDK_NGX_Parameter_RayReconstruction_Hint_Render_Preset_DLAA,
+                             NVSDK_NGX_Parameter_RayReconstruction_Hint_Render_Preset_Quality,
                              NVSDK_NGX_Parameter_RayReconstruction_Hint_Render_Preset_UltraQuality,
                              NVSDK_NGX_Parameter_RayReconstruction_Hint_Render_Preset_Balanced,
                              NVSDK_NGX_Parameter_RayReconstruction_Hint_Render_Preset_Performance,
