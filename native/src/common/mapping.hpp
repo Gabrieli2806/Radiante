@@ -69,6 +69,9 @@
 // How far from the camera the first world surface lies along a ray (first person hand lighting): the any-hit shader
 // keeps the nearest opaque hit in the payload's radiance.x and lets every ray run on, the miss shader leaves it be.
 #    define HAND_CLEARANCE_QUERY 5u
+// The rain and snow the camera's view passes on its way (pt/pt_weather_view.glsl): the any-hit shader keeps the two
+// nearest streaks or flakes in the payload and lets the ray run on, the miss shader leaves the payload be.
+#    define WEATHER_VIEW_QUERY 6u
 
 #endif
 
