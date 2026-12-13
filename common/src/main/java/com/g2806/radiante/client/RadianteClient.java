@@ -638,8 +638,8 @@ public final class RadianteClient {
     private static void copyOptionalFolder(String resourceFolder, Path target) {
         boolean present = RadianteClient.class.getResource(resourceFolder + "/nvngx_dlss.dll") != null
             || RadianteClient.class.getResource(resourceFolder + "/nvngx_dlss.dll.xz") != null
-            || RadianteClient.class.getResource(resourceFolder + "/libnvidia-ngx-dlss.so.310.9.1") != null
-            || RadianteClient.class.getResource(resourceFolder + "/libnvidia-ngx-dlss.so.310.9.1.xz") != null;
+            || RadianteClient.class.getResource(resourceFolder + "/libnvidia-ngx-dlss.so.310.9.16") != null
+            || RadianteClient.class.getResource(resourceFolder + "/libnvidia-ngx-dlss.so.310.9.16.xz") != null;
         if (present) {
             copyFolder(target, resourceFolder);
         }

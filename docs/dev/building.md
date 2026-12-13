@@ -17,7 +17,7 @@ mod (Gradle, one jar per loader). The renderer is built per system: `prismrt.dll
   shipped). Once, at the version the build expects:
 
 ```sh
-git clone --depth 1 --branch v310.9.1 https://github.com/NVIDIA/DLSS.git /tmp/dlss
+git clone --depth 1 --branch v310.9.16 https://github.com/NVIDIA/DLSS.git /tmp/dlss
 mkdir -p native/extern/DLSS/lib
 cp -r /tmp/dlss/lib/Windows_x86_64 native/extern/DLSS/lib/   # or Linux_x86_64 on Linux
 ```

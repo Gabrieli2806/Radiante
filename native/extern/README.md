@@ -5,7 +5,7 @@ builds as it is. Each keeps its own licence file.
 
 | Folder | What | Version here | Used for |
 |---|---|---|---|
-| `DLSS` | NVIDIA NGX headers and a CMake wrapper | SDK v310.9.1 (the tag the CI fetches `lib/` from) | DLSS upscaling, ray reconstruction and frame generation |
+| `DLSS` | NVIDIA NGX headers and a CMake wrapper | SDK v310.9.16 (the tag the CI fetches `lib/` from) | DLSS upscaling, ray reconstruction and frame generation |
 | `FidelityFX-SDK` | AMD FidelityFX SDK | 1.1.4 | FSR upscaling and frame generation; `sdk/include` for the FSR 1 shaders |
 | `glm` | GLM | 1.0.2 | Vectors and matrices |
 | `json` | nlohmann/json | 3.12.0 | Shader pack manifests |

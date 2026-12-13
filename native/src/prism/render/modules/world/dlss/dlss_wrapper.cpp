@@ -39,11 +39,13 @@
 
 #include "prism/render/modules/world/dlss/dlss_wrapper.hpp"
 
+// Since SDK 310.9 the API-neutral helpers of ray reconstruction (NGX_DLSSD_GET_OPTIMAL_SETTINGS) are in the file
+// named for D3D, and its Vulkan helpers build on nvsdk_ngx_helpers_vk.h without including it.
 #include <nvsdk_ngx_defs_dlssg.h>
 #include <nvsdk_ngx_helpers.h>
-#include <nvsdk_ngx_helpers_dlssd.h>
-#include <nvsdk_ngx_helpers_dlssd_vk.h>
+#include <nvsdk_ngx_helpers_dlssd_d3d.h>
 #include <nvsdk_ngx_helpers_vk.h>
+#include <nvsdk_ngx_helpers_dlssd_vk.h>
 
 #include <glm/gtc/type_ptr.hpp>
 

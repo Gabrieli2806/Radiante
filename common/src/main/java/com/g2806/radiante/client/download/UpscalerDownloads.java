@@ -28,7 +28,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class UpscalerDownloads {
 
-    private static final String DLSS_BASE = "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.1/lib/";
+    private static final String DLSS_BASE = "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/lib/";
     private static final String XESS_ZIP = "https://github.com/intel/xess/releases/download/v3.0.2/XeSS_SDK_3.0.2.zip";
     /** Choices remembered between starts: declined prompts and files to delete once nothing holds them. */
     private static final String STATE_FILE = "downloads.properties";
@@ -38,7 +38,7 @@ public final class UpscalerDownloads {
     }
 
     public enum Component {
-        DLSS("dlss", "310.9.1", 115_000_000L),
+        DLSS("dlss", "310.9.16", 115_000_000L),
         XESS("xess", "3.0.2", 73_000_000L);
 
         public final String id;
@@ -58,21 +58,21 @@ public final class UpscalerDownloads {
             return switch (this) {
                 case DLSS -> windows ? List.of(
                     new Part(DLSS_BASE + "Windows_x86_64/rel/nvngx_dlss.dll", null, "dlss/nvngx_dlss.dll",
-                        "3975567b8943c53acce397f2b72380092f84f162d00b0d2c7d08a1025c563983", 58_956_912L),
+                        "d00b5b0ab29c3ca101b70c3a5ecb3a01b7ef33766a3383a28a18623083e6123e", 58_956_912L),
                     new Part(DLSS_BASE + "Windows_x86_64/rel/nvngx_dlssd.dll", null, "dlss/nvngx_dlssd.dll",
-                        "4bc7ea5fcb2f32cf86bc2cb072e8d2860914a0be511cbdcb2fc206c1d9d83b80", 48_343_664L),
+                        "b49435ae346f227feafe7bbe937d88277ea0ee7323975ec06488f377fdb46cee", 48_343_664L),
                     new Part(DLSS_BASE + "Windows_x86_64/rel/nvngx_dlssg.dll", null, "dlss/nvngx_dlssg.dll",
-                        "ff6e90eb78b827927dff5b4ecc6b1c870c2e9bca29ed9f48c7d348cc9e170b82", 7_460_976L))
+                        "8d59d49b36410dd6b62fef2503a5871d347415bd85d943fa0848563a95dd50c7", 7_506_544L))
                     : List.of(
-                    new Part(DLSS_BASE + "Linux_x86_64/rel/libnvidia-ngx-dlss.so.310.9.1", null,
-                        "dlss/libnvidia-ngx-dlss.so.310.9.1",
-                        "7561f16cab74e2b7ccf791bf44bb9cc43abb44bcf78f33c5663520ad4e857e02", 59_481_944L),
-                    new Part(DLSS_BASE + "Linux_x86_64/rel/libnvidia-ngx-dlssd.so.310.9.1", null,
-                        "dlss/libnvidia-ngx-dlssd.so.310.9.1",
-                        "15043b4129a420b09dcd45a0294cb15f135da23054602827f68095f8080b05b0", 48_238_232L),
-                    new Part(DLSS_BASE + "Linux_x86_64/rel/libnvidia-ngx-dlssg.so.310.9.1", null,
-                        "dlss/libnvidia-ngx-dlssg.so.310.9.1",
-                        "aef4c911831b0381a6afa0164b743138e8571822646b6a4226e810a035ad678e", 7_346_176L));
+                    new Part(DLSS_BASE + "Linux_x86_64/rel/libnvidia-ngx-dlss.so.310.9.16", null,
+                        "dlss/libnvidia-ngx-dlss.so.310.9.16",
+                        "30982c937afed85c96b8d313323de9a650a2eec6de1bb0f714b21750f4ce98f6", 59_481_944L),
+                    new Part(DLSS_BASE + "Linux_x86_64/rel/libnvidia-ngx-dlssd.so.310.9.16", null,
+                        "dlss/libnvidia-ngx-dlssd.so.310.9.16",
+                        "a5d59de18841f15779039dda567a15dd723ba737915f489271fdb5f109fbfb96", 48_238_232L),
+                    new Part(DLSS_BASE + "Linux_x86_64/rel/libnvidia-ngx-dlssg.so.310.9.16", null,
+                        "dlss/libnvidia-ngx-dlssg.so.310.9.16",
+                        "574839cae01c835de4d5845c36ca9cf75361f8160bd52397142c36a24e29e6f7", 7_391_232L));
                 // XeSS's Vulkan runtime only exists for Windows.
                 case XESS -> windows ? List.of(
                     new Part(XESS_ZIP, "bin/libxess.dll", "libxess.dll",

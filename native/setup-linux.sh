@@ -11,7 +11,7 @@ set -uo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 DLSS_TAG="$(sed -n 's/^ *DLSS_SDK_TAG: *//p' "$REPO/.github/workflows/build.yml" | head -1)"
-DLSS_TAG="${DLSS_TAG:-v310.9.1}"
+DLSS_TAG="${DLSS_TAG:-v310.9.16}"
 missing=0
 
 report() { # name, ok (0/1), detail
