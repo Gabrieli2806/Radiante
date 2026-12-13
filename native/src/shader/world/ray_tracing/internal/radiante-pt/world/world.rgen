@@ -95,7 +95,7 @@
 #include "common/homogeneous_medium.glsl"
 #if USE_SHARC
 // clang-format off
-#    include "extern/sharc/include/SharcGlsl.h"
+#    include "extern/sharc/include/SharcGlslHelpers.h"
 #    include "extern/sharc/include/SharcCommon.h"
 // clang-format on
 #endif

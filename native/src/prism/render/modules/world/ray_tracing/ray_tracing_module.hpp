@@ -124,7 +124,9 @@ class RayTracingModule : public WorldModule, public SharedObject<RayTracingModul
         uint32_t staleFrameNumMax;
         uint32_t capacity;
         uint32_t frameIndex;
-        uint32_t enableAntiFireflyFilter;
+        // The accumulation window of SHaRC's responsive entries (SHARC_ENABLE_RESPONSIVE_LIGHTING), which
+        // radiante-pt leaves off; this slot held the anti-firefly switch, which SHaRC 1.7 removed.
+        uint32_t responsiveFrameNum;
         uint32_t useLockBuffer;
         uint32_t debugMode;
         uint32_t updateDownsampleFactor;

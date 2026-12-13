@@ -27,7 +27,7 @@
 #        define SHARC_QUERY 0
 #    endif
 
-#    include "extern/sharc/include/SharcGlsl.h"
+#    include "extern/sharc/include/SharcGlslHelpers.h"
 #    include "extern/sharc/include/SharcCommon.h"
 #endif
 
@@ -47,7 +47,7 @@ struct SharcConfig {
     uint staleFrameNumMax;
     uint capacity;
     uint frameIndex;
-    uint enableAntiFireflyFilter;
+    uint responsiveFrameNum;
     uint useLockBuffer;
     uint debugMode;
     uint updateDownsampleFactor;
@@ -61,20 +61,19 @@ layout(set = 4, binding = 0) readonly buffer SharcConfigBuffer {
 SharcParameters makeSharcParameters() {
     SharcParameters params;
 
-    params.gridParameters.cameraPosition = sharcConfig.cameraPosition.xyz;
-    params.gridParameters.logarithmBase = SHARC_GRID_LOGARITHM_BASE;
-    params.gridParameters.sceneScale = sharcConfig.sceneScale;
-    params.gridParameters.levelBias = SHARC_GRID_LEVEL_BIAS;
+    params.hashGridParameters.cameraPosition = sharcConfig.cameraPosition.xyz;
+    params.hashGridParameters.logarithmBase = SHARC_GRID_LOGARITHM_BASE;
+    params.hashGridParameters.sceneScale = sharcConfig.sceneScale;
+    params.hashGridParameters.levelBias = SHARC_GRID_LEVEL_BIAS;
 
-    params.hashMapData.capacity = sharcConfig.capacity;
-    params.hashMapData.hashEntriesBuffer = RWStructuredBuffer_uint64_t(sharcConfig.hashEntriesAddress);
+    params.hashGridData.capacity = sharcConfig.capacity;
+    params.hashGridData.hashEntriesBuffer = RWStructuredBuffer_uint64_t(sharcConfig.hashEntriesAddress);
 #if !HASH_GRID_ENABLE_64_BIT_ATOMICS
     // Only needed when the hash map has to fall back to a lock buffer instead of 64-bit atomics.
-    params.hashMapData.lockBuffer = RWStructuredBuffer_uint(sharcConfig.lockAddress);
+    params.hashGridData.lockBuffer = RWStructuredBuffer_uint(sharcConfig.lockAddress);
 #endif
 
     params.radianceScale = sharcConfig.radianceScale;
-    params.enableAntiFireflyFilter = sharcConfig.enableAntiFireflyFilter != 0;
     params.accumulationBuffer = RWStructuredBuffer_SharcAccumulationData(sharcConfig.accumulationAddress);
     params.resolvedBuffer = RWStructuredBuffer_SharcPackedData(sharcConfig.resolvedAddress);
     return params;
@@ -89,6 +88,7 @@ void main() {
     SharcResolveParameters resolve;
     resolve.cameraPositionPrev = sharcConfig.cameraPositionPrev.xyz;
     resolve.accumulationFrameNum = sharcConfig.accumulationFrameNum;
+    resolve.responsiveFrameNum = sharcConfig.responsiveFrameNum;
     resolve.staleFrameNumMax = sharcConfig.staleFrameNumMax;
     resolve.frameIndex = sharcConfig.frameIndex;
 

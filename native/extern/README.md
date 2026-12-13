@@ -11,7 +11,7 @@ builds as it is. Each keeps its own licence file.
 | `json` | nlohmann/json | 3.12.0 | Shader pack manifests |
 | `minizip-ng` | minizip-ng | 4.1.0 | Shader pack zips |
 | `nrd` | NVIDIA Real-Time Denoisers | 4.17.3 | The NRD pipelines' denoiser |
-| `sharc` | NVIDIA SHaRC | 1.6.5 | Radiance cache (shader headers only) |
+| `sharc` | NVIDIA SHaRC | 1.8.3 (commit 4e21b585) | Radiance cache (shader headers only) |
 | `stb` | stb | `stb_image` 2.30, `stb_image_write` 1.16 | Reading and writing images |
 | `tinyexpr` | TinyExpr | not recorded | Expressions in shader pack manifests |
 | `vma` | Vulkan Memory Allocator | 3.3.0 | GPU memory |
