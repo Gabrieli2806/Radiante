@@ -132,6 +132,10 @@ if(PRISM_ENABLE_NRD)
     set(NRD_SHADERS_PATH "${PROJECT_SOURCE_DIR}/extern/nrd/_Shaders" CACHE STRING "NRD shader headers path" FORCE)
     set(NRD_NORMAL_ENCODING "2" CACHE STRING "Normal encoding variant (0-4, matches nrd::NormalEncoding)" FORCE)
     set(NRD_ROUGHNESS_ENCODING "1" CACHE STRING "Roughness encoding variant (0-2, matches nrd::RoughnessEncoding)" FORCE)
+    # NRD 4.18 reads neighbours across a quad in some passes when this is on, which on Vulkan needs
+    # VK_KHR_compute_shader_derivatives; the renderer does not enable it, and these pipelines are mostly for GPUs
+    # where it is not a given.
+    set(NRD_SUPPORTS_QUAD_INTRINSICS OFF CACHE BOOL "Quad intrinsics in NRD shaders" FORCE)
 
     add_subdirectory(extern/nrd EXCLUDE_FROM_ALL)
 

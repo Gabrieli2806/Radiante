@@ -130,7 +130,7 @@ nrd::RelaxSettings relaxSettings() {
     return settings;
 }
 
-// Keeps every REBLUR parameter in the range NRD accepts, and the two motion vector thresholds in order.
+// Keeps every REBLUR parameter in the range NRD accepts.
 [[maybe_unused]] void clampReblurSettings(nrd::ReblurSettings &s) {
     s.hitDistanceParameters.A = std::max(s.hitDistanceParameters.A, 0.0f);
     s.hitDistanceParameters.B = std::max(s.hitDistanceParameters.B, 0.0f);
@@ -159,11 +159,6 @@ nrd::RelaxSettings relaxSettings() {
     s.lobeAngleFraction = std::clamp(s.lobeAngleFraction, 0.0f, 1.0f);
     s.roughnessFraction = std::clamp(s.roughnessFraction, 0.0f, 1.0f);
     s.planeDistanceSensitivity = std::clamp(s.planeDistanceSensitivity, 0.0f, 1.0f);
-
-    float (&thresholds)[2] = s.specularProbabilityThresholdsForMvModification;
-    thresholds[0] = std::clamp(thresholds[0], 0.0f, 1.0f);
-    thresholds[1] = std::clamp(thresholds[1], 0.0f, 1.0f);
-    if (thresholds[0] > thresholds[1]) std::swap(thresholds[0], thresholds[1]);
 
     s.fireflySuppressorMinRelativeScale = std::clamp(s.fireflySuppressorMinRelativeScale, 1.0f, 3.0f);
     s.minMaterialForDiffuse = std::max(s.minMaterialForDiffuse, 0.0f);

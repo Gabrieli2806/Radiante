@@ -13,7 +13,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $workflow = Get-Content (Join-Path $repo '.github\workflows\build.yml') -Raw
 # The versions the CI builds with, so a PC set up here builds what the CI builds.
-$dlssTag = if ($workflow -match 'DLSS_SDK_TAG:\s*(\S+)') { $Matches[1] } else { 'v310.9.1' }
+$dlssTag = if ($workflow -match 'DLSS_SDK_TAG:\s*(\S+)') { $Matches[1] } else { 'v310.9.16' }
 $vulkanMinimum = if ($workflow -match 'VULKAN_SDK_VERSION:\s*(\S+)') { [version]$Matches[1] } else { [version]'1.4.341.1' }
 $missing = @()
 

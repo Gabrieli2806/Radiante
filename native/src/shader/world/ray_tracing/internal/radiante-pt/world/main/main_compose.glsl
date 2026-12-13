@@ -105,10 +105,10 @@
     if (sharcConfig.debugMode == 1u && !psrHitSky) {
         vec3 debugPosWorld = psrHitPosition + vec3(worldUBO.cameraPos.xyz);
         vec3 debugNormal = vec3(0.0, 1.0, 0.0);
-        mainRay.radiance = HashGridDebugColoredHash(debugPosWorld, debugNormal, sharcParameters.gridParameters);
+        mainRay.radiance = HashGridDebugColoredHash(debugPosWorld, debugNormal, sharcParameters.hashGridParameters);
     } else if (sharcConfig.debugMode == 2u) {
         mainRay.radiance =
-            HashGridDebugOccupancy(uvec2(pixel), uvec2(imageSize(outputImage)), sharcParameters.hashMapData);
+            HashGridDebugOccupancy(uvec2(pixel), uvec2(imageSize(outputImage)), sharcParameters.hashGridData);
     } else if (sharcConfig.debugMode == 3u) {
         float t = clamp(float(sharcDebugBounceCount) / max(float(VPT_NUM_RAY_BOUNCES), 1.0), 0.0, 1.0);
         vec3 heat = mix(vec3(0.0, 0.8, 0.0), vec3(1.0, 0.0, 0.0), t);

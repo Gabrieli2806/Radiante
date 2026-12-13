@@ -6,8 +6,8 @@
 #include "prism/render/render_framework.hpp"
 
 #include <nvsdk_ngx_defs_dlssg.h>
-#include <nvsdk_ngx_helpers_dlssg_vk.h>
 #include <nvsdk_ngx_helpers_vk.h>
+#include <nvsdk_ngx_helpers_dlssg_vk.h>
 
 #include <glm/gtc/type_ptr.hpp>
 

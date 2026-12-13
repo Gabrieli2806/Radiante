@@ -108,8 +108,10 @@ class NgxContext : public SharedObject<NgxContext> {
         VkExtent2D inputSize = {};  // the noisy images the world is traced into
         VkExtent2D outputSize = {}; // the denoised, upscaled result
         NVSDK_NGX_PerfQuality_Value quality = NVSDK_NGX_PerfQuality_Value_MaxQuality;
-        // E is the latest transformer model.
-        NVSDK_NGX_RayReconstruction_Hint_Render_Preset preset = NVSDK_NGX_RayReconstruction_Hint_Render_Preset_E;
+        // F is the second ray reconstruction model (DLSS 4.5), NGX's default since SDK 310.9: in motion it keeps
+        // textures sharper than E for about 0.25 ms more at 1080p (RTX 5070, Performance). E is only needed with a
+        // depth of field guide, which Radiante does not give.
+        NVSDK_NGX_RayReconstruction_Hint_Render_Preset preset = NVSDK_NGX_RayReconstruction_Hint_Render_Preset_F;
     };
 
     struct DlssSRInitInfo {

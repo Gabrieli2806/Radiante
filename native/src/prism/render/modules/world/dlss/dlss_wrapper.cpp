@@ -39,11 +39,13 @@
 
 #include "prism/render/modules/world/dlss/dlss_wrapper.hpp"
 
+// Since SDK 310.9 the API-neutral helpers of ray reconstruction (NGX_DLSSD_GET_OPTIMAL_SETTINGS) are in the file
+// named for D3D, and its Vulkan helpers build on nvsdk_ngx_helpers_vk.h without including it.
 #include <nvsdk_ngx_defs_dlssg.h>
 #include <nvsdk_ngx_helpers.h>
-#include <nvsdk_ngx_helpers_dlssd.h>
-#include <nvsdk_ngx_helpers_dlssd_vk.h>
+#include <nvsdk_ngx_helpers_dlssd_d3d.h>
 #include <nvsdk_ngx_helpers_vk.h>
+#include <nvsdk_ngx_helpers_dlssd_vk.h>
 
 #include <glm/gtc/type_ptr.hpp>
 
@@ -521,8 +523,9 @@ NVSDK_NGX_Result DlssRR::init(std::shared_ptr<gpu::Device> device,
     create.InFeatureCreateFlags = NVSDK_NGX_DLSS_Feature_Flags_IsHDR | NVSDK_NGX_DLSS_Feature_Flags_MVLowRes;
     create.InPerfQualityValue = info.quality;
 
-    // The model each mode runs. DLAA is given none and runs NGX's default.
-    for (const char *mode : {NVSDK_NGX_Parameter_RayReconstruction_Hint_Render_Preset_Quality,
+    // The model each mode runs, the same in all of them.
+    for (const char *mode : {NVSDK_NGX_Parameter_RayReconstruction_Hint_Render_Preset_DLAA,
+                             NVSDK_NGX_Parameter_RayReconstruction_Hint_Render_Preset_Quality,
                              NVSDK_NGX_Parameter_RayReconstruction_Hint_Render_Preset_UltraQuality,
                              NVSDK_NGX_Parameter_RayReconstruction_Hint_Render_Preset_Balanced,
                              NVSDK_NGX_Parameter_RayReconstruction_Hint_Render_Preset_Performance,
