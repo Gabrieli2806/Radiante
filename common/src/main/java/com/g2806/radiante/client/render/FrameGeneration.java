@@ -201,7 +201,9 @@ public final class FrameGeneration {
 
     /**
      * The driver's latency of the last frames in milliseconds, -1 without Reflex or before any was timed: part 0 from
-     * the simulation's start to the GPU's end of the frame, 1 the simulation, 2 the render submission, 3 the GPU.
+     * the simulation's start to the GPU's end of the frame, 1 the simulation, 2 the render submission, 3 the GPU;
+     * 4, timed by the renderer rather than the driver, from the simulation's start to the present of the frame it
+     * rendered (with frame generation, after the generated frames before it).
      */
     public static float reflexLatencyMs(int part) {
         return isReflexSupported() ? RendererProxy.reflexLatencyMs(part) : -1.0f;

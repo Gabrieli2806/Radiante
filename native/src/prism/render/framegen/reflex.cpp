@@ -3,6 +3,8 @@
 #include "prism/util/logging.hpp"
 
 #include <algorithm>
+#include <array>
+#include <chrono>
 #include <cstring>
 #include <mutex>
 #include <ostream>
@@ -13,6 +15,11 @@ namespace {
 
 // A lost signal (the swapchain rebuilt in the middle of a frame) must never stall the game for longer.
 constexpr uint64_t kSleepTimeoutNs = 100'000'000ull;
+// Frames whose simulation start is kept until their present, and presents averaged into the latency.
+constexpr size_t kTrackedFrames = 16;
+constexpr size_t kLatencySamples = 64;
+
+using Clock = std::chrono::steady_clock;
 
 // Everything Reflex keeps, behind one lock: the render thread and Java's swapchain hooks both call in.
 struct State {
@@ -33,6 +40,15 @@ struct State {
     VkSwapchainLatencyCreateInfoNV swapchainLatency{VK_STRUCTURE_TYPE_SWAPCHAIN_LATENCY_CREATE_INFO_NV};
     VkPresentIdKHR presentId{VK_STRUCTURE_TYPE_PRESENT_ID_KHR};
     uint64_t presentIdValue = 0;
+    // Each frame's simulation start, by id modulo kTrackedFrames, for the latency to its present.
+    std::array<uint64_t, kTrackedFrames> startedId{};
+    std::array<Clock::time_point, kTrackedFrames> startedAt{};
+    // The frame whose present frame generation took, made on its present thread.
+    uint64_t presentTaken = 0;
+    // The last latencies to a present, in seconds.
+    std::array<double, kLatencySamples> latency{};
+    size_t latencyCount = 0;
+    size_t latencyNext = 0;
 
     bool usable() const {
         return supported && device != VK_NULL_HANDLE && vkSetLatencySleepModeNV != nullptr &&
@@ -179,10 +195,45 @@ void Reflex::marker(int marker) {
     info.presentID = g_state.frameId;
     info.marker = static_cast<VkLatencyMarkerNV>(marker);
     vkSetLatencyMarkerNV(g_state.device, g_state.swapchain, &info);
+
+    const size_t slot = g_state.frameId % kTrackedFrames;
+    if (marker == VK_LATENCY_MARKER_SIMULATION_START_NV) {
+        g_state.startedId[slot] = g_state.frameId;
+        g_state.startedAt[slot] = Clock::now();
+    } else if (marker == VK_LATENCY_MARKER_PRESENT_END_NV && g_state.presentTaken != g_state.frameId &&
+               g_state.startedId[slot] == g_state.frameId) {
+        // Minecraft's present showed this frame itself.
+        g_state.latency[g_state.latencyNext] =
+            std::chrono::duration<double>(Clock::now() - g_state.startedAt[slot]).count();
+        g_state.latencyNext = (g_state.latencyNext + 1) % kLatencySamples;
+        g_state.latencyCount = std::min(g_state.latencyCount + 1, kLatencySamples);
+    }
+}
+
+uint64_t Reflex::takePresent() {
+    std::scoped_lock lock(g_state.mutex);
+    g_state.presentTaken = g_state.frameId;
+    return g_state.frameId;
+}
+
+void Reflex::presentedOnThread(uint64_t frameId) {
+    std::scoped_lock lock(g_state.mutex);
+    const size_t slot = frameId % kTrackedFrames;
+    if (frameId == 0 || g_state.startedId[slot] != frameId) return;
+    g_state.latency[g_state.latencyNext] =
+        std::chrono::duration<double>(Clock::now() - g_state.startedAt[slot]).count();
+    g_state.latencyNext = (g_state.latencyNext + 1) % kLatencySamples;
+    g_state.latencyCount = std::min(g_state.latencyCount + 1, kLatencySamples);
 }
 
 float Reflex::latencyMs(int part) {
     std::scoped_lock lock(g_state.mutex);
+    if (part == 4) {
+        if (g_state.latencyCount == 0) return -1.0f;
+        double total = 0.0;
+        for (size_t i = 0; i < g_state.latencyCount; i++) total += g_state.latency[i];
+        return static_cast<float>(total / static_cast<double>(g_state.latencyCount) * 1000.0);
+    }
     if (!g_state.marking() || vkGetLatencyTimingsNV == nullptr) return -1.0f;
     VkGetLatencyMarkerInfoNV info{VK_STRUCTURE_TYPE_GET_LATENCY_MARKER_INFO_NV};
     vkGetLatencyTimingsNV(g_state.device, g_state.swapchain, &info);

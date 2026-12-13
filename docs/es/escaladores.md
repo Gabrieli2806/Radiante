@@ -68,12 +68,17 @@ algo de latencia. Está en la sección Calidad y se aplica sin reiniciar.
 
 No fuerza V-Sync. No está disponible con **Salida HDR** activada.
 
-<!-- Captura pendiente: el F3 mostrando FPS reales y generados -->
+La pantalla F3 muestra los dos ritmos en su primera línea: la cuenta de Minecraft son los fotogramas renderizados,
+seguida de los fotogramas en pantalla y el multiplicador (`35 fps (71 on screen, frame generation 2x)`). Cada paso
+cuesta algo de los FPS renderizados, cerca de un 5% a 2x y un 10% a 4x en una vista limitada por la GPU.
+
+![Pantalla F3 con generación de fotogramas a 2x](../images/ui/frame-generation-f3.png)
 
 ## NVIDIA Reflex
 
-Evita que la CPU encole fotogramas por delante de la GPU, así lo que haces llega antes a la pantalla. Se nota más con
-generación de fotogramas; las dos juntas son la combinación recomendada. Necesita una GPU NVIDIA con un driver
+Evita que la CPU encole fotogramas por delante de la GPU, así lo que haces llega antes a la pantalla. Déjalo activado
+también con generación de fotogramas, que añade latencia propia: ahí quita menos, porque la generación ya impide que la
+CPU se adelante. Necesita una GPU NVIDIA con un driver
 reciente (`VK_NV_low_latency2`); en otras el ajuste no aparece. Funciona en Windows y Linux, con cualquier pipeline,
 sin reiniciar.
 
@@ -83,5 +88,8 @@ casi siempre es la GPU, así que **Activado** da casi la misma latencia con meno
 5070 en una habitación con antorchas a 1080p (unos 36 fps): Desactivado unos 54 ms, Activado unos 31 ms, Activado +
 Boost unos 33 ms; en una vista ligera a unos 280 fps: Desactivado 7 ms, Activado 5,3 ms, Activado + Boost 5,0 ms. La
 pantalla F3 muestra la latencia que mide el driver (**PC latency**: desde que empieza un fotograma hasta que la GPU lo
-termina, sin el retardo propio de la pantalla). Unos ajustes de antes
+termina, sin el retardo propio de la pantalla). Con generación de fotogramas muestra en su lugar el tiempo hasta el
+present del fotograma renderizado, que sale después de los generados; en la misma habitación, Reflex Desactivado /
+Activado / Activado + Boost midió 46 / 37 / 41 ms a 2x y 57 / 52 / 54 ms a 4x, frente a 28 / 6 / 5 ms con esa misma
+medida sin generación. Unos ajustes de antes
 de esta opción con Reflex activado pasan a Activado + Boost, que es lo que hacía entonces.

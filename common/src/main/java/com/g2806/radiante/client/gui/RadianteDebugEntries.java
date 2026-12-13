@@ -81,7 +81,7 @@ public final class RadianteDebugEntries {
             @Override
             void lines(DebugScreenDisplayer displayer) {
                 String reflex;
-                if (!com.g2806.radiante.client.render.FrameGeneration.isReflexSupported()) {
+                if (!FrameGeneration.isReflexSupported()) {
                     reflex = "unavailable";
                 } else {
                     reflex = switch (Options.reflexMode) {
@@ -89,10 +89,19 @@ public final class RadianteDebugEntries {
                         case Options.REFLEX_BOOST -> "On + Boost";
                         default -> "Off";
                     };
-                    // The driver's own timing, from the simulation's start to the GPU's end of the frame.
-                    float latency = com.g2806.radiante.client.render.FrameGeneration.reflexLatencyMs(0);
-                    if (latency > 0.0f) {
-                        reflex += String.format(java.util.Locale.ROOT, ", PC latency %.1f ms", latency);
+                    if (FrameGeneration.isActive()) {
+                        // The rendered frame is presented on frame generation's own thread, with no present id the
+                        // driver could time it by: the renderer's own clock, to that present.
+                        float latency = FrameGeneration.reflexLatencyMs(4);
+                        if (latency > 0.0f) {
+                            reflex += String.format(Locale.ROOT, ", %.1f ms to the rendered frame's present", latency);
+                        }
+                    } else {
+                        // The driver's own timing, from the simulation's start to the GPU's end of the frame.
+                        float latency = FrameGeneration.reflexLatencyMs(0);
+                        if (latency > 0.0f) {
+                            reflex += String.format(Locale.ROOT, ", PC latency %.1f ms", latency);
+                        }
                     }
                 }
                 displayer.addLine("NVIDIA Reflex: " + reflex);
@@ -110,21 +119,33 @@ public final class RadianteDebugEntries {
                     : "HDR: not running (restart, and check HDR is on in Windows)");
             }
         });
+        // Its line is Minecraft's own frame rate line (withFramesOnScreen); the entry is what hides it in F3 + F6.
         DebugScreenEntriesInvoker.radiante$register(FRAME_GENERATION, new Entry() {
             @Override
             void lines(DebugScreenDisplayer displayer) {
-                // Minecraft's own counter only sees the frames it rendered; with frame generation on the screen
-                // refreshes several times faster.
-                int presented = FrameGeneration.presentedFrameRate();
-                if (presented <= 0) {
-                    return;
-                }
-                int rendered = Minecraft.getInstance().getFps();
-                int generated = Math.max(0, presented - rendered);
-                displayer.addLine(String.format(Locale.ROOT, "%d fps on screen (%d generated, %dx)", presented,
-                    generated, FrameGeneration.multiplier()));
             }
         });
+    }
+
+    /**
+     * Minecraft's frame rate line ("60 fps T: inf ...") with the frames on screen after the count while frame
+     * generation runs: "60 fps (240 on screen, frame generation 4x) T: inf ...". Minecraft's count only sees the
+     * frames it rendered.
+     */
+    public static String withFramesOnScreen(String line) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (!RadianteRenderer.isRayTracingEnabled()
+            || minecraft.debugEntries.getStatus(FRAME_GENERATION) == DebugScreenEntryStatus.NEVER) {
+            return line;
+        }
+        int presented = FrameGeneration.presentedFrameRate();
+        int count = line.indexOf(" fps");
+        if (presented <= 0 || count <= 0) {
+            return line;
+        }
+        int end = count + " fps".length();
+        return line.substring(0, end) + String.format(Locale.ROOT, " (%d on screen, frame generation %dx)", presented,
+            FrameGeneration.multiplier()) + line.substring(end);
     }
 
     /**

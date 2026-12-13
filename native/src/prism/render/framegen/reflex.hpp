@@ -35,7 +35,14 @@ class Reflex {
     // The driver's timings of the last frames (vkGetLatencyTimingsNV), averaged, in milliseconds: part 0 from the
     // simulation's start to the GPU's end of the frame (the PC latency NVIDIA's overlay shows, but for the display),
     // 1 the simulation, 2 the render submission, 3 the GPU's render. -1 while there are none.
+    // Part 4 is measured here instead, on the CPU's clock: from the simulation's start to the present of the frame
+    // it rendered, which with frame generation is on the present thread after the generated frames before it.
     static float latencyMs(int part);
+
+    // Frame generation takes the open frame's present (its real frame goes out on the present thread): returns the
+    // frame's id, which presentedOnThread is called with once that present is made.
+    static uint64_t takePresent();
+    static void presentedOnThread(uint64_t frameId);
 };
 
 } // namespace framegen

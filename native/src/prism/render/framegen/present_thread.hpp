@@ -39,6 +39,8 @@ class PresentThread {
         // Image k is shown at start + spacing * (k + 1).
         std::chrono::steady_clock::time_point start{};
         std::chrono::duration<double> spacing{0.0};
+        // The rendered frame's Reflex id; its image is the last one, and Reflex hears when it is presented.
+        uint64_t frameId = 0;
     };
 
     // How the last job went: 0 shown, 1 the swapchain is suboptimal, -1 it is out of date (or a present failed).
