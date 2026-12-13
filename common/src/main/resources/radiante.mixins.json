@@ -27,6 +27,7 @@
     "backend.VulkanQueueLockMixins$QueueMixin",
     "backend.VulkanQueueLockMixins$SubmissionMixin",
     "backend.VulkanQueueLockMixins$SurfaceMixin",
+    "debug.DebugEntryFpsMixin",
     "debug.DebugScreenEntriesInvoker",
     "debug.DebugScreenEntryListMixin",
     "framegen.FrameGenerationMarkerMixins$PresentMixin",

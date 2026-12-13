@@ -81,6 +81,14 @@
         "en": "Forced restart screen after installing or deleting an upscaler",
         "es": "Pantalla de reinicio obligatorio tras instalar o borrar un escalador"
       }
+    },
+    {
+      "id": "frame-generation-f3",
+      "file": "ui/frame-generation-f3.png",
+      "alt": {
+        "en": "F3 screen with frame generation at 2x: the rendered and on-screen frame rates on the first line, Reflex's latency further down (1080p DLAA)",
+        "es": "Pantalla F3 con generación de fotogramas a 2x: los FPS renderizados y en pantalla en la primera línea, la latencia de Reflex más abajo (1080p DLAA)"
+      }
     }
   ],
   "scenes": [

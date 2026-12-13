@@ -5,6 +5,7 @@
 #include "common/shared.hpp"
 #include "prism/gpu/gpu.hpp"
 #include "prism/render/buffers.hpp"
+#include "prism/render/framegen/reflex.hpp"
 #include "prism/render/modules/world/dlss/dlss_module.hpp"
 #include "prism/render/modules/world/dlss/dlss_wrapper.hpp"
 #include "prism/render/render_framework.hpp"
@@ -730,6 +731,7 @@ int NativeFrameGeneration::presentPending(VkSwapchainKHR swapchain,
     // The frames sit evenly between this present and the next one.
     const double interval = frameInterval_ > 0.0 ? frameInterval_ : 1.0 / 60.0;
     pending_.spacing = std::chrono::duration<double>(interval / static_cast<double>(pending_.images.size() + 1));
+    pending_.frameId = Reflex::takePresent();
     presenter_.post(pending_);
     pending_.images.clear();
     return outcome.status;
