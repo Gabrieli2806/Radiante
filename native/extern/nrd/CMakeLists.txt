@@ -1,23 +1,17 @@
-cmake_minimum_required(VERSION 3.22...3.30)
+cmake_minimum_required(VERSION 3.30)
 
 include(CMakeDependentOption)
 include(FetchContent)
 
-# Architecture
-if((CMAKE_GENERATOR_PLATFORM MATCHES "ARM64") OR (CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64|ARM64"))
-    set(IS_ARM64 TRUE)
-else()
-    set(IS_ARM64 FALSE)
-endif()
-
 # Options
 option(NRD_STATIC_LIBRARY "Build static library" OFF)
 option(NRD_NRI "Pull, build and include NRI into NRD SDK package" OFF)
-option(NRD_SUPPORTS_VIEWPORT_OFFSET "Enable 'CommonSettings::rectOrigin' support" OFF)
+option(NRD_SUPPORTS_VIEWPORT_OFFSET "Enable 'CommonSettings::inputRectOrigin' and 'CommonSettings::outputRectOrigin' support" OFF)
 option(NRD_SUPPORTS_CHECKERBOARD "Enable 'checkerboardMode' support" ON)
 option(NRD_SUPPORTS_HISTORY_CONFIDENCE "Enable 'IN_DIFF_CONFIDENCE' and 'IN_SPEC_CONFIDENCE' support" ON)
 option(NRD_SUPPORTS_DISOCCLUSION_THRESHOLD_MIX "Enable 'IN_DISOCCLUSION_THRESHOLD_MIX' support" ON)
 option(NRD_SUPPORTS_ANTIFIREFLY "Enable 'enableAntiFirefly' support" ON)
+option(NRD_SUPPORTS_QUAD_INTRINSICS "Enable 'quad' intrinsics to enhance image quality in DXIL/SPIRV shaders. 'VK_KHR_compute_shader_derivatives' extension is required for Vulkan" ON)
 option(NRD_EMBEDS_SPIRV_SHADERS "NRD embeds SPIRV shaders" ON)
 option(REBLUR_PERFORMANCE_MODE "Better performance and worse image quality, can be useful for consoles" OFF)
 
@@ -52,6 +46,13 @@ message("NRD: v${NRD_VERSION_MAJOR}.${NRD_VERSION_MINOR}.${NRD_VERSION_BUILD}")
 
 project(NRD VERSION ${NRD_VERSION_MAJOR}.${NRD_VERSION_MINOR}.${NRD_VERSION_BUILD} LANGUAGES CXX)
 
+# Arm64?
+if((CMAKE_GENERATOR_PLATFORM MATCHES "ARM64") OR (CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64|ARM64"))
+    set(IS_ARM64 TRUE)
+else()
+    set(IS_ARM64 FALSE)
+endif()
+
 # Enable grouping of source files into folders in IDEs
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 
@@ -70,6 +71,7 @@ to_int_bool(CHECKERBOARD_INT NRD_SUPPORTS_CHECKERBOARD)
 to_int_bool(HISTORY_CONFIDENCE_INT NRD_SUPPORTS_HISTORY_CONFIDENCE)
 to_int_bool(DISOCCLUSION_THRESHOLD_MIX_INT NRD_SUPPORTS_DISOCCLUSION_THRESHOLD_MIX)
 to_int_bool(ANTIFIREFLY_INT NRD_SUPPORTS_ANTIFIREFLY)
+to_int_bool(QUAD_INTRINSICS_INT NRD_SUPPORTS_QUAD_INTRINSICS)
 to_int_bool(REBLUR_PERFORMANCE_MODE_INT REBLUR_PERFORMANCE_MODE)
 
 file(WRITE "Shaders/NRDConfig.hlsli"
@@ -81,6 +83,7 @@ file(WRITE "Shaders/NRDConfig.hlsli"
     "#define NRD_SUPPORTS_HISTORY_CONFIDENCE ${HISTORY_CONFIDENCE_INT}\n"
     "#define NRD_SUPPORTS_DISOCCLUSION_THRESHOLD_MIX ${DISOCCLUSION_THRESHOLD_MIX_INT}\n"
     "#define NRD_SUPPORTS_ANTIFIREFLY ${ANTIFIREFLY_INT}\n"
+    "#define NRD_SUPPORTS_QUAD_INTRINSICS ${QUAD_INTRINSICS_INT}\n"
     "#define REBLUR_PERFORMANCE_MODE ${REBLUR_PERFORMANCE_MODE_INT}\n"
 )
 
@@ -98,6 +101,7 @@ foreach(opt IN ITEMS
     NRD_SUPPORTS_HISTORY_CONFIDENCE
     NRD_SUPPORTS_DISOCCLUSION_THRESHOLD_MIX
     NRD_SUPPORTS_ANTIFIREFLY
+    NRD_SUPPORTS_QUAD_INTRINSICS
     REBLUR_PERFORMANCE_MODE
 )
     if(${opt})
@@ -122,7 +126,7 @@ if(NOT TARGET ShaderMake)
         shadermake
         DOWNLOAD_EXTRACT_TIMESTAMP 1
         DOWNLOAD_NO_PROGRESS 1
-        URL https://github.com/NVIDIA-RTX/ShaderMake/archive/18f5a344e7ca8fa65daaf079d07bc8ce38453e05.zip
+        URL "https://github.com/NVIDIA-RTX/ShaderMake/archive/3f01623a76b092ac127d2debd79a672f55d77665.zip"
     )
     list(APPEND DEPS shadermake)
 endif()
@@ -133,7 +137,7 @@ if(NOT TARGET MathLib)
         mathlib
         DOWNLOAD_EXTRACT_TIMESTAMP 1
         DOWNLOAD_NO_PROGRESS 1
-        URL https://github.com/NVIDIA-RTX/MathLib/archive/refs/tags/v11.zip
+        URL "https://github.com/NVIDIA-RTX/MathLib/archive/refs/tags/v11.zip"
     )
     list(APPEND DEPS mathlib)
 endif()
@@ -144,6 +148,7 @@ if(NOT TARGET NRI AND NRD_NRI)
     option(NRI_ENABLE_AMDAGS "" OFF)
     option(NRI_ENABLE_NVTX_SUPPORT "" OFF)
     option(NRI_ENABLE_NONE_SUPPORT "" OFF)
+    option(NRI_ENABLE_WGPU_SUPPORT "" OFF)
     cmake_dependent_option(NRI_ENABLE_VK_SUPPORT "" ON "NRD_EMBEDS_SPIRV_SHADERS" OFF)
     cmake_dependent_option(NRI_ENABLE_D3D12_SUPPORT "" ON "NRD_EMBEDS_DXIL_SHADERS" OFF)
     cmake_dependent_option(NRI_ENABLE_D3D11_SUPPORT "" ON "NRD_EMBEDS_DXBC_SHADERS" OFF)
@@ -152,7 +157,7 @@ if(NOT TARGET NRI AND NRD_NRI)
         nri
         DOWNLOAD_EXTRACT_TIMESTAMP 1
         DOWNLOAD_NO_PROGRESS 1
-        URL https://github.com/NVIDIA-RTX/NRI/archive/refs/tags/v179.zip
+        URL "https://github.com/NVIDIA-RTX/NRI/archive/refs/tags/v191.zip"
     )
     list(APPEND DEPS nri)
 endif()
@@ -165,14 +170,17 @@ if(DEPS)
 endif()
 
 # NRD
-set(GLOB_INCUDE
+set(NRD_HEADERS
     "Include/NRD.h"
     "Include/NRDDescs.h"
     "Include/NRDSettings.h"
 )
-source_group("Include" FILES ${GLOB_INCUDE})
+source_group("Include"
+    FILES
+        ${NRD_HEADERS}
+)
 
-set(GLOB_SOURCE
+set(NRD_SOURCE
     "Source/InstanceImpl.cpp"
     "Source/InstanceImpl.h"
     "Source/Reblur.cpp"
@@ -184,9 +192,12 @@ set(GLOB_SOURCE
     "Source/Timer.h"
     "Source/Wrapper.cpp"
 )
-source_group("Source" FILES ${GLOB_SOURCE})
+source_group("Source"
+    FILES
+        ${NRD_SOURCE}
+)
 
-set(GLOB_DENOISERS
+set(NRD_DENOISERS
     "Source/Denoisers/Reblur_Diffuse.hpp"
     "Source/Denoisers/Reblur_DiffuseDirectionalOcclusion.hpp"
     "Source/Denoisers/Reblur_DiffuseOcclusion.hpp"
@@ -207,42 +218,41 @@ set(GLOB_DENOISERS
     "Source/Denoisers/Sigma_Shadow.hpp"
     "Source/Denoisers/Sigma_ShadowTranslucency.hpp"
 )
-source_group("Denoisers" FILES ${GLOB_DENOISERS})
+source_group("Denoisers"
+    FILES
+        ${NRD_DENOISERS}
+)
 
-set(GLOB_RESOURCES
+set(NRD_RESOURCES
     "Resources/NRD.rc"
     "Resources/Version.h"
 )
-source_group("Resources" FILES ${GLOB_RESOURCES})
+source_group("Resources"
+    FILES
+        ${NRD_RESOURCES}
+)
 
 if(NRD_STATIC_LIBRARY)
-    add_library(NRD STATIC
-        ${GLOB_SOURCE}
-        ${GLOB_DENOISERS}
-        ${GLOB_RESOURCES}
-        ${GLOB_INCUDE}
-    )
+    add_library(NRD STATIC)
 else()
-    add_library(NRD SHARED
-        ${GLOB_SOURCE}
-        ${GLOB_DENOISERS}
-        ${GLOB_RESOURCES}
-        ${GLOB_INCUDE}
-    )
-
-    if(WIN32)
-        target_compile_definitions(NRD PRIVATE "NRD_API=extern \"C\" __declspec(dllexport)")
-    else()
-        target_compile_definitions(NRD PRIVATE "NRD_API=extern \"C\" __attribute__((visibility(\"default\")))")
-    endif()
+    add_library(NRD SHARED)
 
     if(MSVC)
-        target_link_options(NRD PRIVATE
-            $<$<CONFIG:Release>:/DEBUG> # generate a PDB for Release build
-            $<$<CONFIG:Release>:/OPT:ICF> # perform identical COMDAT folding (removes duplicate code/data)
+        target_link_options(NRD
+            PRIVATE
+                $<$<CONFIG:Release>:/DEBUG> # generate a PDB for Release build
+                $<$<CONFIG:Release>:/OPT:ICF> # perform identical COMDAT folding (removes duplicate code/data)
         )
     endif()
 endif()
+
+target_sources(NRD
+    PRIVATE
+        ${NRD_SOURCE}
+        ${NRD_DENOISERS}
+        ${NRD_RESOURCES}
+        ${NRD_HEADERS}
+)
 
 if("${NRD_SHADERS_PATH}" STREQUAL "")
     set(NRD_SHADERS_PATH "${CMAKE_CURRENT_SOURCE_DIR}/_Shaders")
@@ -261,6 +271,14 @@ target_include_directories(NRD
 )
 target_compile_definitions(NRD
     PRIVATE
+        $<$<NOT:$<BOOL:${NRD_STATIC_LIBRARY}>>:
+            $<$<BOOL:${WIN32}>:
+                "NRD_API=extern \"C\" __declspec(dllexport)"
+            >
+            $<$<NOT:$<BOOL:${WIN32}>>:
+                "NRD_API=extern \"C\" __attribute__((visibility(\"default\")))"
+            >
+        >
         WIN32_LEAN_AND_MEAN
         NOMINMAX
         _CRT_SECURE_NO_WARNINGS
@@ -277,44 +295,59 @@ target_compile_definitions(NRD
 )
 target_compile_options(NRD
     PRIVATE
-        # GCC/Clang
+        # Options for Clang/GCC compilers
         $<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:GNU>>:
-            -Wextra
+            $<$<NOT:$<BOOL:${MSVC}>>:
+                -Wextra
+                -Werror
+                -fvisibility=hidden
+                $<$<NOT:$<BOOL:${IS_ARM64}>>:-mssse3>
+            >
             -Wno-missing-field-initializers
-            $<$<NOT:$<BOOL:${IS_ARM64}>>:-mssse3>
         >
-        # GCC/Clang, but not over MSVC
-        $<$<AND:$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:GNU>>,$<NOT:$<BOOL:${MSVC}>>>:
-            -Werror
-            -fPIC
-            -fvisibility=hidden
-        >
-        # MSVC specific options
-        $<$<CXX_COMPILER_ID:MSVC>:
+        # Options for MSVC frontend
+        $<$<BOOL:${MSVC}>:
             /W4
             /WX
             /wd4324
             $<$<CONFIG:Release>:/Zi>
         >
 )
-target_compile_features(NRD PUBLIC cxx_std_17)
+target_compile_features(NRD
+    PUBLIC
+        cxx_std_17
+)
 
-set_target_properties(NRD PROPERTIES
-    FOLDER "NRD"
-    ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}"
+set_target_properties(NRD
+    PROPERTIES
+        POSITION_INDEPENDENT_CODE ON
+        FOLDER "NRD"
+        ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}"
 )
 
 # NRD integration
-set(GLOB_INTEGRATION
+set(NRD_INTEGRATION
     "Integration/NRDIntegration.h"
     "Integration/NRDIntegration.hpp"
 )
-source_group("" FILES ${GLOB_INTEGRATION})
+source_group(""
+    FILES
+        ${NRD_INTEGRATION}
+)
 
 add_library(NRDIntegration INTERFACE)
-target_sources(NRDIntegration INTERFACE ${GLOB_INTEGRATION})
-target_include_directories(NRDIntegration INTERFACE "Integration")
-set_target_properties(NRDIntegration PROPERTIES FOLDER "NRD")
+target_sources(NRDIntegration
+    INTERFACE
+        ${NRD_INTEGRATION}
+)
+target_include_directories(NRDIntegration
+    INTERFACE
+        "Integration"
+)
+set_target_properties(NRDIntegration
+    PROPERTIES
+        FOLDER "NRD"
+)
 
 # Shaders
 file(GLOB_RECURSE SHADERS
@@ -322,7 +355,10 @@ file(GLOB_RECURSE SHADERS
     "Shaders/*.hlsli"
 )
 
-set_source_files_properties(${SHADERS} PROPERTIES VS_TOOL_OVERRIDE "None")
+set_source_files_properties(${SHADERS}
+    PROPERTIES
+        VS_TOOL_OVERRIDE "None"
+)
 
 # ShaderMake general arguments
 get_target_property(ML_SOURCE_DIR MathLib SOURCE_DIR)
@@ -373,14 +409,22 @@ endif()
 list(APPEND SHADERMAKE_COMMANDS "") # fix for "The system cannot find the batch label specified - VCEnd"
 
 # Add the target with the commands
-add_custom_target(NRDShaders ALL ${SHADERMAKE_COMMANDS}
-    DEPENDS ShaderMake
-    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-    SOURCES ${SHADERS}
+add_custom_target(NRDShaders
+    ALL
+        ${SHADERMAKE_COMMANDS}
+    DEPENDS
+        ShaderMake
+    WORKING_DIRECTORY
+        "${CMAKE_CURRENT_SOURCE_DIR}"
+    SOURCES
+        ${SHADERS}
     VERBATIM
 )
 
-set_target_properties(NRDShaders PROPERTIES FOLDER "NRD")
+set_target_properties(NRDShaders
+    PROPERTIES
+        FOLDER "NRD"
+)
 add_dependencies(NRD NRDShaders)
 
 # Info

@@ -19,7 +19,7 @@ license agreement from NVIDIA CORPORATION is strictly prohibited.
 groupshared int s_Sum;
 
 [numthreads( 8, 4, 1 )]
-NRD_EXPORT void NRD_CS_MAIN( uint2 threadPos : SV_GroupThreadId, uint2 tilePos : SV_GroupId, uint threadIndex : SV_GroupIndex )
+NRD_EXPORT void NRD_CS_MAIN( uint2 threadPos : SV_GroupThreadID, uint2 tilePos : SV_GroupID, uint threadIndex : SV_GroupIndex )
 {
     if( threadIndex == 0 )
         s_Sum = 0;
@@ -35,10 +35,11 @@ NRD_EXPORT void NRD_CS_MAIN( uint2 threadPos : SV_GroupThreadId, uint2 tilePos :
         [unroll]
         for( uint j = 0; j < 4; j++ )
         {
-            uint2 pos = pixelPos + uint2( i, j );
-            float viewZ = UnpackViewZ( gIn_ViewZ[ WithRectOrigin( pos ) ] );
+            int2 pos = pixelPos + int2( i, j );
+            int2 clampedPos = min( pos, gRectSizeMinusOne );
+            float viewZ = UnpackViewZ( NRD_SURFACE( gIn_ViewZ, clampedPos ) );
 
-            sum += !IsInDenoisingRange( viewZ ) ? 1 : 0;
+            sum += ( any( pos > gRectSizeMinusOne ) || !IsInDenoisingRange( viewZ ) ) ? 1 : 0;
         }
     }
 
@@ -50,6 +51,6 @@ NRD_EXPORT void NRD_CS_MAIN( uint2 threadPos : SV_GroupThreadId, uint2 tilePos :
     {
         float isSky = s_Sum == 256 ? 1.0 : 0.0;
 
-        gOut_Tiles[ tilePos ] = isSky;
+        NRD_SURFACE( gOut_Tiles, tilePos ) = isSky;
     }
 }

@@ -10,7 +10,7 @@ builds as it is. Each keeps its own licence file.
 | `glm` | GLM | 1.0.2 | Vectors and matrices |
 | `json` | nlohmann/json | 3.12.0 | Shader pack manifests |
 | `minizip-ng` | minizip-ng | 4.1.0 | Shader pack zips |
-| `nrd` | NVIDIA Real-Time Denoisers | 4.17.3 | The NRD pipelines' denoiser |
+| `nrd` | NVIDIA Real-Time Denoisers | 4.18.0 (tag v4.18.0) | The NRD pipelines' denoiser |
 | `sharc` | NVIDIA SHaRC | 1.8.3 (commit 4e21b585) | Radiance cache (shader headers only) |
 | `stb` | stb | `stb_image` 2.30, `stb_image_write` 1.16 | Reading and writing images |
 | `tinyexpr` | TinyExpr | not recorded | Expressions in shader pack manifests |
@@ -36,5 +36,8 @@ Some of this code differs from upstream, and an update has to carry the changes 
 - **FidelityFX SDK** and **minizip-ng**: the Linux fixes listed in
   [docs/dev/building.md](../../docs/dev/building.md#linux-fixes-to-keep).
 - **DLSS**: `CMakeLists.txt` and `README.md` are this project's wrapper around NVIDIA's headers and libraries.
+- **NRD**: `Shaders/NRD.hlsli` is also compiled as GLSL by the NRD pipelines' prepare and compose passes; its five
+  `_NRD_IsInvalid` tests on a scalar are written out with `isnan`/`isinf`, as GLSL has no scalar `any()`, and the
+  `[flatten]` in `_NRD_SG_InnerProduct` is left out under `NRD_GLSL`.
 
 Other folders are not known to be changed; compare with upstream before assuming so.

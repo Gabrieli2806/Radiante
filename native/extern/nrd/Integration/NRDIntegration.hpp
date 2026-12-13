@@ -16,8 +16,8 @@ license agreement from NVIDIA CORPORATION is strictly prohibited.
 #    include <alloca.h>
 #endif
 
-static_assert(NRD_VERSION_MAJOR >= 4 && NRD_VERSION_MINOR >= 17, "Unsupported NRD version!");
-static_assert(NRI_VERSION >= 179, "Unsupported NRI version!");
+static_assert(NRD_VERSION_MAJOR >= 4 && NRD_VERSION_MINOR >= 18, "Unsupported NRD version!");
+static_assert(NRI_VERSION >= 191, "Unsupported NRI version!");
 
 #define NRD_INTEGRATION_RETURN_FALSE_ON_FAILURE(expr) \
     if ((expr) != nri::Result::SUCCESS) \
@@ -210,11 +210,19 @@ bool Integration::RecreatePipelines() {
 
     for (uint32_t i = 0; i < instanceDesc.pipelinesNum; i++) {
         const PipelineDesc& nrdPipelineDesc = instanceDesc.pipelines[i];
-        const ComputeShaderDesc& nrdComputeShader = (&nrdPipelineDesc.computeShaderDXBC)[std::max((int32_t)deviceDesc.graphicsAPI - 1, 0)];
+
+        const ComputeShaderDesc* nrdComputeShader = nullptr;
+        if (deviceDesc.graphicsAPI == nri::GraphicsAPI::D3D12)
+            nrdComputeShader = &nrdPipelineDesc.computeShaderDXIL;
+        else if (deviceDesc.graphicsAPI == nri::GraphicsAPI::VK)
+            nrdComputeShader = &nrdPipelineDesc.computeShaderSPIRV;
+        else if (deviceDesc.graphicsAPI == nri::GraphicsAPI::D3D11)
+            nrdComputeShader = &nrdPipelineDesc.computeShaderDXBC;
+        NRD_INTEGRATION_ASSERT(nrdComputeShader, "Unsupported GAPI!");
 
         nri::ShaderDesc computeShader = {};
-        computeShader.bytecode = nrdComputeShader.bytecode;
-        computeShader.size = nrdComputeShader.size;
+        computeShader.bytecode = nrdComputeShader->bytecode;
+        computeShader.size = nrdComputeShader->size;
         computeShader.entryPointName = instanceDesc.shaderEntryPoint;
         computeShader.stage = nri::StageBits::COMPUTE_SHADER;
 
@@ -315,7 +323,7 @@ bool Integration::_CreateResources() {
 
         nri::BufferDesc bufferDesc = {};
         bufferDesc.size = m_ConstantBufferSize;
-        bufferDesc.usage = nri::BufferUsageBits::CONSTANT_BUFFER;
+        bufferDesc.usage = nri::BufferUsageBits::CONSTANT;
         NRD_INTEGRATION_RETURN_FALSE_ON_FAILURE(m_iCore.CreateBuffer(*m_Device, bufferDesc, m_ConstantBuffer));
     }
 

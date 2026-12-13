@@ -59,7 +59,7 @@ mod configs stay per loader).
 
 ## Linux
 
-cmake, ninja (or make), g++ 13 or newer, git and the Vulkan SDK.
+CMake 3.30 or newer (NRD asks for it), ninja (or make), g++ 13 or newer, git and the Vulkan SDK.
 
 ```sh
 native/build-linux.sh
