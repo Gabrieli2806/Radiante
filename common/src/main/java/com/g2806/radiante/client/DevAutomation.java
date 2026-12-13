@@ -144,6 +144,16 @@ public final class DevAutomation {
             level[n / 2] / 1e6, level[Math.min(n - 1, (int) (n * 0.99))] / 1e6,
             com.g2806.radiante.client.pipeline.Pipeline.gpuStats()));
         RadianteClient.LOGGER.info("[dev] frames {} slowest (frame/level ms):{}", recordingLabel, worst);
+        float latency = com.g2806.radiante.client.render.FrameGeneration.reflexLatencyMs(0);
+        if (latency > 0.0f) {
+            // The driver's timings of the last frames it kept (up to 64), not of the whole recording.
+            RadianteClient.LOGGER.info(String.format(java.util.Locale.ROOT,
+                "[dev] frames %s reflex mode %d: pc latency %.2f ms (simulation %.2f, render submit %.2f, gpu %.2f)",
+                recordingLabel, com.g2806.radiante.client.option.Options.reflexMode, latency,
+                com.g2806.radiante.client.render.FrameGeneration.reflexLatencyMs(1),
+                com.g2806.radiante.client.render.FrameGeneration.reflexLatencyMs(2),
+                com.g2806.radiante.client.render.FrameGeneration.reflexLatencyMs(3)));
+        }
     }
 
     /** Takes a glide's screenshot once the frame drawn at its last step is in the target. */

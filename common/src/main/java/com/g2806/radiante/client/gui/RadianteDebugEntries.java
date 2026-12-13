@@ -95,6 +95,11 @@ public final class RadianteDebugEntries {
                         case Options.REFLEX_BOOST -> "On + Boost";
                         default -> "Off";
                     };
+                    // The driver's own timing, from the simulation's start to the GPU's end of the frame.
+                    float latency = com.g2806.radiante.client.render.FrameGeneration.reflexLatencyMs(0);
+                    if (latency > 0.0f) {
+                        reflex += String.format(java.util.Locale.ROOT, ", PC latency %.1f ms", latency);
+                    }
                 }
                 displayer.addToGroup(DebugGroups.MISC, "NVIDIA Reflex: " + reflex);
             }

@@ -222,6 +222,13 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy
     jni::guard("[Radiante] setReflexMode", [mode] { Reflex::setMode(static_cast<int>(mode)); });
 }
 
+JNIEXPORT jfloat JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy_reflexLatencyMs(JNIEnv *,
+                                                                                                 jclass,
+                                                                                                 jint part) {
+    return jni::guard("[Radiante] reflexLatencyMs", -1.0f,
+                      [part] { return Reflex::latencyMs(static_cast<int>(part)); });
+}
+
 JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy_isReflexSupported(JNIEnv *,
                                                                                                        jclass) {
     return jni::boolean(jni::guard("[Radiante] isReflexSupported", false, [] { return Reflex::isSupported(); }));

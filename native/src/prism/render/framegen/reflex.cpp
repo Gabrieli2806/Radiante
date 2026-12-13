@@ -39,9 +39,9 @@ struct State {
                vkLatencySleepNV != nullptr && vkSetLatencyMarkerNV != nullptr;
     }
 
-    // Reflex is on and has a swapchain to pace.
-    bool pacing() const {
-        return mode != 0 && usable() && swapchain != VK_NULL_HANDLE;
+    // Has a swapchain whose frames it marks, Reflex on or off.
+    bool marking() const {
+        return usable() && swapchain != VK_NULL_HANDLE;
     }
 
     bool ensureSleepSemaphore() {
@@ -130,7 +130,7 @@ void Reflex::setSwapchain(VkSwapchainKHR swapchain) {
 
 void Reflex::chainPresent(void *presentInfo) {
     std::scoped_lock lock(g_state.mutex);
-    if (!g_state.pacing() || presentInfo == nullptr || g_state.frameId == 0) return;
+    if (!g_state.marking() || presentInfo == nullptr || g_state.frameId == 0) return;
     auto *info = static_cast<VkPresentInfoKHR *>(presentInfo);
     if (info->swapchainCount != 1) return;
     g_state.presentIdValue = g_state.frameId;
@@ -154,9 +154,10 @@ void Reflex::beginFrame() {
             reflexOut() << (mode == 2 ? "low latency + boost" : mode == 1 ? "low latency" : "off") << std::endl;
         }
     }
+    // Every frame gets an id, Reflex on or off: its markers and its present carry it.
+    g_state.frameId++;
     if (mode == 0 || !g_state.ensureSleepSemaphore()) return;
 
-    g_state.frameId++;
     // The sleep is what lowers latency: the driver signals the semaphore when the CPU should start the frame, so input
     // is read as late as the GPU allows instead of frames queueing up ahead of it.
     VkLatencySleepInfoNV sleep{VK_STRUCTURE_TYPE_LATENCY_SLEEP_INFO_NV};
@@ -172,12 +173,43 @@ void Reflex::beginFrame() {
 
 void Reflex::marker(int marker) {
     std::scoped_lock lock(g_state.mutex);
-    if (!g_state.pacing() || g_state.frameId == 0) return;
+    if (!g_state.marking() || g_state.frameId == 0) return;
     if (marker < VK_LATENCY_MARKER_SIMULATION_START_NV || marker > VK_LATENCY_MARKER_TRIGGER_FLASH_NV) return;
     VkSetLatencyMarkerInfoNV info{VK_STRUCTURE_TYPE_SET_LATENCY_MARKER_INFO_NV};
     info.presentID = g_state.frameId;
     info.marker = static_cast<VkLatencyMarkerNV>(marker);
     vkSetLatencyMarkerNV(g_state.device, g_state.swapchain, &info);
+}
+
+float Reflex::latencyMs(int part) {
+    std::scoped_lock lock(g_state.mutex);
+    if (!g_state.marking() || vkGetLatencyTimingsNV == nullptr) return -1.0f;
+    VkGetLatencyMarkerInfoNV info{VK_STRUCTURE_TYPE_GET_LATENCY_MARKER_INFO_NV};
+    vkGetLatencyTimingsNV(g_state.device, g_state.swapchain, &info);
+    if (info.timingCount == 0) return -1.0f;
+    std::vector<VkLatencyTimingsFrameReportNV> reports(info.timingCount,
+                                                       {VK_STRUCTURE_TYPE_LATENCY_TIMINGS_FRAME_REPORT_NV});
+    info.pTimings = reports.data();
+    vkGetLatencyTimingsNV(g_state.device, g_state.swapchain, &info);
+    uint64_t total = 0;
+    uint32_t frames = 0;
+    for (uint32_t i = 0; i < info.timingCount; i++) {
+        const VkLatencyTimingsFrameReportNV &frame = reports[i];
+        uint64_t start = 0;
+        uint64_t end = 0;
+        switch (part) {
+            case 0: start = frame.simStartTimeUs; end = frame.gpuRenderEndTimeUs; break;
+            case 1: start = frame.simStartTimeUs; end = frame.simEndTimeUs; break;
+            case 2: start = frame.renderSubmitStartTimeUs; end = frame.renderSubmitEndTimeUs; break;
+            case 3: start = frame.gpuRenderStartTimeUs; end = frame.gpuRenderEndTimeUs; break;
+            default: return -1.0f;
+        }
+        // A frame the driver has not finished timing (or one a marker was missing from) reports zeros.
+        if (start == 0 || end <= start) continue;
+        total += end - start;
+        frames++;
+    }
+    return frames == 0 ? -1.0f : static_cast<float>(static_cast<double>(total) / frames / 1000.0);
 }
 
 } // namespace framegen

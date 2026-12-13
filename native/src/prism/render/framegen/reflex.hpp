@@ -28,8 +28,14 @@ class Reflex {
 
     // Once per client frame, before input is read: sleeps just long enough that frames never queue up ahead of the GPU.
     static void beginFrame();
-    // A VkLatencyMarkerNV for the open frame (simulation, render submit and present, each start and end).
+    // A VkLatencyMarkerNV for the open frame (simulation, render submit and present, each start and end). Sent with
+    // Reflex off too, as NVIDIA asks: the driver's latency timings need them either way.
     static void marker(int marker);
+
+    // The driver's timings of the last frames (vkGetLatencyTimingsNV), averaged, in milliseconds: part 0 from the
+    // simulation's start to the GPU's end of the frame (the PC latency NVIDIA's overlay shows, but for the display),
+    // 1 the simulation, 2 the render submission, 3 the GPU's render. -1 while there are none.
+    static float latencyMs(int part);
 };
 
 } // namespace framegen

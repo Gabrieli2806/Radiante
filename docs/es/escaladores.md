@@ -79,5 +79,9 @@ sin reiniciar.
 
 **Activado + Boost** además mantiene altos los relojes de la GPU mientras espera a la CPU. Eso quita un poco más de
 retardo cuando es la CPU la que frena el juego (una escena ligera, ajustes bajos); con trazado de rayos la que manda
-casi siempre es la GPU, así que **Activado** da casi la misma latencia con menos consumo y calor. Unos ajustes de antes
+casi siempre es la GPU, así que **Activado** da casi la misma latencia con menos consumo y calor. Medido en una RTX
+5070 en una habitación con antorchas a 1080p (unos 36 fps): Desactivado unos 54 ms, Activado unos 31 ms, Activado +
+Boost unos 33 ms; en una vista ligera a unos 280 fps: Desactivado 7 ms, Activado 5,3 ms, Activado + Boost 5,0 ms. La
+pantalla F3 muestra la latencia que mide el driver (**PC latency**: desde que empieza un fotograma hasta que la GPU lo
+termina, sin el retardo propio de la pantalla). Unos ajustes de antes
 de esta opción con Reflex activado pasan a Activado + Boost, que es lo que hacía entonces.

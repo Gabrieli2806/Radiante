@@ -90,6 +90,9 @@ public class RendererProxy {
     /** Diagnostic lines the renderer wrote since the last call (null when none), while Debug logging is on. */
     public static native String drainNativeInfo();
 
+    /** NVIDIA Reflex's latency timings of the last frames in ms (FrameGeneration.reflexLatencyMs); -1 without. */
+    public static native float reflexLatencyMs(int part);
+
     /** True once the device has NVIDIA Reflex (VK_NV_low_latency2). */
     public static native boolean isReflexSupported();
 

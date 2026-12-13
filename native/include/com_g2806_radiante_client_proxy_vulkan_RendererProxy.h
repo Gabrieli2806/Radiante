@@ -217,6 +217,14 @@ JNIEXPORT jstring JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererPr
 
 /*
  * Class:     com_g2806_radiante_client_proxy_vulkan_RendererProxy
+ * Method:    reflexLatencyMs
+ * Signature: (I)F
+ */
+JNIEXPORT jfloat JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy_reflexLatencyMs
+  (JNIEnv *, jclass, jint);
+
+/*
+ * Class:     com_g2806_radiante_client_proxy_vulkan_RendererProxy
  * Method:    isReflexSupported
  * Signature: ()Z
  */
