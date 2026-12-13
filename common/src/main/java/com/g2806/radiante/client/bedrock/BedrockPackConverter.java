@@ -43,7 +43,7 @@ public final class BedrockPackConverter {
     /** Largest size a Bedrock texture set is converted at, in pixels per side; finer maps are averaged down to it. */
     private static final int MAX_DETAIL = 128;
     /** Stored as the zip comment; a pack converted by another version of the converter is converted again. */
-    private static final String CONVERTER_VERSION = "radiante-bedrock-converter 24";
+    private static final String CONVERTER_VERSION = "radiante-bedrock-converter 25";
 
     /** The converter's version, for the log and the settings screen; packs converted by another are converted again. */
     public static String converterVersion() {
@@ -518,10 +518,9 @@ public final class BedrockPackConverter {
 
     /** LabPBR specular texel from Bedrock metalness, emission, roughness and subsurface (all 0-255). */
     static int labPbrSpecular(int metalness, int emission, int roughness, int subsurface) {
-        // Bedrock shades with GGX alpha = roughness^2. LabPBR's roughness is (1 - smoothness)^2 and the shading
-        // squares it again, so smoothness = 1 - sqrt(roughness) gives Bedrock's alpha exactly. Stored as
-        // 1 - roughness, every surface came out far glossier than in Bedrock: leaves sparkled, stone shone.
-        int smoothness = 255 - (int) Math.round(Math.sqrt(roughness / 255.0) * 255.0);
+        // Bedrock shades with GGX alpha = roughness^2, and so does Radiante with the roughness it reads from
+        // LabPBR's smoothness (1 - smoothness, util/labpbr.glsl): smoothness = 1 - roughness gives Bedrock's alpha.
+        int smoothness = 255 - roughness;
         // LabPBR has no partial metals. Almost none is a 4 % dielectric and almost full reflects its colour; in
         // between goes to 238-254, which LabPBR leaves unused and Radiante's shaders read as partly metallic
         // ((value - 237) / 18), as Bedrock blends it. Gems are painted around half metal.
