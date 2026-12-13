@@ -229,6 +229,28 @@ float triangleArea(const glm::vec3 &a, const glm::vec3 &b, const glm::vec3 &c) {
     return 0.5f * glm::length(glm::cross(b - a, c - a));
 }
 
+// The surface of lava casts its light from a small sphere over each block rather than from the surface itself. Lava
+// lies a ninth of a block below the top of the blocks around it, and lit from its own face, which looks straight
+// up, the ground at the edge of a pool and the floor beside a lava lake got none of its light: a pool glowed in a
+// dark field, where vanilla lights the ground round lava at level 15 and Bedrock RTX bathes it orange. Raised over
+// the surface the light reaches over the edge. One light a block, where its face was up to 32 triangles of cells:
+// a sea of lava is far fewer lights to search. Under a block resting on the lava the sphere sits partly in that
+// block; the face's light went to that block's underside anyway, and the lava's sides keep their own lights.
+// normal.y 1 marks the light as lava's for its falloff (vptPointLightFalloff); other point lights leave it 0.
+constexpr float kLavaLightLift = 0.2f;
+constexpr float kLavaLightRadius = 0.1f;
+// The sphere's strength against the face's area lights it replaces, matched a few blocks away: a point light is
+// shaded at (100 / 12) / indirect light strength (16, its default) where an area light is at its strength
+// (vptBlockCastLight), and the face's lights reach a surface at a slant (0.6 of straight on, on average).
+constexpr float kLavaLightStrength = 16.0f * 12.0f / 100.0f * 0.6f;
+// As vptEmissiveColour desaturates an area light's colour, which a point light's is not.
+constexpr float kEmissiveDesaturation = 0.1f;
+
+// An area light's boost for a small piece of glow (vptBlockCastLight).
+float areaLightBoost(float area) {
+    return std::clamp(std::sqrt(0.5f / std::max(area, 1e-4f)), 1.0f, 5.0f);
+}
+
 float cross2D(const glm::vec2 &a, const glm::vec2 &b) {
     return a.x * b.y - a.y * b.x;
 }
@@ -427,6 +449,9 @@ void collectEmissiveQuadLights(const Emission &emission,
         emission.collectCells(v0.textureID, uvMin, uvMax, cells);
         if (cells.empty()) continue;
 
+        const bool lavaTop = (v0.alphaMode & gpu::Vertex::alphaModeLavaFlag) != 0u && quadNormal.y > 0.5f;
+        glm::vec3 lavaPower(0.0f);
+
         const std::array<GlowTriangle, 2> triangles = {GlowTriangle(v0, v1, v2), GlowTriangle(v0, v2, v3)};
         for (const EmissionCell &cell : cells) {
             const glm::vec2 overlapMin = glm::max(uvMin, cell.uvMin);
@@ -460,6 +485,11 @@ void collectEmissiveQuadLights(const Emission &emission,
                     normal = normalLength > 1e-6f ? normal / normalLength : quadNormal;
                     const glm::vec3 tint = glm::max(
                         (originTint + triangle.tintAt(weights1) + triangle.tintAt(weights2)) / 3.0f, glm::vec3(0.0f));
+                    const glm::vec3 radiance = cell.avgColor * tint * cell.avgEmission * multiplier;
+                    if (lavaTop) {
+                        lavaPower += radiance * (area * areaLightBoost(area));
+                        continue;
+                    }
 
                     lightInfos.push_back(LightInfo{
                         .p0 = origin,
@@ -467,7 +497,7 @@ void collectEmissiveQuadLights(const Emission &emission,
                         .p2 = p2,
                         .p3 = p2,
                         .normal = normal,
-                        .radiance = cell.avgColor * tint * cell.avgEmission * multiplier,
+                        .radiance = radiance,
                         .area = area,
                         .kind = cell.exact ? 1.0f : 0.0f,
                         .textureID = v0.textureID,
@@ -475,6 +505,23 @@ void collectEmissiveQuadLights(const Emission &emission,
                     });
                 }
             }
+        }
+        if (lavaTop && std::max({lavaPower.r, lavaPower.g, lavaPower.b}) > 0.0f) {
+            const float luminance = glm::dot(lavaPower, glm::vec3(0.2126f, 0.7152f, 0.0722f));
+            const glm::vec3 colour = glm::mix(lavaPower, glm::vec3(luminance), kEmissiveDesaturation);
+            const glm::vec3 centre = (v0.pos + v1.pos + v2.pos + v3.pos) * 0.25f + glm::vec3(0.0f, kLavaLightLift, 0.0f);
+            lightInfos.push_back(LightInfo{
+                .p0 = centre,
+                .p1 = centre,
+                .p2 = centre,
+                .p3 = centre,
+                .normal = glm::vec3(kLavaLightRadius, 1.0f, 0.0f),
+                .radiance = colour * kLavaLightStrength,
+                .area = 1.0f,
+                .kind = 2.0f,
+                .textureID = v0.textureID,
+                .stableID = quadLightStableId(ownerId, geometryIndex, quadIndex, 0u),
+            });
         }
     }
 }
