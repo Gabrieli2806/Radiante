@@ -365,7 +365,7 @@ public class RadianteOptionsScreen extends SettingsRows {
         java.util.Map.entry(O + "seamless_glass", List.of(SEAMLESS_SCOPE)),
         java.util.Map.entry(O + "cloud_mode", List.of(O + "cloud_height", O + "cloud_shadows", T + "cloud_coverage",
             T + "cloud_density", T + "cloud_quality")),
-        java.util.Map.entry(O + "parallax", List.of(O + "parallax_transparent_edges")),
+        java.util.Map.entry(O + "parallax", List.of(O + "parallax_transparent_edges", T + "parallax_depth")),
         java.util.Map.entry(O + "preset", List.of(T + "fsr_sharpness")),
         java.util.Map.entry(O + "quality", List.of(O + "dlss_mode", O + "upscaler_mode", O + "block_light_sampling",
             O + "volumetric_fog", O + "cloud_mode", O + "ray_bounces", O + "parallax", O + "volumetric_fog_samples")));
@@ -525,7 +525,7 @@ public class RadianteOptionsScreen extends SettingsRows {
                 : needsValue(O + "cloud_mode", PipelineSettings.CLOUD_MODES.get(1));
             case "cloud_shadows", "tunable.cloud_coverage", "tunable.cloud_density", "tunable.cloud_quality" ->
                 volumetricClouds ? null : needsValue(O + "cloud_mode", volumetricCloudMode);
-            case "parallax_transparent_edges" ->
+            case "parallax_transparent_edges", "tunable.parallax_depth" ->
                 Boolean.FALSE.equals(this.pendingParallax) ? needs(O + "parallax") : null;
             case "tunable.fsr_sharpness" -> this.pendingPreset == Presets.RT_NRD_FSR ? null
                 : needsValue(O + "preset", Presets.RT_NRD_FSR.key);

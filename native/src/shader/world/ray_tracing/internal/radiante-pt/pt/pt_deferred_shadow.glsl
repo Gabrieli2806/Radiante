@@ -28,6 +28,9 @@ const uint PT_SHADOW_SKY = 4u;
 const int PT_SHADOW_SLOTS = 5;
 
 bool g_deferShadowRays = false;
+// How far above the point being lit its block and held lights' shadow rays start (vptLiftShadowRay): the depth of
+// a carved surface's point below its face. Set by the shading around its light sampling, 0 elsewhere.
+float g_lightShadowLift = 0.0;
 // What the shadow rays of the surface being shaded take for the player's own model. The first person hand is that
 // model's arm: left in, the invisible body and arm round the camera shaded the hand it belongs to (a black patch on
 // it), so the hand's rays leave the model out (ptShadeDefault).

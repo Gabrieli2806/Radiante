@@ -191,6 +191,7 @@ public final class RadianteClient {
         com.g2806.radiante.client.render.WaterRapids.tick(minecraft);
         com.g2806.radiante.client.gui.ShaderPackHotReload.tick(minecraft);
         com.g2806.radiante.client.gui.PipelineWarmUp.tick(minecraft);
+        com.g2806.radiante.client.gui.PipelineCompile.tick(minecraft);
         com.g2806.radiante.client.compat.distanthorizons.DistantHorizonsCompat.tick();
         com.g2806.radiante.client.compat.iris.IrisCompat.tick(minecraft);
         DevAutomation.tick(minecraft);

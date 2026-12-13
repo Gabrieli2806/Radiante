@@ -139,6 +139,13 @@
             "define": "VPT_ENABLE_PARALLAX"
         },
         {
+            "name": "render_pipeline.module.ray_tracing.attribute.parallax_depth",
+            "type": "float_range:0.0-2.0",
+            "default_value": "1.0",
+            "runtime": true,
+            "define": "VPT_PARALLAX_DEPTH"
+        },
+        {
             "name": "render_pipeline.module.ray_tracing.attribute.bedrock_materials",
             "type": "bool",
             "default_value": "render_pipeline.true",

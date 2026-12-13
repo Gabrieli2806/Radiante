@@ -41,7 +41,7 @@ in `native/src/shader/world/ray_tracing/internal/radiante-pt/`.
 | `examples/shaderpacks/` | Example packs built on radiante-pt (`./gradlew shaderPackExamples`); the design is `docs/dev/shader-packs.md`, the author guide `docs/en/shader-packs.md`, the roadmap issue #55 |
 | `docs/en`, `docs/es` | Player documentation (same pages in both languages), one page per settings section in `settings/` (`opciones/`) |
 | `docs/dev` | Developer documentation, English only: building, testing, architecture, shader pack design |
-| `dev/smoke/` | The visual smoke test (`smoke.py`, `scenes.json`), the measurement of what settings cost on the GPU (`bench.py`, `bench.json`) and the settings sweep, which finds settings that change nothing in the picture (`settings.py`, `settings.json`) |
+| `dev/smoke/` | The visual smoke test (`smoke.py`, `scenes.json`), the measurement of what settings cost on the GPU (`bench.py`, `bench.json`) and the settings sweep, which finds settings that change nothing in the picture (`settings.py`, `settings.json`), and a first start without caches, watched for "Not Responding" (`cold_start.py`) |
 | `changelog.md` | What changed per version (open work is in GitHub Issues) |
 
 ## Building
@@ -90,6 +90,9 @@ in `native/src/shader/world/ray_tracing/internal/radiante-pt/`.
 - `python dev/smoke/smoke.py` is the visual smoke test: a client walked through the showcase gallery, with
   automatic checks and a report of pictures and frame times in `build/smoke/` (`docs/dev/testing.md`). Run it
   before a release and after a port; add a scene to `dev/smoke/scenes.json` for a visual bug once it is fixed.
+- A change to how or when the pipeline is built (`PipelineCompile`, `PipelineWarmUp`, `Framework::recreate`) is
+  checked with `python dev/smoke/cold_start.py fabric build/cold-start` (`docs/dev/testing.md`): a first start
+  must stay responsive and load the world in seconds while the driver compiles.
 - Measure a performance change with `python dev/smoke/bench.py`, with nothing else using the GPU (check
   `nvidia-smi`): its last variant repeats the default, and a run where that differs from the first is not a
   measurement. Say the numbers, and what the change does to the picture.

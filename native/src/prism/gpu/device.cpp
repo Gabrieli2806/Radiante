@@ -425,6 +425,41 @@ void replaceFile(const std::filesystem::path &file, std::span<const char> data) 
     if (error) std::filesystem::remove(temporary, error);
 }
 
+// The pipeline cache file ends with this mark, the size of the driver's data before it and a hash of that data. The
+// driver checks only part of what it is handed, and a damaged file (a disk, an antivirus, a copy cut short) could
+// crash it; one that fails the check starts the cache empty, which costs a compile and nothing more. A file without
+// the footer, as written before it existed, is taken as it is: refusing it would make every player compile again.
+constexpr uint64_t kCacheFooterMark = 0x31454843544E4452ull; // "RDNTCHE1"
+
+// The name of the pipeline cache file before it had the footer.
+constexpr const char *kOldPipelineCacheName = "pipeline_cache.bin";
+
+uint64_t hashBytes(std::span<const char> data) {
+    uint64_t hash = 14695981039346656037ull;
+    for (char byte : data) {
+        hash ^= static_cast<unsigned char>(byte);
+        hash *= 1099511628211ull;
+    }
+    return hash;
+}
+
+// Drops the footer of the file's data; false when it is there and does not match (the data is then left empty).
+bool takeCacheFooter(std::vector<char> &data) {
+    constexpr size_t footer = 3 * sizeof(uint64_t);
+    if (data.size() < footer) return true;
+    uint64_t mark = 0, size = 0, hash = 0;
+    std::memcpy(&mark, data.data() + data.size() - sizeof(uint64_t), sizeof(uint64_t));
+    if (mark != kCacheFooterMark) return true;
+    std::memcpy(&size, data.data() + data.size() - footer, sizeof(uint64_t));
+    std::memcpy(&hash, data.data() + data.size() - 2 * sizeof(uint64_t), sizeof(uint64_t));
+    if (size != data.size() - footer || hashBytes(std::span<const char>(data.data(), size)) != hash) {
+        data.clear();
+        return false;
+    }
+    data.resize(size);
+    return true;
+}
+
 // Whether cache data was written by this GPU and driver. The driver would start empty on data from another one anyway;
 // checking first also keeps a file with a damaged header from reaching it.
 bool cacheDataFits(std::span<const char> data, const VkPhysicalDeviceProperties &properties) {
@@ -434,6 +469,18 @@ bool cacheDataFits(std::span<const char> data, const VkPhysicalDeviceProperties 
     return header.headerSize >= sizeof(header) && header.headerVersion == VK_PIPELINE_CACHE_HEADER_VERSION_ONE &&
            header.vendorID == properties.vendorID && header.deviceID == properties.deviceID &&
            std::memcmp(header.pipelineCacheUUID, properties.pipelineCacheUUID, VK_UUID_SIZE) == 0;
+}
+
+// Whether DLSS frame generation can run on this GPU: an NVIDIA GPU from Ada on. NVIDIA's PCI device ids grow with
+// each generation and Ada's start at 0x2680 (Turing and Ampere, and the data centre parts of their time, lie below).
+// An unknown vendor or a newer id is left to NGX's own answer.
+bool mayRunDlssFrameGeneration(VkPhysicalDevice physicalDevice) {
+    if (std::getenv("RADIANTE_NO_DLSS_FG") != nullptr) return false;
+    VkPhysicalDeviceProperties properties{};
+    vkGetPhysicalDeviceProperties(physicalDevice, &properties);
+    constexpr uint32_t kNvidia = 0x10DE;
+    constexpr uint32_t kFirstAdaDeviceId = 0x2680;
+    return properties.vendorID != kNvidia || properties.deviceID >= kFirstAdaDeviceId;
 }
 
 } // namespace
@@ -467,11 +514,20 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
         extensions.request(VK_KHR_PRESENT_ID_EXTENSION_NAME);
     }
 
-    // DLSS frame generation, driven through NGX directly.
-    const Requirement dlssFrameGeneration = ngxRequirement([&](std::vector<VkExtensionProperties> &list) {
-        return NgxContext::getDlssFrameGenerationRequiredDeviceExtensions(instance, physicalDevice, list);
-    });
-    extensions.requestNgx(dlssFrameGeneration);
+    // DLSS frame generation, driven through NGX directly. Only asked of a GPU that can run it: on Linux with an
+    // RTX 3090 NGX's own query crashed the process (#75), and before Ada there is nothing for it to find.
+    // RADIANTE_NO_DLSS_FG skips it on any GPU.
+    // Left unasked, the requirement stays unknown and frame generation is reported as unavailable.
+    Requirement dlssFrameGeneration;
+    if (mayRunDlssFrameGeneration(physicalDeviceHandle)) {
+        dlssFrameGeneration = ngxRequirement([&](std::vector<VkExtensionProperties> &list) {
+            return NgxContext::getDlssFrameGenerationRequiredDeviceExtensions(instance, physicalDevice, list);
+        });
+        extensions.requestNgx(dlssFrameGeneration);
+    } else {
+        deviceLog() << "dlss frame generation not asked for: this GPU cannot run it, or RADIANTE_NO_DLSS_FG is set"
+                    << std::endl;
+    }
     // The one extension FSR frame generation needs that the renderer does not request anyway.
     extensions.request(VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME);
 
@@ -732,6 +788,13 @@ VkPipelineCache Device::pipelineCache() {
 
     const std::filesystem::path file = pipelineCachePath();
     std::vector<char> data = file.empty() ? std::vector<char>() : readFile(file);
+    // The first start after the footer was added reads the file versions before it wrote (kOldPipelineCacheName),
+    // which is left as it was: an older Radiante started on the same folder still reads it, and handed the new file
+    // with its footer the driver failed every pipeline.
+    if (data.empty() && !file.empty()) data = readFile(file.parent_path() / kOldPipelineCacheName);
+    if (!takeCacheFooter(data)) {
+        deviceLog() << "pipeline cache file is damaged; starting empty" << std::endl;
+    }
     if (!data.empty() && physicalDevice_ != nullptr && !cacheDataFits(data, physicalDevice_->properties())) {
         deviceLog() << "pipeline cache file does not match this GPU and driver; starting empty" << std::endl;
         data.clear();
@@ -773,6 +836,8 @@ void Device::savePipelineCache() {
     std::vector<char> data(size);
     if (vkGetPipelineCacheData(device_, cache, &size, data.data()) != VK_SUCCESS) return;
     data.resize(size);
+    const uint64_t footer[3] = {static_cast<uint64_t>(size), hashBytes(data), kCacheFooterMark};
+    data.insert(data.end(), reinterpret_cast<const char *>(footer), reinterpret_cast<const char *>(footer) + sizeof(footer));
     replaceFile(file, data);
 }
 

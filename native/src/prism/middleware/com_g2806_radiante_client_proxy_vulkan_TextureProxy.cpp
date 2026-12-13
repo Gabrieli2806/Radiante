@@ -35,7 +35,7 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_
     });
 }
 
-JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_setFilter(
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_setFilterNative(
     JNIEnv *, jclass, jint id, jint samplingMode, jint mipmapMode) {
     jni::guard("[Radiante] setFilter", [=] {
         auto textures = jni::textures();
@@ -45,7 +45,7 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_
     });
 }
 
-JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_queueUpload(JNIEnv *,
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_queueUploadNative(JNIEnv *,
                                                                                             jclass,
                                                                                             jlong srcPointer,
                                                                                             jint srcSizeInBytes,
@@ -81,7 +81,7 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_
 }
 
 // The block atlas is about to be mirrored: its level 0 uploads from now on are its cut-out coverage.
-JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_beginCutoutCoverage(
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_beginCutoutCoverageNative(
     JNIEnv *, jclass, jint textureId, jint width, jint height) {
     jni::guard("[Radiante] beginCutoutCoverage", [=] {
         omm::coverage::begin(static_cast<uint32_t>(textureId), static_cast<uint32_t>(std::max(width, 0)),
@@ -90,7 +90,7 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_
 }
 
 // The mirror is complete; `animatedRects` holds x, y, width and height of each animated sprite, in level 0 texels.
-JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_finishCutoutCoverage(
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_finishCutoutCoverageNative(
     JNIEnv *env, jclass, jint textureId, jintArray animatedRects) {
     jni::guard("[Radiante] finishCutoutCoverage", [=] {
         std::vector<int32_t> rects;

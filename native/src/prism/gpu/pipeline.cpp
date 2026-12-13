@@ -31,13 +31,15 @@ namespace {
 // while the game runs) leaves the other half of the cores to the game.
 VkResult joinFromAllCores(VkDevice device, VkDeferredOperationKHR operation, uint32_t &threads) {
     const bool background = prism::isBackgroundThread();
+    const bool yielding = prism::isYieldingThread();
     const uint32_t cores =
         background ? prism::backgroundThreadLimit() : std::max(1u, std::thread::hardware_concurrency());
     const uint32_t useful = vkGetDeferredOperationMaxConcurrencyKHR(device, operation);
     const uint32_t wanted = std::max(1u, std::min(useful, cores));
 
-    auto work = [device, operation, background] {
+    auto work = [device, operation, background, yielding] {
         if (background) prism::enterBackgroundThread();
+        if (yielding) prism::enterYieldingThread();
         // VK_THREAD_IDLE_KHR: no work for this thread right now, but the operation is not done. Anything else ends
         // this thread's part; an error is reported by the operation's result.
         while (vkDeferredOperationJoinKHR(device, operation) == VK_THREAD_IDLE_KHR) std::this_thread::yield();
