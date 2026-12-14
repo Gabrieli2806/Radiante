@@ -116,6 +116,26 @@ final class BedrockPointLights {
             // search for lights rarely picked, so a room of candles stayed dark. A light at each wick (packPointLight),
             // warm, as a pack's local lighting would give it.
             packPointLight(state, packColourOr(block, 255, 165, 85), x, y, z, writer);
+        } else if (block == Blocks.GLOW_LICHEN) {
+            // Not Bedrock's: glow lichen lit a cave only by the glowing texels of its sprite, at a low level so a wall
+            // covered in it did not light up like a room of torches, and caves of it stayed dark. A soft aqua light
+            // of its own, a little out from the faces it grows on, weaker than a berried vine's.
+            float ox = 0.0f;
+            float oy = 0.0f;
+            float oz = 0.0f;
+            int faces = 0;
+            for (Direction face : Direction.values()) {
+                if (net.minecraft.world.level.block.MultifaceBlock.hasFace(state, face)) {
+                    ox += face.getStepX();
+                    oy += face.getStepY();
+                    oz += face.getStepZ();
+                    faces++;
+                }
+            }
+            float towardFaces = faces > 0 ? LICHEN_OFFSET / faces : 0.0f;
+            int[] lichen = packColourOr(block, 140, 230, 195);
+            writer.pointLight(x + 0.5f + ox * towardFaces, y + 0.5f + oy * towardFaces, z + 0.5f + oz * towardFaces,
+                lichen[0], lichen[1], lichen[2], CAST_STRENGTH * BERRY_STRENGTH * LICHEN_SHARE, LANTERN_RADIUS);
         } else if (block == Blocks.FIREFLY_BUSH) {
             // Not Bedrock's: the bush glows only in a few specks and lit nothing around it. A soft, greenish-yellow
             // light of its own, a quarter of what a berried vine gives.
@@ -368,6 +388,11 @@ final class BedrockPointLights {
     }
     /** How much of a torch's strength a glow berry vine gives: gentle, there are many of them. */
     private static final float BERRY_STRENGTH = 0.6f;
+    /** How much of a berried vine's light a block of glow lichen gives, and how far towards its faces it sits. */
+    // In a cave lit by nothing else the eye opens until the lichen's light fills it: at a third of a vine's, a
+    // tunnel of it looked lit by day. At this it is a dim green half-light, enough to make out the way.
+    private static final float LICHEN_SHARE = 0.05f;
+    private static final float LICHEN_OFFSET = 0.3f;
 
     /** A flame's share of a torch's strength, and its radius: fire is a bigger, lower flame than a torch's. */
     private static final float FLAME_STRENGTH = 0.9f;
@@ -391,6 +416,7 @@ final class BedrockPointLights {
     /** Whether the block has one of these lights, in some state. */
     static boolean hasLight(Block block) {
         if (block == Blocks.CAVE_VINES || block == Blocks.CAVE_VINES_PLANT || block == Blocks.FIREFLY_BUSH
+            || block == Blocks.GLOW_LICHEN
             || block == Blocks.LIGHT || isCandle(block) || isFlame(block) || colourOf(block) != null) {
             return true;
         }
