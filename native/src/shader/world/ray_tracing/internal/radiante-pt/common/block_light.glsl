@@ -25,16 +25,32 @@
 #include "common/block_light_data.glsl"
 #include "common/light_grid.glsl"
 
-// Bedrock compatibility: the colour of the light a block casts is a little desaturated (it has an emissive
-// desaturation setting; the amount is INFERRED by eye). Kept light: at a half, lava and fire looked white and a
-// redstone torch cast almost no red. The glowing surface itself keeps its texture's colour.
-// Radiante PT takes Bedrock RTX's own amount, 0.1 (calibrated to Bedrock RTX), for the glow as much
-// as for the light it casts, as Bedrock does.
-const float VPT_EMISSIVE_DESATURATION = 0.1;
+// The colour of the light a block casts, from its glowing texels. Bedrock RTX takes it a tenth of the way to grey
+// (its emissive desaturation); vanilla's glowing textures are pale, though, and at that a room lit by glowstone was a
+// pale olive and one lit by shroomlight a light tan, the light reading white. Taken the other way, a little more
+// coloured than the texels: glowstone lights a room amber and shroomlight orange. At twice as coloured shroomlight
+// lit a room deep red. Lava keeps Bedrock's tenth (its glow below; its light, emission.cpp, which knows this -0.3).
+const float VPT_EMISSIVE_DESATURATION = -0.3;
+const float VPT_BEDROCK_EMISSIVE_DESATURATION = 0.1;
 
 vec3 vptEmissiveColour(vec3 colour) {
     float luminance = dot(colour, vec3(0.2126, 0.7152, 0.0722));
-    return mix(colour, vec3(luminance), VPT_EMISSIVE_DESATURATION);
+    return max(mix(colour, vec3(luminance), VPT_EMISSIVE_DESATURATION), vec3(0.0));
+}
+
+vec3 vptLavaGlowColour(vec3 colour) {
+    float luminance = dot(colour, vec3(0.2126, 0.7152, 0.0722));
+    return mix(colour, vec3(luminance), VPT_BEDROCK_EMISSIVE_DESATURATION);
+}
+
+// The colour a glowing surface the camera sees shows: its light's, more coloured still. A glow is shown brighter than
+// the surfaces round it, where the tone mapper keeps less of the colour.
+const float VPT_SEEN_GLOW_SATURATION = 1.4;
+
+vec3 vptSeenGlowColour(vec3 colour) {
+    vec3 glow = vptEmissiveColour(colour);
+    float luminance = dot(glow, vec3(0.2126, 0.7152, 0.0722));
+    return max(vec3(luminance) + (glow - vec3(luminance)) * VPT_SEEN_GLOW_SATURATION, vec3(0.0));
 }
 
 // A carved surface's point lies below the face it was carved into (Carved Surfaces), and a shadow ray from it hit

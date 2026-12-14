@@ -55,6 +55,10 @@ struct SampledSurface {
 #ifndef LAVA_HOT_TO
 #    define LAVA_HOT_TO 0.5
 #endif
+// The share of the light round it a glowing texel shows (sampleSurfaceState).
+#ifndef GLOW_LIT_SHARE
+#    define GLOW_LIT_SHARE 0.2
+#endif
 #ifndef LAVA_LIT_SHARE
 #    define LAVA_LIT_SHARE 0.1
 #endif
@@ -403,6 +407,13 @@ void sampleSurfaceState(bool useTexture,
 #    define NETHER_GLOW_SCALE 0.5
 #endif
     if (worldUBO.skyType == 0) { mat.emission *= NETHER_GLOW_SCALE; }
+    // A glowing texel takes little of the light round it: its glow is what it shows. Lit in full, as a block's
+    // texture is, the sides of glowstone or a froglight caught the sky and the sun on top of their glow and looked
+    // like lit plastic, each face its own shade. (Lava keeps its own share, ptShapeLava.)
+    if (mat.emission > 0.0 && !radianteIsLava(g_hit.packedData)) {
+        mat.albedo *= GLOW_LIT_SHARE;
+        mat.f0 *= GLOW_LIT_SHARE;
+    }
 
     vec3 geometricNormal = localHit.sideWall ? localHit.geometricNormal : baseGeoNormal;
     vec3 shadingNormal = geometricNormal;

@@ -700,27 +700,29 @@ void ptShadeDefault(bool viewMark) {
         // (sampleSurfaceState brings what no pack authored to it).
         emissionFactor = VPT_BEDROCK_SEEN_EMISSION;
         float seenEmission = currentSurface.mat.emission;
-        // What the camera sees glows at least as a flame does by day (vptSeenGlowFloor); lava has its own rule
-        // (ptShapeLava). Light gathered by a bounce is lifted by day as the sampled lights are (vptDayLift).
-        if (bounce == 0u || rayCameraPath(mainRay) || g_viewBounce) {
-            if (!radianteIsLava(packedData)) { seenEmission = max(seenEmission, vptSeenGlowFloor(seenEmission)); }
+        // What the camera sees glows at least as a flame does by day and at most as bright as lava does
+        // (vptSeenGlow); lava has its own rule (ptShapeLava). Light gathered by a bounce is lifted by day as the
+        // sampled lights are (vptDayLift).
+        bool glowSeen = bounce == 0u || rayCameraPath(mainRay) || g_viewBounce;
+        if (glowSeen) {
+            if (!radianteIsLava(packedData)) { seenEmission = vptSeenGlow(seenEmission, currentSurface.tint); }
         } else {
             seenEmission *= vptDayLift();
         }
         float blockEmissionWeight =
             (localBounce == 0 && bounce > 0u && vptBlockLightAlreadyCounted(g_hit.rayOrigin, currentSurface.worldPos)) ?
                 0.0 : 1.0;
-        // The glow seen is desaturated as Bedrock does it, as much as the light it casts.
+        // The glow in the colour of its light, more coloured where the camera sees it (vptSeenGlowColour); lava's
+        // as Bedrock RTX shows it.
+        bool lavaGlow = radianteIsLava(packedData);
+        vec3 glowColour = lavaGlow ? vptLavaGlowColour(currentSurface.tint) :
+                          glowSeen ? vptSeenGlowColour(currentSurface.tint) : vptEmissiveColour(currentSurface.tint);
 #ifdef RADIANTE_HOOK_BLOCK_LIGHT_DEFAULT
-        vec3 emissionRadiance =
-            blockEmissionWeight * emissionFactor *
-            worldUBO.emissionBrightness *
-            vptEmissiveColour(currentSurface.tint) *
-            seenEmission * mainRay.throughput;
+        vec3 emissionRadiance = blockEmissionWeight * emissionFactor * worldUBO.emissionBrightness * glowColour *
+                                seenEmission * mainRay.throughput;
 #else
         // The glow through a pack's hooks/block_light.glsl, only where there is one: the hook sees the glow's
         // colour, as it sees a light's.
-        vec3 glowColour = vptEmissiveColour(currentSurface.tint);
         if (seenEmission > 0.0) { hookBlockLight(glowColour, RADIANTE_BLOCK_LIGHT_GLOW); }
         vec3 emissionRadiance = blockEmissionWeight * emissionFactor * worldUBO.emissionBrightness * glowColour *
                                 seenEmission * mainRay.throughput;

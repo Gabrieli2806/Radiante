@@ -139,8 +139,10 @@
         firstHitDirectRadiance = vec3(0.0);
         firstHitIndirectRadiance = vec3(0.0);
         if (isFirstHitNoisy) {
-            // Same strength as the hit shaders give a glowing surface; see default.rchit.
-            // Its colour a tenth of the way to grey, as Bedrock RTX shows a glow (block_light.glsl).
+            // The glow at the strength the hit shaders start from (default.rchit), a tenth of the way to grey as
+            // Bedrock RTX shows it. What they show is held between a floor and a ceiling and more coloured
+            // (vptSeenGlow, vptSeenGlowColour in block_light.glsl, which this shader does not include); a glowing
+            // texel takes little of the light round it (GLOW_LIT_SHARE), so its reading here is small either way.
             vec3 glowColour = mix(firstHitMat.albedoValue.rgb,
                                   vec3(dot(firstHitMat.albedoValue.rgb, vec3(0.2126, 0.7152, 0.0722))), 0.1);
             firstHitEmission = glowColour * firstHitMat.emission * worldUBO.emissionBrightness *
