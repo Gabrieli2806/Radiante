@@ -243,8 +243,18 @@ constexpr float kLavaLightRadius = 0.1f;
 // shaded at (100 / 12) / indirect light strength (16, its default) where an area light is at its strength
 // (vptBlockCastLight), and the face's lights reach a surface at a slant (0.6 of straight on, on average).
 constexpr float kLavaLightStrength = 16.0f * 12.0f / 100.0f * 0.6f;
-// As vptEmissiveColour desaturates an area light's colour, which a point light's is not.
+// Bedrock RTX's emissive desaturation, which lava's light keeps: vptEmissiveColour takes other glows the other way,
+// more coloured (VPT_EMISSIVE_DESATURATION), and is not applied to a point light.
 constexpr float kEmissiveDesaturation = 0.1f;
+constexpr float kShaderEmissiveDesaturation = -0.3f;
+
+// The side of a lava block is an area light, which vptEmissiveColour takes away from grey; its colour is brought
+// as far towards grey first, so the shader's makes Bedrock's of it and lava's light stays as it was.
+glm::vec3 lavaSideColour(const glm::vec3 &radiance) {
+    const float luminance = glm::dot(radiance, glm::vec3(0.2126f, 0.7152f, 0.0722f));
+    const float chroma = (1.0f - kEmissiveDesaturation) / (1.0f - kShaderEmissiveDesaturation);
+    return glm::max(glm::vec3(luminance) + (radiance - glm::vec3(luminance)) * chroma, glm::vec3(0.0f));
+}
 
 // An area light's boost for a small piece of glow (vptBlockCastLight).
 float areaLightBoost(float area) {
@@ -449,7 +459,8 @@ void collectEmissiveQuadLights(const Emission &emission,
         emission.collectCells(v0.textureID, uvMin, uvMax, cells);
         if (cells.empty()) continue;
 
-        const bool lavaTop = (v0.alphaMode & gpu::Vertex::alphaModeLavaFlag) != 0u && quadNormal.y > 0.5f;
+        const bool lava = (v0.alphaMode & gpu::Vertex::alphaModeLavaFlag) != 0u;
+        const bool lavaTop = lava && quadNormal.y > 0.5f;
         glm::vec3 lavaPower(0.0f);
 
         const std::array<GlowTriangle, 2> triangles = {GlowTriangle(v0, v1, v2), GlowTriangle(v0, v2, v3)};
@@ -485,7 +496,8 @@ void collectEmissiveQuadLights(const Emission &emission,
                     normal = normalLength > 1e-6f ? normal / normalLength : quadNormal;
                     const glm::vec3 tint = glm::max(
                         (originTint + triangle.tintAt(weights1) + triangle.tintAt(weights2)) / 3.0f, glm::vec3(0.0f));
-                    const glm::vec3 radiance = cell.avgColor * tint * cell.avgEmission * multiplier;
+                    glm::vec3 radiance = cell.avgColor * tint * cell.avgEmission * multiplier;
+                    if (lava && !lavaTop) radiance = lavaSideColour(radiance);
                     if (lavaTop) {
                         lavaPower += radiance * (area * areaLightBoost(area));
                         continue;

@@ -110,15 +110,33 @@ float vptDayLift() {
 // full (emission 1), and in proportion to the root of its emission below that (a Bedrock pack's emission is the
 // square of what its map holds). A flame is about as bright as a white wall in the sun: by day it is still a
 // flame. Without it the eye, closed for the sun, showed a torch, a campfire or a lantern by the daylight on its
-// texture alone, as a thing with no light in it. In the dark the glow is far over this and nothing changes.
+// texture alone, as a thing with no light in it. Raised from 0.9, at which glowstone by day was a brown block with
+// pale specks.
 #ifndef VPT_GLOW_DISPLAY
-#    define VPT_GLOW_DISPLAY 0.9
+#    define VPT_GLOW_DISPLAY 1.6
 #endif
 float vptSeenGlowFloor(float emission) {
     float exposure = vptMeteredExposure();
     if (exposure <= 0.0 || emission <= 0.0) { return 0.0; }
     return VPT_GLOW_DISPLAY * sqrt(min(emission, 1.0)) /
            (exposure * VPT_BEDROCK_SEEN_EMISSION * max(worldUBO.emissionBrightness, 1e-3));
+}
+
+// The most a glowing texel shows, on the same scale, for its brightest texels; a texel shows less the darker it is
+// in its texture (the square of its luminance against LUMINANCE_FULL), down to the floor above. In the dark the eye
+// opens and a glow went far over white: glowstone and shroomlight came out a pale salmon, the froglights and a lit
+// redstone lamp near white, their texture gone and the block flat, like lit plastic, next to the coloured light
+// they cast. Held here, as lava is (pt_material.glsl), the bright specks of glowstone stand out gold on its amber.
+#ifndef VPT_GLOW_DISPLAY_MAX
+#    define VPT_GLOW_DISPLAY_MAX 2.4
+#endif
+float vptSeenGlow(float emission, vec3 tint) {
+    const float LUMINANCE_FULL = 0.8;
+    float floorEmission = vptSeenGlowFloor(emission);
+    if (floorEmission <= 0.0) { return emission; }
+    float shape = clamp(dot(tint, vec3(0.2126, 0.7152, 0.0722)) / LUMINANCE_FULL, 0.05, 1.0);
+    float ceilingEmission = floorEmission * (VPT_GLOW_DISPLAY_MAX / VPT_GLOW_DISPLAY) * shape * shape;
+    return max(min(emission, ceilingEmission), floorEmission);
 }
 
 // The light of an exact light (radiance.w 1) on the scale of the others, which the shaders multiply by
