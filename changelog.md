@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Caves feel lit by what grows and shines in them. Glow lichen gives a soft aqua light of its own, a dim half-light in a cave of it that is enough to make out the way, and shows a little brighter; it lit almost nothing before, and a cave of it stayed black. Redstone ore at rest gives the stone round it a faint red and its glow shows, where it was a few red specks; touched, it still flares up. And glow lichen and glow berry vines no longer glow brighter far off: from a distance every texel of them glowed like their brightest specks, so a patch of lichen across a cave shone a flat pale grey, and lit the cave as brightly.
+
 - Light blocks look lit from inside and cast their own colour: glowstone shows gold specks on amber, shroomlight and a lit redstone lamp keep their pattern, and froglights and the sea lantern their tint, where at night they went a flat pale salmon or near white, like lit plastic, and by day glowstone was a brown block. The glow the camera sees is held under a ceiling as lava's is, is a little more coloured, and takes far less of the sun and sky on top of it; by day it shows brighter. The light they cast is a little more coloured too, where vanilla's pale textures lit a room a washed-out olive or tan: glowstone lights it amber and shroomlight orange.
 
 - Swimming costs less: under water, the light that crosses the water on its way to a surface takes the sky over the water round the camera instead of tracing a ray to the sky of its own. Looking down at a lake's floor the world pass is about 1.4 ms (9%) shorter, and the picture is the same.

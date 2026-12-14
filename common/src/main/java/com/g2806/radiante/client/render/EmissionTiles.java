@@ -83,11 +83,12 @@ public final class EmissionTiles {
     private static final int END_PORTAL_EYE_EMISSION = 8;
     /**
      * Glow lichen carries light level 7, but it spreads over whole cave walls, and every texel of its sprite cast that
-     * level: a lichen-covered cave lit up like a room of torches. It glows and lights at level 2 instead, a faint
-     * green-blue on the stone round it.
+     * level: a lichen-covered cave lit up like a room of torches. It glows at level 4 instead; the light it casts is
+     * a soft light of its own (BedrockPointLights), or this level where Bedrock's glow is not cast. At level 2 it
+     * hardly stood out from the wall its own light lit.
      */
     private static final Identifier GLOW_LICHEN = Identifier.withDefaultNamespace("block/glow_lichen");
-    private static final int GLOW_LICHEN_EMISSION = 2;
+    private static final int GLOW_LICHEN_EMISSION = 4;
     // How brightly the eye itself shows, of the most a texture can: all of it. The eye is a dark teal, and at the
     // strength of the light it casts it showed dimmer than the pale frame it lit - the light did not seem to come
     // from it.
@@ -198,7 +199,9 @@ public final class EmissionTiles {
     static final com.g2806.radiante.client.option.EmissionColor REDSTONE_ORE_HUE =
         new com.g2806.radiante.client.option.EmissionColor(1.0f, 0.12f, 0.08f);
 
-    static final float UNLIT_ORE_CAST = 0.3f;
+    // Raised from 0.3, at which redstone ore in a cave was a few red specks that lit nothing near it: it gives the
+    // stone round it a faint red, and its glow, by the root of this, shows.
+    static final float UNLIT_ORE_CAST = 1.5f;
     static final float LIT_ORE_CAST = 6.0f;
 
     /** Redstone ore's light level casts too little to notice touching it, so its light comes from its emissive map. */
