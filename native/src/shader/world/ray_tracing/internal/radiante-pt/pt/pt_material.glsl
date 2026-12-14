@@ -305,6 +305,17 @@ void sampleSurfaceState(bool useTexture,
         specularValue = textureMap.specular >= 0 ?
                             sampleTexture(textures[nonuniformEXT(textureMap.specular)], uv, lod, false) :
                             vec4(0.0);
+        // A texture that glows is read at full detail, its colour and its glow alike. Its glow's smaller levels hold
+        // the brightest glow under them (EmissionTiles.uploadSpecularAtlas), so that a few glowing texels are not
+        // lost far off; read there, every texel of glow lichen or a glow berry vine glowed as its brightest specks
+        // do, and a patch of lichen across a cave shone a flat pale grey where up close it was dark with bright
+        // specks, and lit the cave round it as brightly. Per texel, its glow is shaped (vptSeenGlow) before the
+        // frames are blended, as up close.
+        if (lod > 0.0 && textureMap.specular >= 0 && specularValue.a > 0.5 / 255.0 &&
+            specularValue.a < 254.5 / 255.0) {
+            albedoValue.rgb = sampleTexture(textures[nonuniformEXT(textureID)], uv, 0.0, false).rgb;
+            specularValue = sampleTexture(textures[nonuniformEXT(textureMap.specular)], uv, 0.0, false);
+        }
         normalValue = textureMap.normal >= 0 ?
                           samplePBRTexture(textures[nonuniformEXT(textureMap.normal)], uv, atlasUvMin, atlasUvMax, lod,
                                            VPT_PBR_SAMPLING_MODE) :
