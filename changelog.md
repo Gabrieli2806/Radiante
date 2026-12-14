@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Swimming costs less: under water, the light that crosses the water on its way to a surface takes the sky over the water round the camera instead of tracing a ray to the sky of its own. Looking down at a lake's floor the world pass is about 1.4 ms (9%) shorter, and the picture is the same.
+
 - Lava looks molten up close: its crust is a full orange red and its hot swirls yellow, as in Bedrock RTX, where it showed a dark crimson with pale orange specks, darker than the ground it lit. It is shown brighter, with its hottest texels yellower, and in the Nether a little less so, where its tone mapping already took it nearer white. The light lava casts is unchanged.
 
 - Lava lights the ground round it: the edge of a pool and the floor beside a lava lake glow orange, as in vanilla and Bedrock RTX, instead of a glowing pool in a dark field. Lava lies a ninth of a block below the blocks round it and lit only from its own surface, which looks straight up; each block of it now casts its light from just over its surface. Rooms and caves lit by lava keep their brightness, and lava's own surface is no longer lit by the light over it, which had flattened its hot spots into one red. It costs no more: a lava lake in a cave went from 5.9 to 5.5 ms for the world pass (one light a block, where its surface was up to 32).

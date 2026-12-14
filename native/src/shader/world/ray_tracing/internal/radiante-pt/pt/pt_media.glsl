@@ -33,7 +33,16 @@ void ptWaterMediumAtHit(uint bounce) {
             // of a pool): the water scatters next to nothing into so short a stretch, and the ray to the sky that
             // asks for it cost as much as the stretch.
             bool seenStretch = bounce == 0u || g_viewBounce || rayCameraPath(mainRay);
-            if (waterAmbient > 0.0 && (seenStretch || waterDistance > THIN_WATER_STRETCH)) {
+            bool cameraInWater = skyUBO.cameraSubmersionType == 1;
+            if (waterAmbient > 0.0 && cameraInWater && (seenStretch || waterDistance > THIN_WATER_STRETCH)) {
+                // With the camera under water, the stretch takes the sky over the camera's water (skyUBO.waterAlbedo.a,
+                // vanilla's sky light there, eased) instead of a ray of its own. Looking down at the floor of a lake
+                // those rays cost 1.4 ms of a 16 ms world pass, and without their light at all the picture did not
+                // change: the camera's own stretch, fogged by the ray generation, is what lights the view. Water near
+                // enough to be seen from inside it is as open or as roofed as the camera's.
+                float skyOverWater = clamp(skyUBO.waterAlbedo.a, 0.0, 1.0);
+                mainRay.radiance += mainRay.throughput * waterScatter * waterAmbient * skyOverWater;
+            } else if (waterAmbient > 0.0 && (seenStretch || waterDistance > THIN_WATER_STRETCH)) {
                 // Some light still reaches under an overhang sideways through the water around it. Asked at a random
                 // point of the stretch, towards a random direction near straight up, so that over frames it averages
                 // the whole stretch and a soft cone of sky. Asked at the stretch's middle only, the sky's outline
