@@ -33,14 +33,26 @@ class PbrMipsTest {
     }
 
     @Test
-    void specularAveragesRoughnessAndKeepsTheBrightestGlow() {
+    void specularAveragesRoughnessAndGlow() {
         int smooth = rgba(255, 10, 0, 255);
         int rough = rgba(0, 10, 0, 100);
         int mean = PbrAtlases.averageSpecular(new int[] {smooth, rough, smooth, rough}, smooth);
         // Roughness 0 and 1, squared and averaged: sqrt(0.5) = 0.71, smoothness 0.29.
         assertTrue(Math.abs((mean & 0xFF) - 75) <= 1, "smoothness " + (mean & 0xFF));
         assertEquals(10, mean >> 8 & 0xFF);
-        assertEquals(100, mean >>> 24);
+        // Two of four glow at 100 and two not at all (255): half of 100.
+        assertEquals(50, mean >>> 24);
+    }
+
+    @Test
+    void aGlowingSpeckDoesNotSpreadDownTheLevels() {
+        int speck = rgba(0, 10, 0, 254);
+        int dark = rgba(0, 10, 0, 255);
+        int level = PbrAtlases.averageSpecular(new int[] {speck, dark, dark, dark}, speck);
+        // A quarter of the speck's glow over the texel four times its size: the sprite glows as much in all.
+        assertEquals(64, level >>> 24);
+        int next = PbrAtlases.averageSpecular(new int[] {level, dark, dark, dark}, level);
+        assertEquals(16, next >>> 24);
     }
 
     @Test

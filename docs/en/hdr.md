@@ -20,7 +20,8 @@ On an HDR display, sunlight, lava, lamps and reflections go brighter than white 
 - **Peak Brightness:** the brightest your display can show. Use your monitor's specification or Windows' HDR
   Calibration. The sun and lava up close are fitted under it.
 - **Paper White:** how bright menus, text and ordinary surfaces look. In practice, the overall brightness: raise it
-  in a bright room, lower it in a dark one.
+  in a bright room, lower it in a dark one. To see the game as bright as with HDR Output off, match Windows' **SDR
+  content brightness** (Settings → System → Display → HDR): its slider at N is 80 + 4 × N nits, so 40 is 240.
 
 > [!NOTE]
 > Frame generation is not available while HDR Output is on.

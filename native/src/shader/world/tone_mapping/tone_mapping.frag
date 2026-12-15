@@ -223,13 +223,13 @@ vec3 bedrockToneMap(vec3 color, float hdrPeak) {
         return clamp(encodeSrgb(graded), 0.0, 1.0);
     }
 
+    // Each channel over the knee is brought under the peak on its own, as SDR clips each channel at 1: a bright colour
+    // pales towards white as it nears the peak. Scaled as a whole, keeping the ratio of its channels, sunlit grass and
+    // sky kept their full colour up to the peak, and the picture looked burnt and over-coloured next to SDR.
     graded = max(graded, vec3(0.0));
-    float top = max(graded.r, max(graded.g, graded.b));
-    if (top > HDR_KNEE) {
-        float room = hdrPeak - HDR_KNEE;
-        float newTop = HDR_KNEE + (room * (top - HDR_KNEE)) / (room + (top - HDR_KNEE));
-        graded *= newTop / top;
-    }
+    vec3 over = max(graded - HDR_KNEE, vec3(0.0));
+    float room = hdrPeak - HDR_KNEE;
+    graded = min(graded, vec3(HDR_KNEE)) + room * over / (room + over);
     vec3 srgb = encodeSrgb(min(graded, vec3(1.0)));
     vec3 above = pow(max(graded, vec3(1.0)), vec3(1.0 / 2.2));
     return mix(srgb, above, greaterThan(graded, vec3(1.0)));

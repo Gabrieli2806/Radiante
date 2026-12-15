@@ -19,6 +19,9 @@ reflejos. No hay nada que activar; sin Distant Horizons no cambia nada.
 - **Cerrar mientras genera.** Los hilos de Distant Horizons pueden impedir que el juego se cierre; Radiante lo
   detecta y deja que cierre. No hay que hacer nada.
 
+Funciona con Distant Horizons de la 3.3.2 a la 3.4.1. Radiante lee de Distant Horizons solo lo que necesita; si una
+versión posterior lo cambia, el terreno lejano se apaga, con una línea en el registro, y el juego sigue sin él.
+
 Probado en Fabric y NeoForge: de día, de noche, con lluvia, nubes, bajo el agua, de 70 a 4000 bloques de altura,
 activando y desactivando el trazado de rayos, volviendo a entrar y teletransportándose 4000 bloques.
 

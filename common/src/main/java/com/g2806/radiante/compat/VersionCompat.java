@@ -31,8 +31,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.RedStoneWireBlock;
@@ -339,5 +341,30 @@ public final class VersionCompat {
     /** Whether flowing water or lava is falling: the FALLING property up to 26.3, FluidState.isFalling on 26.4. */
     public static boolean isFalling(FluidState fluid) {
         return fluid.getValue(FlowingFluid.FALLING);
+    }
+
+    /** Whether the first-person hands are drawn this frame: the hands render state from 26.3, the player before. */
+    public static boolean firstPersonHandsShown(Minecraft minecraft) {
+        return minecraft.player != null;
+    }
+
+    /**
+     * The stack a first-person hand is drawn with, null when there is none: kept in the hands render state from 26.3,
+     * in ItemInHandRenderer on 26.2. After a slot change it is the previous stack while that lowers out of view.
+     */
+    public static @Nullable ItemStack firstPersonHandItem(Minecraft minecraft, boolean mainHand) {
+        var hands = (com.g2806.radiante.mixin.render.ItemInHandRendererAccessor) minecraft.gameRenderer.itemInHandRenderer;
+        return mainHand ? hands.radiante$mainHandItem() : hands.radiante$offHandItem();
+    }
+
+    /**
+     * How far vanilla has lowered the first-person item in a hand, 0 in place to 1 out of view. From 26.3 the hands
+     * render state also scales the lowering of a swap; 26.2 lowers by the hand's height alone.
+     */
+    public static float firstPersonHandDrop(Minecraft minecraft, boolean mainHand, float partialTicks) {
+        var hands = (com.g2806.radiante.mixin.render.ItemInHandRendererAccessor) minecraft.gameRenderer.itemInHandRenderer;
+        return mainHand
+            ? 1.0f - Mth.lerp(partialTicks, hands.radiante$oMainHandHeight(), hands.radiante$mainHandHeight())
+            : 1.0f - Mth.lerp(partialTicks, hands.radiante$oOffHandHeight(), hands.radiante$offHandHeight());
     }
 }

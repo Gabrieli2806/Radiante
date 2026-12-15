@@ -1,5 +1,6 @@
 package com.g2806.radiante.client.render;
 
+import com.g2806.radiante.compat.VersionCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -45,7 +46,8 @@ public final class HeldLight {
         if (player == null) {
             return NONE;
         }
-        int level = levelOf(player.getItemInHand(hand));
+        ItemStack held = shownStack(minecraft, player, hand);
+        int level = levelOf(held);
         if (level <= 0) {
             return NONE;
         }
@@ -58,7 +60,6 @@ public final class HeldLight {
                 at = hit.getLocation().add(hit.getDirection().getUnitVec3().scale(0.11));
             }
         }
-        ItemStack held = player.getItemInHand(hand);
         // A block lit by its faces reaches as far set down as the search for lights goes (vptLightRangeFade).
         float reach = pointLightOf(held) != null ? POINT_LIGHT_REACH
             : glowCastOf(held) != null ? GLOW_REACH : REACH * level / 15.0f;
@@ -84,7 +85,11 @@ public final class HeldLight {
             // From the yaw alone, so looking straight up or down still has a side.
             Vec3 right = Vec3.directionFromRotation(0.0f, player.getViewYRot(partialTicks)).cross(UP).normalize();
             Vec3 up = right.cross(forward);
-            at = eye.add(forward.scale(0.7)).add(right.scale(0.45 * side)).add(up.scale(-0.4));
+            // Lowered with the hand as vanilla lowers it (0.6 at most) while a stack is swapped and while an attack
+            // recharges. Held where the item was, the light was left in the air as the torch went down: a speck of
+            // orange where its flame had been, and the flame itself speckled, lit from a point it had left.
+            at = eye.add(forward.scale(0.7)).add(right.scale(0.45 * side))
+                .add(up.scale(-0.4 - 0.6 * handDrop(minecraft, mainHand, partialTicks)));
         } else {
             // A hanging arm's hand, beside the body and a little ahead of it.
             float bodyYaw = net.minecraft.util.Mth.rotLerp(partialTicks, player.yBodyRotO, player.yBodyRot);
@@ -97,13 +102,45 @@ public final class HeldLight {
 
     private static final Vec3 UP = new Vec3(0.0, 1.0, 0.0);
 
+    /**
+     * The stack drawn in a hand. In first person that is the one vanilla still shows: after a slot change the previous
+     * stack lowers out of view before the new one comes up. Lit by the stack in the hand instead, a torch put away went
+     * dark at once while it was still drawn for a few frames, its stick black and its flame a speckled square. The
+     * light stays whole until the stack is swapped below the view: dimmed with the hand's height, it would also dip
+     * at every swing, as vanilla lowers the hand while the attack recharges.
+     * Seen from outside, and in VR, the stack held.
+     */
+    private static ItemStack shownStack(Minecraft minecraft, LocalPlayer player, InteractionHand hand) {
+        if (firstPersonHands(minecraft)) {
+            ItemStack shown = VersionCompat.firstPersonHandItem(minecraft, hand == InteractionHand.MAIN_HAND);
+            if (shown != null) {
+                return shown;
+            }
+        }
+        return player.getItemInHand(hand);
+    }
+
+    /** How far vanilla has lowered the item in a hand, 0 in place to 1 out of view (FirstPersonHandsAndItemsRenderer). */
+    private static float handDrop(Minecraft minecraft, boolean mainHand, float partialTicks) {
+        if (!VersionCompat.firstPersonHandsShown(minecraft)) {
+            return 0.0f;
+        }
+        return Math.clamp(VersionCompat.firstPersonHandDrop(minecraft, mainHand, partialTicks), 0.0f, 1.0f);
+    }
+
+    private static boolean firstPersonHands(Minecraft minecraft) {
+        return minecraft.options.getCameraType().isFirstPerson()
+            && VersionCompat.firstPersonHandsShown(minecraft)
+            && !com.g2806.radiante.client.compat.vivecraft.VivecraftCompat.isVrActive();
+    }
+
     /** Radiance (rgb) and 1 in w while the hand holds a lit item, all zero otherwise. */
     public static Vector4f color(Minecraft minecraft, InteractionHand hand) {
         LocalPlayer player = minecraft.player;
         if (player == null) {
             return NONE;
         }
-        ItemStack stack = player.getItemInHand(hand);
+        ItemStack stack = shownStack(minecraft, player, hand);
         int level = levelOf(stack);
         if (level <= 0) {
             return NONE;

@@ -390,8 +390,9 @@ final class BedrockPointLights {
     private static final float BERRY_STRENGTH = 0.6f;
     /** How much of a berried vine's light a block of glow lichen gives, and how far towards its faces it sits. */
     // In a cave lit by nothing else the eye opens until the lichen's light fills it: at a third of a vine's, a
-    // tunnel of it looked lit by day. At this it is a dim green half-light, enough to make out the way.
-    private static final float LICHEN_SHARE = 0.05f;
+    // tunnel lined with it looked lit by day. Natural caves hold it in scattered patches, though, and at 0.05 they
+    // stayed black but for the lichen itself; at this they get a dim green half-light, enough to make out the way.
+    private static final float LICHEN_SHARE = 0.2f;
     private static final float LICHEN_OFFSET = 0.3f;
 
     /** A flame's share of a torch's strength, and its radius: fire is a bigger, lower flame than a torch's. */
