@@ -1,5 +1,6 @@
 package com.g2806.radiante.client.render;
 
+import com.g2806.radiante.compat.VersionCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -111,9 +112,7 @@ public final class HeldLight {
      */
     private static ItemStack shownStack(Minecraft minecraft, LocalPlayer player, InteractionHand hand) {
         if (firstPersonHands(minecraft)) {
-            var hands = minecraft.gameRenderer.gameRenderState().levelRenderState.playerRenderState
-                .firstPersonHandsAndItems;
-            ItemStack shown = hand == InteractionHand.MAIN_HAND ? hands.mainHandItem : hands.offHandItem;
+            ItemStack shown = VersionCompat.firstPersonHandItem(minecraft, hand == InteractionHand.MAIN_HAND);
             if (shown != null) {
                 return shown;
             }
@@ -123,19 +122,15 @@ public final class HeldLight {
 
     /** How far vanilla has lowered the item in a hand, 0 in place to 1 out of view (FirstPersonHandsAndItemsRenderer). */
     private static float handDrop(Minecraft minecraft, boolean mainHand, float partialTicks) {
-        if (!minecraft.gameRenderer.gameRenderState().levelRenderState.playerRenderState.hasPlayer) {
+        if (!VersionCompat.firstPersonHandsShown(minecraft)) {
             return 0.0f;
         }
-        var hands = minecraft.gameRenderer.gameRenderState().levelRenderState.playerRenderState.firstPersonHandsAndItems;
-        float drop = mainHand
-            ? hands.mainHandSwapScale * (1.0f - net.minecraft.util.Mth.lerp(partialTicks, hands.oldMainHandHeight, hands.mainHandHeight))
-            : hands.offHandSwapScale * (1.0f - net.minecraft.util.Mth.lerp(partialTicks, hands.oldOffHandHeight, hands.offHandHeight));
-        return Math.clamp(drop, 0.0f, 1.0f);
+        return Math.clamp(VersionCompat.firstPersonHandDrop(minecraft, mainHand, partialTicks), 0.0f, 1.0f);
     }
 
     private static boolean firstPersonHands(Minecraft minecraft) {
         return minecraft.options.getCameraType().isFirstPerson()
-            && minecraft.gameRenderer.gameRenderState().levelRenderState.playerRenderState.hasPlayer
+            && VersionCompat.firstPersonHandsShown(minecraft)
             && !com.g2806.radiante.client.compat.vivecraft.VivecraftCompat.isVrActive();
     }
 
