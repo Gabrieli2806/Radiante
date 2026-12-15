@@ -21,7 +21,9 @@ quedarse en un blanco plano.
 - **Brillo Máximo:** lo más brillante que puede mostrar tu pantalla. Usa la especificación del monitor o la
   Calibración HDR de Windows. El sol y la lava de cerca se ajustan por debajo.
 - **Blanco de Papel:** qué tan brillantes se ven los menús, el texto y las superficies normales. En la práctica, el
-  brillo general: súbelo en una habitación con luz, bájalo a oscuras.
+  brillo general: súbelo en una habitación con luz, bájalo a oscuras. Para ver el juego igual de brillante que con
+  la Salida HDR apagada, iguálalo al **brillo del contenido SDR** de Windows (Configuración → Sistema → Pantalla →
+  HDR): su barra en N son 80 + 4 × N nits, así que 40 son 240.
 
 > [!NOTE]
 > La generación de fotogramas no está disponible con Salida HDR activada.

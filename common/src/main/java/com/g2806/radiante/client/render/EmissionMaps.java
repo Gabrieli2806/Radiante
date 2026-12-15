@@ -22,7 +22,62 @@ final class EmissionMaps {
      */
     private static final float LAVA_MER_GLOW = 0.008f;
 
+    /**
+     * How a flame's glow runs from its tips (the top row) to its base (the bottom row), as a share of its mean. Every
+     * texel of a pack's fire glowed alike (Vanilla RTX: 40 to 52 of 255 in green over the whole flame), so the flame
+     * read as a box of light rather than fire: a hot base under dimmer tips is how a flame looks. The atlas keeps one
+     * frame of the map while the colour animates (as lava's), so the pattern is a gradient up the sprite, which reads
+     * the same under any frame, not the texels of one frame.
+     */
+    private static final float FLAME_TIP_GLOW = 0.3f;
+    private static final float FLAME_BASE_GLOW = 1.7f;
+
+    private static final String[] FLAME_SPRITES = {"block/fire_0", "block/fire_1", "block/soul_fire_0",
+        "block/soul_fire_1", "block/campfire_fire", "block/soul_campfire_fire"};
+
     private EmissionMaps() {
+    }
+
+    static boolean isFlame(TextureAtlasSprite sprite) {
+        String path = sprite.contents().name().getPath();
+        for (String flame : FLAME_SPRITES) {
+            if (flame.equals(path)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The share of a flame sprite's mean glow each of its rows keeps (FLAME_TIP_GLOW at the top to FLAME_BASE_GLOW at
+     * the bottom), scaled so that over the texels that are not cut out it averages 1: the flame casts the light it
+     * did, only drawn hotter at the base.
+     */
+    private static float[] flameRows(TextureAtlasSprite sprite) {
+        int width = sprite.contents().width();
+        int height = sprite.contents().height();
+        float[] rows = new float[height];
+        ByteBuffer[] mips = ((SpriteContentsAccess) sprite.contents()).radiante$mipImages();
+        ByteBuffer pixels = mips.length == 0 ? null : mips[0];
+        int rowPixels = Math.max(1, ((SpriteContentsAccess) sprite.contents()).radiante$mipWidth(0));
+        float sum = 0.0f;
+        int counted = 0;
+        for (int y = 0; y < height; y++) {
+            float along = height > 1 ? y / (float) (height - 1) : 1.0f;
+            rows[y] = FLAME_TIP_GLOW + (FLAME_BASE_GLOW - FLAME_TIP_GLOW) * along;
+            for (int x = 0; x < width; x++) {
+                int pixel = (y * rowPixels + x) * 4 + 3;
+                if (pixels != null && pixel < pixels.capacity() && (pixels.get(pixel) & 0xFF) >= 128) {
+                    sum += rows[y];
+                    counted++;
+                }
+            }
+        }
+        float mean = counted == 0 ? 1.0f : sum / counted;
+        for (int y = 0; y < height; y++) {
+            rows[y] /= mean;
+        }
+        return rows;
     }
 
     /**
@@ -104,6 +159,22 @@ final class EmissionMaps {
      * taken from it, so the specks and the light they cast are softened together.
      */
     static void softenMer(TextureAtlasSprite sprite, ByteBuffer mer, int atlasWidth, int atlasHeight) {
+        if (isFlame(sprite)) {
+            // Emission is the MER green squared: each row's green by the root of its share.
+            float[] rows = flameRows(sprite);
+            int originX = Math.round(sprite.getU0() * atlasWidth);
+            int originY = Math.round(sprite.getV0() * atlasHeight);
+            for (int y = 0; y < rows.length; y++) {
+                float scale = (float) Math.sqrt(rows[y]);
+                for (int x = 0; x < sprite.contents().width(); x++) {
+                    int index = ((originY + y) * atlasWidth + originX + x) * 4 + 1;
+                    if (index < mer.capacity()) {
+                        mer.put(index, (byte) Math.min(255, Math.round((mer.get(index) & 0xFF) * scale)));
+                    }
+                }
+            }
+            return;
+        }
         boolean lava = EmissionTiles.isLava(sprite);
         if (!lava && !sprite.contents().name().getPath().startsWith("block/firefly_bush")) {
             return;
@@ -127,10 +198,74 @@ final class EmissionMaps {
     }
 
     /**
+     * Takes the glow off the texels a sprite's colour cuts out, in a MER map, once the light has been taken from it.
+     * They are never hit up close, but the map's smaller copies used at a distance take one texel of four, and there
+     * the glow under the holes showed: Vanilla RTX gives glow lichen 37 of 255 under its holes and 9 on the lichen,
+     * so a short way off it was a flat, bright square. Animated sprites keep theirs: the atlas holds one frame of
+     * the map while the colour moves (fire), and a texel cut out in the first frame shows in the next.
+     */
+    static void dropHiddenGlow(TextureAtlasSprite sprite, ByteBuffer mer, int atlasWidth, int atlasHeight) {
+        clearUnderHoles(sprite, mer, atlasWidth, atlasHeight, 1, (byte) 0);
+    }
+
+    /**
+     * The same for a LabPBR specular map (alpha 255: no glow), which the shaders read where the MER map's texel holds
+     * no material: Vanilla RTX's converted glow lichen carries the glow under its holes there too.
+     */
+    static void dropHiddenSpecularGlow(TextureAtlasSprite sprite, ByteBuffer specular, int atlasWidth,
+        int atlasHeight) {
+        clearUnderHoles(sprite, specular, atlasWidth, atlasHeight, 3, (byte) 255);
+    }
+
+    private static void clearUnderHoles(TextureAtlasSprite sprite, ByteBuffer map, int atlasWidth, int atlasHeight,
+        int channel, byte none) {
+        if (sprite.contents().isAnimated() || EmissionTiles.isLava(sprite)) {
+            return;
+        }
+        ByteBuffer[] mips = ((SpriteContentsAccess) sprite.contents()).radiante$mipImages();
+        if (mips.length == 0 || mips[0] == null) {
+            return;
+        }
+        ByteBuffer pixels = mips[0];
+        int rowPixels = Math.max(1, ((SpriteContentsAccess) sprite.contents()).radiante$mipWidth(0));
+        int originX = Math.round(sprite.getU0() * atlasWidth);
+        int originY = Math.round(sprite.getV0() * atlasHeight);
+        for (int y = 0; y < sprite.contents().height(); y++) {
+            for (int x = 0; x < sprite.contents().width(); x++) {
+                int pixel = (y * rowPixels + x) * 4 + 3;
+                int index = ((originY + y) * atlasWidth + originX + x) * 4 + channel;
+                if (pixel < pixels.capacity() && (pixels.get(pixel) & 0xFF) < 128 && index < map.capacity()) {
+                    int value = map.get(index) & 0xFF;
+                    // A LabPBR texel of all zeros is a texture without a map: it stays as it is.
+                    if (channel != 3 || (value != 0 && value != 255)) { map.put(index, none); }
+                }
+            }
+        }
+    }
+
+    /**
      * The same softening for a block whose glow comes from a LabPBR specular map (alpha 1..254, linear) rather than a
      * MER one: the vanilla textures' own specks, and a pack's _s maps.
      */
     static void softenSpecular(TextureAtlasSprite sprite, ByteBuffer specular, int atlasWidth, int atlasHeight) {
+        if (isFlame(sprite)) {
+            // LabPBR emission is linear in the alpha: each row's by its share, kept within 1..254.
+            float[] rows = flameRows(sprite);
+            int originX = Math.round(sprite.getU0() * atlasWidth);
+            int originY = Math.round(sprite.getV0() * atlasHeight);
+            for (int y = 0; y < rows.length; y++) {
+                for (int x = 0; x < sprite.contents().width(); x++) {
+                    int index = ((originY + y) * atlasWidth + originX + x) * 4 + 3;
+                    if (index < specular.capacity()) {
+                        int value = specular.get(index) & 0xFF;
+                        if (value != 0 && value != 255) {
+                            specular.put(index, (byte) Math.clamp(Math.round(value * rows[y]), 1, 254));
+                        }
+                    }
+                }
+            }
+            return;
+        }
         if (!sprite.contents().name().getPath().startsWith("block/firefly_bush")) {
             return;
         }

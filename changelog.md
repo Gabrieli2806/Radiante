@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Distant Horizons 3.4.1, the newest, works with Radiante: its far terrain is traced, lit and reflected as with 3.3.2. Every class, method and field of Distant Horizons that Radiante uses is there alike in 3.3.2, 3.4.0 and 3.4.1, so any of them works.
+
+- HDR Output looks like the game in SDR, with brighter highlights on top: shadows were up to ten times darker and colours stronger, as the picture was read back with a 2.2 gamma where Windows and the tone mapper use the sRGB curve. At a lower output resolution the shadows are no longer crushed and grainy, and a bright colour pales towards white as it nears the display's peak, as it does in SDR, instead of keeping its full colour. The HDR page says how to match Paper White to Windows' SDR content brightness.
+
 - Caves feel lit by what grows and shines in them. Glow lichen gives a soft aqua light of its own, a dim half-light in a cave of it that is enough to make out the way, and shows a little brighter; it lit almost nothing before, and a cave of it stayed black. Redstone ore at rest gives the stone round it a faint red and its glow shows, where it was a few red specks; touched, it still flares up. And glow lichen and glow berry vines no longer glow brighter far off: from a distance every texel of them glowed like their brightest specks, so a patch of lichen across a cave shone a flat pale grey, and lit the cave as brightly.
 
 - Light blocks look lit from inside and cast their own colour: glowstone shows gold specks on amber, shroomlight and a lit redstone lamp keep their pattern, and froglights and the sea lantern their tint, where at night they went a flat pale salmon or near white, like lit plastic, and by day glowstone was a brown block. The glow the camera sees is held under a ceiling as lava's is, is a little more coloured, and takes far less of the sun and sky on top of it; by day it shows brighter. The light they cast is a little more coloured too, where vanilla's pale textures lit a room a washed-out olive or tan: glowstone lights it amber and shroomlight orange.
@@ -58,6 +62,12 @@ All notable changes to this project are documented in this file.
 - RTX 20 and 30 series cards no longer ask NVIDIA's NGX for DLSS frame generation when the device is made: they cannot run it, and on Linux with an RTX 3090 the question itself crashed the game at start (#75). `RADIANTE_NO_DLSS_FG` skips it on any card.
 
 - HDR settings follow what is running: with HDR Output on and the display in SDR, frame generation runs and its rows are offered again (they hid on the option alone); HDR Debug View shows only while HDR runs; while HDR runs frame generation no longer holds on to the world frame's images; and peak brightness and paper white load in the sliders' own ranges (200 to 4000, 80 to 400 nits). Those two sliders apply on Apply, as the HDR page now says (#71).
+
+- Putting a torch (or any held light) away no longer flickers in first person. The light went off the moment the slot changed, while Minecraft still drew the torch for a few frames as it lowered out of view: its stick turned black, its flame floated as a speckled square and a speck of orange stayed where the flame had been. The light now follows the item drawn in the hand, and goes down with it as the hand lowers (a swap, the dip after a swing).
+
+- Glow lichen no longer turns into a flat, bright square a short way off. Vanilla RTX gives it a strong glow under the holes of its texture (37 of 255, against 9 on the lichen); never seen up close, it showed in the smaller copies of the texture used at a distance, which now leave the holes dark. Those copies also take the mean glow of every four texels instead of the brightest, so blocks that glow in a few specks keep the same glow from afar.
+
+- Fire, soul fire and campfire flames glow hotter at the base and fade towards the tips, instead of glowing alike all over like a box of light. They light what is around them as before. By day, flames (fire, torches, lanterns, candles, campfires) are shown by their own glow rather than lit by the sun like paper: they keep their colour instead of washing out white.
 
 - Iris 1.12.4 runs its shader packs on Vulkan, on the same device as the tracer, and with an Iris pack on the two drew over each other: a washed-out sky without terrain, at under half the frame rate. While Iris has a pack in use, ray tracing now waits and Iris draws its pack, with a notice; ray tracing returns when the Iris pack is turned off. Iris with no pack on, and Sodium, change nothing.
 

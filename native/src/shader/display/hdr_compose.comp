@@ -14,7 +14,7 @@
 
 layout(local_size_x = 16, local_size_y = 16) in;
 
-layout(set = 0, binding = 0) uniform sampler2D shownImage;      // Minecraft's final image, UI included; gamma 2.2
+layout(set = 0, binding = 0) uniform sampler2D shownImage;      // Minecraft's final image, UI included; sRGB
 layout(set = 0, binding = 1) uniform sampler2D fusedWorld;      // the world image fused into shownImage
 layout(set = 0, binding = 2) uniform sampler2D toneMappedWorld; // tone mapped HDR/SDR, before post render passes
 layout(set = 0, binding = 3) uniform sampler2D worldOutput;     // final pipeline picture, after post render passes
@@ -57,8 +57,19 @@ float greyShade(vec3 shown, vec3 worldSdr) {
     return all(lessThanEqual(abs(shown - worldSdr * factor), vec3(1.5 / 255.0))) ? min(factor, 1.0) : 0.0;
 }
 
+// Windows shows an SDR window on an HDR desktop through the sRGB curve, and the tone mapper encodes the world's SDR
+// range with it (encodeSrgb), so both are read back with it here. Read with a 2.2 gamma instead, the shadows came out
+// up to three times darker than the same game in SDR on the same desktop, and the colours stronger. Over 1.0 the
+// tone mapper's highlights are encoded with 1 / 2.2, which meets the sRGB curve at 1.0.
+vec3 encodedToLinear(vec3 encoded) {
+    vec3 e = max(encoded, vec3(0.0));
+    vec3 sdr = min(e, vec3(1.0));
+    vec3 srgb = mix(pow((sdr + 0.055) / 1.055, vec3(2.4)), sdr / 12.92, lessThanEqual(sdr, vec3(0.04045)));
+    return mix(srgb, pow(e, vec3(2.2)), greaterThan(e, vec3(1.0)));
+}
+
 vec3 encodedToScRgb(vec3 encoded) {
-    return pow(max(encoded, vec3(0.0)), vec3(2.2)) * params.paperWhite;
+    return encodedToLinear(encoded) * params.paperWhite;
 }
 
 // Bilinear filtering by hand: the samplers here fetch nearest, which the unscaled path relies on.
@@ -106,7 +117,7 @@ vec3 peakPattern(vec2 uv) {
 vec3 pictureToScRgb(vec3 encoded) {
     const float shoulderStart = 0.76;
     const float headroom = 1.0 - shoulderStart;
-    vec3 color = pow(max(encoded, vec3(0.0)), vec3(2.2));
+    vec3 color = encodedToLinear(min(encoded, vec3(1.0)));
     float top = largest(color);
     if (top < shoulderStart) { return color * params.paperWhite; }
     float radiance = headroom * headroom / (1.0 - min(top, 0.995)) - headroom + shoulderStart;
@@ -139,14 +150,18 @@ void main() {
 
             if (!any(isnan(hdrEncoded)) && !any(isinf(hdrEncoded))) {
                 float maxLinear = max(params.peak, 1.0);
-                vec3 linearWorld = min(pow(max(hdrEncoded, vec3(0.0)), vec3(2.2)), vec3(maxLinear));
-                result = linearWorld * params.paperWhite * pow(shade, 2.2);
+                vec3 linearWorld = min(encodedToLinear(hdrEncoded), vec3(maxLinear));
                 if (params.scaled != 0) {
-                    // Carry over the FSR 1 RCAS sharpening detail from the scaled fuse image.
-                    float filtered = dot(pow(bilinearClamped(worldOutput, uv), vec3(2.2)), LUMA);
-                    float sharp = dot(pow(fusedSdr, vec3(2.2)), LUMA);
-                    result *= filtered > 1.0e-4 ? clamp(sharp / filtered, 0.5, 2.0) : 1.0;
+                    // At a lower output resolution the fused image is the world upscaled by FSR 1 (EASU and RCAS),
+                    // and the HDR world only bilinearly. The fused image is shown as it is, and only what the world
+                    // has over SDR white is added from the bilinear one: under white the picture is exactly SDR's.
+                    // Scaling the bilinear world by the luminance ratio of the two instead swung between half and
+                    // double in the dark, where both are near zero, and the shadows came out crushed and grainy.
+                    vec3 sharp = encodedToLinear(fusedSdr);
+                    vec3 soft = encodedToLinear(bilinearClamped(worldOutput, uv));
+                    linearWorld = sharp + max(linearWorld - soft, vec3(0.0));
                 }
+                result = linearWorld * params.paperWhite * pow(shade, 2.2);
                 fromWorldHdr = true;
             }
         }
