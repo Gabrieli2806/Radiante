@@ -512,6 +512,10 @@ void ptShadeDefault(bool viewMark) {
     // Seen straight or through what the view passes (glass, the hot air over it): past the first step it lost its
     // steady glow and showed two brightnesses, split along the edge of whatever was in front.
     if (radianteIsLava(packedData) && (bounce == 0u || rayCameraPath(mainRay))) { ptShapeLava(surface); }
+    // A flame (VPT_FLAME_MIN_EMISSION) is shown by its own glow; the light it catches is already held to
+    // GLOW_LIT_SHARE, as every glowing texel's is (sampleSurfaceState).
+    bool flame = alphaMode == ALPHA_MODE_CUTOUT && surface.mat.emission >= VPT_FLAME_MIN_EMISSION &&
+                 !radianteIsLava(packedData);
     // What the camera sees changes in a way its motion vector does not follow (lava's flowing texture, a translucent
     // particle, which drifts and is rebuilt each frame): DLSS is told to favour this frame there, seen straight or
     // through glass and water (a view chain). Rain and snow are not in the picture the denoiser takes at all: they
@@ -701,11 +705,15 @@ void ptShadeDefault(bool viewMark) {
         emissionFactor = VPT_BEDROCK_SEEN_EMISSION;
         float seenEmission = currentSurface.mat.emission;
         // What the camera sees glows at least as a flame does by day and at most as bright as lava does
-        // (vptSeenGlow); lava has its own rule (ptShapeLava). Light gathered by a bounce is lifted by day as the
-        // sampled lights are (vptDayLift).
+        // (vptSeenGlow); a flame's floor counts its emission VPT_FLAME_GLOW_BOOST times. Lava has its own rule
+        // (ptShapeLava). Light gathered by a bounce is lifted by day as the sampled lights are (vptDayLift).
         bool glowSeen = bounce == 0u || rayCameraPath(mainRay) || g_viewBounce;
         if (glowSeen) {
-            if (!radianteIsLava(packedData)) { seenEmission = vptSeenGlow(seenEmission, currentSurface.tint); }
+            if (!radianteIsLava(packedData)) {
+                float rawEmission = seenEmission;
+                seenEmission = vptSeenGlow(seenEmission, currentSurface.tint);
+                if (flame) { seenEmission = max(seenEmission, vptSeenGlowFloor(rawEmission * VPT_FLAME_GLOW_BOOST)); }
+            }
         } else {
             seenEmission *= vptDayLift();
         }
