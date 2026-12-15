@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Distant Horizons 3.4.1, the newest, works with Radiante: its far terrain is traced, lit and reflected as with 3.3.2. Every class, method and field of Distant Horizons that Radiante uses is there alike in 3.3.2, 3.4.0 and 3.4.1, so any of them works.
+
 - HDR Output looks like the game in SDR, with brighter highlights on top: shadows were up to ten times darker and colours stronger, as the picture was read back with a 2.2 gamma where Windows and the tone mapper use the sRGB curve. At a lower output resolution the shadows are no longer crushed and grainy, and a bright colour pales towards white as it nears the display's peak, as it does in SDR, instead of keeping its full colour. The HDR page says how to match Paper White to Windows' SDR content brightness.
 
 - Caves feel lit by what grows and shines in them. Glow lichen gives a soft aqua light of its own, a dim half-light in a cave of it that is enough to make out the way, and shows a little brighter; it lit almost nothing before, and a cave of it stayed black. Redstone ore at rest gives the stone round it a faint red and its glow shows, where it was a few red specks; touched, it still flares up. And glow lichen and glow berry vines no longer glow brighter far off: from a distance every texel of them glowed like their brightest specks, so a patch of lichen across a cave shone a flat pale grey, and lit the cave as brightly.

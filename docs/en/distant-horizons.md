@@ -18,6 +18,9 @@ nothing to turn on; without Distant Horizons nothing changes.
 - **Closing while it generates.** Distant Horizons' threads can keep the game from closing; Radiante detects this and
   lets it close. Nothing to do.
 
+Works with Distant Horizons 3.3.2 to 3.4.1. Radiante reads only what it needs from Distant Horizons; should a later
+version change that, the far terrain is turned off, with a line in the log, and the game goes on without it.
+
 Tested on Fabric and NeoForge: day, night, rain, clouds, under water, from 70 to 4000 blocks up, toggling ray
 tracing, rejoining and teleporting 4000 blocks.
 
