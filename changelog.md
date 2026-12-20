@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Built for Minecraft 26.4.1 (Fabric API 0.170.0, NeoForge 26.4.1.3-beta, Forge 68.0.1). The Fabric build loads on 26.4 and 26.4.1; the NeoForge and Forge builds need 26.4.1 and those loaders.
+
 - Distant Horizons 3.4.1, the newest, works with Radiante: its far terrain is traced, lit and reflected as with 3.3.2. Every class, method and field of Distant Horizons that Radiante uses is there alike in 3.3.2, 3.4.0 and 3.4.1, so any of them works.
 
 - HDR Output looks like the game in SDR, with brighter highlights on top: shadows were up to ten times darker and colours stronger, as the picture was read back with a 2.2 gamma where Windows and the tone mapper use the sRGB curve. At a lower output resolution the shadows are no longer crushed and grainy, and a bright colour pales towards white as it nears the display's peak, as it does in SDR, instead of keeping its full colour. The HDR page says how to match Paper White to Windows' SDR content brightness.
