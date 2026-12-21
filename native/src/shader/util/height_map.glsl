@@ -311,7 +311,8 @@ bool heightMapOutsideTile(ivec2 texel, ivec2 atlasTexelMin, ivec2 atlasTexelMax)
 }
 
 // Column tracer (see the top of the file). The ray starts at uv, depth inside the tile; hit is filled when it lands
-// on a column top or runs into a column wall (or, when edge detection is on, the tile's side) within maxDistance.
+// on a column top or runs into a column wall (or, when edge detection is on, the tile's side) within maxSteps texels
+// and maxDistance (INF_DISTANCE for no limit).
 bool traceNearestHeightMap(sampler2D tex,
                            vec2 minUV,
                            vec2 maxUV,
@@ -322,6 +323,7 @@ bool traceNearestHeightMap(sampler2D tex,
                            vec3 dPdv,
                            vec3 baseNormal,
                            float maxDepth,
+                           int maxSteps,
                            float maxDistance,
                            out HeightMapHit hit) {
     heightMapRecordHit(hit, false, false, false, INF_DISTANCE, uv, depth, baseNormal);
@@ -351,7 +353,7 @@ bool traceNearestHeightMap(sampler2D tex,
     // Enough iterations to cross the tile on both axes, plus a few for corner and top cases.
     int stepsLeftU = heightMapRemainingSteps(texel.x, atlasTexelMin.x, atlasTexelMax.x, rateUV.x);
     int stepsLeftV = heightMapRemainingSteps(texel.y, atlasTexelMin.y, atlasTexelMax.y, rateUV.y);
-    int stepBudget = min(heightMapNearestMaxSteps, stepsLeftU + stepsLeftV + 4);
+    int stepBudget = min(maxSteps, min(heightMapNearestMaxSteps, stepsLeftU + stepsLeftV + 4));
 
     float travelled = 0.0;
     vec2 rayUv = uv;
@@ -512,6 +514,7 @@ bool traceBilinearHeightMap(sampler2D tex,
                             vec3 dPdv,
                             vec3 baseNormal,
                             float maxDepth,
+                            int maxSteps,
                             float maxDistance,
                             out HeightMapHit hit) {
     heightMapRecordHit(hit, false, false, false, INF_DISTANCE, uv, depth, baseNormal);
@@ -546,7 +549,8 @@ bool traceBilinearHeightMap(sampler2D tex,
         return true;
     }
 
-    for (int march = 0; march < heightMapBilinearMaxSteps; ++march) {
+    int stepBudget = min(maxSteps, heightMapBilinearMaxSteps);
+    for (int march = 0; march < stepBudget; ++march) {
         float tAhead = min(tBehind + stride, maxDistance);
         vec2 uvAhead = uv + rateUV * tAhead;
         float depthAhead = depth + depthRate * tAhead;
@@ -556,8 +560,10 @@ bool traceBilinearHeightMap(sampler2D tex,
             vec2 uvSide = clamp(uv + rateUV * tSide, boundsMin, boundsMax);
             float depthSide = depth + depthRate * tSide;
             vec3 sideNormal;
-            // The surface depth at the start is used here (it is not updated while marching).
-            float surfaceAtSide = max(surfaceAtStart, sampleHeightDepth(tex, uvSide, minUV, maxUV, 0, 1u, maxDepth));
+            // A ray on its way out of the layer (limited in distance) also counts the surface depth at its start
+            // (it is not updated while marching).
+            float surfaceAtSide = sampleHeightDepth(tex, uvSide, minUV, maxUV, 0, 1u, maxDepth);
+            if (maxDistance < INF_DISTANCE) { surfaceAtSide = max(surfaceAtStart, surfaceAtSide); }
             if (isEdge(depthSide, surfaceAtSide, minEdgeDepth, uvSide, boundsMin, boundsMax, rateUV, dPdu, dPdv,
                        baseNormal, sideNormal)) {
                 heightMapRecordHit(hit, true, true, true, tSide, uvSide, depthSide, sideNormal);
@@ -612,16 +618,17 @@ bool traceHeightMap(sampler2D tex,
                     vec3 dPdv,
                     vec3 baseNormal,
                     float maxDepth,
+                    int maxSteps,
                     float maxDistance,
                     uint samplingMode,
                     out HeightMapHit hit) {
     if (samplingMode == 0u) {
         return traceNearestHeightMap(tex, minUV, maxUV, uv, depth, worldDir, dPdu, dPdv, baseNormal, maxDepth,
-                                     maxDistance, hit);
+                                     maxSteps, maxDistance, hit);
     }
 
     return traceBilinearHeightMap(tex, minUV, maxUV, uv, depth, worldDir, dPdu, dPdv, baseNormal, maxDepth,
-                                  maxDistance, hit);
+                                  maxSteps, maxDistance, hit);
 }
 
 #endif

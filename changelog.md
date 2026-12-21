@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Compiling the shaders on a first start takes a fraction of the memory and time: on one PC (RTX 5070) the game peaked at 6.9 GB instead of 78 GB, about what it takes in a world, and was done in 56 seconds instead of 5 minutes. The graphics driver was handed the largest shader ten times over and compiled every copy, and that shader held several copies of its own of the same steps. With 16 GB of RAM, Windows could run out of memory and close the game ("There is insufficient memory for the Java Runtime Environment to continue").
+- Ray tracing costs the GPU less, and looks the same: the world pass took 6 to 27% less time in nine test scenes at 1080p, most on walls with paintings and on carved stone.
 - Changing a setting while the first start's shaders still compile no longer freezes the game until they are done, minutes later. What was changed meanwhile takes effect once the compile ends, and the game goes on until then.
 
 ## [1.2.1] - 2026-12-20
