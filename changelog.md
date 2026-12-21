@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Changing a setting while the first start's shaders still compile no longer freezes the game until they are done, minutes later. What was changed meanwhile takes effect once the compile ends, and the game goes on until then.
+
 ## [1.2.1] - 2026-12-20
 
 - Built for Minecraft 26.4.1 (Fabric API 0.170.0, NeoForge 26.4.1.3-beta, Forge 68.0.1). The Fabric build loads on 26.4 and 26.4.1; the NeoForge and Forge builds need 26.4.1 and those loaders.

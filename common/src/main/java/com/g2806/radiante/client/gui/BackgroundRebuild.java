@@ -20,6 +20,10 @@ import net.minecraft.network.chat.Component;
  * goes through the wait screen too, which compiles at the size that frame will ask for; only a build that compiles
  * nothing (no ray tracing, VR) is described to the renderer at once, and the popup reports it. The wait screen is
  * also what a world that is open gets when the change cannot be prewarmed (another shader pack, a failed compile).
+ *
+ * <p>A change made while a build already runs on its worker ({@link PipelineCompile}: a first start, minutes of the
+ * driver's time) waits for that build to end and is applied then. Handing it over at once would stop the render
+ * thread behind the lock the build holds until it is done, with the game looking frozen.
  */
 public final class BackgroundRebuild {
 
@@ -32,6 +36,8 @@ public final class BackgroundRebuild {
     private static boolean active;
     /** The prewarm could not finish: the wait screen opens once no settings screen is in the way. */
     private static boolean fallbackPending;
+    /** A change waits for the build running on the worker to end before it is applied. */
+    private static boolean waitingForCompile;
     private static int restarts;
 
     private BackgroundRebuild() {
@@ -43,6 +49,9 @@ public final class BackgroundRebuild {
      * restarts it with the newest values.
      */
     static boolean start() {
+        if (waitForCompile()) {
+            return true;
+        }
         if (!RadianteRenderer.isActive() || !PipelineBuild.prewarm()) {
             return false;
         }
@@ -56,9 +65,32 @@ public final class BackgroundRebuild {
         return true;
     }
 
-    /** Whether a change is still being applied: compiling in the background, or waiting for the wait screen. */
+    /**
+     * While a build runs on the worker, keeps the change for its end (tick) and returns true; the popup of that build
+     * goes on showing meanwhile. False when none runs.
+     */
+    static boolean waitForCompile() {
+        if (!PipelineCompile.running()) {
+            return false;
+        }
+        waitingForCompile = true;
+        // The change that is applied after the build carries what these two were about.
+        active = false;
+        fallbackPending = false;
+        return true;
+    }
+
+    /** Whether a change waits for the build running on the worker, so nothing of it was handed over yet. */
+    static boolean waitingForCompile() {
+        return waitingForCompile;
+    }
+
+    /**
+     * Whether a change is still being applied: compiling in the background, or waiting for a running build or for
+     * the wait screen.
+     */
     static boolean busy() {
-        return active || fallbackPending;
+        return active || fallbackPending || waitingForCompile;
     }
 
     /**
@@ -134,6 +166,16 @@ public final class BackgroundRebuild {
 
     /** Every client tick: follows the prewarm and builds once it is done. */
     public static void tick(Minecraft minecraft) {
+        // Everything below hands something to the renderer, which would wait for the build.
+        if (PipelineCompile.running()) {
+            return;
+        }
+        boolean kept = PipelineBuild.pushKeptRuntimeChanges();
+        if (waitingForCompile || !kept) {
+            waitingForCompile = false;
+            apply(minecraft);
+            return;
+        }
         if (fallbackPending) {
             openWaitScreen(minecraft);
             return;

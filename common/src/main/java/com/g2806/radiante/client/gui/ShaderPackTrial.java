@@ -105,6 +105,10 @@ public final class ShaderPackTrial {
         if (trialPath == null || line == null || line.isBlank()) {
             return;
         }
+        // The build still running is the one before the pack's: what it says is not about the pack.
+        if (BackgroundRebuild.waitingForCompile()) {
+            return;
+        }
         if (!error) {
             if (line.startsWith("[Rebuild] total")) {
                 succeeded = true;
@@ -132,8 +136,8 @@ public final class ShaderPackTrial {
             fallBack(minecraft);
             return;
         }
-        // Counted while the world is drawn, behind the shader pack screen too.
-        if (RadianteRenderer.isActive() && minecraft.level != null
+        // Counted while the world is drawn, behind the shader pack screen too, once the pack was handed over.
+        if (!BackgroundRebuild.waitingForCompile() && RadianteRenderer.isActive() && minecraft.level != null
             && ++quietTicks >= (succeeded ? QUIET_TICKS_AFTER_BUILD : QUIET_TICKS)) {
             finish();
         }
