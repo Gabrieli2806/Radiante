@@ -214,19 +214,18 @@ ShaderPrewarm::Work RayTracingModule::preparePrewarm(const std::vector<std::stri
         // Only the ray tracing pipelines: the driver takes seconds over each, while compute and full-screen
         // pipelines take milliseconds in the rebuild. One at a time, so the compile keeps to the cores a background
         // deferred operation may use.
-        std::vector<std::pair<const RayTracingPass *, std::shared_ptr<gpu::Shader>>> pipelines;
+        std::vector<const RayTracingPass *> pipelines;
         for (Pass &entry : passes) {
             auto *pass = std::get_if<std::shared_ptr<RayTracingPass>>(&entry.pass);
             if (pass == nullptr) continue;
             takeShaders(**pass, ShaderList(shaders.data() + entry.firstShader, entry.shaderCount));
-            pipelines.emplace_back(pass->get(), (*pass)->rayGenQueryShader);
-            if ((*pass)->isSharcUpdatePass) pipelines.emplace_back(pass->get(), (*pass)->rayGenUpdateShader);
+            pipelines.push_back(pass->get());
         }
         progress.pipelinesTotal.store(static_cast<uint32_t>(pipelines.size()));
-        for (const auto &[pass, rayGenShader] : pipelines) {
+        for (const RayTracingPass *pass : pipelines) {
             if (progress.cancel.load()) return;
             // Dropped at once: it only had to pass through the driver's pipeline cache.
-            buildRayTracingPipeline(*pass, rayGenShader, layout, device);
+            buildRayTracingPipeline(*pass, layout, device);
             progress.pipelinesDone.fetch_add(1);
         }
     };

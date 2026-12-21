@@ -218,10 +218,9 @@ class RayTracingModule : public WorldModule, public SharedObject<RayTracingModul
     void buildPass(Pass &entry, ComputePass &pass, ShaderList shaders);
     // Hands a ray tracing pass the shaders compiled for it, in the order collectShaders asked for them.
     static void takeShaders(RayTracingPass &pass, ShaderList shaders);
-    // The pass's pipeline with this ray generation shader, laid out as its shader binding tables expect.
+    // The pass's pipeline with all its ray generation shaders, laid out as its shader binding tables expect.
     static std::shared_ptr<gpu::RayTracingPipeline>
     buildRayTracingPipeline(const RayTracingPass &pass,
-                            const std::shared_ptr<gpu::Shader> &rayGenShader,
                             const std::shared_ptr<gpu::DescriptorTable> &layout,
                             const std::shared_ptr<gpu::Device> &device);
     void uploadStaticSbts();

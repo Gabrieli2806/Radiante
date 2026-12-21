@@ -27,7 +27,8 @@ SBT::SBT(std::shared_ptr<PhysicalDevice> physicalDevice,
          std::shared_ptr<VMA> vma,
          std::shared_ptr<RayTracingPipeline> pipeline,
          uint32_t missCount,
-         uint32_t hitCount)
+         uint32_t hitCount,
+         uint32_t raygenGroup)
     : vma_(std::move(vma)), device_(std::move(device)), missCount_(missCount), hitGroupCount_(hitCount) {
     const auto &properties = physicalDevice->rayTracingProperties();
     handleSize_ = properties.shaderGroupHandleSize;
@@ -39,6 +40,11 @@ SBT::SBT(std::shared_ptr<PhysicalDevice> physicalDevice,
     if (vkGetRayTracingShaderGroupHandlesKHR(device_->vkDevice(), pipeline->vkPipeline(), 0, groupCount,
                                              handles_.size(), handles_.data()) != VK_SUCCESS) {
         throw std::runtime_error("shader group handles could not be read");
+    }
+    if (raygenGroup != 0 &&
+        vkGetRayTracingShaderGroupHandlesKHR(device_->vkDevice(), pipeline->vkPipeline(), raygenGroup, 1, handleSize_,
+                                             handles_.data()) != VK_SUCCESS) {
+        throw std::runtime_error("the ray generation group's handle could not be read");
     }
 
     // Raygen at 0, the misses from the next base alignment.

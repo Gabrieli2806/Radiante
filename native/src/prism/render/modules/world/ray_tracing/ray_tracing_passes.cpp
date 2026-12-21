@@ -1,5 +1,4 @@
 #include "prism/render/modules/world/ray_tracing/ray_tracing_internal.hpp"
-#include "prism/util/background_work.hpp"
 
 // ---- RayTracingModule: passes
 
@@ -287,14 +286,15 @@ void RayTracingModule::takeShaders(RayTracingPass &pass, ShaderList shaders) {
 
 std::shared_ptr<gpu::RayTracingPipeline>
 RayTracingModule::buildRayTracingPipeline(const RayTracingPass &pass,
-                                          const std::shared_ptr<gpu::Shader> &rayGenShader,
                                           const std::shared_ptr<gpu::DescriptorTable> &layout,
                                           const std::shared_ptr<gpu::Device> &device) {
     // Stage 0 is ray generation, the miss shaders follow, then each hit group's shaders; the groups are ray
-    // generation, the misses, then the hit groups, as the shader binding table lays out their records.
+    // generation, the misses, then the hit groups, as the shader binding table lays out their records. SHaRC's update
+    // comes last, a ray generation group of its own: it traces the same misses and hits, and in a pipeline of its own
+    // the driver compiled all of them a second time, for as many minutes and gigabytes again on a first start.
     gpu::RayTracingPipelineBuilder builder;
     auto &stages = builder.beginShaderStage();
-    stages.defineShaderStage(rayGenShader, VK_SHADER_STAGE_RAYGEN_BIT_KHR);
+    stages.defineShaderStage(pass.rayGenQueryShader, VK_SHADER_STAGE_RAYGEN_BIT_KHR);
     for (const MissShader &miss : pass.missShaders) {
         stages.defineShaderStage(miss.shader, VK_SHADER_STAGE_MISS_BIT_KHR);
     }
@@ -306,21 +306,31 @@ RayTracingModule::buildRayTracingPipeline(const RayTracingPass &pass,
     };
     std::vector<GroupStages> groupStages(pass.hitShaderGroups.size());
     uint32_t stageCount = 1 + pass.missGroupCount;
+    // A shader several hit groups name (the text groups all shade with default.rchit, the largest there is) is one
+    // stage they share: the driver compiles every stage it is given, in gigabytes of memory for that one.
+    std::unordered_map<const gpu::Shader *, uint32_t> stageOfShader;
+    const auto stageOf = [&](const std::shared_ptr<gpu::Shader> &shader, VkShaderStageFlagBits stage) {
+        const auto [found, added] = stageOfShader.try_emplace(shader.get(), stageCount);
+        if (added) {
+            stages.defineShaderStage(shader, stage);
+            stageCount++;
+        }
+        return found->second;
+    };
     for (size_t index = 0; index < pass.hitShaderGroups.size(); index++) {
         const HitShaderGroup &group = pass.hitShaderGroups[index];
         if (group.closestHitShader != nullptr) {
-            groupStages[index].closestHit = stageCount++;
-            stages.defineShaderStage(group.closestHitShader, VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR);
+            groupStages[index].closestHit = stageOf(group.closestHitShader, VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR);
         }
         if (group.anyHitShader != nullptr) {
-            groupStages[index].anyHit = stageCount++;
-            stages.defineShaderStage(group.anyHitShader, VK_SHADER_STAGE_ANY_HIT_BIT_KHR);
+            groupStages[index].anyHit = stageOf(group.anyHitShader, VK_SHADER_STAGE_ANY_HIT_BIT_KHR);
         }
         if (group.intersectionShader != nullptr) {
-            groupStages[index].intersection = stageCount++;
-            stages.defineShaderStage(group.intersectionShader, VK_SHADER_STAGE_INTERSECTION_BIT_KHR);
+            groupStages[index].intersection = stageOf(group.intersectionShader, VK_SHADER_STAGE_INTERSECTION_BIT_KHR);
         }
     }
+    const uint32_t updateStage = stageCount;
+    if (pass.isSharcUpdatePass) stages.defineShaderStage(pass.rayGenUpdateShader, VK_SHADER_STAGE_RAYGEN_BIT_KHR);
     stages.endShaderStage();
 
     auto &groups = builder.beginShaderGroup();
@@ -335,6 +345,10 @@ RayTracingModule::buildRayTracingPipeline(const RayTracingPass &pass,
                                  groupStages[index].closestHit, groupStages[index].anyHit,
                                  groupStages[index].intersection);
     }
+    if (pass.isSharcUpdatePass) {
+        groups.defineShaderGroup(VK_RAY_TRACING_SHADER_GROUP_TYPE_GENERAL_KHR, updateStage, VK_SHADER_UNUSED_KHR,
+                                 VK_SHADER_UNUSED_KHR, VK_SHADER_UNUSED_KHR);
+    }
     groups.endShaderGroup();
 
     // Ray generation traces; the hit shaders trace shadow and edge queries, all of which the shadow group answers
@@ -346,43 +360,25 @@ void RayTracingModule::buildPass(Pass &, RayTracingPass &pass, ShaderList shader
     auto framework = framework_.lock();
     auto device = framework->device();
     takeShaders(pass, shaders);
-    const auto buildPipeline = [&](const std::shared_ptr<gpu::Shader> &rayGenShader) {
-        return buildRayTracingPipeline(pass, rayGenShader, descriptorTables_[0], device);
-    };
-
+    pass.pipeline = buildRayTracingPipeline(pass, descriptorTables_[0], device);
     if (pass.isSharcUpdatePass) {
-        // The query and the update pipeline share every other shader and take as long each to compile: built side by
-        // side, the driver compiles them at once.
-        // The second thread carries on as this one runs (background_work.hpp): a build that gives way to the game
-        // gives way on both.
-        const bool background = prism::isBackgroundThread();
-        const bool yielding = prism::isYieldingThread();
-        auto update = std::async(std::launch::async, [&, background, yielding] {
-            if (background) prism::enterBackgroundThread();
-            if (yielding) prism::enterYieldingThread();
-            return buildPipeline(pass.rayGenUpdateShader);
-        });
-        pass.queryPipeline = buildPipeline(pass.rayGenQueryShader);
-        pass.updatePipeline = update.get();
         pass.sharcResolvePipeline = gpu::ComputePipelineBuilder{}
                                         .defineShader(pass.sharcResolveCompShader)
                                         .definePipelineLayout(descriptorTables_[0])
                                         .build(device);
-    } else {
-        pass.queryPipeline = buildPipeline(pass.rayGenQueryShader);
-        pass.updatePipeline = pass.queryPipeline;
     }
 
-    const auto makeSbt = [&](const std::shared_ptr<gpu::RayTracingPipeline> &pipeline) {
-        return gpu::SBT::create(framework->physicalDevice(), device, framework->vma(), pipeline, pass.missGroupCount,
-                                pass.hitGroupCount);
+    const auto makeSbt = [&](uint32_t raygenGroup) {
+        return gpu::SBT::create(framework->physicalDevice(), device, framework->vma(), pass.pipeline,
+                                pass.missGroupCount, pass.hitGroupCount, raygenGroup);
     };
+    const uint32_t updateGroup = 1 + pass.missGroupCount + pass.hitGroupCount;
     const auto frameCount = static_cast<uint32_t>(targets_.size());
     pass.querySbts.resize(frameCount);
     if (pass.isSharcUpdatePass) pass.updateSbts.resize(frameCount);
     for (uint32_t frameIndex = 0; frameIndex < frameCount; frameIndex++) {
-        if (pass.isSharcUpdatePass) pass.updateSbts[frameIndex] = makeSbt(pass.updatePipeline);
-        pass.querySbts[frameIndex] = makeSbt(pass.queryPipeline);
+        if (pass.isSharcUpdatePass) pass.updateSbts[frameIndex] = makeSbt(updateGroup);
+        pass.querySbts[frameIndex] = makeSbt(0);
     }
 }
 

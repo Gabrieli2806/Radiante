@@ -15,7 +15,8 @@ class RayTracingPipeline;
 
 // The shader binding table of one ray tracing pipeline for one frame slot. Ray generation and miss records are
 // fixed and live in device memory; hit records follow the scene's instances and are written straight into mapped
-// memory each frame, and only when they changed.
+// memory each frame, and only when they changed. The pipeline's groups are a ray generation, the misses, the hit groups
+// and any further ray generations; `raygenGroup` is the group of the one this table starts.
 class SBT : public SharedObject<SBT> {
   public:
     SBT(std::shared_ptr<PhysicalDevice> physicalDevice,
@@ -23,7 +24,8 @@ class SBT : public SharedObject<SBT> {
         std::shared_ptr<VMA> vma,
         std::shared_ptr<RayTracingPipeline> pipeline,
         uint32_t missCount,
-        uint32_t hitCount);
+        uint32_t hitCount,
+        uint32_t raygenGroup = 0);
 
     // Copies the fixed records to device memory; once, before the first trace.
     void uploadStaticSBT(std::shared_ptr<CommandBuffer> commandBuffer);
