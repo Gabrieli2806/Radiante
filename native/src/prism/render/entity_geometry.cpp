@@ -368,16 +368,19 @@ void readVertices(const void *source, size_t count, uint32_t texture, std::vecto
 
 } // namespace
 
-Placement placementOf(const EntitiesBuildTask &task, const EntityInput &entity) {
+Placement placementOf(const EntitiesBuildTask &task, size_t geometry) {
     return {
         .coordinate = task.coordinate,
+        // Minecraft draws this one pulled towards the camera: a height-map shift would take it off its surface.
+        .flat = groupName(task, geometry) == "entity_solid_z_offset_forward",
         .normalOffset = task.normalOffset,
         .lineWidth = task.lineWidth,
     };
 }
 
 void place(PBRVertex &vertex, const Placement &placement) {
-    vertex.coordinate = (vertex.coordinate & ~0xFu) | static_cast<uint32_t>(placement.coordinate);
+    vertex.coordinate = (vertex.coordinate & ~0xFu) | static_cast<uint32_t>(placement.coordinate) |
+                        (placement.flat ? gpu::Vertex::flatSurfaceFlag : 0u);
 }
 
 namespace {

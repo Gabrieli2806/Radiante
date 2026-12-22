@@ -72,6 +72,11 @@ final class ApplyingSettingsScreen extends VersionCompat.DrawnScreen {
             return;
         }
         this.built = true;
+        // A build that started since this screen was asked for: the change waits for its end, not the game.
+        if (BackgroundRebuild.waitForCompile()) {
+            this.minecraft.gui.setScreen(this.next);
+            return;
+        }
         PipelineBuild.build();
         Boolean finished = buildOnWorker();
         if (finished == null) {

@@ -451,14 +451,13 @@ std::shared_ptr<Entity> Entities::State::gatherTraced(const EntitiesBuildTask &t
                                                       int prebuiltBLAS,
                                                       PackedGeometry &target,
                                                       EmissionLookup &emission) {
-    const Placement placement = placementOf(task, input);
     const bool collectLights = Renderer::options.collectChunkEmission && task.coordinate == World::WORLD;
     std::shared_ptr<Entity> entity;
     std::vector<LightInfo> lights;
     uint32_t kept = 0;
     for (int i = 0; i < input.geometryCount; i++) {
         const size_t geometry = input.firstGeometry + i;
-        if (!triangulate(task, geometry, placement, triangles)) continue;
+        if (!triangulate(task, geometry, placementOf(task, geometry), triangles)) continue;
         if (entity == nullptr) {
             entity = makeEntity(input, task.coordinate, prebuiltBLAS);
             entity->handBoundsValid = true;

@@ -1,5 +1,6 @@
 #ifndef VPT_PT_MATERIAL_GLSL
 #define VPT_PT_MATERIAL_GLSL
+#extension GL_EXT_control_flow_attributes : require
 
 // The surface a hit shows: its texture, material maps (LabPBR, a Bedrock pack's own MER and height map), glint,
 // overlay, water material and normals, and rain on it, as SampledSurface. Also the per-hit flags the shading reads
@@ -676,26 +677,39 @@ void sampleSurfaceState(bool useTexture,
             shadowRay.pad0 = 0u;
             g_vptThinTopOpen = shadowRay.radiance.x > 0.5;
         }
-        vec2 groundSnow = snowFree ? vec2(0.0) : vptGroundSnow(worldPos, baseGeoNormal);
         // The riser of a stair takes the snow of the steps either side of it, read where it meets them: the upper
-        // step just behind its top edge, the lower step just in front of its foot (vptStairRiserSnow).
-        if (!snowFree && !upward && vptStairRiser(worldPos, baseGeoNormal)) {
-            float riserSoak = g_vptSnowSoak;
-            vec3 inward = -vec3(baseGeoNormal.x, 0.0, baseGeoNormal.z) * 0.03;
+        // step just behind its top edge, the lower step just in front of its foot (vptStairRiserSnow). The lower step
+        // is read at its middle, a quarter block out: under a roof the snow blown in lies deepest at its open edge, and
+        // none reached the riser's foot, so the drift against the riser was missing there.
+        // Face and steps are read in one loop, kept a loop: written out three times, this lookup was a sixth of the
+        // default closest-hit shader (pt_shade_default.glsl says why its size matters).
+        vec2 groundSnow = vec2(0.0);
+        bool stairRiser = !snowFree && !upward && vptStairRiser(worldPos, baseGeoNormal);
+        vec3 inward = -vec3(baseGeoNormal.x, 0.0, baseGeoNormal.z) * 0.03;
+        float faceSoak = g_vptSnowSoak;
+        vec2 upperStep = vec2(0.0);
+        vec2 lowerStep = vec2(0.0);
+        int snowLookups = snowFree ? 0 : (stairRiser ? 3 : 1);
+        [[dont_unroll]] for (int lookup = 0; lookup < snowLookups; lookup++) {
+            vec3 at = worldPos;
+            if (lookup == 1) { at = vec3(worldPos.x, g_vptSnowFaceTop, worldPos.z) + inward; }
+            if (lookup == 2) { at = vec3(worldPos.x, g_vptSnowFaceBottom, worldPos.z) - inward * 8.0; }
+            if (lookup > 0) { g_vptShelterNearest = -1.0; }
+            vec2 found = vptGroundSnow(at, lookup == 0 ? baseGeoNormal : vec3(0.0, 1.0, 0.0));
+            if (lookup == 0) {
+                groundSnow = found;
+                faceSoak = g_vptSnowSoak;
+            } else if (lookup == 1) {
+                upperStep = vec2(found.x, vptSnowSpread(g_vptSnowSoak));
+            } else {
+                lowerStep = vec2(found.x, vptSnowSpread(g_vptSnowSoak));
+            }
+        }
+        g_vptSnowSoak = faceSoak;
+        if (stairRiser) {
             g_vptShelterNearest = -1.0;
-            float upperOpen = vptGroundSnow(vec3(worldPos.x, g_vptSnowFaceTop, worldPos.z) + inward,
-                                            vec3(0.0, 1.0, 0.0)).x;
-            float upperSpread = vptSnowSpread(g_vptSnowSoak);
-            g_vptShelterNearest = -1.0;
-            // The lower step at its middle, a quarter block out: under a roof the snow blown in lies deepest at its
-            // open edge, and none reached the riser's foot, so the drift against the riser was missing there.
-            float lowerOpen = vptGroundSnow(vec3(worldPos.x, g_vptSnowFaceBottom, worldPos.z) - inward * 8.0,
-                                            vec3(0.0, 1.0, 0.0)).x;
-            float lowerSpread = vptSnowSpread(g_vptSnowSoak);
-            g_vptSnowSoak = riserSoak;
-            g_vptShelterNearest = -1.0;
-            groundSnow.x = max(groundSnow.x, vptStairRiserSnow(worldPos, baseGeoNormal, upperOpen, upperSpread,
-                                                                lowerOpen, lowerSpread));
+            groundSnow.x = max(groundSnow.x, vptStairRiserSnow(worldPos, baseGeoNormal, upperStep.x, upperStep.y,
+                                                                lowerStep.x, lowerStep.y));
         }
         // The footprints left in the snow (SnowPrints).
         VptSnowPrints prints = upward && skyUBO.snowPrintControl.x > 0.5 && !snowFree

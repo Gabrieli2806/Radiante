@@ -4,7 +4,7 @@ Idiomas: **ES** · [EN](../en/README.md)
 
 ![Radiante con DLSS Quality: un estanque en un bosque de flores al sol de la mañana](../images/scenes/hero.webp)
 
-Radiante es un mod de path tracing para Minecraft Java. Estas páginas describen la versión para 26.4; las de 26.2 y
+Radiante es un mod de path tracing para Minecraft Java. Estas páginas describen la versión para 26.4.1; las de 26.2 y
 26.3 funcionan igual.
 
 ## Para jugar

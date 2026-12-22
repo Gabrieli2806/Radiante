@@ -1609,13 +1609,6 @@
                         "rahit": "world/default.rahit"
                     }
                 },
-                "entity_solid_z_offset_forward": {
-                    "type": "triangle",
-                    "shaders": {
-                        "rchit": "world/no_height.rchit",
-                        "rahit": "world/default.rahit"
-                    }
-                },
                 "shadow": {
                     "type": "triangle",
                     "shaders": {

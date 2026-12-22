@@ -29,7 +29,8 @@ struct Vertex {
     //   bits 0-5    which of the vertex's inputs are used
     //   bits 6-7    frost and dedicated held light (see alphaModeFrostFlag / alphaModeHeldLightFlag)
     //   bits 8-11   the alpha mode (the low four bits of PBRVertex::alphaMode)
-    //   bits 12-15  the coordinate system
+    //   bits 12-14  the coordinate system
+    //   bit 15      flat: never carved by a height map (flatSurfaceFlag in PBRVertex::coordinate)
     //   bit 16      an HDR emission tint in the spare light and overlay UV bytes
     //   bits 17-31  the surface flags Java sets in alphaMode above the mode (below); bit 27, which the point light
     //               leaves free, is thin (see alphaModeThinFlag)
@@ -41,6 +42,7 @@ struct Vertex {
     static constexpr uint32_t useLightBit = 1u << 5u;
     static constexpr uint32_t alphaModeShift = 8u;
     static constexpr uint32_t coordinateShift = 12u;
+    static constexpr uint32_t flatSurfaceFlag = 8u;
     static constexpr uint32_t emissionOverrideBit = 1u << 16u;
     static constexpr uint32_t alphaModeEmissionTintFlag = 1u << 21u;
 

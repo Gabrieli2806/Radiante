@@ -2,8 +2,11 @@
 #define VPT_PT_SHADE_DEFAULT_GLSL
 
 // The default surface shading: material, water and glass media, parallax, direct light and the next bounce, as the
-// closest-hit shaders of the default, text and entity groups run it. default.rchit and no_height.rchit are thin
-// wrappers that set PT_PARALLAX_ALLOWED and include this file. The pieces it is built from live in pt_material,
+// closest-hit shader of the default, text and entity groups (default.rchit, a thin wrapper) runs it. It is by far the
+// largest shader, and most of the time and memory the driver takes on a first start goes into it. Every function is
+// written out where it is called, so a second call of a large one is a second copy of it: call it once and choose what
+// it is given, and mark what differs from surface to surface on the vertex rather than in a second variant of this
+// shader. The pieces it is built from live in pt_material,
 // pt_parallax, pt_direct, pt_media and pt_glass, and every value of the hit (ray, distance, triangle, transforms)
 // is read through g_hit (pt_hit_context.glsl), so the same source can later shade in raygen.
 // The wrapper supplies #version and the extensions.
@@ -17,10 +20,6 @@
 // How deep Carved Surfaces carves a height-mapped texture (the Carved Depth slider): 1 as the tile's size puts it.
 #ifndef VPT_PARALLAX_DEPTH
 #    define VPT_PARALLAX_DEPTH 1.0
-#endif
-
-#ifndef PT_PARALLAX_ALLOWED
-#    error "pt_shade_default.glsl: the including shader must define PT_PARALLAX_ALLOWED (1 or 0)"
 #endif
 
 #include "common/shared.hpp"
@@ -365,13 +364,9 @@ void ptShadeDefault(bool viewMark) {
     vec3 dPdvWorld = objectToWorld * dposdv;
     bool isWaterMaterial = false;
     bool hasFftWaterSurface = false;
-    // Height-map parallax runs only for the groups whose wrapper allows it (no_height.rchit, the entity group that
-    // is drawn with a forward depth offset, never takes it), and then only when the pack attribute turns it on.
-#if PT_PARALLAX_ALLOWED
-    bool parallaxEnabled = VPT_ENABLE_PARALLAX != 0;
-#else
-    bool parallaxEnabled = false;
-#endif
+    // Height-map parallax runs only when the pack attribute turns it on, and never on a surface marked flat (entities
+    // drawn with a forward depth offset: a height-map shift would pull them off their surface).
+    bool parallaxEnabled = VPT_ENABLE_PARALLAX != 0 && !isFlatSurface(packedData);
     bool useRealisticWaterSurface = VPT_WATER_SURFACE_MODE == 1u;
 
     if (useTexture) {
@@ -877,24 +872,20 @@ void ptShadeDefault(bool viewMark) {
             if (localBounce == 0 && waterFromAir && (bounce == 0u || rayCameraPath(mainRay) || g_viewBounce)) {
                 float waterOpacity = clamp(currentSurface.albedoValue.a * 2.0 - 1.0, 0.0, 1.0) *
                                      clamp(VPT_WATER_TEXTURE_LAYER, 0.0, 1.0);
-                if (waterOpacity > 0.0 && waterSplitByView) {
+                if (waterOpacity > 0.0) {
                     // The surface's own light was not sampled (waterSplitByView): the layer's shadow rays and its
                     // sky ray take its slots and are traced as the shader ends, into directLightRadiance. Traced
                     // here, from the middle of the shading, they cost the view of open water as much as both of its
                     // branches (6 ms of 14 looking down at the sea, 1080p with DLSS Performance on an RTX 5070).
-                    g_deferShadowRays = true;
-                    g_deferredToDirect = true;
-                    g_skyToDirect = true;
+                    if (waterSplitByView) {
+                        g_deferShadowRays = true;
+                        g_deferredToDirect = true;
+                        g_skyToDirect = true;
+                    }
                     vec3 layer = bedrockBlendedFaceLight(currentSurface.worldPos, baseGeoNormal, currentViewDir,
                                                          currentSurface.albedoValue.rgb,
                                                          waterOpacity * (1.0 - fresnel));
-                    g_deferShadowRays = false;
-                    mainRay.directLightRadiance = layer;
-                    mainRay.radiance += layer;
-                } else if (waterOpacity > 0.0) {
-                    vec3 layer = bedrockBlendedFaceLight(currentSurface.worldPos, baseGeoNormal, currentViewDir,
-                                                         currentSurface.albedoValue.rgb, waterOpacity) *
-                                 (1.0 - fresnel);
+                    if (waterSplitByView) { g_deferShadowRays = false; }
                     mainRay.directLightRadiance = layer;
                     mainRay.radiance += layer;
                 }
@@ -1004,12 +995,8 @@ void ptShadeDefault(bool viewMark) {
             return;
         }
 
-        vec3 nextWorldPos = currentSurface.worldPos + sampleDir * localBounceHit.t;
-        sampleSurfaceState(useTexture, textureID, textureMap, atlasUvMin, atlasUvMax, localBounceHit.uv, lod, alphaMode,
-                           colorLayerValue, colorLayer, glint, useOverlay, m0.overlayUV, dPduWorld, dPdvWorld,
-                           baseGeoNormal, hasHeightMapSurface, maxDepthWorld, localBounceHit, nextWorldPos, -sampleDir,
-                           isWaterMaterial, hasFftWaterSurface, currentSurface);
-        currentViewDir = -sampleDir;
+        // The carved surface is in the bounce's way: the path ends here. What it met is not sampled, as nothing would
+        // read it, and its shadow rays and textures would still be traced and read.
     }
 
     raySetStop(mainRay, true);
