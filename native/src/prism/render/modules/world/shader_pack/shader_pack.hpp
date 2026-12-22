@@ -447,8 +447,8 @@ struct RayTracingPass {
     uint32_t hitGroupCount = 0;
     std::shared_ptr<gpu::Shader> rayGenUpdateShader;
     std::shared_ptr<gpu::Shader> rayGenQueryShader;
-    std::shared_ptr<gpu::RayTracingPipeline> updatePipeline;
-    std::shared_ptr<gpu::RayTracingPipeline> queryPipeline;
+    // Holds both ray generation shaders, the query's and SHaRC's update's; the tables say which one runs.
+    std::shared_ptr<gpu::RayTracingPipeline> pipeline;
     std::vector<std::shared_ptr<gpu::SBT>> updateSbts;
     std::vector<std::shared_ptr<gpu::SBT>> querySbts;
     std::shared_ptr<gpu::Shader> sharcResolveCompShader;

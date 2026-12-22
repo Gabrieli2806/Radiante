@@ -2,7 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [1.2.2] - 2026-12-22
+
+- Compiling the shaders on a first start takes a fraction of the memory and time: on one PC (RTX 5070) the game peaked at 6.9 GB instead of 78 GB, about what it takes in a world, and was done in 56 seconds instead of 5 minutes. The graphics driver was handed the largest shader ten times over and compiled every copy, and that shader held several copies of its own of the same steps. With 16 GB of RAM, Windows could run out of memory and close the game ("There is insufficient memory for the Java Runtime Environment to continue").
+- Ray tracing costs the GPU less, and looks the same: the world pass took 6 to 27% less time in nine test scenes at 1080p, most on walls with paintings and on carved stone.
+- Changing a setting while the first start's shaders still compile no longer freezes the game until they are done, minutes later. What was changed meanwhile takes effect once the compile ends, and the game goes on until then.
+- For Minecraft 26.3 and 26.2 this is the first release since 1.2.0, so it also brings the water, lava, light block, cave, HDR and performance work listed under 1.2.1.
+
+## [1.2.1] - 2026-12-20
+
+- Built for Minecraft 26.4.1 (Fabric API 0.170.0, NeoForge 26.4.1.3-beta, Forge 68.0.1). The Fabric build loads on 26.4 and 26.4.1; the NeoForge and Forge builds need 26.4.1 and those loaders.
 
 - Distant Horizons 3.4.1, the newest, works with Radiante: its far terrain is traced, lit and reflected as with 3.3.2. Every class, method and field of Distant Horizons that Radiante uses is there alike in 3.3.2, 3.4.0 and 3.4.1, so any of them works.
 

@@ -357,7 +357,7 @@ void RayTracingModule::renderPass(Pass &entry,
 
     frame.commandBuffer
         ->bindDescriptorTable(frame.context.rayTracingDescriptorTable, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR)
-        ->bindRTPipeline(pass.queryPipeline)
+        ->bindRTPipeline(pass.pipeline)
         ->raytracing(pass.querySbts[frame.index], width, height, depth);
 }
 
@@ -367,7 +367,7 @@ void RayTracingModule::renderSharcUpdate(Pass &entry,
                                          const ExecutionVariables &variables) {
     WorldPrepareContext &scene = *frame.context.worldPrepareContext;
     if (scene.tlas == nullptr) return;
-    if (!pass.isSharcUpdatePass || pass.updatePipeline == nullptr || pass.sharcResolvePipeline == nullptr ||
+    if (!pass.isSharcUpdatePass || pass.pipeline == nullptr || pass.sharcResolvePipeline == nullptr ||
         pass.updateSbts.empty()) {
         throw std::runtime_error("invalid sharc update pass state: " + pass.config.name);
     }
@@ -396,7 +396,7 @@ void RayTracingModule::renderSharcUpdate(Pass &entry,
 
     const auto &table = frame.context.rayTracingDescriptorTable;
     frame.commandBuffer->bindDescriptorTable(table, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR)
-        ->bindRTPipeline(pass.updatePipeline)
+        ->bindRTPipeline(pass.pipeline)
         ->raytracing(pass.updateSbts[frame.index], updateWidth, updateHeight, 1);
     // The paths and the resolve apart: the paths cost with the render size, the resolve with the cache's capacity.
     GpuProfiler::mark(frame.commandBuffer->vkCommandBuffer(), "rt:sharc_paths");

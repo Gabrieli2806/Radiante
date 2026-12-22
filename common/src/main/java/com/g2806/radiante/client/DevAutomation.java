@@ -1064,7 +1064,12 @@ public final class DevAutomation {
     private static boolean applyPipelineChange(boolean structural) {
         if (structural || com.g2806.radiante.client.pipeline.PipelineBuild.takeStructuralChange()
             || !com.g2806.radiante.client.pipeline.PipelineBuild.pushRuntimeChanges()) {
-            com.g2806.radiante.client.pipeline.PipelineBuild.build();
+            // While a build runs the screen leaves the change to its end; building here would wait for it.
+            if (com.g2806.radiante.client.gui.PipelineCompile.running()) {
+                com.g2806.radiante.client.gui.BackgroundRebuild.apply(Minecraft.getInstance());
+            } else {
+                com.g2806.radiante.client.pipeline.PipelineBuild.build();
+            }
             return true;
         }
         com.g2806.radiante.client.pipeline.Pipeline.savePipeline();

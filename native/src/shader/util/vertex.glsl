@@ -16,6 +16,8 @@ const uint FROST_SURFACE_BIT = 1u << 6u;
 const uint HELD_LIGHT_SURFACE_BIT = 1u << 7u;
 const uint ALPHA_MODE_SHIFT = 8u;
 const uint COORDINATE_SHIFT = 12u;
+// Never carved by a height map, whatever its texture: the entities Minecraft draws pulled towards the camera.
+const uint FLAT_SURFACE_BIT = 1u << 15u;
 const uint EMISSION_OVERRIDE_BIT = 1u << 16u;
 // The surface of water, marked by the section builder.
 const uint WATER_SURFACE_BIT = 1u << 17u;
@@ -215,7 +217,11 @@ uint getAlphaMode(uint packedData) {
 }
 
 uint getCoordinate(uint packedData) {
-    return (packedData >> COORDINATE_SHIFT) & 0xFu;
+    return (packedData >> COORDINATE_SHIFT) & 0x7u;
+}
+
+bool isFlatSurface(uint packedData) {
+    return (packedData & FLAT_SURFACE_BIT) != 0u;
 }
 
 uint compactIndex16(CompactWords words, uint k) {

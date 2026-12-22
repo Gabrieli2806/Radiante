@@ -77,9 +77,18 @@ public final class PipelineBuild {
      * Hands the runtime attributes changed since the last build to the renderer, which uses them from the next frame:
      * nothing is compiled and no wait screen is needed. False when the pipeline has to be built after all (the
      * renderer turned a value down); that build carries every value.
+     *
+     * <p>While a build runs on its worker the renderer cannot take a value: it waits for the lock the build holds, on
+     * a first start for minutes, and the game stood still for all of them. The values are kept then, the newest of
+     * each, and go out once the build is done ({@link #pushKeptRuntimeChanges()}).
      */
     public static boolean pushRuntimeChanges() {
         boolean live = !INSTANCE.structuralChange;
+        if (live && com.g2806.radiante.client.gui.PipelineCompile.running()) {
+            runtimeChangesKept = !INSTANCE.pendingRuntimeChanges.isEmpty();
+            return true;
+        }
+        runtimeChangesKept = false;
         for (Map.Entry<String, String> change : INSTANCE.pendingRuntimeChanges.entrySet()) {
             if (!live) {
                 break;
@@ -98,6 +107,24 @@ public final class PipelineBuild {
         if (!live) {
             INSTANCE.structuralChange = true;
         }
+        return live;
+    }
+
+    /** Runtime changes made while a build ran wait for its end (see {@link #pushRuntimeChanges()}). */
+    private static boolean runtimeChangesKept;
+
+    /**
+     * After a build on the worker: hands over the values kept meanwhile. False when they need a build after all (see
+     * {@link #pushRuntimeChanges()}).
+     */
+    public static boolean pushKeptRuntimeChanges() {
+        if (!runtimeChangesKept) {
+            return true;
+        }
+        int kept = INSTANCE.pendingRuntimeChanges.size();
+        boolean live = pushRuntimeChanges();
+        RadianteClient.LOGGER.info("[compile] {} settings changed meanwhile {}", kept,
+            live ? "are applied" : "need another build");
         return live;
     }
 

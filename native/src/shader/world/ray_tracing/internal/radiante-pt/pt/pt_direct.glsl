@@ -231,14 +231,14 @@ vec3 sampleSurfaceDirectLight(SampledSurface surface,
     if (VPT_CLOUD_MODE != 2u) { shadowMask |= CLOUD_MASK; }
     // The rain hides the sun, not the lightning.
     float progress = lightning ? 0.0 : skyUBO.rainGradient;
+    float cloudVisibility = 1.0;
+    if (VPT_CLOUD_MODE == 2u) {
+        cloudVisibility = volumetricCloudLightVisibility(baseWorldPos + vec3(worldUBO.cameraPos.xyz), lightDir,
+                                                         max(VPT_VOLUMETRIC_CLOUD_LIGHT_STEPS, 1), 0.175);
+    }
     if (g_deferShadowRays) {
         // The light is all known but for what the ray lets through (pt_deferred_shadow.glsl).
-        vec3 scale = mainRay.throughput * lightBRDF;
-        if (VPT_CLOUD_MODE == 2u) {
-            vec3 absoluteShadowOriginPos = baseWorldPos + vec3(worldUBO.cameraPos.xyz);
-            scale *= volumetricCloudLightVisibility(absoluteShadowOriginPos, lightDir,
-                                                    max(VPT_VOLUMETRIC_CLOUD_LIGHT_STEPS, 1), 0.175);
-        }
+        vec3 scale = mainRay.throughput * lightBRDF * cloudVisibility;
         ptDeferShadowRay(PT_SHADOW_CELESTIAL, shadowOrigin, sampledLightDir, 1000.0, shadowMask, shadowRay.pad0,
                          mix(scale, vec3(0.0), progress));
         return vec3(0.0);
@@ -246,13 +246,7 @@ vec3 sampleSurfaceDirectLight(SampledSurface surface,
     traceRayEXT(topLevelAS, VPT_SHADOW_RAY_FLAGS, shadowMask, 0, 0, 0,
                 shadowOrigin, 0.0001, sampledLightDir, 1000.0, 1);
 
-    vec3 lightRadiance = shadowRay.radiance * mainRay.throughput * lightBRDF;
-    if (VPT_CLOUD_MODE == 2u) {
-        vec3 absoluteShadowOriginPos = baseWorldPos + vec3(worldUBO.cameraPos.xyz);
-        float cloudVisibility = volumetricCloudLightVisibility(absoluteShadowOriginPos, lightDir,
-                                                               max(VPT_VOLUMETRIC_CLOUD_LIGHT_STEPS, 1), 0.175);
-        lightRadiance *= cloudVisibility;
-    }
+    vec3 lightRadiance = shadowRay.radiance * mainRay.throughput * lightBRDF * cloudVisibility;
     return mix(lightRadiance, vec3(0.0), progress);
 }
 

@@ -40,11 +40,13 @@ uint64_t cacheableContentKey(const EntitiesBuildTask &task, const EntityInput &e
 // What every vertex a geometry keeps is told about where it is.
 struct Placement {
     World::Coordinates coordinate;
+    // Never carved by a height map, whatever its texture: a flag beside the coordinate (Vertex::flatSurfaceFlag).
+    bool flat;
     bool normalOffset;
     float lineWidth;
 };
 
-Placement placementOf(const EntitiesBuildTask &task, const EntityInput &entity);
+Placement placementOf(const EntitiesBuildTask &task, size_t geometry);
 void place(PBRVertex &vertex, const Placement &placement);
 
 // Working memory for turning one geometry into triangles, reused from geometry to geometry and frame to frame.
