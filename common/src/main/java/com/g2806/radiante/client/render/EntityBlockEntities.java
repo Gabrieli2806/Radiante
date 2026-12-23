@@ -142,6 +142,26 @@ public final class EntityBlockEntities {
     }
 
     /**
+     * Whether an entity has its full block light only for being on fire: Minecraft hands level 15 to whatever burns.
+     * Taken for its own light, a burning mob's whole body glowed, burnt to a pale yellow; its flames light it here
+     * (EntityCollector.submitFlame). Those that glow on their own go on glowing while they burn.
+     */
+    private static boolean litByItsFire(EntityRenderState state) {
+        if (!state.displayFireAnimation) {
+            return false;
+        }
+        net.minecraft.world.entity.EntityType<?> type = state.entityType;
+        boolean glowsAnyway = type == net.minecraft.world.entity.EntityTypes.BLAZE
+            || type == net.minecraft.world.entity.EntityTypes.MAGMA_CUBE
+            || type == net.minecraft.world.entity.EntityTypes.GLOW_SQUID
+            || type == net.minecraft.world.entity.EntityTypes.ALLAY
+            || type == net.minecraft.world.entity.EntityTypes.VEX;
+        return !glowsAnyway && (state instanceof net.minecraft.client.renderer.entity.state.LivingEntityRenderState
+            || state instanceof net.minecraft.client.renderer.entity.state.ArrowRenderState
+            || state instanceof net.minecraft.client.renderer.entity.state.ItemEntityRenderState);
+    }
+
+    /**
      * How much of an entity's brightness comes from the entity rather than from the world. Vanilla mobs that light
      * themselves do it by overriding the block light handed to the renderer (GlowSquidRenderer returns 15, and so
      * do the blaze and the magma cube), which a lightmap would pick up and a path tracer cannot. Whatever that
@@ -156,6 +176,9 @@ public final class EntityBlockEntities {
         // off no light.
         if (state instanceof net.minecraft.client.renderer.entity.state.WitherRenderState
             || state instanceof net.minecraft.client.renderer.entity.state.WitherSkullRenderState) {
+            return 0.0f;
+        }
+        if (litByItsFire(state)) {
             return 0.0f;
         }
         int ownBlockLight = net.minecraft.util.LightCoordsUtil.block(state.lightCoords);

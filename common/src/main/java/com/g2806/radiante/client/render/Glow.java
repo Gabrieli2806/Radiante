@@ -32,8 +32,6 @@ public final class Glow {
 
     /** A wither's armour shell: an effect, brighter than any block. */
     public static final float WITHER_ARMOR = FULL * 2.0f;
-    /** The flames on a burning entity. */
-    public static final float ENTITY_FLAME = FULL * 3.0f;
     /** Bright enough to stand out at night. It is only seen (RenderTypeInfo.emission): the beacon block lights around. */
     public static final float BEACON_BEAM = FULL * 1.5f;
     /** Seen as a white-hot streak, and lighting only the land close by: at ten times a block it lit everything around

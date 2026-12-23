@@ -1166,9 +1166,24 @@ public class EntityCollector implements SubmitNodeCollector {
         poseStack.popPose();
     }
 
+    /** Each ring of a burning entity's flames: how much higher it stands than the last, as a share of its height. */
+    private static final float FLAME_RING_STEP = 0.65f;
+    /** How tall a ring's flames are, as a share of its width, and at most as a share of the entity's height. */
+    private static final float FLAME_RING_HEIGHT = 1.2f;
+    private static final float FLAME_ENTITY_HEIGHT = 0.9f;
+    /** The rings start up to this share of the entity's height: their tips lick at its head and leave it to be seen. */
+    private static final float FLAME_RINGS_UP_TO = 0.55f;
+    /** How far a flame's tip leans in over the entity, as a share of the ring's width. */
+    private static final float FLAME_LEAN = 0.12f;
+
     /**
-     * The flames wrapped around a burning entity: a stack of shrinking billboards alternating between the two fire
-     * sprites, the same shape vanilla draws, but emissive so the fire lights up what it is burning.
+     * The flames of a burning entity: rings of the two fire sprites standing around its body, as a block's fire stands
+     * around a block. Minecraft's own are a stack of billboards turned to the camera: traced, they were a flat sheet
+     * in front of the body, whose shadow and reflection turned with the view.
+     *
+     * <p>They glow as a fire block's texture does, by the exposure the picture is shown at, and the light they cast
+     * comes from point lights around the body (BedrockPointLights.emitBurning). They had a fixed glow, three times
+     * lava's, whatever the light around.
      */
     @Override
     public void submitFlame(PoseStack poseStack, EntityRenderState renderState, Quaternionf rotation) {
@@ -1179,49 +1194,65 @@ public class EntityCollector implements SubmitNodeCollector {
             return;
         }
 
-        RenderType renderType = RenderTypes.entityCutoutCull(TextureAtlas.LOCATION_BLOCKS);
-        PBRVertexWriter writer = this.writer(renderType);
+        PBRVertexWriter writer = this.writer(RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS));
         PoseStack.Pose pose = poseStack.last();
-
-        float scale = renderState.boundingBoxWidth * 1.4f;
-        pose.scale(scale, scale, scale);
-        float halfWidth = 0.5f;
-        float remaining = renderState.boundingBoxHeight / scale;
-        float verticalOffset = 0.0f;
-        pose.rotate(rotation);
-        pose.translate(0.0f, 0.0f, 0.3f - (int) remaining * 0.02f);
-        float depth = 0.0f;
-        int slice = 0;
         int lightCoords = LightCoordsUtil.withBlock(renderState.lightCoords, 15);
+        float width = renderState.boundingBoxWidth * 1.4f;
+        float height = renderState.boundingBoxHeight;
 
-        writer.albedoEmission(Glow.ENTITY_FLAME);
+        // The point lights cast the flames' light, so their texels are only seen.
+        boolean pointLights = com.g2806.radiante.client.pipeline.PipelineSettings.castsBedrockGlow();
+        writer.heldLight(pointLights);
         try {
-            while (remaining > 0.0f) {
-                TextureAtlasSprite sprite = slice % 2 == 0 ? first : second;
-                float u0 = sprite.getU0();
-                float v0 = sprite.getV0();
-                float u1 = sprite.getU1();
-                float v1 = sprite.getV1();
-                if (slice / 2 % 2 == 0) {
-                    float swap = u1;
-                    u1 = u0;
-                    u0 = swap;
+            float ringWidth = width;
+            float base = 0.0f;
+            for (int ring = 0; ring == 0 || base < height * FLAME_RINGS_UP_TO; ring++) {
+                float flames = Math.max(Math.min(ringWidth * FLAME_RING_HEIGHT, height * FLAME_ENTITY_HEIGHT), 0.2f);
+                // A wide, low body (a spider) has several flames to a side, not one stretched over it.
+                int across = Math.clamp(Math.round(ringWidth / flames), 1, 4);
+                for (int side = 0; side < 4; side++) {
+                    for (int i = 0; i < across; i++) {
+                        int which = ring + side + i;
+                        flameSide(pose, writer, which % 2 == 0 ? first : second, which / 2 % 2 == 0, side,
+                            ringWidth * 0.5f, (float) i / across, (i + 1.0f) / across, base, flames,
+                            ringWidth * FLAME_LEAN, lightCoords);
+                    }
                 }
-
-                flameVertex(pose, writer, -halfWidth, -verticalOffset, depth, u1, v1, lightCoords);
-                flameVertex(pose, writer, halfWidth, -verticalOffset, depth, u0, v1, lightCoords);
-                flameVertex(pose, writer, halfWidth, 1.4f - verticalOffset, depth, u0, v0, lightCoords);
-                flameVertex(pose, writer, -halfWidth, 1.4f - verticalOffset, depth, u1, v0, lightCoords);
-
-                remaining -= 0.45f;
-                verticalOffset -= 0.45f;
-                halfWidth *= 0.9f;
-                depth -= 0.03f;
-                slice++;
+                base += flames * FLAME_RING_STEP;
+                ringWidth *= 0.9f;
             }
         } finally {
-            writer.albedoEmission(RenderTypeInfo.of(renderType).emission());
+            writer.heldLight(false);
         }
+        if (pointLights) {
+            BedrockPointLights.emitBurning(pose.pose(), width, height, writer);
+        }
+    }
+
+    /**
+     * A flame on one side of a ring, from share {@code from} to {@code to} along it: side 0 to 3 faces south, east,
+     * north and west.
+     */
+    private static void flameSide(PoseStack.Pose pose, PBRVertexWriter writer, TextureAtlasSprite sprite,
+        boolean mirrored, int side, float half, float from, float to, float base, float height, float lean,
+        int lightCoords) {
+        float outX = side == 1 ? 1.0f : side == 3 ? -1.0f : 0.0f;
+        float outZ = side == 0 ? 1.0f : side == 2 ? -1.0f : 0.0f;
+        // Along the side, to the right as seen from outside.
+        float start = (from * 2.0f - 1.0f) * half;
+        float end = (to * 2.0f - 1.0f) * half;
+        float footX = outX * half;
+        float footZ = outZ * half;
+        float tipX = outX * (half - lean);
+        float tipZ = outZ * (half - lean);
+        float left = mirrored ? sprite.getU1() : sprite.getU0();
+        float right = mirrored ? sprite.getU0() : sprite.getU1();
+        float top = sprite.getV0();
+        float bottom = sprite.getV1();
+        flameVertex(pose, writer, footX + outZ * start, base, footZ - outX * start, left, bottom, lightCoords);
+        flameVertex(pose, writer, footX + outZ * end, base, footZ - outX * end, right, bottom, lightCoords);
+        flameVertex(pose, writer, tipX + outZ * end, base + height, tipZ - outX * end, right, top, lightCoords);
+        flameVertex(pose, writer, tipX + outZ * start, base + height, tipZ - outX * start, left, top, lightCoords);
     }
 
     private static void flameVertex(PoseStack.Pose pose, PBRVertexWriter writer, float x, float y, float z, float u,

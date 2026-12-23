@@ -166,6 +166,30 @@ final class BedrockPointLights {
     }
 
     /**
+     * The light of a burning entity's flames, a quarter on each side of the body, just outside the flames: one light at
+     * its middle would be shut in by the body itself. Low down, as a fire lights from below.
+     */
+    static void emitBurning(org.joml.Matrix4fc pose, float width, float height, PBRVertexWriter writer) {
+        int[] rgb = packColourOr(Blocks.FIRE, 255, 120, 40);
+        float out = width * 0.5f + FLAME_RADIUS;
+        float y = Math.min(height * 0.3f, 0.6f);
+        long previous = writer.emissionTint();
+        writer.emissionTint(BlockEmissionControls.forBlock(Blocks.FIRE).packed());
+        try {
+            org.joml.Vector3f at = new org.joml.Vector3f();
+            for (int side = 0; side < 4; side++) {
+                float x = side == 1 ? out : side == 3 ? -out : 0.0f;
+                float z = side == 0 ? out : side == 2 ? -out : 0.0f;
+                pose.transformPosition(x, y, z, at);
+                writer.pointLight(at.x, at.y, at.z, rgb[0], rgb[1], rgb[2], CAST_STRENGTH * FLAME_STRENGTH * BURNING_SHARE * 0.25f,
+                    FLAME_RADIUS);
+            }
+        } finally {
+            writer.emissionTint(previous);
+        }
+    }
+
+    /**
      * The point light this block has set down, for the same block held in the hand (HeldLight): its colour (0..255)
      * and its share of CAST_STRENGTH, or null when it has none. The torches, lanterns and end rods, and the flame of
      * a campfire, which held lit by its light level alone and came out about twice as bright as set down.
@@ -398,6 +422,11 @@ final class BedrockPointLights {
     /** A flame's share of a torch's strength, and its radius: fire is a bigger, lower flame than a torch's. */
     private static final float FLAME_STRENGTH = 0.9f;
     private static final float FLAME_RADIUS = 0.2f;
+    /**
+     * The light of all a burning entity's flames, against a fire block's: the body hides most of them from any one
+     * place, and at a fire block's own strength a mob in flames lit nothing around it at night.
+     */
+    private static final float BURNING_SHARE = 2.0f;
 
     private static boolean isFlame(Block block) {
         return block == Blocks.FIRE || block == Blocks.SOUL_FIRE || block == Blocks.CAMPFIRE
