@@ -189,6 +189,12 @@ final class BedrockPointLights {
         }
     }
 
+    /** The light of an end crystal, at the middle of its core. */
+    static void emitCrystal(org.joml.Matrix4fc core, PBRVertexWriter writer) {
+        writer.pointLight(core.m30(), core.m31(), core.m32(), 205, 120, 255, CAST_STRENGTH * CRYSTAL_STRENGTH,
+            CRYSTAL_RADIUS);
+    }
+
     /**
      * The point light this block has set down, for the same block held in the hand (HeldLight): its colour (0..255)
      * and its share of CAST_STRENGTH, or null when it has none. The torches, lanterns and end rods, and the flame of
@@ -427,6 +433,13 @@ final class BedrockPointLights {
      * place, and at a fire block's own strength a mob in flames lit nothing around it at night.
      */
     private static final float BURNING_SHARE = 2.0f;
+
+    /**
+     * An end crystal's light, against a torch's, and its radius: shadow rays end 1.7 radii from the middle
+     * (block_light.glsl), clear of the core however it turns, and the frames round it still cast their shadows.
+     */
+    private static final float CRYSTAL_STRENGTH = 2.6f;
+    private static final float CRYSTAL_RADIUS = 0.3f;
 
     private static boolean isFlame(Block block) {
         return block == Blocks.FIRE || block == Blocks.SOUL_FIRE || block == Blocks.CAMPFIRE

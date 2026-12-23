@@ -18,6 +18,7 @@ All notable changes to this project are documented in this file.
 - Fire is sharp with DLSS Ray Reconstruction: its last pictures no longer show through as a pale pink mesh.
 - The red of a mob that is hurt is as strong as in Minecraft. It turned the whole mob orange, with glowing eyes.
 - Motion Blur, Depth of Field and shader packs that grade the finished picture no longer blur all of it. With an upscaler on, the picture went through them at the lower resolution it is traced at: a third of the screen's width and height in Ultra Performance.
+- End crystals look like crystals: only the core with its runes glows, and it casts a violet light through the frames turning round it. The whole crystal shone, its bedrock foot too, burnt to white in the dark of the End.
 - FSR, XeSS and frame generation are given the right distance of what they show. It had the wrong sign, so to them the whole world was as near as it gets; the frame generators were also told the camera looked backwards.
 
 ## [1.2.2] - 2026-12-22
