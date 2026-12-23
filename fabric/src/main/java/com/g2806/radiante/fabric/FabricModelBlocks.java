@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
+import net.minecraft.data.AtlasIds;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -109,8 +110,8 @@ final class FabricModelBlocks {
     }
 
     private static SpriteFinder blockSprites() {
-        TextureAtlas atlas = (TextureAtlas) Minecraft.getInstance().getTextureManager()
-            .getTexture(TextureAtlas.LOCATION_BLOCKS);
+        // Not the texture manager's: since 26.4 that hands back the atlas's texture, not the atlas.
+        TextureAtlas atlas = Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS);
         return ((FabricTextureAtlas) atlas).spriteFinder();
     }
 }
