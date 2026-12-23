@@ -67,8 +67,9 @@ constexpr std::array<const char *, 3> kUpscaleShaders = {
     "shaders/world/upscaler/upscale_motion_vector_comp.spv",
     "shaders/world/upscaler/upscale_normal_roughness_comp.spv",
 };
-// The bias mask pass reads the specular albedo guide at 3 and writes the mask at 7.
-constexpr std::array<uint32_t, 8> kUpscaleBindings = {0, 1, 2, 4, 5, 6, 3, 7};
+// The bias mask pass reads the motion vectors at 2 and the specular albedo guide at 3, and writes the mask at 7 and Ray
+// Reconstruction's motion vectors at 8.
+constexpr std::array<uint32_t, 9> kUpscaleBindings = {0, 1, 2, 4, 5, 6, 3, 7, 8};
 constexpr const char *kBiasMaskShader = "shaders/world/upscaler/bias_mask_comp.spv";
 
 std::shared_ptr<gpu::DescriptorTable> makeUpscaleTable(const std::shared_ptr<gpu::Device> &device) {
@@ -307,6 +308,9 @@ void DLSSModule::build() {
         frame.biasMask = gpu::DeviceLocalImage::create(device, framework->vma(), false, inputWidth_, inputHeight_, 1,
                                                        VK_FORMAT_R8_UNORM,
                                                        VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
+        frame.denoiserMotion = gpu::DeviceLocalImage::create(device, framework->vma(), false, inputWidth_, inputHeight_,
+                                                             1, VK_FORMAT_R16G16_SFLOAT,
+                                                             VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
         frame.upscaleTable = makeUpscaleTable(device);
         frame.upscaleTable->bindImage(frame.inputs[FirstHitDepth], VK_IMAGE_LAYOUT_GENERAL, 0, 0)
             ->bindImage(frame.outputs[UpscaledFirstHitDepth], VK_IMAGE_LAYOUT_GENERAL, 0, 1)
@@ -315,7 +319,8 @@ void DLSSModule::build() {
             ->bindImage(frame.outputs[UpscaledMotionVector], VK_IMAGE_LAYOUT_GENERAL, 0, 4)
             ->bindImage(frame.inputs[NormalRoughness], VK_IMAGE_LAYOUT_GENERAL, 0, 5)
             ->bindImage(frame.outputs[UpscaledNormalRoughness], VK_IMAGE_LAYOUT_GENERAL, 0, 6)
-            ->bindImage(frame.biasMask, VK_IMAGE_LAYOUT_GENERAL, 0, 7);
+            ->bindImage(frame.biasMask, VK_IMAGE_LAYOUT_GENERAL, 0, 7)
+            ->bindImage(frame.denoiserMotion, VK_IMAGE_LAYOUT_GENERAL, 0, 8);
     }
     for (size_t i = 0; i < upscalePipelines_.size(); i++) {
         upscalePipelines_[i] = gpu::ComputePipelineBuilder{}
@@ -361,6 +366,7 @@ DLSSModuleContext::DLSSModuleContext(std::shared_ptr<FrameworkContext> framework
     firstHitDepthImage = frame.inputs[DLSSModule::FirstHitDepth];
     processedImage = frame.outputs[DLSSModule::Processed];
     biasMaskImage = frame.biasMask;
+    denoiserMotionImage = frame.denoiserMotion;
     upscaledFirstHitDepthImage = frame.outputs[DLSSModule::UpscaledFirstHitDepth];
     upscaledMotionVectorImage = frame.outputs[DLSSModule::UpscaledMotionVector];
     upscaledNormalRoughnessImage = frame.outputs[DLSSModule::UpscaledNormalRoughness];
@@ -387,18 +393,24 @@ void DLSSModuleContext::render() {
     };
     const size_t ngxImageCount = module->rayReconstruction_ ? std::size(ngxImages) : std::size(ngxImages) - 1;
 
-    // Ray Reconstruction's bias mask, out of the specular albedo guide's alpha, before NGX reads either.
+    // Ray Reconstruction's bias mask, out of the specular albedo guide's alpha, and its motion vectors, before NGX
+    // reads any of them.
     if (module->rayReconstruction_ && biasMaskImage != nullptr && module->biasMaskPipeline_ != nullptr) {
         constexpr VkPipelineStageFlags2 compute = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
         cmd->sync({
+            {motionVectorImage, gpu::ImageUsage::StorageRead, compute},
             {specularAlbedoImage, gpu::ImageUsage::StorageRead, compute},
             {biasMaskImage, gpu::ImageUsage::StorageWrite, compute},
+            {denoiserMotionImage, gpu::ImageUsage::StorageWrite, compute},
         });
         const MotionUpscalePushConstants size{1.0f, 1.0f, module->inputWidth_, module->inputHeight_,
                                                          module->inputWidth_, module->inputHeight_};
         upscaler::recordPass(*cmd, motionDescriptorTable, module->biasMaskPipeline_, size, module->inputWidth_,
                              module->inputHeight_);
-        cmd->sync({{biasMaskImage, gpu::ImageUsage::General}});
+        cmd->sync({
+            {biasMaskImage, gpu::ImageUsage::General},
+            {denoiserMotionImage, gpu::ImageUsage::General},
+        });
     }
     cmd->sync(std::span(ngxImages).first(ngxImageCount));
 
@@ -427,7 +439,7 @@ void DLSSModuleContext::render() {
                 dlss.setResource(DlssRR::RESOURCE_DIFFUSE_ALBEDO, diffuseAlbedoImage);
                 dlss.setResource(DlssRR::RESOURCE_SPECULAR_ALBEDO, specularAlbedoImage);
                 dlss.setResource(DlssRR::RESOURCE_NORMALROUGHNESS, normalRoughnessImage);
-                dlss.setResource(DlssRR::RESOURCE_MOTIONVECTOR, motionVectorImage);
+                dlss.setResource(DlssRR::RESOURCE_MOTIONVECTOR, denoiserMotionImage);
                 dlss.setResource(DlssRR::RESOURCE_LINEARDEPTH, linearDepthImage);
                 dlss.setResource(DlssRR::RESOURCE_SPECULAR_HITDISTANCE, specularHitDepthImage);
                 dlss.setResource(DlssRR::RESOURCE_BIAS_MASK, biasMaskImage);

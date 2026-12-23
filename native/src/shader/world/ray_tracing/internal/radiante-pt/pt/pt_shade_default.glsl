@@ -520,6 +520,8 @@ void ptShadeDefault(bool viewMark) {
         if (radianteIsLava(packedData) || (radianteIsThin(packedData) && alphaMode == ALPHA_MODE_STOCHASTIC)) {
             raySetFavourCurrent(mainRay, true);
         }
+        // A surface a lamp lit until a moment ago, where nothing moves at all: the history goes.
+        if (vptLightRecentlyLost(surface.worldPos, surface.geometricNormal)) { raySetDropHistory(mainRay, true); }
     }
     // Small plants (grass, flowers, ferns) are lit as if they faced half way up, as Bedrock RTX lights them: side by
     // side its short grass is three quarters as bright as the grass block under it, where lit by their own upright

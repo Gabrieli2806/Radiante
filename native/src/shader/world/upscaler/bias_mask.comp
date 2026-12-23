@@ -1,15 +1,20 @@
 #version 460
 
-// DLSS Ray Reconstruction's bias mask, at the render size: 1 where the picture's own colour this frame is to be
-// trusted over the history DLSS carries. The path tracer marks those pixels in the specular albedo guide's alpha,
-// which nothing else reads (world/main/main_paths.glsl): rain, translucent particles (smoke, a campfire's), lava. They
-// move or change in ways their motion vectors do not follow, and carried over the history they left trails behind
-// them. NGX takes the mask as one channel of its own, so the alpha is copied out to it here.
+// What DLSS Ray Reconstruction is told about its history, at the render size, from the marks the path tracer leaves in
+// the specular albedo guide's alpha, which nothing else reads (rayHistoryMark in util/ray.glsl):
+// - favour this frame (lava, rain, translucent particles, what a pack marks with hookChangesEveryFrame): NGX's bias
+//   mask, which it takes as one channel of its own.
+// - drop the history (a place whose light just went out): Ray Reconstruction blended such a change away whatever the
+//   bias mask said, and the glow of a lamp stayed on the ground for a second or more after the lamp was gone. A motion
+//   vector that leads off the screen it does take, as a surface with no past, so it is given motion vectors of its own
+//   with those pixels sent there. Those the frame generators and the later passes read are left as they are.
 
 layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
 
+layout(set = 0, binding = 2, rg16f) uniform readonly image2D motionVector;
 layout(set = 0, binding = 3, rgba8) uniform readonly image2D specularAlbedo;
 layout(set = 0, binding = 7, r8) uniform writeonly image2D biasMask;
+layout(set = 0, binding = 8, rg16f) uniform writeonly image2D denoiserMotion;
 
 // The guide upscales' push constants (upscaler_common.hpp); only the render size is read.
 layout(push_constant) uniform Params {
@@ -22,7 +27,13 @@ layout(push_constant) uniform Params {
 } params;
 
 void main() {
-    uvec2 pixel = gl_GlobalInvocationID.xy;
-    if (pixel.x >= params.srcWidth || pixel.y >= params.srcHeight) { return; }
-    imageStore(biasMask, ivec2(pixel), vec4(imageLoad(specularAlbedo, ivec2(pixel)).a, 0.0, 0.0, 0.0));
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = ivec2(params.srcWidth, params.srcHeight);
+    if (any(greaterThanEqual(pixel, size))) { return; }
+
+    // 0.8 favours the frame, 1 drops the history.
+    float mark = imageLoad(specularAlbedo, pixel).a;
+    imageStore(biasMask, pixel, vec4(mark > 0.5 ? 1.0 : 0.0, 0.0, 0.0, 0.0));
+    vec2 motion = mark > 0.9 ? vec2(size) * 4.0 : imageLoad(motionVector, pixel).xy;
+    imageStore(denoiserMotion, pixel, vec4(motion, 0.0, 0.0));
 }

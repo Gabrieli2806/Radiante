@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+- Characters a server draws with its resource pack alone show with ray tracing: emotes, or a player sitting in a kart. They are built out of stretched player heads that the pack's shader puts in place, which the ray tracer does not run, so they were invisible. A pack says how it builds them in a small file ([docs/dev/raised-parts.md](docs/dev/raised-parts.md)); packs based on stable_player_display need none.
+- Objects and blocks servers place as display entities (karts, crystals, statues) are lit by the world like everything else. With the full brightness most servers give them they always glowed a little, flat in the sun and like lamps in the shade. Texts still glow a little in the dark, to be read.
+- What a model marks to glow (`light_emission` on an element: headlights, crystals on a hat) glows on objects, held or placed as displays; it was ignored.
+- The End's flash no longer makes the picture shimmer and fill with noise while it lasts. It was taken for the time being set on every frame, which threw away what DLSS, FSR, XeSS and the denoiser keep from one frame to the next, so edges and reflections trembled until it ended.
+- With DLSS Ray Reconstruction, the light of a lamp that was taken away or went out no longer stays on the ground and walls round it for a second or more after the lamp is gone.
+
 ## [1.2.2] - 2026-12-22
 
 - Compiling the shaders on a first start takes a fraction of the memory and time: on one PC (RTX 5070) the game peaked at 6.9 GB instead of 78 GB, about what it takes in a world, and was done in 56 seconds instead of 5 minutes. The graphics driver was handed the largest shader ten times over and compiled every copy, and that shader held several copies of its own of the same steps. With 16 GB of RAM, Windows could run out of memory and close the game ("There is insufficient memory for the Java Runtime Environment to continue").
