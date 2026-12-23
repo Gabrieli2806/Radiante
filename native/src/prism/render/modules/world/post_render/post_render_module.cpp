@@ -98,6 +98,7 @@ void PostRenderModule::build() {
     if (shaderPack_ != nullptr) {
         shaderPack_->copyStageExecutionState(ShaderPackLoader::Stage::PostRender, executionVariableConfigs_,
                                              globalVariables_);
+        shaderPack_->setDisplaySize(width_, height_);
     }
     expressionVariables_ = {
         {.name = "RENDER_WIDTH", .value = static_cast<double>(width_)},

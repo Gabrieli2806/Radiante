@@ -553,6 +553,9 @@ class ShaderPack {
     // errors stay out of the renderer's error log. Thread-safe.
     CheckResult checkShaders(const std::vector<ShaderCreateInfo> &requests,
                              const std::unordered_map<std::string, std::string> &attributeDefinitions) const;
+    // The size of the finished picture, which the textures the post passes draw into are sized by. Told by the post
+    // render module, which is built before the ray tracing module makes the textures.
+    void setDisplaySize(uint32_t width, uint32_t height);
     // Makes the pack's textures and buffers for this render size, or only resizes buffers when it has them already.
     void ensureRuntimeResources(uint32_t referenceWidth, uint32_t referenceHeight);
     // Remakes the buffers whose size expression now comes to another size.
@@ -721,6 +724,9 @@ class ShaderPack {
 
     uint32_t referenceWidth_ = 0;
     uint32_t referenceHeight_ = 0;
+    // The display size, as the post render module told it, and the one the textures were made for.
+    VkExtent2D displaySize_{};
+    VkExtent2D builtDisplaySize_{};
     bool runtimeResourcesReady_ = false;
     bool hasSharcRuntime_ = false;
 };

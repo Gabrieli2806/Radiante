@@ -141,7 +141,6 @@ public final class EntityManager {
     static final double BLOCK_TEXT_RANGE = 40.0;
     /** How far from the camera banners still sway. */
     static final double BANNER_SWAY_RANGE = 24.0;
-    static final int END_CRYSTAL_TINT = 0xD9A6FF;
     /** Below this the difference is the lightmap disagreeing with the block below the entity, not a glow. */
     static final int SELF_LIT_MIN_EXCESS = 5;
     static final double[] SELF_LIT_SAMPLE_HEIGHTS = {0.0, 0.5, 1.0};
@@ -436,13 +435,6 @@ public final class EntityManager {
         if (state instanceof net.minecraft.client.renderer.entity.state.ItemFrameRenderState frame
             && frame.isGlowFrame) {
             emission = Glow.GLOW_ITEM_FRAME;
-        } else if (state instanceof net.minecraft.client.renderer.entity.state.EndCrystalRenderState) {
-            // An end crystal is a light source in its own right, and its texture is what gives it its colour, so
-            // the glow is kept modest: multiplied by a bright texture, a large value burns the whole thing white.
-            emission = Glow.END_CRYSTAL;
-            // Emission is the texture colour times a scalar, which burns toward white; a soft purple tint keeps
-            // the light it casts violet, like the End.
-            COLLECTOR.colorTint(END_CRYSTAL_TINT);
         }
         emission = Math.max(emission, selfLitEmission(minecraft, state));
         if (emission > 0.0f) {

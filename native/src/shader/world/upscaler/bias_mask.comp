@@ -23,10 +23,10 @@ layout(set = 0, binding = 10, r16f) uniform readonly image2D lastDepth;
 layout(set = 0, binding = 11, r16f) uniform writeonly image2D keptDepth;
 
 // The guide upscales' push constants (upscaler_common.hpp), with the camera's travel since the last frame, in blocks,
-// in place of the scale, which is always 1 here.
+// and how many pixels a block spans at a distance of one, in place of the scale, which is always 1 here.
 layout(push_constant) uniform Params {
     float cameraTravel;
-    float unused;
+    float pixelsPerBlock;
     uint srcWidth;
     uint srcHeight;
     uint dstWidth;
@@ -43,6 +43,31 @@ const float FAR_AWAY = 60000.0;
 const float UNCOVERED_SHARE = 0.1;
 const float UNCOVERED_BLOCKS = 0.2;
 
+// Whether what covered this pixel at the place at of the last frame, depth blocks away, is still in the picture. The
+// jitter alone brings the edge of a block into the pixels looked at and out of them from frame to frame, and a moving
+// camera uncovers a strip beside every block it passes, though nothing went away: without a history the outlines of
+// all blocks showed the frame's bare noise, flickering even in a still view. What stays where it was has a pixel near
+// here whose own motion leads back to that place; what died, was broken or flew on has none. The camera's travel says
+// how far apart the two can have come.
+const int FARTHEST_SHIFT = 12;
+bool stillThere(ivec2 pixel, ivec2 size, ivec2 at, float depth) {
+    float shift = params.cameraTravel * params.pixelsPerBlock / max(depth, 0.05) + 3.0;
+    // Too fast to look for it: a camera that quick uncovers far more than anything that vanishes.
+    if (shift > float(FARTHEST_SHIFT)) { return true; }
+    int reach = int(ceil(shift));
+    float tolerance = depth * UNCOVERED_SHARE + UNCOVERED_BLOCKS + params.cameraTravel;
+    for (int y = -reach; y <= reach; y++) {
+        for (int x = -reach; x <= reach; x++) {
+            ivec2 near = pixel + ivec2(x, y);
+            if (any(lessThan(near, ivec2(0))) || any(greaterThanEqual(near, size))) { continue; }
+            if (abs(imageLoad(linearDepth, near).r - depth) > tolerance) { continue; }
+            vec2 from = vec2(near) + imageLoad(motionVector, near).xy;
+            if (all(lessThanEqual(abs(from - vec2(at)), vec2(1.5)))) { return true; }
+        }
+    }
+    return false;
+}
+
 // Whether something that was in front of this pixel is gone. It has to be gone from the pixels round it too, as the
 // jitter alone moves an edge by up to a pixel from frame to frame, and distant grass comes and goes by whole blades:
 // judged by the nearest pixels alone, a field of it had lone bright dots.
@@ -57,14 +82,22 @@ bool uncovered(ivec2 pixel, ivec2 size, vec2 motion) {
     float before = nearest * (1.0 - UNCOVERED_SHARE) - UNCOVERED_BLOCKS - params.cameraTravel;
     ivec2 last = ivec2(floor(vec2(pixel) + 0.5 + motion));
     int nearer = 0;
+    ivec2 coveredAt = last;
+    float coveredBy = 1e30;
     for (int y = -AROUND; y <= AROUND; y++) {
         for (int x = -AROUND; x <= AROUND; x++) {
             ivec2 at = last + ivec2(x, y);
             if (any(lessThan(at, ivec2(0))) || any(greaterThanEqual(at, size))) { continue; }
-            if (imageLoad(lastDepth, at).r < before) { nearer++; }
+            float depth = imageLoad(lastDepth, at).r;
+            if (depth >= before) { continue; }
+            nearer++;
+            if (depth < coveredBy) {
+                coveredBy = depth;
+                coveredAt = at;
+            }
         }
     }
-    return nearer >= 4;
+    return nearer >= 4 && !stillThere(pixel, size, coveredAt, coveredBy);
 }
 
 void main() {

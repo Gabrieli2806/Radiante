@@ -24,7 +24,10 @@ public final class Glow {
     public static final float MOB_EYES = ofLevel(4);
     public static final float NAME_TAG = ofLevel(8);
     public static final float GLOW_ITEM_FRAME = ofLevel(11);
-    public static final float END_CRYSTAL = ofLevel(15);
+    /** The core of an end crystal, as it is seen: its light is a point light's (BedrockPointLights.emitCrystal). */
+    public static final float END_CRYSTAL = ofLevel(6);
+    /** The beam from an end crystal, to the dragon or to where it points. Only seen, as a beacon's. */
+    public static final float END_CRYSTAL_BEAM = ofLevel(9);
     /** Debug gizmos and outlines drawn over the world. */
     public static final float GIZMO = ofLevel(15);
     /** The swirling shell of a charged creeper. */

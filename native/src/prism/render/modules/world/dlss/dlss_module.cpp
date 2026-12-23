@@ -422,13 +422,16 @@ void DLSSModuleContext::render() {
             {module->lastDepth_, gpu::ImageUsage::StorageRead, compute},
             {keptDepthImage, gpu::ImageUsage::StorageWrite, compute},
         });
-        // The pass has no use for the scale; the camera's travel since the last frame goes in its place.
+        // The pass has no use for the scale; the camera's travel since the last frame goes in its place, with the pixels
+        // a block spans at a distance of one, which tell how far that travel shifts what is near.
         float cameraTravel = 0.0f;
         if (ubo != nullptr && module->lastCameraKnown_) {
             cameraTravel = static_cast<float>(glm::length(
                 glm::dvec3(ubo->cameraPos.x, ubo->cameraPos.y, ubo->cameraPos.z) - module->lastCamera_));
         }
-        const MotionUpscalePushConstants size{cameraTravel, 1.0f, module->inputWidth_, module->inputHeight_,
+        const float pixelsPerBlock =
+            ubo == nullptr ? 0.0f : std::abs(ubo->cameraProjMat[1][1]) * 0.5f * static_cast<float>(module->inputHeight_);
+        const MotionUpscalePushConstants size{cameraTravel, pixelsPerBlock, module->inputWidth_, module->inputHeight_,
                                               module->inputWidth_, module->inputHeight_};
         upscaler::recordPass(*cmd, motionDescriptorTable, module->biasMaskPipeline_, size, module->inputWidth_,
                              module->inputHeight_);

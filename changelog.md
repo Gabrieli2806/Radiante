@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [1.2.3] - 2026-12-23
 
 - Characters a server draws with its resource pack alone show with ray tracing: emotes, or a player sitting in a kart. They are built out of stretched player heads that the pack's shader puts in place, which the ray tracer does not run, so they were invisible. A pack says how it builds them in a small file ([docs/dev/raised-parts.md](docs/dev/raised-parts.md)); packs based on stable_player_display need none.
 - Objects and blocks servers place as display entities (karts, crystals, statues) are lit by the world like everything else. With the full brightness most servers give them they always glowed a little, flat in the sun and like lamps in the shade. Texts still glow a little in the dark, to be read.
@@ -17,6 +17,9 @@ All notable changes to this project are documented in this file.
 - Mobs and players on fire are no longer burnt to a pale glow. Their flames look like the fire of a block, and light the ground and what is near.
 - Fire is sharp with DLSS Ray Reconstruction: its last pictures no longer show through as a pale pink mesh.
 - The red of a mob that is hurt is as strong as in Minecraft. It turned the whole mob orange, with glowing eyes.
+- Motion Blur, Depth of Field and shader packs that grade the finished picture no longer blur all of it. With an upscaler on, the picture went through them at the lower resolution it is traced at: a third of the screen's width and height in Ultra Performance.
+- End crystals look like crystals: only the core with its runes glows, and it casts a violet light through the frames turning round it. The whole crystal shone, its bedrock foot too, burnt to white in the dark of the End.
+- Light Style is Balanced by default, an even picture; it was Cinematic. Settings still at the old default move to it once; a look changed by hand stays.
 - FSR, XeSS and frame generation are given the right distance of what they show. It had the wrong sign, so to them the whole world was as near as it gets; the frame generators were also told the camera looked backwards.
 
 ## [1.2.2] - 2026-12-22
