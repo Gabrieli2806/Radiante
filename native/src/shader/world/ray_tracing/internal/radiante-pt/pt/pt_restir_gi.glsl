@@ -39,6 +39,8 @@ layout(set = 5, binding = VPT_RESTIR_GI_BINDING, rgba32f) uniform image2DArray v
 // A neighbour's reservoir counts for this share of the cap: it is another surface, reconnected.
 #    define RESTIR_GI_SPATIAL_M_SHARE 0.25
 #    define RESTIR_GI_SPATIAL_SAMPLES 3
+// This frame's sample, last frame's reservoir of the same surface, and the neighbours'.
+#    define RESTIR_GI_DOMAINS (2 + RESTIR_GI_SPATIAL_SAMPLES)
 #    define RESTIR_GI_SPATIAL_RADIUS 16.0
 // A sample is dropped after this many frames, so light that went out does not linger in the reservoirs.
 #    define RESTIR_GI_MAX_AGE 30.0
@@ -56,10 +58,16 @@ struct RestirGiSample {
 
 struct RestirGiReservoir {
     RestirGiSample s;
-    float wSum;
     float M;
     float W;
     float target;
+};
+
+/** A surface that brings a sample to the merge: this pixel's own, or one a reservoir of last frame was made for. */
+struct RestirGiDomain {
+    RestirGiReservoir q;
+    vec3 x1;
+    vec3 n1;
 };
 
 /** The second hit's normal the first bounce reached; set by traceSecondary. */
@@ -75,7 +83,6 @@ RestirGiReservoir restirGiEmpty() {
     r.s.n2 = vec3(0.0);
     r.s.Lo = vec3(0.0);
     r.s.age = 0.0;
-    r.wSum = 0.0;
     r.M = 0.0;
     r.W = 0.0;
     r.target = 0.0;
@@ -142,21 +149,52 @@ bool restirGiLoad(ivec2 pixel, uint half_, vec3 cameraDelta, out RestirGiReservo
     return true;
 }
 
-/** Merges reservoir q (found at surface point from) into r at the surface (x1, n1). */
-bool restirGiMerge(inout RestirGiReservoir r, RestirGiReservoir q, vec3 from, vec3 x1, vec3 n1, inout uint seed) {
-    float target = restirGiTarget(x1, n1, q.s);
-    float jacobian = restirGiJacobian(from, x1, q.s);
-    if (jacobian > RESTIR_GI_MAX_JACOBIAN || jacobian < 1.0 / RESTIR_GI_MAX_JACOBIAN) { target = 0.0; }
-    float weight = target * q.W * q.M * jacobian;
-    r.M += q.M;
-    if (!(weight > 0.0)) { return false; }
-    r.wSum += weight;
-    if (rand(seed) * r.wSum < weight) {
-        r.s = q.s;
-        r.target = target;
-        return true;
+/** The target sample s has at domain d, as a density over the directions of the surface at x1; 0 where it is refused. */
+float restirGiDensity(RestirGiDomain d, vec3 x1, RestirGiSample s) {
+    float jacobian = restirGiJacobian(d.x1, x1, s);
+    if (jacobian > RESTIR_GI_MAX_JACOBIAN || jacobian < 1.0 / RESTIR_GI_MAX_JACOBIAN) { return 0.0; }
+    return restirGiTarget(d.x1, d.n1, s) / jacobian;
+}
+
+/**
+ * Picks one sample out of the first count domains for the surface (x1, n1), which is domain 0. Each is weighed by the
+ * share its own domain had in finding it, among all the domains that could have (the balance heuristic of generalized
+ * resampling, Lin et al. 2022). Weighed by the number of samples alone, a bounce that had left its surface at a
+ * grazing angle, which is kept with a weight of one over that cosine, was worth hundreds of times its light on a
+ * neighbour whose normal map faced it. It then won every merge around it: a spot of glare that grew from frame to
+ * frame and took the exposure of the whole picture with it.
+ */
+RestirGiReservoir restirGiCombine(RestirGiDomain domains[RESTIR_GI_DOMAINS], int count, vec3 x1, vec3 n1,
+                                  out int winner, inout uint seed) {
+    RestirGiReservoir r = restirGiEmpty();
+    float wSum = 0.0;
+    winner = 0;
+    r.s = domains[0].q.s;
+    for (int i = 0; i < count; i++) {
+        RestirGiReservoir q = domains[i].q;
+        r.M += q.M;
+        float target = restirGiTarget(x1, n1, q.s);
+        if (!(target > 0.0) || !(q.W > 0.0)) { continue; }
+        float own = 0.0;
+        float all = 0.0;
+        for (int j = 0; j < count; j++) {
+            float density = domains[j].q.M * restirGiDensity(domains[j], x1, q.s);
+            all += density;
+            if (j == i) { own = density; }
+        }
+        if (!(own > 0.0)) { continue; }
+        float weight = (own / all) * target * q.W * restirGiJacobian(domains[i].x1, x1, q.s);
+        if (!(weight > 0.0) || isinf(weight)) { continue; }
+        wSum += weight;
+        if (rand(seed) * wSum < weight) {
+            r.s = q.s;
+            r.target = target;
+            winner = i;
+        }
     }
-    return false;
+    r.W = r.target > 0.0 ? wSum / r.target : 0.0;
+    r.M = min(r.M, RESTIR_GI_MAX_M);
+    return r;
 }
 
 /** Whether x2 can be seen from origin (the first hit, lifted off its surface). */
@@ -207,13 +245,16 @@ vec3 restirGiResolve(ivec2 pixel,
     if (hit) { fresh.n2 = normalize(fresh.n2); }
     fresh.age = 0.0;
 
-    RestirGiReservoir r = restirGiEmpty();
-    // The source pdf of a cosine-sampled bounce is cos / pi, so its weight is target / pdf = pi * luminance(Lo).
-    float freshTarget = restirGiTarget(x1, n1, fresh);
-    r.s = fresh;
-    r.target = freshTarget;
-    r.wSum = freshTarget > 0.0 ? PI * restirGiLuminance(fresh.Lo) : 0.0;
-    r.M = 1.0;
+    RestirGiDomain domains[RESTIR_GI_DOMAINS];
+    domains[0].q = restirGiEmpty();
+    domains[0].q.s = fresh;
+    domains[0].q.M = 1.0;
+    domains[0].x1 = x1;
+    domains[0].n1 = n1;
+    // The source pdf of a cosine-sampled bounce is cos / pi, and its weight one over that.
+    float freshCosine = dot(n1, normalize(fresh.x2 - x1));
+    domains[0].q.W = freshCosine > 0.0 ? PI / freshCosine : 0.0;
+    int domainCount = 1;
 
     // 2. Temporal reuse: last frame's reservoir of this surface.
     vec4 previousClip = prevViewProj * vec4(x1 + cameraDelta, 1.0);
@@ -224,11 +265,6 @@ vec3 restirGiResolve(ivec2 pixel,
     bool havePrevious = previousClip.w * currentW > 0.0 && abs(previousClip.w) > 1e-4;
     vec2 previousPixel = havePrevious ? (previousClip.xy / previousClip.w * 0.5 + 0.5) * vec2(size) : vec2(-1.0);
     float x1Distance = length(x1);
-    // The surfaces whose reservoirs were merged, and how many samples each brought, for the normalisation below.
-    vec3 domainX1[1 + RESTIR_GI_SPATIAL_SAMPLES];
-    vec3 domainN1[1 + RESTIR_GI_SPATIAL_SAMPLES];
-    float domainM[1 + RESTIR_GI_SPATIAL_SAMPLES];
-    int domainCount = 0;
     if (havePrevious) {
         ivec2 p = ivec2(floor(previousPixel));
         if (all(greaterThanEqual(p, ivec2(0))) && all(lessThan(p, size))) {
@@ -238,19 +274,13 @@ vec3 restirGiResolve(ivec2 pixel,
                 length(qx1 - x1) < 0.05 * x1Distance + 0.05 && q.s.age + 1.0 < RESTIR_GI_MAX_AGE) {
                 q.M = min(q.M, RESTIR_GI_MAX_M);
                 q.s.age += 1.0;
-                restirGiMerge(r, q, qx1, x1, n1, seed);
-                domainX1[domainCount] = qx1;
-                domainN1[domainCount] = qn1;
-                domainM[domainCount] = q.M;
-                domainCount++;
+                domains[domainCount++] = RestirGiDomain(q, qx1, qn1);
             }
         }
     }
-    RestirGiReservoir temporal = r;
-    int temporalDomains = domainCount;
+    int ownDomains = domainCount;
 
     // 3. Spatial reuse: a few of last frame's reservoirs around the same place, on (about) the same plane.
-    bool fromNeighbour = false;
     if (havePrevious) {
         for (int i = 0; i < RESTIR_GI_SPATIAL_SAMPLES; i++) {
             float angle = rand(seed) * 2.0 * PI;
@@ -264,35 +294,16 @@ vec3 restirGiResolve(ivec2 pixel,
             if (q.s.age + 1.0 >= RESTIR_GI_MAX_AGE) { continue; }
             q.M = min(q.M, RESTIR_GI_MAX_M * RESTIR_GI_SPATIAL_M_SHARE);
             q.s.age += 1.0;
-            if (restirGiMerge(r, q, qx1, x1, n1, seed)) {
-                fromNeighbour = true;
-            }
-            domainX1[domainCount] = qx1;
-            domainN1[domainCount] = qn1;
-            domainM[domainCount] = q.M;
-            domainCount++;
+            domains[domainCount++] = RestirGiDomain(q, qx1, qn1);
         }
     }
 
-    // A neighbour's sample may be hidden from this surface: then the reservoir before the neighbours stands.
-    if (fromNeighbour && !restirGiVisible(origin, r.s.x2, dot(r.s.n2, r.s.n2) < 0.5)) {
-        r = temporal;
-        domainCount = temporalDomains;
+    int winner;
+    RestirGiReservoir r = restirGiCombine(domains, domainCount, x1, n1, winner, seed);
+    // A neighbour's sample may be hidden from this surface: then the merge is done again without the neighbours.
+    if (winner >= ownDomains && !restirGiVisible(origin, r.s.x2, dot(r.s.n2, r.s.n2) < 0.5)) {
+        r = restirGiCombine(domains, ownDomains, x1, n1, winner, seed);
     }
-
-    // Normalised by the samples of only the surfaces that could have found the winner (Bitterli et al. 2020, the
-    // 1/Z of their unbiased combine), not all of them: a neighbour whose sample lies under this surface, or whose
-    // move here was refused, counted its M while bringing no weight, and every pixel near a corner or an edge came
-    // out darker than without ReSTIR.
-    float z = 1.0;
-    for (int i = 0; i < domainCount; i++) {
-        if (restirGiTarget(domainX1[i], domainN1[i], r.s) <= 0.0) { continue; }
-        float jacobian = restirGiJacobian(domainX1[i], x1, r.s);
-        if (jacobian > RESTIR_GI_MAX_JACOBIAN || jacobian < 1.0 / RESTIR_GI_MAX_JACOBIAN) { continue; }
-        z += domainM[i];
-    }
-    r.W = r.target > 0.0 ? r.wSum / (z * r.target) : 0.0;
-    r.M = min(r.M, RESTIR_GI_MAX_M);
     restirGiStore(pixel, writeHalf, r, x1, n1);
 
     if (r.target <= 0.0) {

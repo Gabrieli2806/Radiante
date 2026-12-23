@@ -151,6 +151,20 @@ void putPackedGeometry(const std::vector<std::vector<PBRVertex>> &vertices,
     writer.padTo(size);
 }
 
+// A placed light's identity, from where it is: a section is rebuilt for every block changed in it, and counted from
+// its quads' order the lights after the change became new ones, though they had not moved.
+uint64_t placedLightId(const LightInfo &light, int64_t sectionId) {
+    uint64_t id = 0xcbf29ce484222325ull;
+    const auto mix = [&id](uint32_t value) { id = (id ^ value) * 0x100000001b3ull; };
+    mix(static_cast<uint32_t>(sectionId));
+    mix(static_cast<uint32_t>(light.kind));
+    for (const glm::vec3 &p : {light.p0, light.p1, light.p2}) {
+        for (int axis = 0; axis < 3; ++axis) mix(static_cast<uint32_t>(std::lround(p[axis] * 1024.0f)));
+    }
+    // The shaders compare the low half, which the multiplications leave the least mixed.
+    return id ^ (id >> 32u);
+}
+
 } // namespace
 
 void ChunkBuildData::buildLights(const Emission *emission,
@@ -189,7 +203,8 @@ void ChunkBuildData::buildLights(const Emission *emission,
     std::vector<PackedLightData> packed;
     packed.reserve(lights.size());
     const glm::vec3 origin(x, y, z);
-    for (const LightInfo &light : lights) {
+    for (LightInfo &light : lights) {
+        light.stableID = placedLightId(light, id);
         if (light.area <= 1e-6f || std::max({light.radiance.r, light.radiance.g, light.radiance.b}) <= 1e-6f) continue;
         if (anyPointLight && light.kind < 1.5f) {
             const uint32_t block = blockOf((light.p0 + light.p1 + light.p2) / 3.0f);

@@ -87,6 +87,19 @@ VptLightGridBucket emptyBucket() {
     return b;
 }
 
+// Where a light of a rebuilt section now stands in its section's list, or -1 when it is gone. A light keeps its id for
+// as long as it stays in place (placedLightId in chunk_geometry.cpp), while its index moves with every block changed
+// around it.
+int findMovedLight(int slot, uint id) {
+    if (slot == VPT_ENTITY_LIGHT_SLOT || !vptValidLightSlot(slot)) { return -1; }
+    uint count = min(vptSlotLightCount(slot), 1024u);
+    if (count == 0u || vptSlotLightAddress(slot) == 0ul) { return -1; }
+    for (uint i = 0u; i < count; i++) {
+        if (vptLightGridValidEntry(slot, i, id)) { return int(i); }
+    }
+    return -1;
+}
+
 void main() {
     uint cellIdx = gl_GlobalInvocationID.x;
     if (cellIdx >= VPT_LIGHT_GRID_CELL_COUNT) { return; }
@@ -111,7 +124,7 @@ void main() {
     uvec4 header = vptLightGridResolved.words[cellBase];
     float prevTotal = uintBitsToFloat(header.w);
     bool hadEntries = prevTotal > 0.0 && !isnan(prevTotal) && !isinf(prevTotal);
-    bool wrapped = ivec3(header.xyz) != worldCell || skyUBO.biomeFogHeights.w > 0.5 ||
+    bool wrapped = vptLightGridHeaderCell(header) != worldCell || skyUBO.biomeFogHeights.w > 0.5 ||
                    worldUBO.skyType != lastWorldUBO.skyType;
 
     int obsCount = 0;
@@ -145,6 +158,7 @@ void main() {
     uint workId[MAX_WORK];
     float workWeight[MAX_WORK];
     bool existingChanged = wrapped;
+    float lostWeight = 0.0;
 
     if (!wrapped && hadEntries) {
         for (int k = 0; k < VPT_LIGHT_GRID_ENTRIES; k++) {
@@ -156,7 +170,18 @@ void main() {
             uint eId = entry.z;
             if (!vptLightGridValidEntry(eSlot, eIndex, eId)) {
                 existingChanged = true;
-                continue;
+                int moved = findMovedLight(eSlot, eId);
+                if (moved < 0) {
+                    // A light of an entity comes and goes with its list (particles), which says nothing of the light.
+                    if (eSlot != VPT_ENTITY_LIGHT_SLOT) { lostWeight += w; }
+                    continue;
+                }
+                eIndex = uint(moved);
+                bool listed = false;
+                for (int k2 = 0; k2 < workCount; k2++) {
+                    listed = listed || (workSlot[k2] == eSlot && workIndex[k2] == eIndex);
+                }
+                if (listed) { continue; }
             }
             // Off-screen cells keep their learned lights ready for when the camera turns back; active cells fade
             // unobserved entries gently so newly shadowed lights eventually yield to active ones.
@@ -223,6 +248,9 @@ void main() {
     for (int rem = kept; rem < VPT_LIGHT_GRID_ENTRIES; rem++) {
         vptLightGridResolved.words[cellBase + 1u + uint(rem)] = uvec4(0u);
     }
-    vptLightGridResolved.words[cellBase] =
-        uvec4(uint(worldCell.x), uint(worldCell.y), uint(worldCell.z), floatBitsToUint(totalWeight));
+    // A light that gave a good part of the cell's is gone: its surfaces are marked for the denoiser
+    // (vptLightRecentlyLost). An older mark is kept while it lasts.
+    uint lostFrame = !wrapped && vptLightGridRecentlyLost(header) ? header.y >> 16u : 0u;
+    if (lostWeight > 0.1 * prevTotal) { lostFrame = vptLightGridFrameStamp(); }
+    vptLightGridResolved.words[cellBase] = vptLightGridHeader(worldCell, lostFrame, totalWeight);
 }

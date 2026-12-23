@@ -143,7 +143,6 @@ public final class EntityManager {
     static final int END_CRYSTAL_TINT = 0xD9A6FF;
     /** Below this the difference is the lightmap disagreeing with the block below the entity, not a glow. */
     static final int SELF_LIT_MIN_EXCESS = 5;
-    static final int DISPLAY_MAX_GLOW_LEVEL = 3;
     static final double[] SELF_LIT_SAMPLE_HEIGHTS = {0.0, 0.5, 1.0};
     static int DEBUG_TEXT_LAYERS;
 
@@ -160,6 +159,7 @@ public final class EntityManager {
     static final int CLOUD_ID = "radiante:clouds".hashCode();
     static final CloudGeometry CLOUDS = new CloudGeometry();
     static final int NAME_TAG_ID_SALT = 0x6E616D65;
+    static final int HIDDEN_ID_SALT = 0x68696464;
     static final int PARTICLES_ID = "radiante:particles".hashCode();
     static final int SHADOW_PARTICLES_ID = "radiante:shadow_particles".hashCode();
     /** The glow of a particle Minecraft draws at full light; see collectParticles. */
@@ -414,6 +414,8 @@ public final class EntityManager {
         if (!still) {
             COLLECTOR.rigidInstancing(true);
         }
+        COLLECTOR.fromCamera(state.x - cameraState.pos.x(), state.y - cameraState.pos.y(),
+            state.z - cameraState.pos.z());
         if (minecraft.player != null && ((EntityIdHolder) state).radiante$entityId() == minecraft.player.getId()) {
             configureHeldLights(minecraft, COLLECTOR, state);
         }
@@ -477,6 +479,8 @@ public final class EntityManager {
             if (!still) {
                 COLLECTOR.rigidInstancing(true);
             }
+            COLLECTOR.fromCamera(state.x - cameraState.pos.x(), state.y - cameraState.pos.y(),
+                state.z - cameraState.pos.z());
             COLLECTOR.colorOverride(state.outlineColor & 0xFFFFFF | 0x010101);
             POSE_STACK.setIdentity();
             try {
@@ -807,6 +811,29 @@ public final class EntityManager {
             && !entity.layers().isEmpty() && entity.layers().get(0).name().startsWith("text");
     }
 
+    /**
+     * What a resource pack's player model has by the camera (EntityCollector.submitRaisedPart), under the mask of the
+     * player's own body: in first person cast as a shadow and reflected, not seen. In third person that mask is seen
+     * by the camera too, so it is left out, as the pack does.
+     */
+    private static void addHiddenLayers(EntityCollector collector, int id, double x, double y, double z,
+        int rayTracingFlag) {
+        Map<RenderType, PBRVertexWriter> hidden = collector.hiddenLayers();
+        if (hidden.isEmpty() || rayTracingFlag != RAY_TRACING_WORLD || !Options.firstPersonShadow
+            || !Minecraft.getInstance().options.getCameraType().isFirstPerson()) {
+            return;
+        }
+        List<PendingLayer> layers = new ArrayList<>(hidden.size());
+        for (Map.Entry<RenderType, PBRVertexWriter> entry : hidden.entrySet()) {
+            PBRVertexWriter writer = entry.getValue();
+            writer.finish();
+            RenderTypeInfo info = RenderTypeInfo.of(entry.getKey());
+            layers.add(new PendingLayer(info.geometryType(), info.textureId(), writer.vertexCount(),
+                copyVertices(writer), info.groupName()));
+        }
+        PENDING.add(new PendingEntity(id ^ HIDDEN_ID_SALT, x, y, z, RAY_TRACING_PLAYER, layers));
+    }
+
     static void addPending(int id, double x, double y, double z, int rayTracingFlag) {
         addPending(id, x, y, z, rayTracingFlag, false);
     }
@@ -870,6 +897,7 @@ public final class EntityManager {
         if (!layers.isEmpty()) {
             PENDING.add(new PendingEntity(id, x, y, z, rayTracingFlag, layers, cacheable));
         }
+        addHiddenLayers(collector, id, x, y, z, rayTracingFlag);
         // Name tags go in as their own instance under the particle mask: seen by camera rays, skipped by shadow
         // rays, so neither the letters nor the plate behind them cast a shadow on the world.
         if (!nameTagLayers.isEmpty() && rayTracingFlag != RAY_TRACING_GLOW_OUTLINE) {

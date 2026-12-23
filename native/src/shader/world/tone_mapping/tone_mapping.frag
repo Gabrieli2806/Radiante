@@ -155,6 +155,17 @@ const float BEDROCK_TONE_MAPPING_INTENSITY = 0.9;
 const float NETHER_HUE_HOLD = 0.85;
 const float NETHER_SHOULDER_KNEE = 0.3;
 
+// How many stops a sunlit picture is held down after the curve. The curve is fitted to the picture each frame and gives
+// back most of what the exposure takes, so sunlit sand and snow stood just under white whatever the exposure.
+const float SUNLIT_SOFTENING = 0.25;
+
+// How sunlit the picture is, 0 to 1: by day, and with the eye closed for it. A room or a cave by day opens the eye, and
+// is left as bright as it was.
+float sunlitPicture() {
+    float day = clamp(-expData.padding0, 0.0, 1.0);
+    return pc.autoExposure != 0 && expData.exposure > 0.0 ? day * (1.0 - smoothstep(0.0, 3.0, log2(expData.exposure))) : 0.0;
+}
+
 // The displayed log2 luminance for an input log2 luminance: the curve read with linear filtering, its 256 entries
 // covering -24 .. +4.
 float bedrockCurveAt(float log2Luminance) {
@@ -185,6 +196,7 @@ vec3 bedrockToneMap(vec3 color, float hdrPeak) {
         float extended = bedrockCurveAt(2.0) + (logLum - 2.0) * 0.38;
         curveLogLum = max(curveLogLum, extended);
     }
+    curveLogLum -= SUNLIT_SOFTENING * sunlitPicture();
     vec3 mapped = luminance > 0.0 ? color * (exp2(curveLogLum) / luminance) : vec3(0.0);
 
     if (pc.filmicSaturation != 0.0) {

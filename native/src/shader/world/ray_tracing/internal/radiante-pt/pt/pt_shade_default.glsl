@@ -520,6 +520,12 @@ void ptShadeDefault(bool viewMark) {
         if (radianteIsLava(packedData) || (radianteIsThin(packedData) && alphaMode == ALPHA_MODE_STOCHASTIC)) {
             raySetFavourCurrent(mainRay, true);
         }
+        // A surface a lamp lit until a moment ago, where nothing moves at all: the history goes. So it does on a
+        // flame, whose texture is another picture twenty times a second: Ray Reconstruction wove the last ones into
+        // it, a pale pink mesh. Its glow is read from the texture, without noise that the history would clean.
+        if (flame || vptLightRecentlyLost(surface.worldPos, surface.geometricNormal)) {
+            raySetDropHistory(mainRay, true);
+        }
     }
     // Small plants (grass, flowers, ferns) are lit as if they faced half way up, as Bedrock RTX lights them: side by
     // side its short grass is three quarters as bright as the grass block under it, where lit by their own upright

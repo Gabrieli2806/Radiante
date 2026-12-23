@@ -154,6 +154,57 @@ public final class TextureTracker {
         if (id != null) {
             FREE_IDS.enqueue(id.intValue());
         }
+        SKIN_TEXELS.remove(texture);
+    }
+
+    /**
+     * Which pixels of each skin-sized texture are transparent and which black, a bit each: 64 rows of one, then 64 of
+     * the other. The shaders of some packs decide by a pixel of the skin what to draw (see RaisedParts), and once
+     * uploaded a skin is only on the GPU.
+     */
+    private static final Map<GpuTexture, long[]> SKIN_TEXELS = new IdentityHashMap<>();
+    private static final int SKIN_SIZE = 64;
+
+    private static synchronized void noteSkinTexels(GpuTexture texture, ByteBuffer source, int mipLevel, int destX,
+        int destY, int width, int height) {
+        if (mipLevel != 0 || destX != 0 || destY != 0 || width != SKIN_SIZE || height != SKIN_SIZE
+            || texture.getFormat() != GpuFormat.RGBA8_UNORM || texture.getWidth(0) != SKIN_SIZE
+            || texture.getHeight(0) != SKIN_SIZE || source.remaining() < SKIN_SIZE * SKIN_SIZE * 4) {
+            return;
+        }
+        long[] texels = new long[SKIN_SIZE * 2];
+        int at = source.position();
+        for (int y = 0; y < SKIN_SIZE; y++) {
+            for (int x = 0; x < SKIN_SIZE; x++, at += 4) {
+                if ((source.get(at + 3) & 0xFF) < 128) {
+                    texels[y] |= 1L << x;
+                } else if (source.get(at) == 0 && source.get(at + 1) == 0 && source.get(at + 2) == 0) {
+                    texels[SKIN_SIZE + y] |= 1L << x;
+                }
+            }
+        }
+        SKIN_TEXELS.put(texture, texels);
+    }
+
+    /** Whether a pixel of a skin is transparent; false when it is not known. */
+    static boolean isTransparent(Identifier location, int x, int y) {
+        return skinTexel(location, x, y, 0);
+    }
+
+    /** Whether a pixel of a skin is opaque and black; false when it is not known. */
+    static boolean isBlack(Identifier location, int x, int y) {
+        return skinTexel(location, x, y, SKIN_SIZE);
+    }
+
+    private static synchronized boolean skinTexel(Identifier location, int x, int y, int from) {
+        GpuTexture texture = location == null ? null : VersionCompat.gpuTextureOrNull(location);
+        long[] texels = texture == null ? null : SKIN_TEXELS.get(texture);
+        return texels != null && x < SKIN_SIZE && y < SKIN_SIZE && (texels[from + y] >>> x & 1L) != 0L;
+    }
+
+    static boolean hasSize(Identifier location, int width, int height) {
+        GpuTexture texture = location == null ? null : VersionCompat.gpuTextureOrNull(location);
+        return texture != null && texture.getWidth(0) == width && texture.getHeight(0) == height;
     }
 
 
@@ -164,6 +215,7 @@ public final class TextureTracker {
         if (id == 0 && !isFallback(texture)) {
             return;
         }
+        noteSkinTexels(texture, source, mipLevel, destX, destY, width, height);
 
 
 

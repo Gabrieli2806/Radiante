@@ -36,7 +36,8 @@ layout(set = 0, binding = 5) buffer LightMeterBuffer {
     // x how much of a day it is (1 by day), y the scale the picture is shown at against the meter's reading (below 1
     // in the End), z 1 while the camera is under water, w how far the eye may open by day (0: maxExposure).
     vec4 daylight;
-    // Mode 4 only: x the metered level in stops, y the stops of the scale Bedrock RTX works at; w is 1 once they hold
+    // Mode 4 only: x the metered level in stops, y the stops of the scale Bedrock RTX works at, z the first stage of
+    // the eye's adaptation, in stops, which the exposure and x follow (meterBedrock); w is 1 once they hold
     // a value. Zero in every other mode.
     vec4 bedrockMeter;
     // Mode 4: each sample's light accumulated over frames by world.rgen, and its frame count.
@@ -78,19 +79,20 @@ const uint METER_GRID = 16u;
 const float SKY_METER_GAIN = 3.0;
 // Mode 3: how far the eye opens at night, however high the day's limit (matched by eye to Bedrock RTX's nights).
 const float NIGHT_MAX_EXPOSURE = 0.6;
-// Mode 4: Bedrock RTX's exposure limits (2^-1 .. 2^6) and the share of the way it moves each frame, as calibrated to
-// Bedrock RTX at the 60 frames a second it was measured at.
+// Mode 4: Bedrock RTX's exposure limits (2^-1 .. 2^6).
 const float BEDROCK_MIN_EV = -1.0;
 const float BEDROCK_MAX_EV = 6.0;
-const float BEDROCK_EV_ALPHA = 0.02;
-const float BEDROCK_EV_FRAME_RATE = 60.0;
+// How long the eye takes, in seconds for each of its two stages: it closes for the light faster than it opens for the
+// dark. Bedrock's single stage (0.8 seconds) is at its fastest in the very first frame, so stepping out of a cave, or
+// a flicker of a few frames in the light, jolted the whole picture.
+const float EYE_CLOSING_SECONDS = 0.55;
+const float EYE_OPENING_SECONDS = 0.85;
 
-// The share of the way the exposure moves this frame. Bedrock's is a share per frame; taken as it is, the eye
-// adapted four times slower at 30 frames a second than at 120 (a room took seconds longer to come up, and a picture
-// taken after the same wait came out darker). Over the same time it moves the same way at any frame rate.
-float bedrockAlpha() {
-    float frames = clamp(pc.dt, 0.0, 0.25) * BEDROCK_EV_FRAME_RATE;
-    return 1.0 - pow(1.0 - BEDROCK_EV_ALPHA, frames);
+// The share of the way each of the eye's two stages moves this frame (meterBedrock), by the time passed: a share per
+// frame, as Bedrock has it, adapted four times slower at 30 frames a second than at 120.
+float adaptationShare(float from, float to) {
+    float seconds = to < from ? EYE_CLOSING_SECONDS : EYE_OPENING_SECONDS;
+    return 1.0 - exp(-clamp(pc.dt, 0.0, 0.25) / seconds);
 }
 
 // Mode 2's reading: per channel the cube of the mean cube root over the grid (a power mean that a few very bright
@@ -130,8 +132,8 @@ bool incidentExposure(out float target) {
     return true;
 }
 
-// Mode 4: the incident exposure in stops, held within Bedrock RTX's limits and approached by its rate each frame; the
-// End is kept darker than metered (daylight.y). With too few surfaces in view the exposure stays.
+// Mode 4: the incident exposure in stops, held within Bedrock RTX's limits and approached in two stages, the second
+// following the first, so the eye starts and stops moving gently; the End is kept darker than metered (daylight.y). With too few surfaces in view the exposure stays.
 void meterBedrock(float previous, bool fresh) {
     float target;
     if (!incidentExposure(target)) {
@@ -144,20 +146,26 @@ void meterBedrock(float previous, bool fresh) {
     // The Nether (a negative daylight.w) may close the eye three stops further than Bedrock's limit: beside a sea
     // of lava the light on the rock is past that limit, and held there the rock all around was burnt to one red.
     float minEV = lightMeter.daylight.w < 0.0 ? BEDROCK_MIN_EV - 3.0 : BEDROCK_MIN_EV;
-    float targetEV = clamp(log2(max(target, 1e-12)), minEV, BEDROCK_MAX_EV) + log2(darkness);
-    expData.exposure = exp2(fresh ? targetEV : mix(previousEV, targetEV, bedrockAlpha()));
-
-    // The two other values the game keeps from the same reading, for world.rgen.
     float meterEV = log2(max(target, 1e-12));
+    float heldEV = clamp(meterEV, minEV, BEDROCK_MAX_EV);
+
     float workingEV = clamp(meterEV + 0.3, BEDROCK_MIN_EV - 4.0, BEDROCK_MAX_EV + 4.0);
     vec4 meter = lightMeter.bedrockMeter;
-    bool meterFresh = fresh || meter.w != 1.0 || any(isnan(meter.xy)) || any(isinf(meter.xy));
+    bool meterFresh = fresh || meter.w != 1.0 || any(isnan(meter.xyz)) || any(isinf(meter.xyz));
     if (meterFresh) {
         // The samples' histories start over with the meter, and are never read before they are written.
         for (uint i = 0u; i < 256u; i++) { lightMeter.sampleHistory[i] = vec4(0.0); }
     }
-    lightMeter.bedrockMeter = meterFresh ? vec4(meterEV, workingEV, 0.0, 1.0) :
-                                           vec4(mix(meter.xy, vec2(meterEV, workingEV), bedrockAlpha()), 0.0, 1.0);
+    float eased = meterFresh ? heldEV : mix(meter.z, heldEV, adaptationShare(meter.z, heldEV));
+    float easedEV = eased + log2(darkness);
+    expData.exposure = exp2(fresh ? easedEV : mix(previousEV, easedEV, adaptationShare(previousEV, easedEV)));
+
+    // The two other values the game keeps from the same reading, for world.rgen. Within the limits the level follows
+    // the same first stage as the exposure, so what is shown by it (lava, lamps) moves with the picture.
+    float levelEV = heldEV == meterEV ? eased : meterEV;
+    lightMeter.bedrockMeter = meterFresh ? vec4(meterEV, workingEV, eased, 1.0) :
+                                           vec4(mix(meter.x, levelEV, adaptationShare(meter.x, levelEV)),
+                                                mix(meter.y, workingEV, adaptationShare(meter.y, workingEV)), eased, 1.0);
 }
 
 // Modes 2 and 3.
@@ -260,8 +268,8 @@ void meterHistogram(float previous) {
 
 void main() {
     // The Nether is flagged to the tone mapper (it holds the hue of what is brighter than white there): world.rgen
-    // sends a negative daylight.w for it.
-    expData.padding0 = lightMeter.daylight.w < 0.0 ? 1.0 : 0.0;
+    // sends a negative daylight.w for it. Elsewhere a negative value says how much of a day it is.
+    expData.padding0 = lightMeter.daylight.w < 0.0 ? 1.0 : -clamp(lightMeter.daylight.x, 0.0, 1.0);
     expData.padding1 = classicCurveKnee(pc.toneMappingMethod, pc.whitePoint);
     if (pc.exposureMeteringMode != 4) { lightMeter.bedrockMeter = vec4(0.0); }
 

@@ -142,6 +142,26 @@ public final class EntityBlockEntities {
     }
 
     /**
+     * Whether an entity has its full block light only for being on fire: Minecraft hands level 15 to whatever burns.
+     * Taken for its own light, a burning mob's whole body glowed, burnt to a pale yellow; its flames light it here
+     * (EntityCollector.submitFlame). Those that glow on their own go on glowing while they burn.
+     */
+    private static boolean litByItsFire(EntityRenderState state) {
+        if (!state.displayFireAnimation) {
+            return false;
+        }
+        net.minecraft.world.entity.EntityType<?> type = state.entityType;
+        boolean glowsAnyway = type == net.minecraft.world.entity.EntityTypes.BLAZE
+            || type == net.minecraft.world.entity.EntityTypes.MAGMA_CUBE
+            || type == net.minecraft.world.entity.EntityTypes.GLOW_SQUID
+            || type == net.minecraft.world.entity.EntityTypes.ALLAY
+            || type == net.minecraft.world.entity.EntityTypes.VEX;
+        return !glowsAnyway && (state instanceof net.minecraft.client.renderer.entity.state.LivingEntityRenderState
+            || state instanceof net.minecraft.client.renderer.entity.state.ArrowRenderState
+            || state instanceof net.minecraft.client.renderer.entity.state.ItemEntityRenderState);
+    }
+
+    /**
      * How much of an entity's brightness comes from the entity rather than from the world. Vanilla mobs that light
      * themselves do it by overriding the block light handed to the renderer (GlowSquidRenderer returns 15, and so
      * do the blaze and the magma cube), which a lightmap would pick up and a path tracer cannot. Whatever that
@@ -156,6 +176,9 @@ public final class EntityBlockEntities {
         // off no light.
         if (state instanceof net.minecraft.client.renderer.entity.state.WitherRenderState
             || state instanceof net.minecraft.client.renderer.entity.state.WitherSkullRenderState) {
+            return 0.0f;
+        }
+        if (litByItsFire(state)) {
             return 0.0f;
         }
         int ownBlockLight = net.minecraft.util.LightCoordsUtil.block(state.lightCoords);
@@ -177,12 +200,16 @@ public final class EntityBlockEntities {
         if (excess < SELF_LIT_MIN_EXCESS) {
             return 0.0f;
         }
-        // A display entity given a brightness of its own (maps and servers build signs, statues and whole walls from
-        // them) is drawn unshaded in vanilla but lights nothing. At a mob's glow a wall of them became a wall of
-        // lamps: the room washed out and the exposure with it. A low glow keeps them readable in the dark without
-        // turning them into light sources.
         if (state instanceof net.minecraft.client.renderer.entity.state.DisplayEntityRenderState) {
-            return Glow.ofLevel(Math.min(excess, DISPLAY_MAX_GLOW_LEVEL));
+            // Models get full brightness so that Minecraft does not draw them black by a wall, and are lit by the
+            // world here: in the shade even a low glow made a kart a lamp. What of them should glow says so itself,
+            // in its texture or its model (EntityCollector.withModelGlow). Writing is there to be read.
+            if (!(state instanceof net.minecraft.client.renderer.entity.state.TextDisplayEntityRenderState)) {
+                return 0.0f;
+            }
+            int daylight = minecraft.level.getBrightness(net.minecraft.world.level.LightLayer.SKY,
+                BlockPos.containing(state.x, state.y + 0.5, state.z)) - minecraft.level.getSkyDarken();
+            return Glow.ofText(ownBlockLight, worldBlockLight, daylight);
         }
         return Glow.ofLevel(excess);
     }

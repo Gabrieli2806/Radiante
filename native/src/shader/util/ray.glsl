@@ -76,6 +76,13 @@ const uint rayCrossedCloudBit = 1u << 29u;
 // The surface the camera sees moves or changes in a way its motion vector does not follow (rain, a translucent
 // particle, lava): DLSS Ray Reconstruction is told to trust this frame's colour there (its bias mask).
 const uint rayFavourCurrentBit = 1u << 30u;
+// What DLSS Ray Reconstruction remembers of this pixel is wrong and has to go: a light that lit it just went out. Its
+// bias mask made no difference there (the change was blended away all the same), so the dlss module points these
+// pixels' motion vectors off the screen (bias_mask.comp).
+const uint rayDropHistoryBit = 1u << 31u;
+// How the two go to the dlss module, in the alpha of the specular albedo guide.
+const float RAY_HISTORY_FAVOUR_CURRENT = 0.8;
+const float RAY_HISTORY_DROP = 1.0;
 
 // Every flag accessor below has one of two shapes: test the bit, or set / clear it.
 
@@ -185,6 +192,14 @@ void raySetFavourCurrent(inout MainRay ray, bool on) {
     ray.stateBits = on ? (ray.stateBits | rayFavourCurrentBit) : (ray.stateBits & ~rayFavourCurrentBit);
 }
 bool rayFavourCurrent(MainRay ray) { return (ray.stateBits & rayFavourCurrentBit) != 0u; }
+void raySetDropHistory(inout MainRay ray, bool on) {
+    ray.stateBits = on ? (ray.stateBits | rayDropHistoryBit) : (ray.stateBits & ~rayDropHistoryBit);
+}
+bool rayDropHistory(MainRay ray) { return (ray.stateBits & rayDropHistoryBit) != 0u; }
+// The guide's alpha for what the camera sees along this ray.
+float rayHistoryMark(MainRay ray) {
+    return rayDropHistory(ray) ? RAY_HISTORY_DROP : rayFavourCurrent(ray) ? RAY_HISTORY_FAVOUR_CURRENT : 0.0;
+}
 
 // Written to a ray's pad0 before tracing, for the miss shader's benefit (a hit overwrites pad0 with its own data):
 // the ray carries what the camera sees off or through a surface - a reflection or refraction - rather than light

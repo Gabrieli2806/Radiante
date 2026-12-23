@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "detect": {"shader": "minecraft:shaders/core/entity.vsh", "contains": ["#define SPACING 1024.0", "SLIMCHECK0", "subuvs", "#define SPLITMODEL 0"]},
+  "spacing": -1024,
+  "texture": [64, 64],
+  "slim_texels": [[54, 20], [55, 20]],
+  "parts": {
+    "1": {
+      "inner": {"box": [40, 16, 4, 12, 4]},
+      "outer": {"box": [40, 32, 4, 12, 4]},
+      "slim": {"inner": {"box": [40, 16, 3, 12, 4]}, "outer": {"box": [40, 32, 3, 12, 4]}}
+    },
+    "2": {
+      "inner": {"box": [32, 48, 4, 12, 4]},
+      "outer": {"box": [48, 48, 4, 12, 4]},
+      "slim": {"inner": {"box": [32, 48, 3, 12, 4]}, "outer": {"box": [48, 48, 3, 12, 4]}}
+    },
+    "3": {
+      "inner": {"box": [16, 16, 8, 12, 4]},
+      "outer": {"box": [16, 32, 8, 12, 4]}
+    },
+    "4": {
+      "inner": {"box": [0, 16, 4, 12, 4]},
+      "outer": {"box": [0, 32, 4, 12, 4]}
+    },
+    "5": {
+      "inner": {"box": [16, 48, 4, 12, 4]},
+      "outer": {"box": [0, 48, 4, 12, 4]}
+    }
+  }
+}

@@ -83,6 +83,7 @@ public final class EntityPbr {
             ATLAS_MAPS.clear();
             ATLASES_PENDING.clear();
             ATLASES_PENDING.addAll(ATLASES);
+            RaisedPartModels.reload(resources);
             BlockEntityCache.invalidate();
         }
         if (!ATLASES_PENDING.isEmpty()) {

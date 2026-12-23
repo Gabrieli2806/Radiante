@@ -267,7 +267,7 @@ void tracePrimary(vec3 eyePos,
             if (rayState.hitT != INF_DISTANCE) {
                 vec3 hitPos = eyePos + orgDirection * (firstHit.tracedDistance + rayState.hitT);
                 hitPos -= worldUBO.cameraViewMatInv[3].xyz;
-                firstHit.firstHitLinearDepth = -(mat3(worldUBO.cameraEffectedViewMat) * hitPos).z;
+                firstHit.firstHitLinearDepth = (mat3(worldUBO.cameraEffectedViewMat) * hitPos).z;
             }
         }
 
@@ -288,7 +288,7 @@ void tracePrimary(vec3 eyePos,
                 firstHit.surfaceDepth = firstHit.tracedDistance;
                 surfaceDepthSampled = true;
                 vec3 endPos = eyePos + orgDirection * firstHit.tracedDistance - worldUBO.cameraViewMatInv[3].xyz;
-                firstHit.firstHitLinearDepth = -(mat3(worldUBO.cameraEffectedViewMat) * endPos).z;
+                firstHit.firstHitLinearDepth = (mat3(worldUBO.cameraEffectedViewMat) * endPos).z;
             }
             continue;
         }
@@ -314,7 +314,8 @@ void tracePrimary(vec3 eyePos,
     }
 
     vec3 virtualOrigin = eyePos + orgDirection * firstHit.tracedDistance;
-    firstHit.viewDepth = -(worldUBO.cameraEffectedViewMat * vec4(virtualOrigin, 1.0)).z;
+    // The renderer's view looks down +Z (toRendererView in RadianteRenderer.java), so this is positive ahead.
+    firstHit.viewDepth = (worldUBO.cameraEffectedViewMat * vec4(virtualOrigin, 1.0)).z;
 }
 
 #endif // VPT_PT_PRIMARY_GLSL

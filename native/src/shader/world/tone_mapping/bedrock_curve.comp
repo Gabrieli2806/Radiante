@@ -21,7 +21,9 @@ const float HIGHLIGHT_STOPS = 2.473931;
 const float MIN_DYNAMIC_RANGE = 2.556393;
 const float WEIGHT_STEPS = 64.0;
 const uint SMOOTH_RADIUS = 12u;
-const float HISTORY_KEEP = 0.9323938;
+// How long the curve takes to follow the picture, in seconds. It was a share of the way per frame, a seventh of a
+// second at 100 frames a second: far ahead of the eye (exposure.comp), and the change of light showed as a jump.
+const float CURVE_SECONDS = 0.3;
 
 layout(std430, set = 0, binding = 4) buffer BedrockCurveBuffer {
     uint histogram[BIN_COUNT];
@@ -41,6 +43,7 @@ layout(push_constant) uniform PushConstant {
     int autoExposure;
     float manualExposure;
     float exposureBias;
+    float dt; // seconds since the last frame
 }
 pc;
 
@@ -126,6 +129,6 @@ void main() {
 
     float previous = bedrock.curve[i];
     bool keepHistory = pc.needsReset == 0 && !isnan(previous) && !isinf(previous);
-    bedrock.curve[i] = keepHistory ? smoothed + (previous - smoothed) * HISTORY_KEEP : smoothed;
+    bedrock.curve[i] = keepHistory ? mix(smoothed, previous, exp(-clamp(pc.dt, 0.0, 0.25) / CURVE_SECONDS)) : smoothed;
     bedrock.histogram[i] = 0u;
 }
