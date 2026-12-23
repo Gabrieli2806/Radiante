@@ -543,6 +543,8 @@ public class Pipeline {
     private static final String[][] STORED_DEFAULT_CHANGES = {
         // The rain's marks gone within half a minute of the rain, not three.
         {"render_pipeline.module.ray_tracing.attribute.rain_drying_time", "180.0", "30.0"},
+        // The veil the light shafts lay over the first blocks by day, a third thinner.
+        {"render_pipeline.module.ray_tracing.attribute.light_shafts", "0.015", "0.01"},
     };
 
     /** Forgets settings stored under older defaults, once; called before the pipeline is first loaded. */

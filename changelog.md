@@ -12,6 +12,8 @@ All notable changes to this project are documented in this file.
 - With DLSS Ray Reconstruction, particles no longer draw a smear behind them, and a block that was just broken no longer leaves its outline where it stood for a moment.
 - Fabric, Minecraft 26.4: connected textures from Continuity (and resource packs made for them, such as Patrix) show with ray tracing on. Radiante could not find the block atlas and drew every such block plain.
 - With ReSTIR Bounced Light on, spots of glare no longer flare up on walls and grass and darken the whole picture with them. It showed most in dim light and with resource packs that have normal maps.
+- Sunlit days are a little softer: bright sand, snow and grass no longer sit just under white, and rooms, caves and nights are as bright as they were. The pale veil the light shafts lay over what is near is a third thinner; Light Shafts at 150% is what it was.
+- Going from the dark into the light, or back, the picture adapts gently, as an eye does, a little quicker towards the light than towards the dark. Part of it followed the frame rate, and at a high one the picture jumped.
 - FSR, XeSS and frame generation are given the right distance of what they show. It had the wrong sign, so to them the whole world was as near as it gets; the frame generators were also told the camera looked backwards.
 
 ## [1.2.2] - 2026-12-22

@@ -107,8 +107,9 @@ struct ToneMappingBedrockCurvePushConstant {
     int32_t autoExposure;
     float manualExposure;
     float exposureBias;
+    float dt; // seconds since the last frame
 };
-static_assert(sizeof(ToneMappingBedrockCurvePushConstant) == 10 * 4, "the layout the curve passes read");
+static_assert(sizeof(ToneMappingBedrockCurvePushConstant) == 11 * 4, "the layout the curve passes read");
 static_assert(sizeof(ToneMappingBedrockCurvePushConstant) <= sizeof(ToneMappingModulePushConstant),
               "the curve passes push within the tone mapping range");
 
@@ -292,7 +293,7 @@ class ToneMappingModule : public WorldModule, public SharedObject<ToneMappingMod
     void createPipelines(Framework &framework, const std::shared_ptr<gpu::Shader> &vertexShader);
     void createBloom(Framework &framework, const std::shared_ptr<gpu::Shader> &vertexShader);
     void record(uint32_t frameIndex, gpu::CommandBuffer &commandBuffer);
-    void recordBedrockCurve(Frame &frame, gpu::CommandBuffer &commandBuffer);
+    void recordBedrockCurve(Frame &frame, gpu::CommandBuffer &commandBuffer, float dt);
     void recordBloom(Frame &frame, gpu::CommandBuffer &commandBuffer);
     // Made whatever the setting, so that it can be turned on live; small next to the picture.
     void createLocalTone(Framework &framework);
