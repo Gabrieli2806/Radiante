@@ -12,6 +12,14 @@ vec3 srgbToLinear(vec3 srgbColor) {
     return mix(powerSegment, linearSegment, inLinearPart);
 }
 
+// Minecraft's overlay (the red of a mob that is hurt, the white of a creeper about to burst) laid over a linear
+// colour; its alpha is how much of the colour stays. Minecraft mixes the two as they are encoded: mixed in linear
+// light, the same share of red came out twice as strong, and a hurt zombie turned orange with glowing red eyes.
+vec3 mixOverlay(vec3 colour, vec4 overlay) {
+    vec3 encoded = pow(max(colour, vec3(0.0)), vec3(1.0 / 2.2));
+    return pow(mix(overlay.rgb, encoded, overlay.a), vec3(2.2));
+}
+
 // Alpha is stored linearly and passes through.
 vec4 srgbToLinear(vec4 srgbColor) {
     return vec4(srgbToLinear(srgbColor.rgb), srgbColor.a);

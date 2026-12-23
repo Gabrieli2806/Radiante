@@ -165,7 +165,7 @@ void main() {
     if (useOverlay) {
         ivec2 overlayUV = m0.overlayUV;
         vec4 overlayColor = sampleTexture(textures[nonuniformEXT(worldUBO.overlayTextureID)], overlayUV, 0, false);
-        tint = mix(overlayColor.rgb, vptSurfaceColour(albedoValue.rgb * colorLayer), overlayColor.a) + glint;
+        tint = mixOverlay(vptSurfaceColour(albedoValue.rgb * colorLayer), overlayColor) + glint;
     }
 
     albedoValue = vec4(tint, albedoValue.a);

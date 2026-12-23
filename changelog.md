@@ -14,7 +14,9 @@ All notable changes to this project are documented in this file.
 - With ReSTIR Bounced Light on, spots of glare no longer flare up on walls and grass and darken the whole picture with them. It showed most in dim light and with resource packs that have normal maps.
 - Sunlit days are a little softer: bright sand, snow and grass no longer sit just under white, and rooms, caves and nights are as bright as they were. The pale veil the light shafts lay over what is near is a third thinner; Light Shafts at 150% is what it was.
 - Going from the dark into the light, or back, the picture adapts gently, as an eye does, a little quicker towards the light than towards the dark. Part of it followed the frame rate, and at a high one the picture jumped.
-- Mobs and players on fire are no longer burnt to a pale glow. The flames stand around the body, look like the fire of a block, and light the ground and what is near.
+- Mobs and players on fire are no longer burnt to a pale glow. Their flames look like the fire of a block, and light the ground and what is near.
+- Fire is sharp with DLSS Ray Reconstruction: its last pictures no longer show through as a pale pink mesh.
+- The red of a mob that is hurt is as strong as in Minecraft. It turned the whole mob orange, with glowing eyes.
 - FSR, XeSS and frame generation are given the right distance of what they show. It had the wrong sign, so to them the whole world was as near as it gets; the frame generators were also told the camera looked backwards.
 
 ## [1.2.2] - 2026-12-22
