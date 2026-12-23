@@ -8,8 +8,8 @@ import java.util.Objects;
  * Shadow Depth. Changing any of them by hand shows as Custom.
  * <ul>
  *   <li>Bright, for play: brighter and evened out, so caves and rooms read clearly.</li>
- *   <li>Balanced: the look of before, an even picture.</li>
- *   <li>Cinematic, the default: a little darker, crisper and deeper in its shadows, with little lifting of the dark
+ *   <li>Balanced, the default: an even picture, held as Bedrock RTX holds it.</li>
+ *   <li>Cinematic: a little darker, crisper and deeper in its shadows, with little lifting of the dark
  *   parts, so a cave stays dark round its lights and a bright patch (lava, a window) is not evened out with the rest.
  *   The eye closes for the light lava throws round itself and opens again looking away.</li>
  * </ul>
