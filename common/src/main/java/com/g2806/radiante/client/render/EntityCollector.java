@@ -104,6 +104,15 @@ public class EntityCollector implements SubmitNodeCollector {
     private final List<DeferredModel<?>> deferredModels = new ArrayList<>();
     private final PoseStack deferredPoseStack = new PoseStack();
     private boolean flushingDeferred;
+    /** Where the entity is from the camera, in blocks; only an entity's own collection says (see RaisedParts). */
+    private final Vector3f fromCamera = new Vector3f();
+    private boolean fromCameraKnown;
+    /** The parts of the player's own model that are by the camera, which must not see them; see submitRaisedPart. */
+    private final Map<RenderType, PBRVertexWriter> hiddenWriters = new LinkedHashMap<>();
+    private boolean writingHidden;
+    private final Vector3f[] raisedCorners = {new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f()};
+    private final Vector3f raisedNormal = new Vector3f();
+    private final Vector3f raisedPoint = new Vector3f();
     /** Blocks per layer: enough for the tracer to tell the surfaces apart, too little to see. */
     private static final float LAYER_OFFSET = 0.002f;
     /** How far a boat's water patch is raised above the water line, in blocks. */
@@ -157,6 +166,8 @@ public class EntityCollector implements SubmitNodeCollector {
         this.deferredModels.clear();
         this.flushingDeferred = false;
         this.writers.clear();
+        this.hiddenWriters.clear();
+        this.fromCameraKnown = false;
         this.nameTagLayers.clear();
         this.used = 0;
         this.rigidCount = 0;
@@ -175,6 +186,18 @@ public class EntityCollector implements SubmitNodeCollector {
     /** Enables per-ModelPart cached BLAS instancing for articulated entities. */
     public void rigidInstancing(boolean enabled) {
         this.rigidInstancing = enabled;
+    }
+
+    /** Where the entity being collected is from the camera; forgotten at the next reset. */
+    void fromCamera(double x, double y, double z) {
+        this.fromCamera.set((float) x, (float) y, (float) z);
+        this.fromCameraKnown = true;
+    }
+
+    /** Layers camera rays must not see in first person, while shadows and reflections do; see submitRaisedPart. */
+    Map<RenderType, PBRVertexWriter> hiddenLayers() {
+        flushDeferredModels();
+        return this.hiddenWriters;
     }
 
     int rigidPartCount() {
@@ -256,7 +279,7 @@ public class EntityCollector implements SubmitNodeCollector {
 
     public boolean isEmpty() {
         flushDeferredModels();
-        if (this.rigidCount > 0) {
+        if (this.rigidCount > 0 || !this.hiddenWriters.isEmpty()) {
             return false;
         }
         for (PBRVertexWriter writer : this.writers.values()) {
@@ -277,7 +300,8 @@ public class EntityCollector implements SubmitNodeCollector {
     }
 
     protected PBRVertexWriter writer(RenderType renderType) {
-        PBRVertexWriter writer = this.writers.get(renderType);
+        Map<RenderType, PBRVertexWriter> target = this.writingHidden ? this.hiddenWriters : this.writers;
+        PBRVertexWriter writer = target.get(renderType);
         if (writer != null) {
             return writer;
         }
@@ -306,7 +330,7 @@ public class EntityCollector implements SubmitNodeCollector {
                 && (info.alphaMode() == PBRVertexWriter.ALPHA_MODE_TRANSPARENT
                     || info.alphaMode() == PBRVertexWriter.ALPHA_MODE_STOCHASTIC))
             .uvOffset(info.uOffset(), info.vOffset());
-        this.writers.put(renderType, writer);
+        target.put(renderType, writer);
         return writer;
     }
 
@@ -389,6 +413,11 @@ public class EntityCollector implements SubmitNodeCollector {
         this.collectingNameTag = entry.nameTag();
         ModelFeatureRenderer.Submit<S> submit = entry.submit();
         try {
+            RaisedParts.Match raised = RaisedPartModels.match(submit.pose().pose().m31());
+            if (raised != null) {
+                submitRaisedPart(raised, submit, entry.layer());
+                return;
+            }
             if (!entry.hasUvMapping()
                 && !com.g2806.radiante.client.compat.emfetf.EmfEtfCompat.shouldUseFeaturePipeline(submit.model())) {
                 this.deferredPoseStack.setIdentity();
@@ -445,6 +474,190 @@ public class EntityCollector implements SubmitNodeCollector {
         walkRigidPart(model.root(), poseStack, renderType, info, layer, layerOffset, effectiveEmission,
             lightCoords, overlayCoords, tintedColor);
         return true;
+    }
+
+    /**
+     * A limb a resource pack draws out of a player's head (see RaisedParts): brought back from the height that says
+     * which limb it is, with its own texture coordinates, as the pack's shader would do. Of the copy only its own
+     * player sees, what is by the camera goes to the layers camera rays skip in first person: the pack leaves it out
+     * of the picture, but it still has to cast its shadow and be reflected.
+     */
+    private <S> void submitRaisedPart(RaisedParts.Match raised, ModelFeatureRenderer.Submit<S> submit, int layer) {
+        RenderTypeInfo info = RenderTypeInfo.of(submit.renderType());
+        if (!RaisedPartModels.drawn(raised, info.texture())) {
+            return;
+        }
+        this.deferredPoseStack.setIdentity();
+        PoseStack.Pose pose = this.deferredPoseStack.last();
+        pose.set(submit.pose());
+        // Straight off the height: a translation of the pose would go through the limb's own turn and stretch.
+        pose.pose().m31(pose.pose().m31() - raised.raise());
+        submit.model().setupAnim(submit.state());
+        boolean rigid = this.rigidInstancing && !this.held && !info.isGlint() && info.uOffset() == 0.0f
+            && info.vOffset() == 0.0f;
+        walkRaisedPart(submit.model().root(), raised, RaisedPartModels.layers(raised, info.texture()),
+            submit.renderType(), info, layer, rigid, submit.lightCoords(), submit.overlayCoords(),
+            submit.tintedColor());
+    }
+
+    private void walkRaisedPart(ModelPart part, RaisedParts.Match raised, RaisedParts.@Nullable Layers net,
+        RenderType renderType, RenderTypeInfo info, int layer, boolean rigid, int lightCoords, int overlayCoords,
+        int tintedColor) {
+        if (!part.visible) {
+            return;
+        }
+        ModelPartAccessor access = (ModelPartAccessor) (Object) part;
+        List<ModelPart.Cube> cubes = access.radiante$cubes();
+        this.deferredPoseStack.pushPose();
+        part.translateAndRotate(this.deferredPoseStack);
+        if (!part.skipDraw && !cubes.isEmpty()) {
+            ModelPart limb = part;
+            if (net != null) {
+                limb = RaisedPartModels.limb(part, cubes, net, raised.rig().textureWidth, raised.rig().textureHeight);
+                cubes = ((ModelPartAccessor) (Object) limb).radiante$cubes();
+            }
+            PoseStack.Pose pose = this.deferredPoseStack.last();
+            float layerOffset = layer * LAYER_OFFSET;
+            if (raised.own() && this.fromCameraKnown && isByCamera(raised.rig().ownCopy, cubes, pose)) {
+                emitCutCubes(raised.rig().ownCopy, cubes, pose, renderType, layerOffset, lightCoords, overlayCoords,
+                    tintedColor);
+            } else if (rigid) {
+                emitRigidCubes(limb, cubes, pose, renderType, info, layer, layerOffset,
+                    (info.emission() + this.entityEmission) * emissionScale(), lightCoords, overlayCoords,
+                    tintedColor);
+            } else {
+                PBRVertexWriter writer = this.writer(renderType);
+                writer.layerOffset(layerOffset);
+                for (int i = 0, n = cubes.size(); i < n; i++) {
+                    cubes.get(i).compile(pose, writer, lightCoords, overlayCoords, tintedColor);
+                }
+            }
+        }
+        for (ModelPart child : access.radiante$children().values()) {
+            walkRaisedPart(child, raised, net, renderType, info, layer, rigid, lightCoords, overlayCoords,
+                tintedColor);
+        }
+        this.deferredPoseStack.popPose();
+    }
+
+    /** Whether any of the squares emitCutCubes cuts these cubes into is by the camera. */
+    private boolean isByCamera(RaisedParts.OwnCopy own, List<ModelPart.Cube> cubes, PoseStack.Pose pose) {
+        for (int i = 0, n = cubes.size(); i < n; i++) {
+            for (ModelPart.Polygon polygon : cubes.get(i).polygons) {
+                placeCorners(polygon, pose);
+                int across = squares(0, 1);
+                int down = squares(1, 2);
+                for (int square = 0; square < across * down; square++) {
+                    if (hides(own, square % across, square / across, across, down)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Side of the squares a limb by the camera is cut into, in blocks: a pixel of the skin. */
+    private static final float CUT_SIZE = 0.06f;
+
+    /**
+     * Writes the cubes cut into small squares, each to the layer it belongs to by where its centre is and by which
+     * side of it the camera sees. Every square is written to both, shrunk to its centre in the one it is not in: a
+     * limb moves through the limit all the time, and corners that changed place in the list would get the motion
+     * vectors of others.
+     */
+    private void emitCutCubes(RaisedParts.OwnCopy own, List<ModelPart.Cube> cubes, PoseStack.Pose pose,
+        RenderType renderType, float layerOffset, int lightCoords, int overlayCoords, int tintedColor) {
+        PBRVertexWriter shown = this.writer(renderType);
+        this.writingHidden = true;
+        PBRVertexWriter hidden = this.writer(renderType);
+        this.writingHidden = false;
+        shown.layerOffset(layerOffset);
+        hidden.layerOffset(layerOffset);
+        for (int i = 0, n = cubes.size(); i < n; i++) {
+            for (ModelPart.Polygon polygon : cubes.get(i).polygons) {
+                placeCorners(polygon, pose);
+                pose.transformNormal(polygon.normal(), this.raisedNormal);
+                boolean fromBehind = isSeenFromBehind();
+                int across = squares(0, 1);
+                int down = squares(1, 2);
+                for (int y = 0; y < down; y++) {
+                    for (int x = 0; x < across; x++) {
+                        boolean hides = fromBehind || hides(own, x, y, across, down);
+                        putSquare(shown, polygon, x, y, across, down, hides, lightCoords, overlayCoords, tintedColor);
+                        putSquare(hidden, polygon, x, y, across, down, !hides, lightCoords, overlayCoords,
+                            tintedColor);
+                    }
+                }
+            }
+        }
+        hidden.layerOffset(0.0f);
+    }
+
+    private void placeCorners(ModelPart.Polygon polygon, PoseStack.Pose pose) {
+        ModelPart.Vertex[] corners = polygon.vertices();
+        for (int corner = 0; corner < 4; corner++) {
+            pose.pose().transformPosition(corners[corner].worldX(), corners[corner].worldY(),
+                corners[corner].worldZ(), this.raisedCorners[corner]);
+        }
+    }
+
+    /** How far in front of a face the camera has to be to see it: nearly edge on it is only a line. */
+    private static final float SEEN_FROM = 0.02f;
+
+    /**
+     * Whether the camera is behind the face last placed, whose normal is raisedNormal. A limb cut open by the camera
+     * would show its inside there, which the packs' shaders leave out as well.
+     */
+    private boolean isSeenFromBehind() {
+        Vector3f corner = this.raisedCorners[0];
+        return (corner.x + this.fromCamera.x) * this.raisedNormal.x
+            + (corner.y + this.fromCamera.y) * this.raisedNormal.y
+            + (corner.z + this.fromCamera.z) * this.raisedNormal.z > -SEEN_FROM;
+    }
+
+    private int squares(int from, int to) {
+        return Math.clamp(Math.round(this.raisedCorners[from].distance(this.raisedCorners[to]) / CUT_SIZE), 1, 16);
+    }
+
+    private boolean hides(RaisedParts.OwnCopy own, int x, int y, int across, int down) {
+        placeOnFace((x + 0.5f) / across, (y + 0.5f) / down);
+        return own.hides(this.raisedPoint.x + this.fromCamera.x, this.raisedPoint.y + this.fromCamera.y,
+            this.raisedPoint.z + this.fromCamera.z);
+    }
+
+    /** A point of the face last placed: from its corner 0 along to corner 1, and down to corners 3 and 2. */
+    private void placeOnFace(float along, float down) {
+        Vector3f[] corners = this.raisedCorners;
+        this.raisedPoint.set(
+            blend(corners[0].x, corners[1].x, corners[2].x, corners[3].x, along, down),
+            blend(corners[0].y, corners[1].y, corners[2].y, corners[3].y, along, down),
+            blend(corners[0].z, corners[1].z, corners[2].z, corners[3].z, along, down));
+    }
+
+    private static float blend(float a, float b, float c, float d, float along, float down) {
+        return (a + (b - a) * along) * (1.0f - down) + (d + (c - d) * along) * down;
+    }
+
+    private void putSquare(PBRVertexWriter writer, ModelPart.Polygon polygon, int x, int y, int across, int down,
+        boolean shrunk, int lightCoords, int overlayCoords, int tintedColor) {
+        ModelPart.Vertex[] corners = polygon.vertices();
+        for (int corner = 0; corner < 4; corner++) {
+            float along = (float) (x + (corner == 1 || corner == 2 ? 1 : 0)) / across;
+            float low = (float) (y + (corner >= 2 ? 1 : 0)) / down;
+            if (shrunk) {
+                placeOnFace((x + 0.5f) / across, (y + 0.5f) / down);
+            } else {
+                placeOnFace(along, low);
+            }
+            writer.addVertex(this.raisedPoint.x, this.raisedPoint.y, this.raisedPoint.z)
+                .setColor(tintedColor)
+                .setUv(blend(corners[0].u(), corners[1].u(), corners[2].u(), corners[3].u(), along, low),
+                    blend(corners[0].v(), corners[1].v(), corners[2].v(), corners[3].v(), along, low))
+                .setOverlay(overlayCoords)
+                .setLight(lightCoords)
+                .setNormal(this.raisedNormal.x, this.raisedNormal.y, this.raisedNormal.z);
+        }
     }
 
     private void walkRigidPart(ModelPart part, PoseStack poseStack, RenderType renderType, RenderTypeInfo info,
@@ -524,7 +737,7 @@ public class EntityCollector implements SubmitNodeCollector {
     private int uniquePartSalt(ModelPart part) {
         int salt = System.identityHashCode(part) * 0x9E3779B1 ^ 0x517CC1B7;
         while (salt == 0 || salt == EntityManager.NAME_TAG_ID_SALT || salt == EntityManager.GLOW_OUTLINE_ID_SALT
-            || isSaltUsed(salt)) {
+            || salt == EntityManager.HIDDEN_ID_SALT || isSaltUsed(salt)) {
             salt += 0x9E3779B9;
         }
         return salt;
@@ -587,7 +800,7 @@ public class EntityCollector implements SubmitNodeCollector {
      * quads are expanded here the same way the custom geometry path writes them, by hand.
      */
     private static void putQuads(List<BakedQuad> quads, PoseStack poseStack, int[] tintLayers,
-        VertexConsumer buffer, QuadInstance quadInstance) {
+        PBRVertexWriter buffer, QuadInstance quadInstance) {
         PoseStack.Pose pose = poseStack.last();
         Vector3f position = new Vector3f();
         for (BakedQuad quad : quads) {
@@ -598,6 +811,7 @@ public class EntityCollector implements SubmitNodeCollector {
             Vector3fc unitNormal = quad.direction().getUnitVec3f();
             Vector3f normal = pose.transformNormal(unitNormal, new Vector3f());
             int lightEmission = quad.materialInfo().lightEmission();
+            float plain = withModelGlow(buffer, lightEmission);
 
             for (int vertex = 0; vertex < 4; vertex++) {
                 long packedUv = quad.packedUV(vertex);
@@ -609,7 +823,20 @@ public class EntityCollector implements SubmitNodeCollector {
                     .setLight(quadInstance.getLightCoordsWithEmission(vertex, lightEmission))
                     .setNormal(normal.x(), normal.y(), normal.z());
             }
+            buffer.albedoEmission(plain);
         }
+    }
+
+    /**
+     * Has the quad about to be written glow as its model asks (an element's "light_emission": a kart's headlights, a
+     * crystal on a hat). Returns the glow to give back to the writer after it.
+     */
+    private static float withModelGlow(PBRVertexWriter writer, int lightEmission) {
+        float plain = writer.albedoEmission();
+        if (lightEmission > 0) {
+            writer.albedoEmission(Math.max(plain, Glow.ofModel(lightEmission) * emissionScale()));
+        }
+        return plain;
     }
 
     @Override
@@ -647,10 +874,12 @@ public class EntityCollector implements SubmitNodeCollector {
             }
             PBRVertexWriter writer = this.writer(renderType);
             writer.heldLight(heldLight);
+            float plain = withModelGlow(writer, material.lightEmission());
             try {
                 writer.putBakedQuad(poseStack.last(), quad, this.quadInstance);
             } finally {
                 writer.heldLight(false);
+                writer.albedoEmission(plain);
             }
         }
     }
