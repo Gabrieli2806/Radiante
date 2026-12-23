@@ -9,6 +9,8 @@ All notable changes to this project are documented in this file.
 - What a model marks to glow (`light_emission` on an element: headlights, crystals on a hat) glows on objects, held or placed as displays; it was ignored.
 - The End's flash no longer makes the picture shimmer and fill with noise while it lasts. It was taken for the time being set on every frame, which threw away what DLSS, FSR, XeSS and the denoiser keep from one frame to the next, so edges and reflections trembled until it ended.
 - With DLSS Ray Reconstruction, the light of a lamp that was taken away or went out no longer stays on the ground and walls round it for a second or more after the lamp is gone.
+- With DLSS Ray Reconstruction, particles no longer draw a smear behind them, and a block that was just broken no longer leaves its outline where it stood for a moment.
+- FSR, XeSS and frame generation are given the right distance of what they show. It had the wrong sign, so to them the whole world was as near as it gets; the frame generators were also told the camera looked backwards.
 
 ## [1.2.2] - 2026-12-22
 

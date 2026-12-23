@@ -8,6 +8,8 @@
 //   bias mask said, and the glow of a lamp stayed on the ground for a second or more after the lamp was gone. A motion
 //   vector that leads off the screen it does take, as a surface with no past, so it is given motion vectors of its own
 //   with those pixels sent there. Those the frame generators and the later passes read are left as they are.
+// The history is dropped as well where something stood in front a frame ago and no longer does: a particle that flew
+// on or died, a block that was broken, an arm that swung past. Its colour stayed on what it uncovered as a trail.
 
 layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
 
@@ -15,16 +17,55 @@ layout(set = 0, binding = 2, rg16f) uniform readonly image2D motionVector;
 layout(set = 0, binding = 3, rgba8) uniform readonly image2D specularAlbedo;
 layout(set = 0, binding = 7, r8) uniform writeonly image2D biasMask;
 layout(set = 0, binding = 8, rg16f) uniform writeonly image2D denoiserMotion;
+layout(set = 0, binding = 9, r16f) uniform readonly image2D linearDepth;
+layout(set = 0, binding = 10, r16f) uniform readonly image2D lastDepth;
+// This frame's depth again, which the module copies into lastDepth for the next.
+layout(set = 0, binding = 11, r16f) uniform writeonly image2D keptDepth;
 
-// The guide upscales' push constants (upscaler_common.hpp); only the render size is read.
+// The guide upscales' push constants (upscaler_common.hpp), with the camera's travel since the last frame, in blocks,
+// in place of the scale, which is always 1 here.
 layout(push_constant) uniform Params {
-    float scaleX;
-    float scaleY;
+    float cameraTravel;
+    float unused;
     uint srcWidth;
     uint srcHeight;
     uint dstWidth;
     uint dstHeight;
 } params;
+
+// Off the screen by as far as a half float reaches. Ray Reconstruction blends the vectors of neighbouring pixels: next
+// to a vector only a few screens long, the blend led to another place of the picture, and every dropped spot had a
+// thin outline of something else round it.
+const float FAR_AWAY = 60000.0;
+
+// How much nearer the last frame's surface must have been to count as another one: the camera's own travel, and what
+// turning it changes in a depth measured along the view.
+const float UNCOVERED_SHARE = 0.1;
+const float UNCOVERED_BLOCKS = 0.2;
+
+// Whether something that was in front of this pixel is gone. It has to be gone from the pixels round it too, as the
+// jitter alone moves an edge by up to a pixel from frame to frame, and distant grass comes and goes by whole blades:
+// judged by the nearest pixels alone, a field of it had lone bright dots.
+const int AROUND = 2;
+bool uncovered(ivec2 pixel, ivec2 size, vec2 motion) {
+    float nearest = 1e30;
+    for (int y = -AROUND; y <= AROUND; y++) {
+        for (int x = -AROUND; x <= AROUND; x++) {
+            nearest = min(nearest, imageLoad(linearDepth, clamp(pixel + ivec2(x, y), ivec2(0), size - 1)).r);
+        }
+    }
+    float before = nearest * (1.0 - UNCOVERED_SHARE) - UNCOVERED_BLOCKS - params.cameraTravel;
+    ivec2 last = ivec2(floor(vec2(pixel) + 0.5 + motion));
+    int nearer = 0;
+    for (int y = -AROUND; y <= AROUND; y++) {
+        for (int x = -AROUND; x <= AROUND; x++) {
+            ivec2 at = last + ivec2(x, y);
+            if (any(lessThan(at, ivec2(0))) || any(greaterThanEqual(at, size))) { continue; }
+            if (imageLoad(lastDepth, at).r < before) { nearer++; }
+        }
+    }
+    return nearer >= 4;
+}
 
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
@@ -34,6 +75,8 @@ void main() {
     // 0.8 favours the frame, 1 drops the history.
     float mark = imageLoad(specularAlbedo, pixel).a;
     imageStore(biasMask, pixel, vec4(mark > 0.5 ? 1.0 : 0.0, 0.0, 0.0, 0.0));
-    vec2 motion = mark > 0.9 ? vec2(size) * 4.0 : imageLoad(motionVector, pixel).xy;
+    imageStore(keptDepth, pixel, vec4(imageLoad(linearDepth, pixel).r));
+    vec2 motion = imageLoad(motionVector, pixel).xy;
+    if (mark > 0.9 || uncovered(pixel, size, motion)) { motion = vec2(FAR_AWAY); }
     imageStore(denoiserMotion, pixel, vec4(motion, 0.0, 0.0));
 }
