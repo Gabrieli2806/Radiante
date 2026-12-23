@@ -32,14 +32,38 @@ public final class Glow {
 
     /** A wither's armour shell: an effect, brighter than any block. */
     public static final float WITHER_ARMOR = FULL * 2.0f;
-    /** The flames on a burning entity. */
-    public static final float ENTITY_FLAME = FULL * 3.0f;
     /** Bright enough to stand out at night. It is only seen (RenderTypeInfo.emission): the beacon block lights around. */
     public static final float BEACON_BEAM = FULL * 1.5f;
     /** Seen as a white-hot streak, and lighting only the land close by: at ten times a block it lit everything around
      *  it near white by night, the eye being opened up for the dark; radiante-pt's flash (LightningFlash) lights the
      *  rest of the landscape in cold blue. */
     public static final float LIGHTNING = FULL * 2.5f;
+
+    /** How far a text display's own brightness has to be over the light around it to show, and the most it glows. */
+    private static final int TEXT_MIN_EXCESS = 5;
+    private static final int TEXT_MAX_LEVEL = 3;
+
+    /**
+     * The glow of a text display given a brightness of its own: low, to be read in the dark without lighting the room.
+     * In daylight full brightness is what everything around has, so there it is left to the sun and the shadows.
+     *
+     * @param own        the block light the text was given
+     * @param blockLight the block light where it is
+     * @param daylight   the sky light where it is, less what the hour and the weather take
+     */
+    public static float ofText(int own, int blockLight, int daylight) {
+        int excess = own - Math.max(blockLight, daylight);
+        // One level at a time: one that moves into the shade would light up all at once.
+        return ofLevel(Math.clamp(excess - TEXT_MIN_EXCESS + 1, 0, TEXT_MAX_LEVEL));
+    }
+
+    /**
+     * The glow of a model's element with a "light_emission", 0 to 15. Minecraft draws it that bright and lights nothing
+     * with it, so at most it glows like a mob's eyes, not like a block of that level.
+     */
+    public static float ofModel(int lightEmission) {
+        return MOB_EYES * lightEmission / 15.0f;
+    }
 
     private Glow() {
     }

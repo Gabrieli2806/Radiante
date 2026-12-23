@@ -98,6 +98,11 @@ class DLSSModule : public WorldModule, public SharedObject<DLSSModule> {
         std::shared_ptr<gpu::DescriptorTable> upscaleTable;
         // Ray Reconstruction's bias mask, at the render size: copied out of the specular albedo guide's alpha.
         std::shared_ptr<gpu::DeviceLocalImage> biasMask;
+        // The motion vectors Ray Reconstruction is given: those pixels whose history is to go point off the screen
+        // (shaders/world/upscaler/bias_mask.comp).
+        std::shared_ptr<gpu::DeviceLocalImage> denoiserMotion;
+        // The frame's depth, on its way to lastDepth_.
+        std::shared_ptr<gpu::DeviceLocalImage> keptDepth;
     };
 
     // Picks the mode DLSS runs and the size the world is rendered at, for the current output size.
@@ -135,6 +140,8 @@ class DLSSModule : public WorldModule, public SharedObject<DLSSModule> {
     // First-hit depth, motion vectors, normal/roughness: the order the passes run in.
     std::array<std::shared_ptr<gpu::ComputePipeline>, 3> upscalePipelines_;
     std::shared_ptr<gpu::ComputePipeline> biasMaskPipeline_;
+    // The depth of the frame before, whichever of the frames in flight that was.
+    std::shared_ptr<gpu::DeviceLocalImage> lastDepth_;
 
     std::vector<std::shared_ptr<WorldModuleContext>> contexts_;
 };
@@ -155,6 +162,8 @@ struct DLSSModuleContext : public WorldModuleContext, SharedObject<DLSSModuleCon
     // output
     std::shared_ptr<gpu::DeviceLocalImage> processedImage;
     std::shared_ptr<gpu::DeviceLocalImage> biasMaskImage;
+    std::shared_ptr<gpu::DeviceLocalImage> denoiserMotionImage;
+    std::shared_ptr<gpu::DeviceLocalImage> keptDepthImage;
     std::shared_ptr<gpu::DeviceLocalImage> upscaledFirstHitDepthImage;
     std::shared_ptr<gpu::DeviceLocalImage> upscaledMotionVectorImage;
     std::shared_ptr<gpu::DeviceLocalImage> upscaledNormalRoughnessImage;

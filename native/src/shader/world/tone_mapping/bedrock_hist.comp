@@ -37,6 +37,7 @@ layout(push_constant) uniform PushConstant {
     int autoExposure;
     float manualExposure;
     float exposureBias;
+    float dt;
 }
 pc;
 

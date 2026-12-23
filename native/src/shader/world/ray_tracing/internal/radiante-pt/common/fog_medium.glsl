@@ -50,7 +50,7 @@ void volumetricAirMedium(float cosTheta, out vec3 sigmaS, out vec3 sigmaT) {
 }
 
 #ifndef VPT_LIGHT_SHAFTS
-#    define VPT_LIGHT_SHAFTS 0.015
+#    define VPT_LIGHT_SHAFTS 0.01
 #endif
 const float LIGHT_SHAFT_REACH = 48.0;
 

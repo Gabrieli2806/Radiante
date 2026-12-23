@@ -51,7 +51,7 @@ const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 const float LOCAL_TONE_MIN_LUMINANCE = 1.0 / 16384.0;
 const int BLOCK = 8;
 // How fast the anchor follows the picture, per second: about the exposure's own pace.
-const float ANCHOR_SPEED = 3.0;
+const float ANCHOR_SPEED = 1.2;
 
 float logLuminance(vec3 radiance) {
     // Not a number counts as black, infinity as very bright (tone_mapping.frag does the same to the picture).

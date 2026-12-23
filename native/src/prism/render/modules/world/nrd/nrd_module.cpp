@@ -233,10 +233,10 @@ nrd::CommonSettings commonSettings(const gpu::Data::WorldUBO &world,
                                    uint32_t height,
                                    uint32_t frameIndex) {
     // NRD's clip space has Y the other way up. NRD also rebuilds view positions as (frustum ray) * viewZ, so viewZ must
-    // be the z of the view space its matrices describe. Ours looks down -Z, while prepare.comp hands NRD a positive
-    // linear depth: a still camera hides the mismatch, but in motion every pixel reprojected somewhere else, NRD judged
-    // the whole frame disoccluded and the image stayed at one noisy sample per pixel. Mirroring Z on both sides gives
-    // NRD a +Z-forward view in which that depth is viewZ.
+    // be the z of the view space its matrices describe: a still camera hides a mismatch, but in motion every pixel
+    // reprojects somewhere else, NRD judges the whole frame disoccluded and the image stays at one noisy sample per
+    // pixel. Ours looks down +Z; mirroring Z on both sides gives NRD a view down -Z, and prepare.comp hands it the
+    // traced depth with a minus.
     const glm::mat4 flipZ = glm::scale(glm::mat4(1.0f), glm::vec3(1.0f, 1.0f, -1.0f));
     auto viewToClip = [&flipZ](glm::mat4 projection) {
         for (int column = 0; column < 4; column++) projection[column][1] *= -1.0f;

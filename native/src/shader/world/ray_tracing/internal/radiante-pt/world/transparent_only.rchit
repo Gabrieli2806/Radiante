@@ -119,8 +119,7 @@ void main() {
     emissionTint = rayEmissionTint(mainRay, emissionTint, mainRay.pad0 == RAY_VIEW_BOUNCE_MARK);
     mainRay.radiance += factor * brightness * emissionTint * shadedRgb * alpha * pbrEmission * mainRay.throughput;
     // Layers that are light themselves rather than lit surfaces carry their emission per vertex: glowing eyes,
-    // beacon beams, lightning and the flames on a burning entity are all blended, so this is the only path they
-    // ever reach.
+    // beacon beams and lightning are all blended, so this is the only path they ever reach.
     float vertexEmission = bary.x * m0.albedoEmission + bary.y * m1.albedoEmission + bary.z * m2.albedoEmission;
     // A glow given as negative (a beacon beam, RenderTypeInfo.emission) is seen and not cast: it shows to the camera,
     // straight or by way of a mirror or glass, and the bounces gathering light for a surface pass through it dark.

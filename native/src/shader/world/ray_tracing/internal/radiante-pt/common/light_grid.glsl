@@ -85,6 +85,30 @@ ivec3 vptLightGridCellOfIndex(uint cellIdx, ivec3 cameraCell) {
     return low + ((texel - low) & (VPT_LIGHT_GRID_EXTENT - 1));
 }
 
+// A cell's header: its world cell, the frame a light went out in it, and its lights' total weight. The frame shares
+// the word of the cell's height, which takes 16 bits; 0 is no frame.
+uvec4 vptLightGridHeader(ivec3 worldCell, uint lostFrame, float totalWeight) {
+    return uvec4(uint(worldCell.x), (uint(worldCell.y) & 0xFFFFu) | (lostFrame << 16u), uint(worldCell.z),
+                 floatBitsToUint(totalWeight));
+}
+
+ivec3 vptLightGridHeaderCell(uvec4 header) {
+    return ivec3(int(header.x), bitfieldExtract(int(header.y), 0, 16), int(header.z));
+}
+
+uint vptLightGridFrameStamp() {
+    return max(worldUBO.frameCounter & 0xFFFFu, 1u);
+}
+
+// For how many frames after a light that lit a cell is gone the denoiser starts over on the cell's surfaces. One would
+// do; the second is for what the first still caught of the light through the radiance cache.
+const uint VPT_LIGHT_LOST_FRAMES = 2u;
+
+bool vptLightGridRecentlyLost(uvec4 header) {
+    uint lostFrame = header.y >> 16u;
+    return lostFrame != 0u && ((vptLightGridFrameStamp() - lostFrame) & 0xFFFFu) <= VPT_LIGHT_LOST_FRAMES;
+}
+
 uint vptLightGridTag(int slot, uint index, uint id) {
     uint h = uint(slot) * 0x9E3779B1u ^ (index * 0x85EBCA77u) ^ (id * 0xC2B2AE3Du);
     h ^= h >> 16u;
@@ -130,7 +154,7 @@ VptLightGridCell vptLoadLightGridCell(vec3 scenePos, vec3 geometricNormal) {
     uint base = uint(cellIdx) * VPT_LIGHT_GRID_WORDS_PER_CELL;
     uvec4 header = vptLightGridResolved.words[base];
     float totalWeight = uintBitsToFloat(header.w);
-    if (ivec3(header.xyz) != worldCell || !(totalWeight > 0.0) || isnan(totalWeight) || isinf(totalWeight)) {
+    if (vptLightGridHeaderCell(header) != worldCell || !(totalWeight > 0.0) || isnan(totalWeight) || isinf(totalWeight)) {
         return cell;
     }
 
@@ -144,6 +168,18 @@ VptLightGridCell vptLoadLightGridCell(vec3 scenePos, vec3 geometricNormal) {
         cell.count++;
     }
     return cell;
+}
+
+// Whether a light that lit this surface went out or was taken away in the last few frames. With the camera still,
+// DLSS Ray Reconstruction sees nothing move there and blends the change away: the light stayed on the ground for a
+// second or more after its lamp was gone.
+bool vptLightRecentlyLost(vec3 scenePos, vec3 geometricNormal) {
+    if (int(VPT_ADAPTIVE_LIGHT_GRID) == 0 || worldUBO.blockLightSampling == 0u) { return false; }
+    ivec3 worldCell = vptLightGridWorldCell(scenePos, geometricNormal);
+    int cellIdx = vptLightGridIndex(worldCell, vptLightGridCameraCell(worldUBO.cameraPos.xyz));
+    if (cellIdx < 0) { return false; }
+    uvec4 header = vptLightGridResolved.words[uint(cellIdx) * VPT_LIGHT_GRID_WORDS_PER_CELL];
+    return vptLightGridHeaderCell(header) == worldCell && vptLightGridRecentlyLost(header);
 }
 
 float vptLightGridProb(VptLightGridCell cell, int slot, uint index) {

@@ -87,7 +87,8 @@ void main() {
     // The tiny +Y nudge keeps normalize away from a zero vector.
     vec4 gbufferNormalRoughness = imageLoad(normalRoughnessImage, pixel);
     vec3 surfaceNormal = normalize(gbufferNormalRoughness.xyz + vec3(0.0, 1e-6, 0.0));
-    imageStore(nrdViewZImage, pixel, vec4(viewDepth, 0.0, 0.0, 0.0));
+    // The z of the view NRD's matrices describe, which looks down -Z (commonSettings in nrd_module.cpp).
+    imageStore(nrdViewZImage, pixel, vec4(-viewDepth, 0.0, 0.0, 0.0));
     imageStore(nrdNormalRoughnessImage, pixel,
                NRD_FrontEnd_PackNormalAndRoughness(surfaceNormal, gbufferNormalRoughness.w, 0.0));
 

@@ -454,6 +454,7 @@ ToneMappingBedrockCurvePushConstant ToneMappingModule::makeCurvePushConstants() 
         .autoExposure = s.autoExposure ? 1 : 0,
         .manualExposure = std::max(s.manualExposure, 1e-6f),
         .exposureBias = s.exposureBias,
+        .dt = 0.0f, // set each frame (recordBedrockCurve)
     };
 }
 
@@ -804,7 +805,7 @@ void ToneMappingModule::record(uint32_t frameIndex, gpu::CommandBuffer &commandB
     commandBuffer.memoryBarrier(kCompute | kTransfer, kWrites, kFragment | kCompute | kTransfer, kReadsAndWrites);
 
     bool bedrockCurve = pushConstants_.toneMappingMethod == TONE_MAPPING_METHOD_BEDROCK_PROVISIONAL;
-    if (bedrockCurve) recordBedrockCurve(frame, commandBuffer);
+    if (bedrockCurve) recordBedrockCurve(frame, commandBuffer, constants.dt);
     if (runsBloom()) recordBloom(frame, commandBuffer);
     bool localTone = constants.localToneMapping > 0.0f;
     if (localTone) recordLocalTone(frame, commandBuffer, constants.dt);
@@ -842,11 +843,12 @@ void ToneMappingModule::record(uint32_t frameIndex, gpu::CommandBuffer &commandB
     frame.ldr->imageLayout() = kOutputLayout;
 }
 
-void ToneMappingModule::recordBedrockCurve(Frame &frame, gpu::CommandBuffer &commandBuffer) {
+void ToneMappingModule::recordBedrockCurve(Frame &frame, gpu::CommandBuffer &commandBuffer, float dt) {
     VkCommandBuffer cmd = commandBuffer.vkCommandBuffer();
 
     ToneMappingBedrockCurvePushConstant constants = curvePushConstants_;
     constants.needsReset = bedrockCurveNeedsReset_ ? 1 : 0;
+    constants.dt = dt;
     if (bedrockCurveNeedsReset_) {
         // A new buffer: the histogram starts empty, and the curve is built afresh instead of eased from what it held.
         vkCmdFillBuffer(cmd, bedrockCurve_->vkBuffer(), 0, VK_WHOLE_SIZE, 0);

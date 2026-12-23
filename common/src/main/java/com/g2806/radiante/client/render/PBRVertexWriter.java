@@ -546,6 +546,10 @@ public final class PBRVertexWriter implements VertexConsumer, AutoCloseable {
         return this;
     }
 
+    public float albedoEmission() {
+        return this.albedoEmission;
+    }
+
     public PBRVertexWriter albedoEmission(float albedoEmission) {
         this.albedoEmission = albedoEmission;
         return this;

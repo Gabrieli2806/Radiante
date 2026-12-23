@@ -79,8 +79,9 @@
             // follows their directional reflectance.
             specularGuide = reflectionAlbedoGuide(firstHitMat.f0, firstHitMat.roughness, guideNoV);
         }
-        // The alpha: 1 where DLSS is to favour this frame's colour (the dlss module's bias mask, rayFavourCurrent).
-        imageStore(specularAlbedoImage, pixel, vec4(specularGuide, rayFavourCurrent(mainRay) ? 1.0 : 0.0));
+        // The alpha: how far DLSS is to trust its history here (the dlss module's bias mask pass, rayHistoryMark).
+        float historyMark = rayHistoryMark(mainRay);
+        imageStore(specularAlbedoImage, pixel, vec4(specularGuide, historyMark));
 
         imageStore(normalRoughnessImage, pixel, vec4(mainRay.normal, firstHitMat.roughness));
 
@@ -295,5 +296,7 @@
                           hasSecondHit, distFirstToSecond);
             favourPastFirstHit = rayFavourCurrent(mainRay);
         }
-        if (favourPastFirstHit) { imageStore(specularAlbedoImage, pixel, vec4(specularGuide, 1.0)); }
+        if (favourPastFirstHit) {
+            imageStore(specularAlbedoImage, pixel, vec4(specularGuide, max(historyMark, RAY_HISTORY_FAVOUR_CURRENT)));
+        }
     }
