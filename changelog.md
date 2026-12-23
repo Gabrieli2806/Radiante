@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [1.2.3] - 2026-12-23
 
 - Characters a server draws with its resource pack alone show with ray tracing: emotes, or a player sitting in a kart. They are built out of stretched player heads that the pack's shader puts in place, which the ray tracer does not run, so they were invisible. A pack says how it builds them in a small file ([docs/dev/raised-parts.md](docs/dev/raised-parts.md)); packs based on stable_player_display need none.
 - Objects and blocks servers place as display entities (karts, crystals, statues) are lit by the world like everything else. With the full brightness most servers give them they always glowed a little, flat in the sun and like lamps in the shade. Texts still glow a little in the dark, to be read.
