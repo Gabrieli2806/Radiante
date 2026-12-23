@@ -10,6 +10,7 @@ All notable changes to this project are documented in this file.
 - The End's flash no longer makes the picture shimmer and fill with noise while it lasts. It was taken for the time being set on every frame, which threw away what DLSS, FSR, XeSS and the denoiser keep from one frame to the next, so edges and reflections trembled until it ended.
 - With DLSS Ray Reconstruction, the light of a lamp that was taken away or went out no longer stays on the ground and walls round it for a second or more after the lamp is gone.
 - With DLSS Ray Reconstruction, particles no longer draw a smear behind them, and a block that was just broken no longer leaves its outline where it stood for a moment.
+- Fabric, Minecraft 26.4: connected textures from Continuity (and resource packs made for them, such as Patrix) show with ray tracing on. Radiante could not find the block atlas and drew every such block plain.
 - FSR, XeSS and frame generation are given the right distance of what they show. It had the wrong sign, so to them the whole world was as near as it gets; the frame generators were also told the camera looked backwards.
 
 ## [1.2.2] - 2026-12-22
