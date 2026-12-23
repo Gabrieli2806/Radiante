@@ -207,6 +207,9 @@ public final class RenderTypeInfo {
             // column lit the ground tens of blocks around however dim its glow was made.
             return -Glow.BEACON_BEAM;
         }
+        if (this.texture != null && this.texture.getPath().endsWith("end_crystal_beam.png")) {
+            return -Glow.END_CRYSTAL_BEAM;
+        }
         if (this.name.equals("energy_swirl")) {
             return this.texture != null && this.texture.getPath().contains("wither_armor") ? Glow.WITHER_ARMOR
                 : Glow.ENERGY_SWIRL;

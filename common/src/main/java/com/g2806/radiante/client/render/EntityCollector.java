@@ -82,6 +82,8 @@ public class EntityCollector implements SubmitNodeCollector {
 
     /** Extra glow the current entity gives off whatever layer it is drawn with, such as a glow item frame. */
     private float entityEmission;
+    /** The part of the current entity's model that glows while the rest is lit by the world: an end crystal's core. */
+    private @Nullable ModelPart glowingCore;
     private int colorOverride;
     private int colorTint = 0xFFFFFF;
     private boolean held;
@@ -188,6 +190,7 @@ public class EntityCollector implements SubmitNodeCollector {
         this.rigidCount = 0;
         this.rigidInstancing = false;
         this.entityEmission = 0.0f;
+        this.glowingCore = null;
         this.colorOverride = 0;
         this.colorTint = 0xFFFFFF;
         this.held = false;
@@ -536,6 +539,8 @@ public class EntityCollector implements SubmitNodeCollector {
             return false;
         }
         model.setupAnim(state);
+        this.glowingCore = model instanceof net.minecraft.client.model.object.crystal.EndCrystalModel crystal
+            ? crystal.cube : null;
         float layerOffset = layer * LAYER_OFFSET;
         float effectiveEmission = (info.emission() + this.entityEmission) * emissionScale();
         walkRigidPart(model.root(), poseStack, renderType, info, layer, layerOffset, effectiveEmission,
@@ -740,6 +745,9 @@ public class EntityCollector implements SubmitNodeCollector {
         }
         poseStack.pushPose();
         part.translateAndRotate(poseStack);
+        if (part == this.glowingCore) {
+            effectiveEmission = glowOfCore(poseStack.last(), renderType);
+        }
         if (!part.skipDraw && !cubes.isEmpty()) {
             emitRigidCubes(part, cubes, poseStack.last(), renderType, info, layer, layerOffset, effectiveEmission,
                 lightCoords, overlayCoords, tintedColor);
@@ -749,6 +757,22 @@ public class EntityCollector implements SubmitNodeCollector {
                 overlayCoords, tintedColor);
         }
         poseStack.popPose();
+    }
+
+    /**
+     * The glow of an end crystal's core, whose light a point light at its middle casts. The whole crystal glowed as a
+     * lamp does, its bedrock foot and its white frames too, and in the dark of the End they burnt to white.
+     */
+    private float glowOfCore(PoseStack.Pose pose, RenderType renderType) {
+        if (!com.g2806.radiante.client.pipeline.PipelineSettings.castsBedrockGlow()) {
+            return Glow.END_CRYSTAL * emissionScale();
+        }
+        // Not from the copy the glowing effect's outline is drawn with.
+        if (this.colorOverride == 0) {
+            BedrockPointLights.emitCrystal(pose.pose(), this.writer(renderType));
+        }
+        // Negative: seen, not cast.
+        return -Glow.END_CRYSTAL * emissionScale();
     }
 
     private void emitRigidCubes(ModelPart part, List<ModelPart.Cube> cubes, PoseStack.Pose pose,

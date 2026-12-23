@@ -6,6 +6,7 @@ import static com.g2806.radiante.client.pipeline.Pipeline.BUILT_IN_SHADER_PACK_P
 import static com.g2806.radiante.client.pipeline.Pipeline.INSTANCE;
 import static com.g2806.radiante.client.pipeline.Pipeline.PIPELINE_CONFIG_PATH;
 import static com.g2806.radiante.client.pipeline.Pipeline.RAY_TRACING_MODULE_NAME;
+import static com.g2806.radiante.client.pipeline.Pipeline.TONE_MAPPING_MODULE_NAME;
 import static com.g2806.radiante.client.pipeline.Pipeline.RAY_TRACING_SHADER_PACK_PATH_ATTRIBUTE;
 import static com.g2806.radiante.client.pipeline.Pipeline.addModule;
 import static com.g2806.radiante.client.pipeline.Pipeline.assembleDefault;
@@ -161,6 +162,65 @@ final class PipelineStore {
             } catch (IOException | RuntimeException e) {
                 RadianteClient.LOGGER.warn("Could not move the stored {} to its new default", name, e);
             }
+        }
+    }
+
+    /** The five sliders of the Light Style: the tone mapping attribute, its value in Cinematic and in Balanced. */
+    private static final String[][] CINEMATIC_TO_BALANCED = {
+        {"exposure_bias", "-0.5", "0.0"}, {"local_tone_mapping", "0.15", "0.4"}, {"curve_shift", "-0.15", "0.05"},
+        {"contrast", "1.06", "1.0"}, {"shadow_contrast", "0.12", "0.0"},
+    };
+
+    /** Moves a stored pipeline still at Cinematic, the default Light Style until then, to Balanced. */
+    static void moveStoredLightStyle() {
+        PipelineConfigStorage storage = loadConfigStorage();
+        if (storage == null) {
+            return;
+        }
+        boolean moved = false;
+        if (storage.presetModules != null) {
+            for (PresetStoredModule module : storage.presetModules) {
+                moved |= module != null && cinematicToBalanced(module.entryName, module.attributes);
+            }
+        }
+        if (storage.pipeline != null && storage.pipeline.modules != null) {
+            for (StoredModule module : storage.pipeline.modules) {
+                moved |= module != null && cinematicToBalanced(module.entryName, module.attributes);
+            }
+        }
+        if (moved) {
+            writeConfigStorage(storage);
+        }
+    }
+
+    /** Only when all five are Cinematic's: with one of them moved by hand, the style is the player's own. */
+    static boolean cinematicToBalanced(String moduleName, List<StoredAttribute> attributes) {
+        if (!Objects.equals(moduleName, TONE_MAPPING_MODULE_NAME) || attributes == null) {
+            return false;
+        }
+        StoredAttribute[] found = new StoredAttribute[CINEMATIC_TO_BALANCED.length];
+        for (int i = 0; i < found.length; i++) {
+            String name = "render_pipeline.module.tone_mapping.attribute." + CINEMATIC_TO_BALANCED[i][0];
+            for (StoredAttribute attribute : attributes) {
+                if (attribute != null && Objects.equals(attribute.name, name)) {
+                    found[i] = attribute;
+                }
+            }
+            if (found[i] == null || !sameNumber(found[i].value, CINEMATIC_TO_BALANCED[i][1])) {
+                return false;
+            }
+        }
+        for (int i = 0; i < found.length; i++) {
+            found[i].value = CINEMATIC_TO_BALANCED[i][2];
+        }
+        return true;
+    }
+
+    private static boolean sameNumber(String stored, String number) {
+        try {
+            return Math.abs(Double.parseDouble(stored) - Double.parseDouble(number)) < 1.0e-4;
+        } catch (NumberFormatException | NullPointerException e) {
+            return false;
         }
     }
 

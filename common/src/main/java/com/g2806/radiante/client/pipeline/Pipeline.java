@@ -534,6 +534,9 @@ public class Pipeline {
      */
     public static final int SETTINGS_DEFAULTS_VERSION = 3;
 
+    /** The entry of STORED_DEFAULT_CHANGES that is a whole Light Style (PipelineStore.moveStoredLightStyle). */
+    private static final String LIGHT_STYLE_CHANGE = "light_style";
+
     /**
      * Single shader pack settings whose default a release changed, each with the old default and the new one, in the
      * order they changed. A shader pack's settings file holds every value, the defaults too, so a new default reached
@@ -545,6 +548,8 @@ public class Pipeline {
         {"render_pipeline.module.ray_tracing.attribute.rain_drying_time", "180.0", "30.0"},
         // The veil the light shafts lay over the first blocks by day, a third thinner.
         {"render_pipeline.module.ray_tracing.attribute.light_shafts", "0.015", "0.01"},
+        // Balanced is the default Light Style, not Cinematic: five values that only mean it together.
+        {LIGHT_STYLE_CHANGE},
     };
 
     /** Forgets settings stored under older defaults, once; called before the pipeline is first loaded. */
@@ -557,7 +562,11 @@ public class Pipeline {
         }
         for (int i = Math.max(Options.storedDefaultChanges, 0); i < STORED_DEFAULT_CHANGES.length; i++) {
             String[] change = STORED_DEFAULT_CHANGES[i];
-            PipelineStore.replaceStoredDefault(change[0], change[1], change[2]);
+            if (change[0].equals(LIGHT_STYLE_CHANGE)) {
+                PipelineStore.moveStoredLightStyle();
+            } else {
+                PipelineStore.replaceStoredDefault(change[0], change[1], change[2]);
+            }
             changed = true;
         }
         if (Options.storedDefaultChanges != STORED_DEFAULT_CHANGES.length) {

@@ -333,7 +333,7 @@
   "options.radiante.tunable.contrast.tooltip": "最终画面的对比度。越高越清晰、越有戏剧感；越低越柔和、越平淡。",
   "options.radiante.tunable.shadow_depth": "阴影深度",
   "options.radiante.tunable.shadow_depth.tooltip": "画面最暗部分加深的程度。越高，阴影越像阴影，而不是暗淡的灰色。",
-  "options.radiante.light_style.tooltip": "画面的整体风格。\\n明亮：适合游玩；洞穴和房间清晰可见。\\n均衡：以前的均匀外观。\\n电影感：默认；稍暗、更清晰、阴影更深；洞穴在光源周围保持黑暗，直视岩浆时画面变暗，移开视线后恢复。",
+  "options.radiante.light_style.tooltip": "画面的整体风格。\\n明亮：适合游玩；洞穴和房间清晰可见。\\n均衡：默认；画面均匀。\\n电影感：稍暗、更清晰、阴影更深；洞穴在光源周围保持黑暗，直视岩浆时画面变暗，移开视线后恢复。",
   "options.radiante.tone_method": "色调映射",
   "options.radiante.tone_method.tooltip": "亮光如何映射到屏幕。\nBedrock RTX：Bedrock RTX 自己的曲线，默认。\nPBR Neutral：色彩真实。\nACES：电影感，对比更强。\nReinhard：柔和平淡。",
   "options.radiante.tone_method.bedrock": "Bedrock RTX",
