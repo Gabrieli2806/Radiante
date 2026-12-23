@@ -6,6 +6,7 @@
 #include "prism/render/held_light_history.hpp"
 #include "prism/render/render_framework.hpp"
 #include "prism/render/renderer.hpp"
+#include "prism/render/time_set.hpp"
 #include "prism/render/world.hpp"
 
 #include <algorithm>
@@ -323,9 +324,8 @@ void Buffers::setAndUploadSkyUniformBuffer(const gpu::Data::SkyUBO &source) {
     const uint32_t frame = framework->safeAcquireCurrentContext()->frameIndex;
     std::scoped_lock lock(mutex_);
     gpu::Data::SkyUBO ubo = source;
-    // The day moves the sun a third of a degree a second. A degree in one frame is the time being set, and light kept
-    // over time (the fog's grids) belongs to another hour.
-    ubo.biomeFogHeights.w = glm::dot(ubo.sunDirection, lastSunDirection_) < 0.99985f ? 1.0f : 0.0f;
+    // When the time is set, light kept over time (the fog's grids) belongs to another hour.
+    ubo.biomeFogHeights.w = time_set::changed(ubo, lastSunDirection_, lastSky_.skyType) ? 1.0f : 0.0f;
     // Not on the first frame of all, when there is no hour before.
     const bool known = glm::dot(lastSunDirection_, lastSunDirection_) > 0.0f;
     if (ubo.biomeFogHeights.w > 0.5f && known) {
