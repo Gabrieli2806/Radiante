@@ -17,6 +17,7 @@ All notable changes to this project are documented in this file.
 - Mobs and players on fire are no longer burnt to a pale glow. Their flames look like the fire of a block, and light the ground and what is near.
 - Fire is sharp with DLSS Ray Reconstruction: its last pictures no longer show through as a pale pink mesh.
 - The red of a mob that is hurt is as strong as in Minecraft. It turned the whole mob orange, with glowing eyes.
+- Motion Blur, Depth of Field and shader packs that grade the finished picture no longer blur all of it. With an upscaler on, the picture went through them at the lower resolution it is traced at: a third of the screen's width and height in Ultra Performance.
 - FSR, XeSS and frame generation are given the right distance of what they show. It had the wrong sign, so to them the whole world was as near as it gets; the frame generators were also told the camera looked backwards.
 
 ## [1.2.2] - 2026-12-22

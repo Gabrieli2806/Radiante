@@ -283,7 +283,8 @@ the frame's images at fixed bindings whatever a pass lists as inputs: 0 `out:ldr
 image, 3 `out:motion_vector`, 4 `out:normal_roughness`, 5 the bloom. A pack's textures are in set 4 at their
 `sampled_binding` (`post_motion`: 4). A pass that writes `out:ldr` must not sample set 3 binding 0: copy the picture to
 `post_motion` first (`post_render/post_copy.frag` reads set 3 binding 0), as `post_hook_copy` and Inkwell's
-`inkwell_copy` do. Bindings 120 to 122 of the runtime resources' set are Radiante PT's debug view images: a pack that
+`inkwell_copy` do. A texture's `scale` is a share of the render resolution, except where a post pass draws into it:
+that one holds the finished picture, after the upscaler, and its `scale` is a share of the display. Bindings 120 to 122 of the runtime resources' set are Radiante PT's debug view images: a pack that
 extends it must not use them.
 
 **Which binding numbers a pack may take.** A pack that extends Radiante PT shares the runtime resources' set with

@@ -21,6 +21,16 @@ uint32_t wholeTexels(double extent) {
     return std::max<uint32_t>(1, static_cast<uint32_t>(std::ceil(extent)));
 }
 
+// Whether a pass of the post stage draws into the texture of that name.
+bool drawnByPostPass(const ShaderPackLoader::ShaderPack &pack, const std::string &name) {
+    return std::any_of(pack.passes.begin(), pack.passes.end(), [&](const ShaderPackLoader::PassConfig &pass) {
+        if (pass.stage != ShaderPackLoader::Stage::PostRender) return false;
+        const bool render = pass.type == ShaderPackLoader::PassConfig::Type::Render;
+        const auto &images = render ? pass.render.outputs.images : pass.fullScreen.outputs.images;
+        return std::find(images.begin(), images.end(), name) != images.end();
+    });
+}
+
 VkImageViewCreateInfo layerView(gpu::DeviceLocalImage &image, VkImageViewType type, uint32_t layer, uint32_t count) {
     VkImageViewCreateInfo view{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
     view.image = image.vkImage();
@@ -73,8 +83,13 @@ void submitAndWait(Framework &framework, Record &&record) {
 
 } // namespace
 
+void ShaderPack::setDisplaySize(uint32_t width, uint32_t height) {
+    displaySize_ = {width, height};
+}
+
 void ShaderPack::ensureRuntimeResources(uint32_t referenceWidth, uint32_t referenceHeight) {
-    if (runtimeResourcesReady_ && referenceWidth_ == referenceWidth && referenceHeight_ == referenceHeight) {
+    if (runtimeResourcesReady_ && referenceWidth_ == referenceWidth && referenceHeight_ == referenceHeight &&
+        builtDisplaySize_.width == displaySize_.width && builtDisplaySize_.height == displaySize_.height) {
         refreshRuntimeBuffers();
         return;
     }
@@ -87,6 +102,7 @@ void ShaderPack::ensureRuntimeResources(uint32_t referenceWidth, uint32_t refere
     runtimeBufferIndices_.clear();
     referenceWidth_ = referenceWidth;
     referenceHeight_ = referenceHeight;
+    builtDisplaySize_ = displaySize_;
 
     initRuntimeTextures();
     initRuntimeBuffers();
@@ -255,8 +271,14 @@ double ShaderPack::evaluateResourceExpression(const std::string &expression) con
 
 VkExtent3D ShaderPack::runtimeTextureExtent(const ShaderPackLoader::TextureConfig &config) const {
     if (config.scale > 0.0f) {
-        return {std::max<uint32_t>(1, static_cast<uint32_t>(referenceWidth_ * config.scale)),
-                std::max<uint32_t>(1, static_cast<uint32_t>(referenceHeight_ * config.scale)), 1};
+        // What a post pass draws holds the finished picture, after the upscaler, so its scale is a share of the
+        // display. Sized by the render resolution, the picture went through it at a third of its width and height
+        // under DLSS Ultra Performance and came back blurred, with motion blur, depth of field or a pack's grade on.
+        const bool display = displaySize_.width > 0 && displaySize_.height > 0 && drawnByPostPass(shaderPack_, config.name);
+        const uint32_t width = display ? displaySize_.width : referenceWidth_;
+        const uint32_t height = display ? displaySize_.height : referenceHeight_;
+        return {std::max<uint32_t>(1, static_cast<uint32_t>(width * config.scale)),
+                std::max<uint32_t>(1, static_cast<uint32_t>(height * config.scale)), 1};
     }
     if (config.widthExpression.empty() || config.heightExpression.empty()) {
         throw std::runtime_error("runtime texture requires width/height or scale: " + config.name);
