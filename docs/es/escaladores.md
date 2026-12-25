@@ -45,8 +45,7 @@ ajustes.
 
 ## Comparación
 
-La misma vista con cada escalador. FSR y sin escalador también dibujan un cielo más claro, así que fíjate en las
-texturas.
+La misma vista con cada escalador: fíjate en las hojas, en las líneas del bloque de hierro y en sus reflejos.
 
 | DLSS Quality | DLSS Ultra Performance |
 |---|---|

@@ -44,7 +44,7 @@ Files live in the game's `radiante/` folder and are checked against their SHA-25
 
 ## Comparison
 
-The same view with each upscaler. FSR and no upscaler also draw a clearer sky, so judge the textures.
+The same view with each upscaler: look at the leaves, the lines of the iron block and its reflections.
 
 | DLSS Quality | DLSS Ultra Performance |
 |---|---|

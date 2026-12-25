@@ -9,7 +9,7 @@ of each biome, are in [Extras](extras.md).
 
 ![Radiante settings: Sky & Fog](../../images/ui/settings-sky.png)
 
-**Volumetric fog.** Fog off and on at noon.
+**Volumetric fog.** Fog off and on at sunrise.
 
 | Off | On |
 |---|---|

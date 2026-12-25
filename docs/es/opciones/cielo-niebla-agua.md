@@ -9,7 +9,7 @@ de cada bioma están en [Extras](extras.md).
 
 ![Ajustes de Radiante: Cielo y Niebla](../../images/ui/settings-sky.png)
 
-**Niebla volumétrica.** Niebla apagada y encendida al mediodía.
+**Niebla volumétrica.** Niebla apagada y encendida al amanecer.
 
 | Apagada | Encendida |
 |---|---|

@@ -7,16 +7,20 @@ NeoForge y Forge) y 26.2 (Fabric).
 [Discord](https://discord.gg/DhBbAzugZ9) · [Documentación](docs/es/README.md) ·
 [Issues](https://github.com/Gabrieli2806/Radiante/issues) · Idiomas: [EN](README.md) · **ES**
 
-![Radiante con DLSS Quality: un estanque en un bosque de flores al sol de la mañana](docs/images/scenes/hero.webp)
+![Radiante con DLAA: una cueva frondosa abierta al amanecer, con rayos de sol en la niebla sobre un estanque](docs/images/scenes/hero.webp)
 
-| Trazado de rayos apagado (vanilla) | Trazado de rayos encendido (DLSS Quality) |
+| Radiante apagado (vanilla) | Radiante encendido (DLAA) |
 |---|---|
-| ![Apagado (vanilla)](docs/images/compare/raytracing-off.webp) | ![Encendido (DLSS Quality)](docs/images/compare/raytracing-on.webp) |
+| ![Un río al anochecer, vanilla](docs/images/compare/river-sunset-off.webp) | ![Un río al anochecer con nubes rosadas y abedules reflejados en el agua](docs/images/compare/river-sunset-on.webp) |
+| ![Una rana sobre un nenúfar, vanilla](docs/images/compare/frog-off.webp) | ![Primer plano de una rana naranja sobre un nenúfar, reflejada en el agua](docs/images/compare/frog-on.webp) |
 
 | | |
 |---|---|
-| ![Un estanque de agua clara con caña de azúcar](docs/images/scenes/pond.webp) | ![Un bosque de flores al sol](docs/images/scenes/flower-forest.webp) |
-| ![Una puerta de cristal tintado y cobre](docs/images/scenes/garden-gate.webp) | ![Un farol en un muelle de noche](docs/images/scenes/night-lantern.webp) |
+| ![Un manglar con bruma dorada](docs/images/compare/mangrove-on.webp) | ![Un lago turquesa en una taiga antigua](docs/images/compare/taiga-lake-on.webp) |
+| ![Cerezos sobre un barranco, con una montaña nevada detrás](docs/images/compare/cherry-valley-on.webp) | ![Tulipanes y una abeja con el sol bajo detrás](docs/images/compare/tulips-on.webp) |
+
+Dieciocho escenas, cada una con Radiante apagado y encendido: **[Galería](docs/es/galeria.md)**. Hechas en el modo foto con
+el resource pack Vanilla RTX.
 
 ## Características
 
