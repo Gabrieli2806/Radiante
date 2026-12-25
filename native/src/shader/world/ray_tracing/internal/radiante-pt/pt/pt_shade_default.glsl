@@ -321,6 +321,11 @@ void ptShadeDefault(bool viewMark) {
     g_viewBounce = viewMark;
 
     ptWaterMediumAtHit(bounce);
+#if VPT_NRD_SIGNALS
+    // What the view gathered on its way here, before this surface's own light: the water's glow. Left where the last
+    // position goes, which only a first hit has (SeenSurface in pt_bounce.glsl).
+    if (viewMark && bounce > 0u) { mainRay.prevScenePos = mainRay.radiance; }
+#endif
 
     // A cache probe answered before anything is sampled (ptCacheProbeAnswersEarly), after the water the ray crossed
     // to get here.
@@ -416,7 +421,7 @@ void ptShadeDefault(bool viewMark) {
 
 
         if (ptBedrockGlassHit(textureID, textureUV, textureMap, colorLayerValue, colorLayer, windingNormal,
-                              baseGeoNormal, bounce)) {
+                              baseGeoNormal, bounce, lod, albedoEmission)) {
             return;
         }
 
@@ -523,7 +528,10 @@ void ptShadeDefault(bool viewMark) {
         // A surface a lamp lit until a moment ago, where nothing moves at all: the history goes. So it does on a
         // flame, whose texture is another picture twenty times a second: Ray Reconstruction wove the last ones into
         // it, a pale pink mesh. Its glow is read from the texture, without noise that the history would clean.
-        if (flame || vptLightRecentlyLost(surface.worldPos, surface.geometricNormal)) {
+        // Only where the texture is animated (Glow.ANIMATED, a trace of vertex glow): a torch or a vehicle's lamps are
+        // cut-out and glow as well, and without their history their edges jumped in every frame, never smoothed.
+        bool animatedTexture = albedoEmission > 0.0 && albedoEmission < 1e-4;
+        if ((flame && animatedTexture) || vptLightRecentlyLost(surface.worldPos, surface.geometricNormal)) {
             raySetDropHistory(mainRay, true);
         }
     }
@@ -605,7 +613,7 @@ void ptShadeDefault(bool viewMark) {
     // Where the pack's reflections of the surface the camera sees start (hooks/ray_origins.glsl): handed to the ray
     // generation (pt_primary.glsl), which traces the reflection of water and glass, in the material image's fourth
     // layer, as an offset from the camera ray's hit, small enough for half floats wherever the surface is.
-    if (bounce == 0u || rayCameraPath(mainRay)) {
+    if ((bounce == 0u || rayCameraPath(mainRay)) && rayHasReflectionOrigins()) {
         imageStore(rayMaterialStateImage, rayMaterialStateCoord(3),
                    vec4(surface.worldPos + hookReflectionOffset() - hitWorldPos, 0.0));
     }
@@ -677,6 +685,24 @@ void ptShadeDefault(bool viewMark) {
         return;
     }
 
+    // Shown in its own colours: the path ends here, unlit. Left out of the denoised signals and of the meter
+    // (raySetNoisy): its light follows the exposure, and an exposure that followed it back would run away.
+    if (albedoEmission < VPT_OWN_COLOURS_MARK) {
+        bool seen = bounce == 0u || rayCameraPath(mainRay) || g_viewBounce;
+        vec3 shown = seen ? surface.tint * vptOwnColours() * mainRay.throughput : vec3(0.0);
+        mainRay.radiance += shown;
+#if VPT_NRD_SIGNALS
+        if ((bounce == 0u || rayCameraPath(mainRay)) && !rayCacheUpdate(mainRay)) {
+            imageStore(nrdRecordEmissionImage, ivec2(gl_LaunchIDEXT.xy), vec4(shown, 1.0));
+        }
+#endif
+        mainRay.directLightRadiance = vec3(0.0);
+        raySetLobeType(mainRay, 0u);
+        raySetNoisy(mainRay, false);
+        raySetStop(mainRay, true);
+        return;
+    }
+
     SampledSurface currentSurface = surface;
     vec3 currentViewDir = g_hookViewDir;
     // What the camera's own hand holds up against a wall is lit from the open side of it (see ptHandLightPos).
@@ -739,8 +765,10 @@ void ptShadeDefault(bool viewMark) {
         emissionRadiance *= appearanceTint;
         // A glow given as negative (the beacon beam's core) is seen, not cast (transparent_only.rchit).
         float vertexGlow = albedoEmission;
+        bool modelGlow = vptIsModelGlow(albedoEmission);
         if (vertexGlow < 0.0) {
-            vertexGlow = (bounce == 0u || rayCameraPath(mainRay) || g_viewBounce) ? -vertexGlow : 0.0;
+            vertexGlow = !(bounce == 0u || rayCameraPath(mainRay) || g_viewBounce) ? 0.0 :
+                         modelGlow ? vptModelGlow(vertexGlow) : -vertexGlow;
         }
         // A glow that is also in the light list (powered redstone dust) is not counted twice, as glowing texels.
         if (radianteIsGlowLight(packedData)) { vertexGlow *= blockEmissionWeight; }
@@ -810,7 +838,8 @@ void ptShadeDefault(bool viewMark) {
             // Lava the camera sees is shown by its own glow (ptShapeLava), not lit by the block lights: its own light
             // hangs just over it (emission.cpp), and lit by a sea of it the surface came out one flat red, its hot
             // swirls gone.
-            bool lavaSeen = radianteIsLava(packedData) && (bounce == 0u || rayCameraPath(mainRay));
+            // A model's lamp the same: its light stands a hand in front of it.
+            bool lavaSeen = (radianteIsLava(packedData) || modelGlow) && (bounce == 0u || rayCameraPath(mainRay));
             vec3 blockLight = lavaSeen ? vec3(0.0) :
                 blockLightView && !blockLightPrimary ?
                 sampleBlockLight(litSurface.worldPos, litSurface.geometricNormal,
@@ -890,7 +919,7 @@ void ptShadeDefault(bool viewMark) {
                     }
                     vec3 layer = bedrockBlendedFaceLight(currentSurface.worldPos, baseGeoNormal, currentViewDir,
                                                          currentSurface.albedoValue.rgb,
-                                                         waterOpacity * (1.0 - fresnel));
+                                                         waterOpacity * (1.0 - fresnel), 0.0);
                     if (waterSplitByView) { g_deferShadowRays = false; }
                     mainRay.directLightRadiance = layer;
                     mainRay.radiance += layer;

@@ -35,9 +35,10 @@ float lumaOf(vec3 color) {
     return luminance709(color);
 }
 
-// The raygen marks pixels whose primary ray reached the sky with a positive alpha in the first-hit image.
+// The raygen marks pixels whose primary ray reached the sky with an alpha of 1 in the first-hit image, and with a half
+// those that did through something in front, which are left out: the history would hold what is in front as well.
 bool isSkyTexel(ivec2 texel) {
-    return imageLoad(firstHitClearImage, texel).a > 0.0;
+    return imageLoad(firstHitClearImage, texel).a > 0.75;
 }
 
 // This frame's cloud transmittance, treated as fully clear when the stored value is not finite.

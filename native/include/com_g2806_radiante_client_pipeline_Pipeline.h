@@ -53,6 +53,14 @@ JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isNa
 
 /*
  * Class:     com_g2806_radiante_client_pipeline_Pipeline
+ * Method:    enableUpscalerNative
+ * Signature: (Ljava/lang/String;)Z
+ */
+JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_enableUpscalerNative
+  (JNIEnv *, jclass, jstring);
+
+/*
+ * Class:     com_g2806_radiante_client_pipeline_Pipeline
  * Method:    getAttributes
  * Signature: (Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
  */

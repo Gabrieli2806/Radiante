@@ -86,9 +86,9 @@ class PostRenderModule : public WorldModule, public SharedObject<PostRenderModul
 
     void ensureDynamicPipelines();
     std::pair<std::shared_ptr<FullScreenPass>, VkExtent2D>
-    createFullScreenPass(const ShaderPackLoader::FullScreenPassConfig &config, size_t executionBufferSize);
+    createFullScreenPass(const ShaderPackLoader::FullScreenPassConfig &config, const std::shared_ptr<gpu::DeviceLocalBuffer> &executionBuffer);
     std::shared_ptr<RenderPass> createRenderPass(const ShaderPackLoader::RenderPassConfig &config,
-                                                 size_t executionBufferSize);
+                                                 const std::shared_ptr<gpu::DeviceLocalBuffer> &executionBuffer);
     void
     buildFullScreenPipeline(const std::shared_ptr<gpu::Device> &device, FullScreenPass &pass, VkExtent2D extent) const;
     void buildRenderPipeline(const std::shared_ptr<gpu::Device> &device, RenderPass &pass) const;

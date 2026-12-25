@@ -1,0 +1,86 @@
+{
+  "world": "RadianteRigTest",
+  "setup": [
+    "hud=false",
+    "cmd=/gamemode spectator",
+    "pipe=preset:render_pipeline.preset.rt_dlss",
+    "pipe=dlss:0",
+    "vsync=false",
+    "vopt=framerateLimit=260",
+    "cmd=/gamerule advance_time false",
+    "cmd=/gamerule spawn_mobs false",
+    "cmd=/weather clear",
+    "cmd=/tp @s 0.5 201 7.2 180 6",
+    "fov=50",
+    "cmd=/kill @e[type=!player]",
+    "cmd=/fill -12 199 -12 12 199 16 polished_deepslate",
+    "cmd=/fill -12 200 -12 12 207 16 air",
+    "cmd=/fill -12 200 -8 12 206 -8 deepslate_bricks",
+    "cmd=/setblock -4 200 -6 sea_lantern",
+    "cmd=/setblock 4 200 -6 shroomlight",
+    "cmd=/summon item_display -2.4 201.6 1 {Tags:[\"bench\"],item:{id:\"minecraft:light_blue_stained_glass\",count:1},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[2.2f,2.2f,0.1f]}}",
+    "cmd=/summon item_display 2.6 201.6 1 {Tags:[\"bench\"],item:{id:\"minecraft:purple_stained_glass\",count:1},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[2.2f,2.2f,0.1f]}}",
+    "cmd=/summon item_display 0.2 200.6 3 {Tags:[\"bench\"],item:{id:\"minecraft:ice\",count:1},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[1.6f,1.6f,0.1f]}}",
+    "cmd=/summon text_display 0.5 202.2 3.4 {Tags:[\"bench\"],billboard:\"center\",background:-1879048192,brightness:{sky:15,block:15},text:\"RACE 1/3 - STANDINGS\\n1. Axle +15\\n2. Torque +12\\n3. Gasket +10\\n4. Piston +8\"}",
+    "cmd=/summon text_display 3.6 202.4 2.6 {Tags:[\"bench\"],billboard:\"center\",background:-1879048192,text:\"RACE 1/3 - STANDINGS\\n1. Axle +15\\n2. Torque +12\\n3. Gasket +10\\n4. Piston +8\"}",
+    "cmd=/summon armor_stand -4 200 0 {Tags:[\"bench\"],NoGravity:1b,CustomNameVisible:1b,CustomName:\"Player_00\"}",
+    "cmd=/summon armor_stand -1 200 0 {Tags:[\"bench\"],NoGravity:1b,CustomNameVisible:1b,CustomName:\"Player_01\"}",
+    "cmd=/summon armor_stand 2 200 0 {Tags:[\"bench\"],NoGravity:1b,CustomNameVisible:1b,CustomName:\"Player_02\"}",
+    "cmd=/summon armor_stand 5 200 0 {Tags:[\"bench\"],NoGravity:1b,CustomNameVisible:1b,CustomName:\"Player_03\"}",
+    "cmd=/setblock -3 200 13 campfire",
+    "cmd=/setblock -3 200 14 campfire",
+    "cmd=/setblock -3 200 15 campfire",
+    "cmd=/setblock -2 200 13 campfire",
+    "cmd=/setblock -2 200 14 campfire",
+    "cmd=/setblock -2 200 15 campfire",
+    "cmd=/setblock -1 200 13 campfire",
+    "cmd=/setblock -1 200 14 campfire",
+    "cmd=/setblock -1 200 15 campfire",
+    "cmd=/setblock 0 200 13 campfire",
+    "cmd=/setblock 0 200 14 campfire",
+    "cmd=/setblock 0 200 15 campfire",
+    "cmd=/setblock 1 200 13 campfire",
+    "cmd=/setblock 1 200 14 campfire",
+    "cmd=/setblock 1 200 15 campfire",
+    "cmd=/setblock 2 200 13 campfire",
+    "cmd=/setblock 2 200 14 campfire",
+    "cmd=/setblock 2 200 15 campfire",
+    "cmd=/setblock 3 200 13 campfire",
+    "cmd=/setblock 3 200 14 campfire",
+    "cmd=/setblock 3 200 15 campfire"
+  ],
+  "setup_ticks": 400,
+  "settle_ticks": 60,
+  "views": [
+    {
+      "name": "signs_day",
+      "actions": [
+        "cmd=/time set 4000"
+      ]
+    },
+    {
+      "name": "signs_night",
+      "actions": [
+        "cmd=/time set 18000"
+      ]
+    },
+    {
+      "name": "nothing_day",
+      "actions": [
+        "cmd=/time set 4000",
+        "cmd=/tp @s 0.5 201 7.2 90 14"
+      ]
+    },
+    {
+      "name": "smoke",
+      "actions": [
+        "cmd=/tp @s 0.5 201.5 9.5 0 -10"
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "name": "now"
+    }
+  ]
+}

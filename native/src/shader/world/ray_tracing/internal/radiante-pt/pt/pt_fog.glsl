@@ -136,6 +136,34 @@
 vec3 g_passThroughTint = vec3(1.0);
 // What that glass added on the way (its faint reflection of the sky, the streaks of a sheet of water).
 vec3 g_passThroughRadiance = vec3(0.0);
+// The veils the camera's ray went through (util/alpha_mode.glsl): their colour by how much of each is seen, how much
+// they leave of what is behind, and where the one that hides most of the pixel was last frame (w 1 where there is
+// one). The denoiser's albedo and motion are of the pixel as it is seen, not of what lies behind.
+vec3 g_veilColour = vec3(0.0);
+float g_veilThrough = 1.0;
+vec4 g_veilPrevious = vec4(0.0);
+// How deep in the view the nearest one is, 0 without any: the depth DLSS Ray Reconstruction is handed. Given what lies
+// behind a board, its letters stood alone before the sky, thin as they are, and with every jitter one seemed to have
+// gone and had its history dropped (bias_mask.comp): they flickered and lost strokes.
+float g_veilDepth = 0.0;
+// The light they added to the pixel, for NRD (main_primary.glsl).
+vec3 g_veilRadiance = vec3(0.0);
+// The light other surfaces send the veils is gathered by one ray, from the one seen the most (main_primary.glsl): the
+// colour of all that take light, and that one's share of the pixel, place and side.
+vec3 g_veilLit = vec3(0.0);
+float g_veilLitShare = 0.0;
+vec3 g_veilOrigin = vec3(0.0);
+vec3 g_veilNormal = vec3(0.0);
+
+void clearVeils() {
+    g_veilColour = vec3(0.0);
+    g_veilThrough = 1.0;
+    g_veilLit = vec3(0.0);
+    g_veilLitShare = 0.0;
+    g_veilPrevious = vec4(0.0);
+    g_veilRadiance = vec3(0.0);
+    g_veilDepth = 0.0;
+}
 // How far along the camera's ray that glass is. Only the fog beyond it is seen through it: the fog between the camera
 // and a far window is not, and tinting all of it left distant stained and clear glass standing out of the haze,
 // dark and coloured, instead of fading into it like the blocks around.

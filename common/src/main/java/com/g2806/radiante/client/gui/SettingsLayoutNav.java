@@ -2,6 +2,7 @@ package com.g2806.radiante.client.gui;
 
 import com.g2806.radiante.client.gui.SettingsLayout.FlatButton;
 import com.g2806.radiante.client.gui.SettingsLayout.Line;
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.gui.navigation.ScreenDirection;
@@ -22,7 +23,7 @@ final class SettingsLayoutNav {
      * Keyboard: Up and Down move through the options and the folded groups' headings, on past the last one to the
      * buttons along the bottom; Left and Right step a slider by one (ten with Shift) or a list of values to its
      * neighbour, fold a group shut or open, or move between the buttons; Enter or Space flips a switch, steps a list,
-     * folds a group or presses a button; Tab moves to the next section (Shift: the previous). Without a row picked
+     * folds a group or presses a button; Delete puts an option back to its default; Tab moves to the next section (Shift: the previous). Without a row picked
      * yet, the keys work on the one under the mouse. True when used; Up on the first row is not, so the screen's own
      * navigation moves on to the search field.
      */
@@ -43,6 +44,15 @@ final class SettingsLayoutNav {
         }
         if (event.isSelection()) {
             return activateFocused(layout);
+        }
+        if (event.key() == InputConstants.KEY_DELETE || event.key() == InputConstants.KEY_BACKSPACE) {
+            List<Line> rows = layout.navRows();
+            int index = layout.focusedRow(rows);
+            if (index < 0 || rows.get(index).option() == null || focusedButton >= 0) {
+                return false;
+            }
+            layout.reset(rows.get(index).option());
+            return true;
         }
         return false;
     }
@@ -178,6 +188,7 @@ final class SettingsLayoutNav {
             clickSound();
         }
         layout.layoutButtons();
+        layout.relayoutRows();
         return true;
     }
 
@@ -222,6 +233,7 @@ final class SettingsLayoutNav {
         }
         clickSound();
         layout.layoutButtons();
+        layout.relayoutRows();
         return true;
     }
 

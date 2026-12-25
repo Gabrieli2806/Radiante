@@ -206,7 +206,7 @@ class RayTracingModule : public WorldModule, public SharedObject<RayTracingModul
     void initPipelines();
     void initContexts();
 
-    void addPass(const ShaderPackLoader::PassConfig &config, size_t executionBufferSize);
+    void addPass(const ShaderPackLoader::PassConfig &config, const std::shared_ptr<gpu::DeviceLocalBuffer> &executionBuffer);
     void selectSharcUpdatePass();
     void makeRenderTargets(Pass &entry, FullScreenPass &pass);
 

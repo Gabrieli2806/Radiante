@@ -2,7 +2,14 @@
     "radiante": {
         "display_name": "CTR VCR (Radiante port)",
         "version": "1.0.0",
-        "author": "G2806, from CTR VCR by millennIumAMbiguity",
+        "author": "G2806",
+        "credits": "From CTR VCR by millennIumAMbiguity",
+        "links": {
+            "homepage": "https://modrinth.com/project/radiante",
+            "discord": "https://discord.gg/DhBbAzugZ9",
+            "source": "https://github.com/Gabrieli2806/Radiante/tree/mc/26.4/examples/shaderpacks/ctr-vcr",
+            "issues": "https://github.com/Gabrieli2806/Radiante/issues"
+        },
         "license": "GPL-3.0 (CTR VCR parts Apache-2.0, LICENSE-CTRVCR)",
         "description": "An old CRT playing a VHS tape over Radiante's path-traced light: screen curve, scanlines, tape colour smear, bloom, grain, static and a rolling tear. A port of the Apache-2.0 Iris pack CTR VCR by millennIumAMbiguity.",
         "icon": "pack.png",

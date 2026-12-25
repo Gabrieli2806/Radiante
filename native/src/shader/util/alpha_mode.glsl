@@ -7,13 +7,14 @@
 const uint ALPHA_MODE_OPAQUE = 0u;
 const uint ALPHA_MODE_CUTOUT = 1u;
 const uint ALPHA_MODE_TRANSPARENT = 2u;
-// Thin see-through geometry that has to stay visible, such as rain and snow. The any-hit shader keeps a hit with a
-// probability equal to alpha, and a kept hit is then shaded like an opaque surface; treated as ordinary
+// Thin see-through geometry that has to stay visible, such as smoke or a server's half-clear item textures. What the
+// camera sees of it is laid over what is behind by its alpha (a veil, below). For other rays the any-hit shader keeps a
+// hit with a probability equal to alpha, and a kept hit is then shaded like an opaque surface; treated as ordinary
 // transparency it would be shaded as clear glass and disappear.
 const uint ALPHA_MODE_STOCHASTIC = 9u;
 // Multiplicative decals (the block-breaking cracks). Vanilla blends them as dst * src * 2: mid grey leaves the block
-// alone and only darker texels darken it. The any-hit shader keeps a hit with probability alpha * (1 - 2 * luma),
-// and a kept hit is shaded opaque in the texel's own dark colour.
+// alone and only darker texels darken it. A veil as well, of alpha * (1 - 2 * luma) (decalAlpha), in the texel's own
+// dark colour.
 const uint ALPHA_MODE_DECAL = 10u;
 
 // Additive layers (vanilla's glowing eyes on endermen, spiders and phantoms). Added on top of what is behind, so
@@ -29,6 +30,29 @@ const uint ALPHA_MODE_GLASS_FROST = 12u;
 // it falls and out once it stops, as the snow on the ground does.
 float glassFrostGrowth(float snowWetness) {
     return smoothstep(0.02, 0.8, clamp(snowWetness, 0.0, 1.0));
+}
+
+// A veil: a surface seen through in part that has a look of its own (a server's item textures, the plate behind a name
+// or a hologram, smoke, the cracks of a block being broken). Kept at random by its alpha, each pixel showed the veil in
+// one frame and what lies behind it in the next, and the denoiser left a speckle of the two. The camera's view meets
+// every one instead and goes on through it, the veil laid over what is behind by its alpha (ptBedrockGlassHit). From
+// VEIL_SOLID up there is next to nothing to see through it, and it is taken for solid.
+const float VEIL_CLEAR = 0.05;
+const float VEIL_SOLID = 0.9;
+// Each veil costs the view a ray more, of the few it has (VPT_PRIMARY_TRACE_STEP_LIMIT): after this many steps the ones
+// further on are kept at random. Of particles (thin) only the nearest: a cloud of smoke is many of them deep, each with
+// its lights' shadow rays, and little is left to see behind the first.
+uint veilMaxSteps(bool thin) { return thin ? 1u : 5u; }
+// What a surface without a material of its own reflects seen straight on.
+const float VEIL_F0 = 0.04;
+
+bool alphaModeIsVeil(uint alphaMode) {
+    return alphaMode == ALPHA_MODE_STOCHASTIC || alphaMode == ALPHA_MODE_DECAL;
+}
+
+// The share of a crack's texel that shows: vanilla's dst * src * 2 leaves the block as it is at mid grey.
+float decalAlpha(float alpha, vec3 texel) {
+    return alpha * clamp(1.0 - 2.0 * dot(texel, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
 }
 
 // Cutout surfaces (leaves, grass) are solid where alpha reaches this and absent elsewhere.

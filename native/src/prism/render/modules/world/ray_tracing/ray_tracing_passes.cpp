@@ -2,11 +2,8 @@
 
 // ---- RayTracingModule: passes
 
-void RayTracingModule::addPass(const ShaderPackLoader::PassConfig &config, size_t executionBufferSize) {
-    auto framework = framework_.lock();
-    auto device = framework->device();
-    auto vma = framework->vma();
-
+void RayTracingModule::addPass(const ShaderPackLoader::PassConfig &config,
+                               const std::shared_ptr<gpu::DeviceLocalBuffer> &executionBuffer) {
     Pass entry;
     switch (config.type) {
         case ShaderPackLoader::PassConfig::Type::FullScreen: {
@@ -36,7 +33,7 @@ void RayTracingModule::addPass(const ShaderPackLoader::PassConfig &config, size_
 
             auto pass = std::make_shared<FullScreenPass>();
             pass->config = fullScreen;
-            pass->executionBuffer = ShaderPack::createPassExecutionBuffer(device, vma, executionBufferSize);
+            pass->executionBuffer = executionBuffer;
             makeRenderTargets(entry, *pass);
             entry.pass = std::move(pass);
             break;
@@ -47,7 +44,7 @@ void RayTracingModule::addPass(const ShaderPackLoader::PassConfig &config, size_
             auto pass = std::make_shared<RayTracingPass>();
             pass->config = config.rayTracing;
             pass->querySharcEnabled = hasSharcRuntime_ && config.rayTracing.querySharc;
-            pass->executionBuffer = ShaderPack::createPassExecutionBuffer(device, vma, executionBufferSize);
+            pass->executionBuffer = executionBuffer;
             entry.name = pass->config.name;
             entry.pass = std::move(pass);
             break;
@@ -55,7 +52,7 @@ void RayTracingModule::addPass(const ShaderPackLoader::PassConfig &config, size_
         case ShaderPackLoader::PassConfig::Type::Compute: {
             auto pass = std::make_shared<ComputePass>();
             pass->config = config.compute;
-            pass->executionBuffer = ShaderPack::createPassExecutionBuffer(device, vma, executionBufferSize);
+            pass->executionBuffer = executionBuffer;
             entry.name = pass->config.name;
             entry.pass = std::move(pass);
             break;

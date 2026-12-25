@@ -2,7 +2,14 @@
     "radiante": {
         "display_name": "Mellow (Radiante port)",
         "version": "0.8.1",
-        "author": "G2806, from Mellow by TheCMK",
+        "author": "G2806",
+        "credits": "From Mellow by TheCMK",
+        "links": {
+            "homepage": "https://modrinth.com/project/radiante",
+            "discord": "https://discord.gg/DhBbAzugZ9",
+            "source": "https://github.com/Gabrieli2806/Radiante/tree/mc/26.4/examples/shaderpacks/mellow-port",
+            "issues": "https://github.com/Gabrieli2806/Radiante/issues"
+        },
         "license": "GPL-3.0 (Mellow parts and images MIT, LICENSE-MELLOW)",
         "description": "The look of the Iris pack Mellow by TheCMK on Radiante's path-traced light: its sky colours, clouds and their shadows, stars, sun colour and round sun, fog, water and its normals, torch light, End sky and grade, with Radiante's wind for its waving plants. Mellow's code and images are MIT-licensed.",
         "api_version": 0,

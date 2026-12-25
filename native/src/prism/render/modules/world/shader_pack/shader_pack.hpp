@@ -527,11 +527,14 @@ class ShaderPack {
     static std::filesystem::path builtInShaderPackPath();
     // The ray tracing module's attribute key/value pairs: the pack, whether SHaRC may be used, and the settings.
     static BuildConfig buildConfigFromRayTracingAttributes(const std::vector<std::string> &attributeKVs);
-    // A pass's execution buffer (one float per execution variable, filled by uploadExecutionBuffer); null for size 0.
+    // The execution buffer of a stage (one float per execution variable, filled by uploadExecutionBuffer); null for
+    // size 0. One for all of the stage's passes: they read it through one binding of one descriptor set, which holds
+    // what was bound to it last by the time the GPU gets there. With a buffer a pass, every pass read the last one's:
+    // the variables as the frame before left them, and the same in each run of a loop.
     static std::shared_ptr<gpu::DeviceLocalBuffer>
-    createPassExecutionBuffer(std::shared_ptr<gpu::Device> device,
-                              std::shared_ptr<gpu::VMA> vma,
-                              size_t executionBufferSize);
+    createExecutionBuffer(std::shared_ptr<gpu::Device> device,
+                          std::shared_ptr<gpu::VMA> vma,
+                          size_t executionBufferSize);
 
     // Loads the pack (the built-in one in its place when it needs block emission the chunks do not collect) and
     // works out its defines for these settings. False with the reason in `error` when no pack could be loaded.
@@ -629,7 +632,7 @@ class ShaderPack {
                                    const ExecutionVariables &variables,
                                    const std::vector<ExpressionEvaluator::Variable> &additionalVariables,
                                    bool includeAttributeDefines) const;
-    // Records the variables' values into a pass's execution buffer (in the command buffer itself, so each run of a pass
+    // Records the variables' values into the execution buffer (in the command buffer itself, so each run of a pass
     // reads the values of that run) and binds it, ready for `dstStageMask`. Outside a render pass.
     void uploadExecutionBuffer(ShaderPackLoader::Stage stage,
                                const std::shared_ptr<gpu::DeviceLocalBuffer> &executionBuffer,

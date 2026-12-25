@@ -158,6 +158,10 @@ public final class VersionCompat {
             return false;
         }
 
+        /** What goes over the backdrop and under the screen's widgets: the panel a dialog's buttons are on. */
+        protected void extractBehindWidgets(GuiGraphicsExtractor graphics) {
+        }
+
         @Override
         public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
             super.extractRenderState(graphics, mouseX, mouseY, partialTick);
@@ -169,6 +173,7 @@ public final class VersionCompat {
             if (!extractOwnBackground(graphics)) {
                 super.extractBackground(graphics, mouseX, mouseY, partialTick);
             }
+            extractBehindWidgets(graphics);
         }
     }
 

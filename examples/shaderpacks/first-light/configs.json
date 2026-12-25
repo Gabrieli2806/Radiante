@@ -3,6 +3,12 @@
         "display_name": "First Light",
         "version": "1.0.0",
         "author": "G2806",
+        "links": {
+            "homepage": "https://modrinth.com/project/radiante",
+            "discord": "https://discord.gg/DhBbAzugZ9",
+            "source": "https://github.com/Gabrieli2806/Radiante/tree/mc/26.4/examples/shaderpacks/first-light",
+            "issues": "https://github.com/Gabrieli2806/Radiante/issues"
+        },
         "license": "GPL-3.0",
         "description": "The look of the first Minecraft RTX showcases (Gamescom 2019, the 2020 Xbox Series X DXR demo): dark interiors lit only by sun and emissive blocks, hard sun shadows, thick god rays, a deep blue sky, vivid block light, mirror water, bloom and punchy contrast.",
         "icon": "pack.png",

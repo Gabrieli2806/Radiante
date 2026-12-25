@@ -36,37 +36,53 @@ final class SettingsLayoutDraw {
             layout.lastMouseX = mouseX;
             layout.lastMouseY = mouseY;
         }
+        // The Apply button counts what is not applied yet.
+        int changed = layout.changes.count();
+        if (changed != layout.shownChanges) {
+            layout.shownChanges = changed;
+            layout.layoutButtons();
+        }
         // Sidebar: the mod, then the sections.
         g.fill(layout.sidebarX, layout.top, layout.sidebarX + layout.sidebarW, layout.bottom, PANEL);
         int headerY = layout.top + 6;
         Identifier icon = layout.texture("icon");
         int nameX = layout.sidebarX + PAD;
-        if (icon != null) {
-            VersionCompat.blit(g, icon, nameX, headerY, 0.0f, 0.0f, 24, 24, 24, 24);
-            nameX += 30;
+        if (layout.entryTop >= layout.top + 38) {
+            if (icon != null) {
+                VersionCompat.blit(g, icon, nameX, headerY, 0.0f, 0.0f, 24, 24, 24, 24);
+                nameX += 30;
+            }
+            // Without the line under it where that does not fit: it ran out of the sidebar over the list.
+            Component subtitle = Component.translatable("options.radiante.subtitle");
+            boolean fits = nameX + layout.font.width(subtitle) <= layout.sidebarX + layout.sidebarW - 4;
+            g.text(layout.font, Component.literal("Radiante").withStyle(ChatFormatting.BOLD), nameX,
+                headerY + (fits ? 3 : 8), TEXT);
+            if (fits) {
+                g.text(layout.font, subtitle, nameX, headerY + 14, TEXT_DIM);
+            }
         }
-        g.text(layout.font, Component.literal("Radiante").withStyle(ChatFormatting.BOLD), nameX, headerY + 3, TEXT);
-        g.text(layout.font, Component.translatable("options.radiante.subtitle"), nameX, headerY + 14, TEXT_DIM);
-        int entryY = layout.top + 38;
+        int entryY = layout.entryTop;
+        // A little air between the entries where there is room for it.
+        int box = layout.entryH >= 18 ? layout.entryH - 2 : layout.entryH;
         RadianteOptionsScreen.Category inView = layout.sectionInView();
         for (Section section : layout.sections) {
             boolean selectedSection = section.category() == inView;
-            boolean hover = inside(mouseX, mouseY, layout.sidebarX, entryY, layout.sidebarW, 18);
+            boolean hover = inside(mouseX, mouseY, layout.sidebarX, entryY, layout.sidebarW, box);
             if (selectedSection) {
-                g.fill(layout.sidebarX, entryY, layout.sidebarX + layout.sidebarW, entryY + 18, PANEL_DARK);
-                g.fill(layout.sidebarX + layout.sidebarW - 3, entryY, layout.sidebarX + layout.sidebarW, entryY + 18,
+                g.fill(layout.sidebarX, entryY, layout.sidebarX + layout.sidebarW, entryY + box, PANEL_DARK);
+                g.fill(layout.sidebarX + layout.sidebarW - 3, entryY, layout.sidebarX + layout.sidebarW, entryY + box,
                     ACCENT);
             } else if (hover) {
-                g.fill(layout.sidebarX, entryY, layout.sidebarX + layout.sidebarW, entryY + 18, ROW_HOVER);
+                g.fill(layout.sidebarX, entryY, layout.sidebarX + layout.sidebarW, entryY + box, ROW_HOVER);
             }
             int textX = layout.sidebarX + PAD;
             Identifier sectionIcon = section.icon() != null ? null
                 : layout.texture(section.category().name().toLowerCase(Locale.ROOT));
             if (section.icon() != null) {
-                drawIcon(g, section.icon(), textX, entryY + 1);
+                drawIcon(g, section.icon(), textX, entryY + (box - ICON) / 2);
                 textX += 20;
             } else if (sectionIcon != null) {
-                VersionCompat.blit(g, sectionIcon, textX, entryY + 1, 0.0f, 0.0f, 16, 16, 16, 16);
+                VersionCompat.blit(g, sectionIcon, textX, entryY + (box - 16) / 2, 0.0f, 0.0f, 16, 16, 16, 16);
                 textX += 20;
             }
             // A pack's name can be longer than the sidebar is wide.
@@ -76,13 +92,13 @@ final class SettingsLayoutDraw {
                 name = Component.literal(layout.font.plainSubstrByWidth(name.getString(),
                     Math.max(0, room - layout.font.width("…"))) + "…");
             }
-            g.text(layout.font, name, textX, entryY + 5, selectedSection ? TEXT : ACCENT);
-            entryY += 20;
+            g.text(layout.font, name, textX, entryY + (box - 8) / 2, selectedSection ? TEXT : ACCENT);
+            entryY += layout.entryH;
         }
         // With a controller in use: the bumpers that move between the sections, under them.
         Component previous = SettingsControls.glyph(SettingsControls.Hint.PREVIOUS_SECTION);
         Component next = SettingsControls.glyph(SettingsControls.Hint.NEXT_SECTION);
-        if (previous != null && next != null) {
+        if (previous != null && next != null && entryY + 16 <= layout.bottom) {
             Component pair = Component.empty().append(previous).append(" ").append(next);
             Component hint = Component.empty().append(pair).append(" ")
                 .append(Component.translatable("options.radiante.controller.sections"));
@@ -90,9 +106,11 @@ final class SettingsLayoutDraw {
                 layout.sidebarX + PAD, entryY + 6, TEXT_DIM);
         }
 
-        // The list.
+        // The list, on a panel as dark as the sidebar's: grey rows could not be read over a bright sky.
+        g.fill(layout.listX, layout.top, layout.listX + layout.listW, layout.bottom, PANEL);
         g.enableScissor(layout.listX, layout.top, layout.listX + layout.listW, layout.bottom);
         OptionInstance<?> hovered = null;
+        int hoveredY = -1;
         int base = layout.top - (int) layout.scroll;
         for (int i = 0; i < layout.lines.size(); i++) {
             Line line = layout.lines.get(i);
@@ -113,18 +131,11 @@ final class SettingsLayoutDraw {
                 continue;
             }
             int y = base + line.y();
-            if (y + ROW < layout.top || y > layout.bottom) {
+            int tall = line.height();
+            if (y + tall < layout.top || y > layout.bottom) {
                 continue;
             }
-            // The group's dark box, a slice per row (the first one reaching up to the header): one tall box for the
-            // whole group went missing once its header scrolled out of view.
-            boolean firstOfSection = i > 0 && layout.lines.get(i - 1).sectionHeading();
-            int sliceTop = Math.max(firstOfSection ? y - 2 : y, layout.top);
-            int sliceBottom = Math.min(y + ROW, layout.bottom);
-            if (sliceBottom > sliceTop) {
-                g.fill(layout.listX + 4, sliceTop, layout.listX + layout.listW - 4, sliceBottom, GROUP);
-            }
-            boolean hover = inside(mouseX, mouseY, layout.listX + 4, y, layout.listW - 8, ROW)
+            boolean hover = inside(mouseX, mouseY, layout.listX + 4, y, layout.listW - 8, tall)
                 && mouseY >= layout.top && mouseY < layout.bottom;
             if (line.heading()) {
                 // A block's heading (an addon's name): an arrow for folded or open as on the advanced groups, the
@@ -132,27 +143,29 @@ final class SettingsLayoutDraw {
                 // options it holds on the right, and a rule under it.
                 boolean open = blockOpen(line.section(), line.block()) || !layout.searchEmpty();
                 if (hover) {
-                    g.fill(layout.listX + 4, y, layout.listX + layout.listW - 4, y + ROW, ROW_HOVER);
+                    g.fill(layout.listX + 4, y, layout.listX + layout.listW - 4, y + tall, ROW_HOVER);
                 }
                 if (keyboardFocus && focusedButton < 0 && navKey(line).equals(focusedKey)) {
-                    g.outline(layout.listX + 4, y, layout.listW - 8, ROW, ACCENT);
+                    g.outline(layout.listX + 4, y, layout.listW - 8, tall, ACCENT);
                 }
                 int textX = layout.listX + PAD + 4;
+                int textY = y + (tall - 8) / 2;
                 Component arrow = Component.literal(open ? "▾ " : "▸ ");
-                g.text(layout.font, arrow, textX, y + 6, ACCENT);
+                g.text(layout.font, arrow, textX, textY, ACCENT);
                 textX += layout.font.width(arrow);
                 AddonIcons.Icon addonIcon = line.block().icon();
                 if (addonIcon != null) {
                     drawIcon(g, addonIcon, textX, y + 1);
                     textX += ICON + 4;
                 }
-                g.text(layout.font, line.block().heading(), textX, y + 6, hover ? ACCENT : TEXT);
-                Component count = Component.literal(String.valueOf(line.block().options().size()
-                    + line.block().advanced().size()));
-                g.text(layout.font, count, layout.listX + layout.listW - PAD - 4 - layout.font.width(count), y + 6,
-                    TEXT_DIM);
-                g.fill(layout.listX + PAD + 4, y + ROW - 2, layout.listX + layout.listW - PAD - 4, y + ROW - 1,
-                    0x60FFFFFF);
+                g.text(layout.font, line.block().heading(), textX, textY, hover ? TEXT : ACCENT);
+                if (!open) {
+                    // How much is folded away; open, the rows say so themselves.
+                    Component count = Component.literal(String.valueOf(line.block().options().size()
+                        + line.block().advanced().size()));
+                    g.text(layout.font, count, layout.valueRight() - layout.font.width(count), textY, TEXT_DIM);
+                }
+                g.fill(layout.listX + PAD + 4, y + tall - 2, layout.valueRight(), y + tall - 1, 0x40FFFFFF);
                 continue;
             }
             if (line.note() != null) {
@@ -163,23 +176,26 @@ final class SettingsLayoutDraw {
                 // A group's heading: an arrow for folded or open, and how many options it holds.
                 boolean open = openGroups.contains(line.group().key()) || !layout.searchEmpty();
                 if (hover) {
-                    g.fill(layout.listX + 4, y, layout.listX + layout.listW - 4, y + ROW, ROW_HOVER);
+                    g.fill(layout.listX + 4, y, layout.listX + layout.listW - 4, y + tall, ROW_HOVER);
                 }
                 if (keyboardFocus && focusedButton < 0 && navKey(line).equals(focusedKey)) {
-                    g.outline(layout.listX + 4, y, layout.listW - 8, ROW, ACCENT);
+                    g.outline(layout.listX + 4, y, layout.listW - 8, tall, ACCENT);
                 }
                 g.text(layout.font, Component.literal(open ? "▾ " : "▸ ").append(line.group().name()),
-                    layout.listX + PAD + 4, y + 6, hover ? TEXT : ACCENT);
-                Component count = Component.literal(String.valueOf(line.group().options().size()));
-                g.text(layout.font, count, layout.listX + layout.listW - PAD - 4 - layout.font.width(count), y + 6,
-                    TEXT_DIM);
+                    layout.listX + PAD + 4, y + (tall - 8) / 2, hover ? TEXT : ACCENT);
+                if (!open) {
+                    Component count = Component.literal(String.valueOf(line.group().options().size()));
+                    g.text(layout.font, count, layout.valueRight() - layout.font.width(count), y + (tall - 8) / 2,
+                        TEXT_DIM);
+                }
                 continue;
             }
             if (hover) {
                 g.fill(layout.listX + 4, y, layout.listX + layout.listW - 4, y + ROW, ROW_HOVER);
                 hovered = line.option();
+                hoveredY = y;
             }
-            drawRow(layout, g, line.option(), y, hover, line.advanced());
+            drawRow(layout, g, line.option(), y, hover, line.advanced(), mouseX);
         }
         g.disableScissor();
         if (layout.contentHeight > layout.bottom - layout.top) {
@@ -192,7 +208,7 @@ final class SettingsLayoutDraw {
             layout.described = hovered;
         }
 
-        drawDescription(layout, g, mouseX, mouseY, hovered);
+        drawDescription(layout, g, hovered, hoveredY);
 
         FlatButton keyed = layout.focusedFooterButton();
         for (FlatButton button : layout.buttons) {
@@ -213,8 +229,11 @@ final class SettingsLayoutDraw {
             if (button.shownLabel() == SettingsLayout.COMPARE_ICON) {
                 drawCompareIcon(g, button.x() + button.w() / 2, button.y() + 8, hover ? ACCENT : TEXT);
             } else {
-                g.centeredText(layout.font, button.shownLabel(), button.x() + button.w() / 2, button.y() + 4,
-                    button.enabled() ? (hover ? ACCENT : TEXT) : 0xFF606060);
+                // Apply lights up once there is something to apply; without it, Apply and Undo step back.
+                boolean apply = button.action() == layout.actions.apply();
+                int color = !button.enabled() ? Theme.DISABLED : hover || (apply && changed > 0) ? ACCENT
+                    : changed == 0 && (apply || button.action() == layout.actions.undo()) ? TEXT_DIM : TEXT;
+                g.centeredText(layout.font, button.shownLabel(), button.x() + button.w() / 2, button.y() + 4, color);
             }
             if (button.shownTooltip() != null && inside(mouseX, mouseY, button.x(), button.y(), button.w(), 16)) {
                 g.setTooltipForNextFrame(layout.font.split(button.shownTooltip(), 200), mouseX, mouseY);
@@ -259,14 +278,18 @@ final class SettingsLayoutDraw {
     }
 
     private static void drawRow(SettingsLayout layout, GuiGraphicsExtractor g, OptionInstance<?> option, int y,
-        boolean hover, boolean advanced) {
-        int right = layout.listX + layout.listW - PAD - 4;
+        boolean hover, boolean advanced, int mouseX) {
+        int right = layout.valueRight();
         if (keyboardFocus && focusedButton < 0 && focusedKey != null && focusedKey.equals(focusKey(option))) {
             // The row the arrow keys work on.
             g.outline(layout.listX + 4, y, layout.listW - 8, ROW, ACCENT);
         }
         // Grey all over while another setting keeps it from doing anything; its description says which.
         boolean blocked = layout.blocked(option);
+        if (layout.changes.pending(option)) {
+            // Changed and not applied yet.
+            g.fill(layout.listX + 4, y + 2, layout.listX + 6, y + ROW - 2, NOTICE);
+        }
         // Advanced options sit a step in and a shade dimmer than the everyday ones above them.
         int captionX = layout.listX + PAD + (advanced ? 14 : 4);
         // A light block's row shows its texture before its name (BlockEmissionSettings).
@@ -275,8 +298,20 @@ final class SettingsLayoutDraw {
             BlockEmissionSettings.drawIcon(g, BlockEmissionSettings.ROW_ITEMS.get(option), sprites, captionX, y + 2, 16);
             captionX += 20;
         }
-        g.text(layout.font, caption(option), captionX, y + 6, blocked ? TEXT_BLOCKED : advanced ? TEXT_DIM : TEXT);
-        int tagX = captionX + layout.font.width(caption(option)) + 6;
+        int valueLeft = layout.valueLeft(option);
+        Component name = caption(option);
+        int room = valueLeft - RESET_W - 4 - captionX
+            - (ShaderCompileRows.compiles(focusKey(option)) ? 14 : 0);
+        if (layout.font.width(name) > room) {
+            name = Component.literal(layout.font.plainSubstrByWidth(name.getString(),
+                Math.max(0, room - layout.font.width("…"))) + "…");
+        }
+        g.text(layout.font, name, captionX, y + 6, blocked ? TEXT_BLOCKED : advanced ? TEXT_DIM : TEXT);
+        int tagX = captionX + layout.font.width(name) + 6;
+        boolean focused = keyboardFocus && focusedButton < 0 && focusKey(option).equals(focusedKey);
+        if ((hover || focused) && layout.canReset(option)) {
+            drawResetIcon(g, valueLeft - RESET_W, y + 6, hover && layout.onReset(option, mouseX) ? ACCENT : TEXT_DIM);
+        }
         if (ShaderCompileRows.compiles(focusKey(option))) {
             // Changing it compiles the shaders that use it: the description says so.
             drawCompileIcon(g, tagX, y + 6, blocked ? TEXT_BLOCKED : COMPILE_ICON);
@@ -321,15 +356,54 @@ final class SettingsLayoutDraw {
             g.fill(tx, ty, tx + filled, ty + 2, blocked ? TEXT_BLOCKED : ACCENT);
             g.fill(tx + filled - 1, ty - 2, tx + filled + 1, ty + 4, blocked ? TEXT_BLOCKED : TEXT);
         }
-        g.text(layout.font, text, right - textWidth, y + 6, blocked ? TEXT_BLOCKED : hover ? ACCENT : TEXT);
+        int textX = right - textWidth;
+        if (layout.changes.isAction(option)) {
+            g.fill(textX - 6, y + 2, right + 4, y + ROW - 3, blocked ? 0x20FFFFFF : hover ? PANEL_DARK : 0x40FFFFFF);
+        }
+        if (layout.picksFromList(option)) {
+            // An arrow on each side: the value is one of a list, and a click on either goes that way.
+            textX -= ARROW;
+            boolean previous = hover && mouseX >= valueLeft - 4 && mouseX < valueLeft + ARROW;
+            boolean next = hover && !previous && mouseX >= valueLeft - 4;
+            g.text(layout.font, "‹", valueLeft, y + 6, blocked ? TEXT_BLOCKED : previous ? ACCENT : TEXT_DIM);
+            g.text(layout.font, "›", right - layout.font.width("›"), y + 6,
+                blocked ? TEXT_BLOCKED : next ? ACCENT : TEXT_DIM);
+        }
+        g.text(layout.font, text, textX, y + 6, blocked ? TEXT_BLOCKED : hover ? ACCENT : TEXT);
     }
 
-    private static void drawDescription(SettingsLayout layout, GuiGraphicsExtractor g, int mouseX, int mouseY,
-        OptionInstance<?> hovered) {
+    /** The button that puts an option back to its default: an arrow turning back, in whole pixels, 8 by 8. */
+    private static void drawResetIcon(GuiGraphicsExtractor g, int x, int y, int color) {
+        g.fill(x + 2, y + 1, x + 6, y + 2, color);
+        g.fill(x + 6, y + 2, x + 7, y + 6, color);
+        g.fill(x + 2, y + 6, x + 6, y + 7, color);
+        g.fill(x + 1, y + 5, x + 2, y + 6, color);
+        g.fill(x, y + 1, x + 1, y + 2, color);
+        g.fill(x + 1, y, x + 2, y + 3, color);
+        g.fill(x + 2, y - 1, x + 3, y + 4, color);
+    }
+
+    /** How long the mouse rests on a row before its description covers the ones under it. */
+    private static final long TIP_DELAY_MS = 300L;
+    private static String restingOn;
+    private static long restingSince;
+
+    private static void drawDescription(SettingsLayout layout, GuiGraphicsExtractor g, OptionInstance<?> hovered,
+        int hoveredY) {
         OptionInstance<?> option = layout.panelW > 0 ? layout.described : hovered;
-        int tipX = mouseX;
-        int tipY = mouseY;
-        int keyedRowY = -1;
+        // Without the panel the description goes under its row, clear of the value being changed.
+        int tipX = layout.listX;
+        int tipY = hoveredY + ROW + 14;
+        int keyedRowY = hoveredY;
+        String resting = hovered == null ? null : focusKey(hovered);
+        long now = System.nanoTime() / 1_000_000L;
+        if (!java.util.Objects.equals(resting, restingOn)) {
+            restingOn = resting;
+            restingSince = now;
+        }
+        if (layout.panelW <= 0 && !keysLead && now - restingSince < TIP_DELAY_MS) {
+            return;
+        }
         if (layout.panelW <= 0 && keysLead && focusedButton < 0) {
             // No panel beside the list (a narrow window or a large GUI scale): the description of the row the keys
             // or a controller are on goes under that row, since there may be no mouse pointer to follow.
@@ -341,13 +415,23 @@ final class SettingsLayoutDraw {
                 int y = layout.top - (int) layout.scroll + line.y();
                 if (y >= layout.top && y + ROW <= layout.bottom) {
                     option = line.option();
-                    tipX = layout.listX + layout.listW / 3;
                     tipY = y + ROW + 14;
                     keyedRowY = y;
                 }
             }
         }
+        if (layout.panelW > 0) {
+            g.fill(layout.panelX, layout.top, layout.panelX + layout.panelW, layout.bottom, PANEL);
+        }
         if (option == null) {
+            if (layout.panelW > 0) {
+                int hintY = layout.top + PAD;
+                for (FormattedCharSequence line : layout.font.split(
+                    Component.translatable("options.radiante.description.none"), layout.panelW - PAD * 2)) {
+                    g.text(layout.font, line, layout.panelX + PAD, hintY, TEXT_DIM);
+                    hintY += 10;
+                }
+            }
             return;
         }
         List<FormattedCharSequence> lines = new ArrayList<>();
@@ -370,6 +454,11 @@ final class SettingsLayoutDraw {
         Component blockedBy = layout.availability.blocked(optionKey);
         if (blockedBy != null) {
             lines.addAll(layout.font.split(blockedBy.copy().withColor(NOTICE), wrap));
+        }
+        Component standard = layout.canReset(option) ? layout.changes.defaultText(option) : null;
+        if (standard != null) {
+            lines.addAll(layout.font.split(Component.translatable("options.radiante.default", standard)
+                .withColor(ACCENT), wrap));
         }
         Component notice = layout.availability.notice(optionKey);
         if (notice != null) {
@@ -400,7 +489,6 @@ final class SettingsLayoutDraw {
             }
             return;
         }
-        g.fill(layout.panelX, layout.top, layout.panelX + layout.panelW, layout.bottom, PANEL);
         int x = layout.panelX + PAD;
         int y = layout.top + PAD;
         for (FormattedCharSequence line : layout.font.split(caption(option).copy().withStyle(ChatFormatting.BOLD), wrap)) {

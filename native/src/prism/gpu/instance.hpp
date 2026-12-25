@@ -15,6 +15,9 @@ class Instance : public SharedObject<Instance> {
     uint32_t apiVersion() const;
     bool isDlssInstanceExtensionsCompatible() const;
     bool isXessInstanceExtensionsCompatible() const;
+    // XeSS downloaded while the game runs: whether this instance was made with all it asks for. Its answer is then
+    // isXessInstanceExtensionsCompatible's.
+    bool adoptXess();
     bool isDlssFrameGenerationInstanceExtensionsCompatible() const;
 
     // vkCreateInstance for Minecraft's backend, with the renderer's extensions merged into its request.

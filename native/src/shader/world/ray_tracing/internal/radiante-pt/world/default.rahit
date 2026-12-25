@@ -135,6 +135,17 @@ void main() {
             }
         }
 
+        // Of an item's half-clear layer the camera sees the faces turned to it, as Minecraft draws them (its item
+        // pipelines cull the others). Seen through, the back of every sign was laid under its front: the sign came
+        // out more solid than its texture says, and was lit twice.
+        if (alphaMode == ALPHA_MODE_STOCHASTIC && !radianteIsThin(packedData) && !radianteIsHeld(packedData) &&
+            !isGlowLightSurface(packedData) && !radianteIsRain(packedData) && !radianteIsSnowfall(packedData) &&
+            rayBlendsVeils(mainRay, mainRay.pad0 == RAY_VIEW_BOUNCE_MARK, 8u) &&
+            dot(cross(p1.pos - p0.pos, p2.pos - p0.pos), gl_ObjectRayDirectionEXT) > 0.0) {
+            ignoreIntersectionEXT;
+            return;
+        }
+
         float coneRadiusWorld = mainRay.coneWidth + gl_HitTEXT * mainRay.coneSpread;
         vec3 dposdu, dposdv;
         computedposduDv(p0.pos, p1.pos, p2.pos, m0.textureUV, m1.textureUV, m2.textureUV, dposdu, dposdv);
@@ -157,7 +168,7 @@ void main() {
             alpha = max(texel.r, max(texel.g, texel.b)) >= 0.1 ? alpha : 0.0;
         }
         if (alphaMode == ALPHA_MODE_DECAL) {
-            alpha *= clamp(1.0 - 2.0 * dot(texel.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
+            alpha = decalAlpha(alpha, texel.rgb);
         }
         // A redstone torch's halo (a see-through glow, the only surface written both as a glow light and kept at
         // random): every ray meets it where its texel is there at all, and the hit shader lets the view through with
@@ -183,7 +194,19 @@ void main() {
         return;
     }
 
-    if ((alphaMode == ALPHA_MODE_STOCHASTIC || alphaMode == ALPHA_MODE_DECAL) && alpha >= 0.05 && alpha < 0.999) {
+    if (alphaModeIsVeil(alphaMode) && alpha >= VEIL_CLEAR && alpha < VEIL_SOLID) {
+        if (hasTexture(packedData) && !radianteIsHeld(packedData) && !hasGlint(packedData) &&
+            rayBlendsVeils(mainRay, mainRay.pad0 == RAY_VIEW_BOUNCE_MARK,
+                           veilMaxSteps(radianteIsThin(packedData)))) {
+            return;
+        }
+        // Smoke behind smoke the camera sees: there or not by its alpha, the same in every frame. At random it was a
+        // scatter of dark dots in the puff before it, which moves on before a denoiser has averaged them.
+        if (radianteIsThin(packedData) && hasTexture(packedData) &&
+            rayBlendsVeils(mainRay, mainRay.pad0 == RAY_VIEW_BOUNCE_MARK, 8u)) {
+            if (alpha < 0.5) { ignoreIntersectionEXT; }
+            return;
+        }
         uint seed = xxhash32(uvec3(gl_LaunchIDEXT.xy, ubo.seed ^ uint(gl_PrimitiveID)));
         if (rand(seed) >= alpha) {
             ignoreIntersectionEXT;

@@ -1,0 +1,10 @@
+# Own Denoiser：本包的设置与说明；其余名称来自 radiante-pt。
+render_pipeline.module.ray_tracing.attribute.svgf_history=平均帧数
+render_pipeline.module.ray_tracing.attribute.svgf_passes=模糊轮数
+render_pipeline.module.ray_tracing.attribute.svgf_blur=模糊强度
+
+own_denoiser.group=降噪器
+
+own_denoiser.desc.history=光照在多少帧内取平均。越多越稳定，但对变化的反应越慢。
+own_denoiser.desc.passes=模糊的轮数，每一轮的范围加倍。越少越清晰、越快，但噪点越多。
+own_denoiser.desc.blur=两个像素的光照相差多少仍会混合。越低保留的细节和噪点越多。

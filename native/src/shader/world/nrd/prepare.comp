@@ -11,6 +11,7 @@
 #define NRD_GLSL 1
 #include "../../../extern/nrd/Shaders/NRD.hlsli"
 #include "common/shared.hpp"
+#include "../../util/numeric.glsl"
 
 layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
 
@@ -33,19 +34,25 @@ layout(set = 1, binding = 0, rgba16f) uniform writeonly image2D nrdDiffuseImage;
 layout(set = 1, binding = 1, rgba16f) uniform writeonly image2D nrdSpecularImage;
 layout(set = 1, binding = 2, rg16f) uniform writeonly image2D nrdMotionImage;
 #if NRD_NORMAL_ENCODING == NRD_NORMAL_ENCODING_R10G10B10A2_UNORM
-layout(set = 1, binding = 3, rgb10_a2) uniform writeonly image2D nrdNormalRoughnessImage;
+#    define NRD_NORMAL_FORMAT rgb10_a2
 #elif NRD_NORMAL_ENCODING == NRD_NORMAL_ENCODING_RGBA8_UNORM
-layout(set = 1, binding = 3, rgba8) uniform writeonly image2D nrdNormalRoughnessImage;
+#    define NRD_NORMAL_FORMAT rgba8
 #elif NRD_NORMAL_ENCODING == NRD_NORMAL_ENCODING_RGBA8_SNORM
-layout(set = 1, binding = 3, rgba8_snorm) uniform writeonly image2D nrdNormalRoughnessImage;
+#    define NRD_NORMAL_FORMAT rgba8_snorm
 #elif NRD_NORMAL_ENCODING == NRD_NORMAL_ENCODING_RGBA16_UNORM
-layout(set = 1, binding = 3, rgba16) uniform writeonly image2D nrdNormalRoughnessImage;
+#    define NRD_NORMAL_FORMAT rgba16
 #elif NRD_NORMAL_ENCODING == NRD_NORMAL_ENCODING_RGBA16_SNORM
-layout(set = 1, binding = 3, rgba16_snorm) uniform writeonly image2D nrdNormalRoughnessImage;
+#    define NRD_NORMAL_FORMAT rgba16_snorm
 #else
-#error Unsupported NRD normal encoding
+#    error Unsupported NRD normal encoding
 #endif
+layout(set = 1, binding = 3, NRD_NORMAL_FORMAT) uniform writeonly image2D nrdNormalRoughnessImage;
 layout(set = 1, binding = 4, r16f) uniform writeonly image2D nrdViewZImage;
+// The second view of a pixel of water, what lies under its surface: a signal and guides of its own.
+layout(set = 1, binding = 5, rgba16f) uniform writeonly image2D nrdBehindImage;
+layout(set = 1, binding = 6, rg16f) uniform writeonly image2D nrdBehindMotionImage;
+layout(set = 1, binding = 7, NRD_NORMAL_FORMAT) uniform writeonly image2D nrdBehindNormalImage;
+layout(set = 1, binding = 8, r16f) uniform writeonly image2D nrdBehindViewZImage;
 
 layout(set = 2, binding = 0) uniform WorldUniform {
     WorldUBO worldUBO;
@@ -57,6 +64,9 @@ const float kNoSurfaceDepth = 65504.0;
 const vec3 kDiffuseAlbedoFloor = vec3(0.05);
 const vec3 kSpecularAlbedoFloor = vec3(0.04);
 
+// A motion, in pixels, that leads off any screen.
+const float kOffScreen = 60000.0;
+
 // Zero radiance and motion, an up-facing normal, and the (capped) depth: the denoiser leaves the pixel alone.
 void writeEmptySignal(ivec2 pixel, float linearDepth) {
     imageStore(nrdDiffuseImage, pixel, vec4(0.0));
@@ -64,6 +74,72 @@ void writeEmptySignal(ivec2 pixel, float linearDepth) {
     imageStore(nrdMotionImage, pixel, vec4(0.0));
     imageStore(nrdNormalRoughnessImage, pixel, vec4(0.0, 1.0, 0.0, 1.0));
     imageStore(nrdViewZImage, pixel, vec4(min(linearDepth, kNoSurfaceDepth), 0.0, 0.0, 0.0));
+}
+
+void writeNothingBehind(ivec2 pixel) {
+    imageStore(nrdBehindImage, pixel, vec4(0.0));
+    imageStore(nrdBehindMotionImage, pixel, vec4(0.0));
+    imageStore(nrdBehindNormalImage, pixel, vec4(0.0, 1.0, 0.0, 1.0));
+    imageStore(nrdBehindViewZImage, pixel, vec4(kNoSurfaceDepth, 0.0, 0.0, 0.0));
+}
+
+// NRD reprojects with motion that includes the camera jitter. Where a light just went out (the mark the path tracer
+// leaves for every denoiser in the specular guide's alpha, rayHistoryMark in util/ray.glsl), the motion leads off the
+// screen and NRD starts over: averaged away, a lamp's light stayed on the ground for a second after the lamp.
+vec2 usableMotion(ivec2 pixel, vec2 motion) {
+    if (imageLoad(specularAlbedoImage, pixel).a > 0.9) return vec2(kOffScreen);
+    motion += worldUBO.cameraJitter;
+    return any(isnan(motion)) || any(isinf(motion)) ? vec2(0.0) : motion;
+}
+
+// A pixel of water (main_guides.glsl): the reflection takes the diffuse signal and the surface's guides, as the
+// picture of what it reflects, and what lies under the surface the second signal. A view that ends in the sky has
+// nothing to clean; compose.comp takes it as it is.
+void prepareWater(ivec2 pixel, int views) {
+    vec4 depths = imageLoad(directRadianceImage, pixel);
+    vec4 motions = imageLoad(diffuseIndirectRadianceImage, pixel);
+    vec4 reflection = imageLoad(specularIndirectRadianceImage, pixel);
+    if ((views & 1) != 0) {
+        vec3 albedo = max(imageLoad(clearRadianceImage, pixel).rgb, kDiffuseAlbedoFloor);
+        vec3 normal = octDecode(imageLoad(specularAlbedoImage, pixel).rg * 2.0 - 1.0);
+        imageStore(nrdDiffuseImage, pixel,
+                   RELAX_FrontEnd_PackRadianceAndHitDist(reflection.rgb / albedo,
+                                                         imageLoad(specularHitDepthImage, pixel).r, true));
+        imageStore(nrdSpecularImage, pixel, vec4(0.0));
+        imageStore(nrdMotionImage, pixel, vec4(usableMotion(pixel, motions.zw), 0.0, 0.0));
+        imageStore(nrdNormalRoughnessImage, pixel, NRD_FrontEnd_PackNormalAndRoughness(normal, 1.0, 0.0));
+        imageStore(nrdViewZImage, pixel, vec4(-depths.w, 0.0, 0.0, 0.0));
+    } else {
+        writeEmptySignal(pixel, kNoSurfaceDepth);
+    }
+    if ((views & 2) != 0) {
+        vec3 albedo = max(imageLoad(diffuseAlbedoMetallicImage, pixel).rgb, kDiffuseAlbedoFloor);
+        imageStore(nrdBehindImage, pixel,
+                   RELAX_FrontEnd_PackRadianceAndHitDist(imageLoad(refractionRadianceImage, pixel).rgb / albedo,
+                                                         max(reflection.a, 0.0), true));
+        imageStore(nrdBehindMotionImage, pixel, vec4(usableMotion(pixel, motions.xy), 0.0, 0.0));
+        imageStore(nrdBehindNormalImage, pixel,
+                   NRD_FrontEnd_PackNormalAndRoughness(octDecode(depths.xy), 1.0, 0.0));
+        imageStore(nrdBehindViewZImage, pixel, vec4(-depths.z, 0.0, 0.0, 0.0));
+    } else {
+        writeNothingBehind(pixel);
+    }
+}
+
+// Glass in front of the surface in view (main_guides.glsl): what it reflects takes the second signal, by the guides of
+// the surface reflected. How far that light came has no channel left; a room's worth is near enough for the blur NRD
+// scales by it.
+void prepareGlassReflection(ivec2 pixel, vec4 reflection) {
+    const float kRoom = 8.0;
+    float packed = floor(imageLoad(diffuseAlbedoMetallicImage, pixel).a * 255.0 + 0.5);
+    vec2 cell = vec2(mod(packed, 15.0), floor(packed / 15.0));
+    vec3 normal = octDecode(clamp(cell / 14.0, 0.0, 1.0) * 2.0 - 1.0);
+    vec2 motion = vec2(imageLoad(directRadianceImage, pixel).a, imageLoad(specularIndirectRadianceImage, pixel).a);
+    vec3 albedo = max(imageLoad(clearRadianceImage, pixel).rgb, kDiffuseAlbedoFloor);
+    imageStore(nrdBehindImage, pixel, RELAX_FrontEnd_PackRadianceAndHitDist(reflection.rgb / albedo, kRoom, true));
+    imageStore(nrdBehindMotionImage, pixel, vec4(usableMotion(pixel, motion), 0.0, 0.0));
+    imageStore(nrdBehindNormalImage, pixel, NRD_FrontEnd_PackNormalAndRoughness(normal, 1.0, 0.0));
+    imageStore(nrdBehindViewZImage, pixel, vec4(2.0 + reflection.a, 0.0, 0.0, 0.0));
 }
 
 void main() {
@@ -74,15 +150,24 @@ void main() {
     bool missedEverything = isnan(viewDepth) || isinf(viewDepth) || viewDepth >= kNoSurfaceDepth * 0.9;
     // A clear-image alpha of zero means the tracer left this pixel to the denoiser.
     bool toDenoise = imageLoad(clearRadianceImage, pixel).a == 0.0 && !missedEverything;
+    vec4 refraction = imageLoad(refractionRadianceImage, pixel);
+    int views = int(refraction.a + 0.5) - 2;
+    if (toDenoise && views >= 0) {
+        prepareWater(pixel, views);
+        return;
+    }
     if (!toDenoise) {
+        writeNothingBehind(pixel);
         writeEmptySignal(pixel, viewDepth);
         return;
     }
+    if (refraction.a < -2.0) {
+        prepareGlassReflection(pixel, refraction);
+    } else {
+        writeNothingBehind(pixel);
+    }
 
-    // NRD reprojects with motion that includes the camera jitter.
-    vec2 screenMotion = imageLoad(motionVectorImage, pixel).xy + worldUBO.cameraJitter;
-    if (any(isnan(screenMotion)) || any(isinf(screenMotion))) screenMotion = vec2(0.0);
-    imageStore(nrdMotionImage, pixel, vec4(screenMotion, 0.0, 0.0));
+    imageStore(nrdMotionImage, pixel, vec4(usableMotion(pixel, imageLoad(motionVectorImage, pixel).xy), 0.0, 0.0));
 
     // The tiny +Y nudge keeps normalize away from a zero vector.
     vec4 gbufferNormalRoughness = imageLoad(normalRoughnessImage, pixel);
@@ -103,9 +188,9 @@ void main() {
     imageStore(nrdDiffuseImage, pixel,
                RELAX_FrontEnd_PackRadianceAndHitDist(diffuseLight / diffuseReflectance, diffuseDistance, true));
 
-    // Specular: reflections, plus the light seen through glass and water (alpha > 0.5 marks it valid).
-    vec4 throughSurface = imageLoad(refractionRadianceImage, pixel);
-    vec3 refracted = throughSurface.a > 0.5 ? max(throughSurface.rgb, vec3(0.0)) : vec3(0.0);
+    // Specular: reflections, plus the light seen through a surface that is not split in two views (alpha > 0.5 marks it
+    // valid).
+    vec3 refracted = refraction.a > 0.5 ? max(refraction.rgb, vec3(0.0)) : vec3(0.0);
     vec3 specularLight = imageLoad(specularIndirectRadianceImage, pixel).rgb + refracted;
     float specularDistance = NRD_FrontEnd_TrimHitDistance(imageLoad(specularHitDepthImage, pixel).r, 1e-3);
     vec3 specularReflectance = max(imageLoad(specularAlbedoImage, pixel).rgb, kSpecularAlbedoFloor);

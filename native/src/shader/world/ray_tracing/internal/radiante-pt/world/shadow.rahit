@@ -269,13 +269,12 @@ void main() {
     if (alphaMode == ALPHA_MODE_ADDITIVE) {
         ignoreIntersectionEXT;
     }
-    // Stochastic surfaces (ice) stop a shadow ray as often as a camera ray sees them, so on average the shadow lets
-    // through what the surface does. The salt keeps this choice independent of the camera ray's.
-    if (!authoredCoverage && alphaMode == ALPHA_MODE_STOCHASTIC && surface.a >= 0.05 && surface.a < 0.999) {
-        uint seed = xxhash32(uvec3(gl_LaunchIDEXT.xy, ubo.seed ^ uint(gl_PrimitiveID) ^ 0x5bd1e995u));
-        if (rand(seed) >= surface.a) {
-            ignoreIntersectionEXT;
-        }
+    // Surfaces seen through in part (a server's item textures, smoke) take their share of the light, the same in every
+    // frame: stopping a shadow ray at random, their shadow was a speckle that lay under them, seen through them.
+    if (!authoredCoverage && alphaMode == ALPHA_MODE_STOCHASTIC && surface.a >= VEIL_CLEAR && surface.a < VEIL_SOLID &&
+        shadowRay.pad0 != GLOW_OUTLINE_QUERY) {
+        shadowRay.throughput *= 1.0 - surface.a;
+        ignoreIntersectionEXT;
     }
     float alpha = authoredCoverage ? clamp(surface.a, 0.0, 1.0) : resolveSurfaceAlpha(surface.a, alphaMode);
     if (alpha < 0.05) {

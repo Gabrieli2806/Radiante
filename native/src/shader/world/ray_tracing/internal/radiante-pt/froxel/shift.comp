@@ -49,17 +49,33 @@ vec4 farLightAt(vec3 position) {
     return sum;
 }
 
+// The camera's cell this frame and the last, worked out by one invocation for its group (a group lies in one cascade):
+// it takes double precision, which is slow, and two million texels each doing so for themselves was half this pass.
+shared ivec3 groupCameraCell;
+shared ivec3 groupPreviousCell;
+shared vec3 groupFraction;
+
 void main() {
     ivec3 texel = ivec3(gl_GlobalInvocationID.xyz);
     int cascade = texel.z / FOG_VOLUME_EXTENT.z;
     texel.z -= cascade * FOG_VOLUME_EXTENT.z;
+    if (gl_LocalInvocationIndex == 0u) {
+        vec3 fractionNow;
+        vec3 previousFraction;
+        groupCameraCell = fogVolumeCameraCell(worldUBO.cameraPos.xyz, cascade, fractionNow);
+        groupPreviousCell = fogVolumeCameraCell(lastWorldUBO.cameraPos.xyz, cascade, previousFraction);
+        groupFraction = fractionNow;
+    }
+    memoryBarrierShared();
+    barrier();
+    ivec3 cameraCell = groupCameraCell;
+    ivec3 previousCameraCell = groupPreviousCell;
+    vec3 fraction = groupFraction;
     if (cascade > 1 || any(greaterThanEqual(texel, FOG_VOLUME_EXTENT))) { return; }
-    vec3 fraction;
-    vec3 previousFraction;
-    ivec3 cameraCell = fogVolumeCameraCell(worldUBO.cameraPos.xyz, cascade, fraction);
-    ivec3 previousCameraCell = fogVolumeCameraCell(lastWorldUBO.cameraPos.xyz, cascade, previousFraction);
-    ivec3 cell = fogVolumeCellOfTexel(texel, cameraCell);
     bool timeSet = skyUBO.biomeFogHeights.w > 0.5;
+    // Nothing moved over to another cell: so it is in most frames.
+    if (!timeSet && worldUBO.skyType == lastWorldUBO.skyType && cameraCell == previousCameraCell) { return; }
+    ivec3 cell = fogVolumeCellOfTexel(texel, cameraCell);
     if (!timeSet && worldUBO.skyType == lastWorldUBO.skyType && cell == fogVolumeCellOfTexel(texel, previousCameraCell)) {
         return;
     }

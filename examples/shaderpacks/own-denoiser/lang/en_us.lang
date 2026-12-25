@@ -1,0 +1,10 @@
+# Own Denoiser: its settings and their descriptions; the rest of the names come from radiante-pt.
+render_pipeline.module.ray_tracing.attribute.svgf_history=Frames Averaged
+render_pipeline.module.ray_tracing.attribute.svgf_passes=Blur Rounds
+render_pipeline.module.ray_tracing.attribute.svgf_blur=Blur Strength
+
+own_denoiser.group=Denoiser
+
+own_denoiser.desc.history=How many frames the light is averaged over. More is calmer and slower to follow a change.
+own_denoiser.desc.passes=Rounds of the blur, each reaching twice as far. Fewer is sharper, faster and noisier.
+own_denoiser.desc.blur=How different the light of two pixels may be to be blended. Lower keeps more detail and more noise.

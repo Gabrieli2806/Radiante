@@ -28,6 +28,7 @@ struct CreatedInstance {
     bool dlss = false;
     bool dlssFrameGeneration = false;
     bool xess = false;
+    std::unordered_set<std::string> extensions;
 };
 
 CreatedInstance g_created;
@@ -156,6 +157,7 @@ VkResult Instance::createMerged(const VkInstanceCreateInfo *baseInfo,
         .dlss = usable(dlss),
         .dlssFrameGeneration = usable(dlssFrameGeneration),
         .xess = usable(xess),
+        .extensions = {enabled.begin(), enabled.end()},
     };
     instanceLog() << "created shared instance (api " << VK_API_VERSION_MAJOR(appInfo.apiVersion) << "."
                   << VK_API_VERSION_MINOR(appInfo.apiVersion) << ", dlss=" << g_created.dlss
@@ -186,6 +188,30 @@ bool Instance::isDlssInstanceExtensionsCompatible() const {
 
 bool Instance::isXessInstanceExtensionsCompatible() const {
     return g_created.handle == instance_ && g_created.xess;
+}
+
+bool Instance::adoptXess() {
+#ifdef PRISM_ENABLE_XESS
+    if (g_created.handle != instance_) return false;
+    if (g_created.xess) return true;
+    std::vector<const char *> needed;
+    uint32_t apiVersion = 0;
+    if (!prism::XeSSWrapper::getRequiredInstanceExtensions(needed, &apiVersion)) return false;
+    if (apiVersion > g_created.apiVersion) {
+        instanceLog() << "xess needs a newer Vulkan version than the instance was made with" << std::endl;
+        return false;
+    }
+    for (const char *name : needed) {
+        if (!g_created.extensions.contains(name)) {
+            instanceLog() << "xess needs " << name << ", which the instance was made without" << std::endl;
+            return false;
+        }
+    }
+    g_created.xess = true;
+    return true;
+#else
+    return false;
+#endif
 }
 
 bool Instance::isDlssFrameGenerationInstanceExtensionsCompatible() const {

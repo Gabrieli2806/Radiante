@@ -3,6 +3,12 @@
         "display_name": "Radiante Example Pack",
         "version": "2.1.0",
         "author": "G2806",
+        "links": {
+            "homepage": "https://modrinth.com/project/radiante",
+            "discord": "https://discord.gg/DhBbAzugZ9",
+            "source": "https://github.com/Gabrieli2806/Radiante/tree/mc/26.4/examples/shaderpacks/radiante-example",
+            "issues": "https://github.com/Gabrieli2806/Radiante/issues"
+        },
         "license": "GPL-3.0",
         "description": "Warm grade, light through leaves, teal water, cooler sky, a ripple under water and a thicker Nether haze.",
         "icon": "pack.png",

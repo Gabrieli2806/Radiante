@@ -1,6 +1,8 @@
 #include "prism/render/pipeline.hpp"
 
+#include "prism/gpu/device.hpp"
 #include "prism/render/buffers.hpp"
+#include "prism/render/framegen/native_frame_generation.hpp"
 #include "prism/render/gpu_profiler.hpp"
 #include "prism/render/photo_mode.hpp"
 #include "prism/render/render_framework.hpp"
@@ -560,6 +562,60 @@ bool Pipeline::nativeRebuildActive() {
     return nativeRebuildActive_.load(std::memory_order_acquire);
 }
 
+namespace {
+
+bool registerXess(gpu::Device &device) {
+#ifdef PRISM_ENABLE_XESS
+    if (device.isXessDeviceExtensionsCompatible()) {
+        registerWorldModule<XessSrModule>();
+        return true;
+    }
+#endif
+    return false;
+}
+
+bool registerDlss(gpu::Device &device) {
+    if (!device.isDlssDeviceExtensionsCompatible()) {
+        radiante::out() << "[Pipeline] dlss module skipped: incompatible instance/device extension requirements."
+                        << std::endl;
+        return false;
+    }
+    if (!DLSSModule::initNGXContext()) {
+        radiante::out() << "[Pipeline] dlss module skipped: NGX initialization/query failed." << std::endl;
+        return false;
+    }
+    registerWorldModule<DLSSModule>();
+    Pipeline::worldModuleStaticPreCloser.emplace(std::string(DLSSModule::NAME), DLSSModule::deinitNGXContext);
+    return true;
+}
+
+} // namespace
+
+bool Pipeline::enableUpscaler(const std::string &name) {
+    auto framework = Renderer::instance().framework();
+    auto device = framework != nullptr ? framework->device() : nullptr;
+    if (device == nullptr) return false;
+    if (name == DLSSModule::NAME) {
+        // The driver may have answered for a feature of DLSS without its libraries (a copy of its own, for one): NGX is
+        // then running already, and looks for libraries only as it starts.
+        framework->waitRenderQueueIdle();
+        framegen::NativeFrameGeneration::instance().releaseBackend();
+        if (worldModuleConstructors.contains(name)) {
+            DLSSModule::deinitNGXContext();
+            worldModuleConstructors.erase(name);
+            worldModuleInOutImageNums.erase(name);
+            worldModuleStaticPreCloser.erase(name);
+        }
+        return registerDlss(*device);
+    }
+#ifdef PRISM_ENABLE_XESS
+    if (name == XessSrModule::NAME) {
+        return worldModuleConstructors.contains(name) || (device->adoptXess() && registerXess(*device));
+    }
+#endif
+    return false;
+}
+
 void Pipeline::collectWorldModules() {
     worldModuleConstructors.clear();
     worldModuleInOutImageNums.clear();
@@ -575,26 +631,14 @@ void Pipeline::collectWorldModules() {
     registerWorldModule<TemporalAccumulationModule>();
     registerWorldModule<FSRUpscalerModule>();
 
-#ifdef PRISM_ENABLE_XESS
-    if (device != nullptr && device->isXessDeviceExtensionsCompatible()) {
-        registerWorldModule<XessSrModule>();
-    } else {
+    if (device == nullptr || !registerXess(*device)) {
         radiante::out() << "[Pipeline] xess module skipped: incompatible instance/device extension requirements."
                         << std::endl;
     }
-#endif
 
     registerWorldModule<ToneMappingModule>();
 
-    if (device == nullptr || !device->isDlssDeviceExtensionsCompatible()) {
-        radiante::out() << "[Pipeline] dlss module skipped: incompatible instance/device extension requirements."
-                        << std::endl;
-    } else if (!DLSSModule::initNGXContext()) {
-        radiante::out() << "[Pipeline] dlss module skipped: NGX initialization/query failed." << std::endl;
-    } else {
-        registerWorldModule<DLSSModule>();
-        worldModuleStaticPreCloser.emplace(std::string(DLSSModule::NAME), DLSSModule::deinitNGXContext);
-    }
+    if (device != nullptr) registerDlss(*device);
 
     registerWorldModule<PostRenderModule>();
 }

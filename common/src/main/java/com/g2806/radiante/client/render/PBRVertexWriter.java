@@ -52,7 +52,7 @@ public final class PBRVertexWriter implements VertexConsumer, AutoCloseable {
     public static final int ALPHA_MODE_OPAQUE = 0;
     public static final int ALPHA_MODE_CUTOUT = 1;
     public static final int ALPHA_MODE_TRANSPARENT = 2;
-    /** Kept by the any-hit shader with probability alpha, then shaded opaque; see util/alpha_mode.glsl. */
+    /** Laid over what the camera sees behind it by its alpha, and kept at random by it for other rays; util/alpha_mode.glsl. */
     public static final int ALPHA_MODE_STOCHASTIC = 9;
     /** A multiplicative decal such as block cracks; see util/alpha_mode.glsl. */
     public static final int ALPHA_MODE_DECAL = 10;
@@ -274,6 +274,10 @@ public final class PBRVertexWriter implements VertexConsumer, AutoCloseable {
         net.minecraft.client.resources.model.geometry.BakedQuad quad, com.mojang.blaze3d.vertex.QuadInstance instance) {
         long previous = this.emissionTint;
         this.emissionTint = BlockEmissionControls.color(quad.materialInfo().sprite().contents().name()).multiply(this.castHue).multiply(this.castScale).packed();
+        float glow = this.albedoEmission;
+        if (glow == 0.0f && quad.materialInfo().sprite().contents().isAnimated()) {
+            this.albedoEmission = Glow.ANIMATED;
+        }
         try {
             org.joml.Vector3fc normal = quad.direction().getUnitVec3f();
             int lightEmission = quad.materialInfo().lightEmission();
@@ -287,6 +291,7 @@ public final class PBRVertexWriter implements VertexConsumer, AutoCloseable {
                     instance.getLightCoordsWithEmission(vertex, lightEmission), normal.x(), normal.y(), normal.z());
             }
         } finally {
+            this.albedoEmission = glow;
             this.emissionTint = previous;
         }
     }
@@ -601,6 +606,21 @@ public final class PBRVertexWriter implements VertexConsumer, AutoCloseable {
             MemoryUtil.memPutInt(v + OFF_ALPHA_MODE, ALPHA_MODE_TRANSPARENT | POINT_LIGHT_FLAG | emissionFlags());
         }
         this.finishedUpTo = this.vertexCount;
+    }
+
+    /**
+     * Makes the light just written throw a beam this way (vptBeamGain): the normal's z says so and the second corner
+     * lies one block along it. The four corners stay on a line, so it is still never hit.
+     */
+    void aimPointLight(float x, float y, float z) {
+        long first = this.address + (long) (this.vertexCount - 4) * STRIDE;
+        for (int i = 0; i < 4; i++) {
+            MemoryUtil.memPutFloat(first + (long) i * STRIDE + OFF_NORM + 8, 1.0f);
+        }
+        long second = first + STRIDE;
+        MemoryUtil.memPutFloat(second + OFF_POS, MemoryUtil.memGetFloat(first + OFF_POS) + x);
+        MemoryUtil.memPutFloat(second + OFF_POS + 4, MemoryUtil.memGetFloat(first + OFF_POS + 4) + y);
+        MemoryUtil.memPutFloat(second + OFF_POS + 8, MemoryUtil.memGetFloat(first + OFF_POS + 8) + z);
     }
 
     /**

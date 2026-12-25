@@ -33,6 +33,13 @@
     bool hasTransparentRefraction = false;
     bool hasTransparentReflectionSecondHit = false;
     float transparentReflectionSecondHitDistance = 0.0;
+#if VPT_NRD_SIGNALS
+    SeenSurface reflectionSeen = SEEN_NONE;
+    SeenSurface refractionSeen = SEEN_NONE;
+    // The two views as traced, before the fog between the camera and the water takes its share of them.
+    vec3 reflectionTraced = vec3(0.0);
+    vec3 refractionTraced = vec3(0.0);
+#endif
     bool useTransparentSplit = false;
     vec3 composeFogAdditive = vec3(0.0);
     float composeFogTransmittance = -1.0;
@@ -62,7 +69,9 @@
 #endif
     tracePrimary(eyePos, orgDirection, rayFlags, 0, worldRay, worldFirstHit);
 #if VPT_NRD_SIGNALS
-    vec3 worldNrdEmission = readNrdRecord(pixel);
+    // The veils in front go with the glow, which NRD leaves as it is: it filters by the depth and the normal of the
+    // surface behind them, and spread their light over it, a halo round every sign.
+    vec3 worldNrdEmission = readNrdRecord(pixel) + g_veilRadiance;
     clearNrdRecord(pixel);
 #endif
     bool worldGlassReflection = g_glassReflection;
@@ -104,14 +113,16 @@
 #if VPT_HAND_PRIMARY_BOUNDS == 0 || VPT_HAND_PRIMARY_BOUNDS == 3
     inHandBounds = true;
 #endif
+    bool handSeen = false;
     if ((worldUBO.isFirstPerson & 2u) != 0u && inHandBounds) {
         tracePrimary(eyePos, handDirection, rayFlags, 1, handRay, handFirstHit);
+        // The hand's ray met something: also where it went on through it (held glass) and ended in the sky.
+        handSeen = !(handFirstHit.hitSky && handFirstHit.startBounce == 1);
     } else {
         handFirstHit = worldFirstHit;
-        handFirstHit.surfaceDepth = INF_DISTANCE;
     }
 #if VPT_NRD_SIGNALS
-    vec3 nrdEmission = handFirstHit.surfaceDepth != INF_DISTANCE ? readNrdRecord(pixel) : worldNrdEmission;
+    vec3 nrdEmission = handSeen ? readNrdRecord(pixel) : worldNrdEmission;
     // The direct light of the surface seen, all of it, before the bounces replace the ray's.
     vec3 nrdFirstHitDirect = vec3(0.0);
 #endif
@@ -126,8 +137,9 @@
     g_passThroughTint = worldPassThroughTint;
     g_passThroughRadiance = worldPassThroughRadiance;
     g_passThroughDistance = worldPassThroughDistance;
-    if (handFirstHit.surfaceDepth != INF_DISTANCE) {
-        // The weather the world's ray met lies behind the hand.
+    if (handSeen) {
+        // The weather the world's ray met lies behind the hand, and so do the veils.
+        clearVeils();
         vptWeatherLayerClear(pixel);
         isHand = 1;
         selectedFirstHit = handFirstHit;
@@ -140,7 +152,14 @@
     // The glass's reflection of the world, traced from where the camera's ray met it (see default.rchit). Added to
     // the picture and, as it is not part of the surface behind, to the channel the denoiser leaves as it is.
     vec3 glassReflectionRadiance = vec3(0.0);
-    if (g_glassReflection && isHand == 0) {
+#if VPT_NRD_SIGNALS
+    SeenSurface glassSeen = SEEN_NONE;
+#endif
+    // The veils in front (util/alpha_mode.glsl) take the light other surfaces send them by the same path, as the bounce
+    // of a surface: without it a server's signs and smoke stood darker than what is round them. Where there is glass
+    // too, its reflection has it. Not with NRD, which has nowhere to clean it (see worldNrdEmission).
+    bool veilBounce = VPT_NRD_SIGNALS == 0 && !g_glassReflection && isHand == 0 && g_veilLitShare > 0.02;
+    if ((g_glassReflection && isHand == 0) || veilBounce) {
         MainRay saved = mainRay;
         // The surfaces the reflection meets store their materials in this pixel's material image too, over the
         // surface the camera sees through the glass. Read back after it, the denoiser's guides (albedo, specular,
@@ -160,18 +179,52 @@
         raySetLobeType(reflection, 1u);
         raySetCameraPath(reflection, false);
         raySetIgnoreWaterSelf(reflection, false);
+        // The sky in the glass has its volumetric clouds; the light a veil gathers does without them.
+        raySetIndirectVolumetricCloud(reflection, !veilBounce);
+        if (veilBounce) {
+            vec3 normal = normalize(g_veilNormal);
+            vec3 around = CosineSampleHemisphere(rand(reflection.seed), rand(reflection.seed));
+            vec3 side = normalize(cross(abs(normal.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), normal));
+            reflection.direction = normalize(side * around.x + cross(normal, side) * around.y + normal * around.z);
+            reflection.origin = g_veilOrigin + normal * 0.002;
+            reflection.throughput = g_veilLit;
+            raySetInWater(reflection, false);
+            raySetInGlass(reflection, false);
+            raySetGlassParentWater(reflection, false);
+            raySetLobeType(reflection, 0u);
+            // The lights in the light list were sampled where the veil was met, and the sky over it.
+            raySetBlockLightSampled(reflection, true);
+            // One ray of it, lit where it lands and with what the radiance cache holds there.
+            g_transparentBranch = true;
+        }
         bool reflectionHit;
         float reflectionDistance;
+#if VPT_NRD_SIGNALS
+        g_seen = SEEN_NONE;
+        g_noteReflection = true;
+#endif
         traceSecondary(reflection, selectedFirstHit.startBounce, 0,
 #    if SHARC_QUERY && USE_SHARC
                       sharcParameters, sharcDebugBounceCount, sharcDebugCacheHit,
 #    endif
                       reflectionHit, reflectionDistance);
+        g_transparentBranch = false;
+#if VPT_NRD_SIGNALS
+        g_noteReflection = false;
+        glassSeen = g_seen;
+#endif
         glassReflectionRadiance = mainRay.radiance;
         if (any(isnan(glassReflectionRadiance)) || any(isinf(glassReflectionRadiance))) {
             glassReflectionRadiance = vec3(0.0);
         }
         mainRay = saved;
+        if (veilBounce) {
+            // The bounce's light, not a reflection: the denoiser's to clean, with the light of the surface behind.
+            vec3 veilLight = reflectionHit ? max(glassReflectionRadiance, vec3(0.0)) : vec3(0.0);
+            glassReflectionRadiance = vec3(0.0);
+            mainRay.radiance += veilLight;
+            g_passThroughRadiance += veilLight;
+        }
         rayStoreMaterial(mainRay, seenMaterial.albedoValue, seenMaterial.f0, seenMaterial.roughness,
                          seenMaterial.metallic, seenMaterial.transmission, seenMaterial.ior, seenMaterial.emission);
     }

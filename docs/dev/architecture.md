@@ -412,6 +412,11 @@ first-hit direct and indirect diffuse, specular, emission, refraction, and fog i
 - **DLSS** (`dlss/`): DLSS Super Resolution and Ray Reconstruction through NGX; RR replaces NRD when available.
   `Pipeline.isRayReconstructionAvailable` says whether NGX offers RR; without it the default falls back to NRD +
   DLSS super resolution, then (XeSS first on Intel) NRD + FSR, NRD + XeSS, NRD alone.
+- **Downloaded upscalers** (`UpscalerDownloads`, `Pipeline::enableUpscaler`): used in the running game. The device is
+  made with what NGX asks for whether DLSS is there or not, and NGX is started anew once its libraries are, as it looks
+  for them only then. XeSS cannot be asked before its library is there, so the device gets what it wanted on the GPUs
+  tried (`device.cpp`) and `Device::adoptXess` compares the real answer with what was enabled; anything missing is
+  logged by name and means a restart. `RADIANTE_DOWNLOAD_MIRROR` fetches the files from another address, for tests.
 - **FSR** (`fsr_upscaler/`): FidelityFX upscaler (`PRISM_ENABLE_FFX_UPSCALER`).
 - **XeSS** (`xess_upscaler/`): Intel XeSS SR (`PRISM_ENABLE_XESS`, needs `extern/xess`).
 - The `shader/world/upscaler/*.comp` passes bring motion vectors, depth and normals to the output size for the

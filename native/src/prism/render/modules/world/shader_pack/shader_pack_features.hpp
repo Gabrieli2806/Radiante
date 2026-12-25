@@ -23,4 +23,5 @@ inline constexpr std::string_view kShaderPackFeatures[] = {
     "footprints",       // hooks/footprints.glsl
     "falling_weather",  // hooks/rain_streak.glsl, radianteIsSnowfall
     "changes_every_frame",  // hookChangesEveryFrame() for hookSurface
+    "denoiser_signals",     // the first hit's light split for a denoiser, water's two views apart (VPT_NRD_SIGNALS)
 };

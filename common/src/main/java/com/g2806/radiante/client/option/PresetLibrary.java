@@ -76,16 +76,13 @@ public final class PresetLibrary {
         }
     }
 
-    /** The place of the look the game has now, or -1 when it is none of the kept ones. */
-    public static synchronized int current() {
-        String now = SettingsCode.export();
+    /** Keeps another look under a preset's name. */
+    public static synchronized void replace(int index, String code) {
         List<Preset> list = loaded();
-        for (int i = 0; i < list.size(); i++) {
-            if (list.get(i).code().equals(now)) {
-                return i;
-            }
+        if (index >= 0 && index < list.size() && SettingsCode.parse(code) != null) {
+            list.set(index, new Preset(list.get(index).name(), code.trim()));
+            save();
         }
-        return -1;
     }
 
     private static String clean(String name) {

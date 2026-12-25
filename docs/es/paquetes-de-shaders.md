@@ -22,10 +22,111 @@ salen los rayos de sombra y de reflejo (abajo).
 
 1. Clona el repositorio y copia uno de ellos a una carpeta nueva a su lado.
 2. En `configs.json`, dentro de `"radiante"`, cambia `display_name`, `version`, `author`, `license`, `description` e
-   `icon`. Deja `"extends": "radiante-pt@1"`.
+   `icon` ([más](#la-ficha-y-la-página-de-tu-paquete)). Deja `"extends": "radiante-pt@1"`.
 3. Cambia los archivos de hooks, añade ajustes, pases o shaders; quédate solo con los archivos que cambies.
 4. `./gradlew shaderPackExamples` lo comprime en `build/shaderpacks/<carpeta>.zip`.
 5. Copia el zip a `radiante/shaderpacks/` y elígelo en **Paquetes de shaders**.
+
+## La ficha y la página de tu paquete
+
+Lo que los jugadores ven de tu paquete en **Paquetes de shaders**: su nombre e imagen, botones para tus enlaces, la
+descripción, una tabla pequeña y, debajo, una página tuya. Todo es opcional.
+
+```json
+"radiante": {
+    "display_name": "My Pack",
+    "version": "1.0.0",
+    "authors": ["Ana", {"name": "Luis", "role": "Nubes"}],
+    "credits": "Basado en Mellow, de TheCMK",
+    "license": "MIT",
+    "description": "Un aspecto suave para tardes largas.",
+    "icon": "pack.png",
+    "links": {
+        "homepage": "https://modrinth.com/shader/my-pack",
+        "discord": "https://discord.gg/example",
+        "source": "https://github.com/me/my-pack",
+        "issues": "https://github.com/me/my-pack/issues"
+    },
+    "extends": "radiante-pt@1",
+    "api_version": 1,
+    "requires": {"radiante": ">=1.2"}
+}
+```
+
+| Campo | Se muestra como |
+| --- | --- |
+| `authors` | Nombres, cada uno un texto o `{"name", "role"}`. `author`, un solo texto, vale para uno |
+| `credits` | En qué se basa el paquete y a quién agradecer |
+| `license` | La licencia, con su nombre SPDX (`MIT`, `GPL-3.0`) |
+| `links` | Un botón cada uno: `homepage`, `discord`, `source`, `issues`, `wiki` y `donate` tienen nombre en todos los idiomas; cualquier otra clave es el nombre del botón (`"Modrinth"`). Hasta 8 |
+| `requires.radiante`, `api_version` | «Hecho para», y si funciona con el Radiante del jugador |
+
+Los enlaces tienen que ser direcciones `https` simples, y Minecraft pregunta antes de abrir uno, con la dirección
+completa. Un campo mal escrito se omite y el paquete carga igual: `/radiante pack validate` dice cuál.
+
+### La página: `about.md`
+
+Un archivo junto a `configs.json`, escrito en Markdown, como un README. Radiante lo muestra debajo de la ficha.
+
+| Escribes | Sale |
+| --- | --- |
+| `# Título`, `## Sección`, `### Parte` | Títulos: grande, subrayado, en negrita |
+| `**negrita**`, `*cursiva*`, `` `código` `` | **negrita**, *cursiva*, `código` |
+| `- elemento`, `1. elemento` | Listas; dos espacios delante meten uno dentro del anterior |
+| `> nota` | Una cita, con una barra a su lado |
+| `\| a \| b \|` | Una tabla; la fila sobre `\| --- \| --- \|` es su cabecera |
+| `[texto](https://...)` | Un enlace, que pregunta antes de abrirse |
+| `![Lo que muestra](about/sky.png)` | Una imagen, en una línea propia |
+| `---` | Una línea de lado a lado |
+| Tres acentos graves antes y después | Un bloque de código |
+
+El HTML no se lee, y sale tal como está escrito.
+
+**Imágenes**
+
+- Pocas: una arriba y una o dos más dicen lo suficiente. Van dentro del paquete, así que cada una lo hace más pesado de
+  descargar para todos.
+- **1920x1080 como máximo.** El panel mide unos cientos de píxeles de ancho en casi todas las pantallas, así que una más
+  pequeña, de 960x540, ya se ve nítida ahí y ocupa la cuarta parte.
+- Archivos PNG dentro del paquete, de 4 MB cada uno como máximo (y 2048 píxeles por lado). Una herramienta como
+  [Squoosh](https://squoosh.app) u `oxipng` suele dejarlos en la mitad. No se cargan imágenes de internet.
+- Las anchas (16:9, o una franja como la de Aether, 640x240) dejan más sitio al texto que las cuadradas.
+
+**Idiomas.** A quien juega en español se le muestra `about.es_es.md`, en chino `about.zh_cn.md`, y así con el código de
+cualquier idioma del juego. Si no hay, se muestra `about.md`. Las imágenes se comparten.
+
+**Una buena descripción y una buena página**
+
+1. `description`: una o dos frases sobre el aspecto, no una lista de todo. Es lo primero que se lee.
+2. La página empieza con una imagen y sigue con lo que cambia el paquete, en una lista corta.
+3. Lo que el jugador tiene que saber: cuántos FPS cuesta, qué ajustes necesita, qué apagar si no le gusta.
+4. Dónde pedir ayuda, al final.
+
+Una página para empezar:
+
+```markdown
+![Una mañana en el valle](about/morning.png)
+
+Una o dos frases: cómo se ve y para quién es.
+
+## Qué cambia
+
+- **Cielo**: ...
+- **Agua**: ...
+
+## Conviene saber
+
+> Necesita **Niebla Volumétrica**, activada por defecto.
+
+| Si quieres | Cambia |
+| --- | --- |
+| Más FPS | Apaga las *nubes* |
+
+¿Algo se ve mal? Dínoslo en [Discord](https://discord.gg/example).
+```
+
+`radiante-example` tiene una página con un ejemplo de cada cosa para copiar; Aether tiene una terminada, en dos idiomas.
+Un cambio en la página de un paquete en carpeta se ve tras **Actualizar**.
 
 ## Construir sobre Radiante PT: `extends`
 
@@ -227,7 +328,8 @@ herramientas de `native/src/tools/`: los errores salen con archivo y línea, com
 
 | Parte | Dónde | Notas |
 | --- | --- | --- |
-| Manifiesto | `configs.json`, `"radiante"` | Nombre, versión, autor, licencia, descripción, icono: se muestran en la lista |
+| Manifiesto | `configs.json`, `"radiante"` | Nombre, versión, autores, enlaces, licencia, descripción, icono ([su ficha](#la-ficha-y-la-página-de-tu-paquete)) |
+| Página | `about.md`, `about.<idioma>.md` | Lo que los jugadores leen del paquete, en Markdown |
 | Ajustes | `configs.json`, `"attributes"` | Cada atributo es un ajuste y un define de GLSL; con `"runtime": true` cambia en vivo, sin recompilar |
 | Nombres de los ajustes | `lang/en_us.lang`, `es_es`, `zh_cn` | Por el nombre del atributo; también los nombres de grupos, descripciones y preajustes |
 | Página de ajustes | `configs.json`, claves de los atributos, `"presets"` | Grupos, orden, descripciones, coste, preajustes ([arriba](#tu-página-de-ajustes)) |
@@ -262,6 +364,65 @@ Un ajuste `vec3` aparece en los ajustes del paquete como tres deslizadores, uno 
 con `#include <radiante/v1/uniforms.glsl>`: `RadianteWorld` (la cámara, la niebla, las luces de las manos, el viento,
 sus ajustes en vivo) y `RadianteSky` (el sol y la luna, el clima, el bioma, el agua).
 
+### Un reductor de ruido propio
+
+En los pipelines sin DLSS Ray Reconstruction, Radiante limpia el ruido con NRD. Un paquete puede hacerlo él mismo: pases
+de compute que corren después de trazar el mundo, guardan lo que necesitan de un fotograma a otro en texturas propias y
+escriben la imagen terminada. El ejemplo `own-denoiser` es uno completo (SVGF, con un historial que se abandona tan
+rápido como cambia la luz), en cuatro shaders cortos.
+
+- **Que corra solo ahí.** `VPT_NRD_SIGNALS` vale 1 mientras el pipeline tiene NRD. Úsalo como condición en el script y
+  para que tus texturas midan un texel cuando no: `"width": "if(VPT_NRD_SIGNALS, RENDER_WIDTH, 1)"`.
+- **Después de todo lo demás.** En `"execution"`, `"commands": [{"base": true}, ...]` ejecuta primero el script de
+  Radiante PT y luego tus pases. `"while"` repite un pase; una variable del script es un define en cada shader, con el
+  valor que tiene en esa pasada.
+- **Avisa.** Escribe la imagen en `out:first_hit_clear` con alfa 1. NRD deja ese píxel como está.
+- **Guarda el historial** en texturas con `"shared": true`, con una capa para este fotograma y otra para el anterior, y
+  una variable que las intercambie.
+
+Lo que un pase de compute encuentra en el set 3, a la resolución a la que se traza el mundo:
+
+| Enlace | Imagen | Contiene |
+| --- | --- | --- |
+| 1 | `out:diffuse_albedo_metallic` | rgb el color difuso |
+| 2 | `out:specular_albedo` | rgb el color especular; a por encima de 0.9: aquí se acaba de apagar una luz, descarta el historial |
+| 3 | `out:normal_roughness` | xyz la normal en el mundo, w la rugosidad |
+| 4 | `out:motion_vector` | dónde estaba el píxel en el fotograma anterior menos dónde está, en píxeles |
+| 5 | `out:linear_depth` | la profundidad a lo largo del eje de la cámara, en bloques; más de 60000 es el cielo |
+| 6 | `out:specular_hit_depth` | hasta dónde llegó el rayo reflejado |
+| 8 | `out:first_hit_diffuse_direct_light` | rgb la luz del sol y de las lámparas |
+| 9 | `out:first_hit_diffuse_indirect_light` | rgb la luz rebotada, a desde qué distancia vino (0: el rayo de este fotograma fue al reflejo) |
+| 10 | `out:first_hit_specular` | rgb la luz reflejada |
+| 11 | `out:first_hit_clear` | un color ya terminado, donde su alfa pasa de 0 |
+| 12 | `out:first_hit_base_emission` | rgb por a: luz sin ruido, se suma al final |
+| 13 | `out:fog_image` | rgb la luz de la niebla, a lo que deja pasar; -1 sin niebla, -2 una de color que añade Radiante |
+| 14 | `out:first_hit_refraction` | rgb luz vista a través de la superficie; a desde 2 marca el agua, por debajo de -2 el cristal |
+
+Divide la luz por el color de su superficie antes de desenfocarla y multiplícala después, o se borran las texturas.
+
+**El agua** son dos imágenes en un píxel, lo que refleja y lo que hay debajo, y cada una se limpia por separado. Donde
+el alfa de `first_hit_refraction` es 2 o más, restándole 2 dice cuáles muestran una superficie (1 el reflejo, 2 lo que
+hay bajo el agua; una vista del cielo no tiene ruido), y las imágenes las guardan en lugar de lo anterior:
+
+| | El reflejo | Bajo el agua |
+| --- | --- | --- |
+| Luz | `first_hit_specular` rgb | `first_hit_refraction` rgb |
+| Color de la superficie | `first_hit_clear` rgb | `diffuse_albedo_metallic` rgb |
+| Su normal (octaédrica) | `specular_albedo` rg, desde 0..1 | `first_hit_diffuse_direct_light` xy |
+| Profundidad a la que aparece | `first_hit_diffuse_direct_light` w | `first_hit_diffuse_direct_light` z |
+| Movimiento | `first_hit_diffuse_indirect_light` zw | `first_hit_diffuse_indirect_light` xy |
+
+**Cristal** delante de una superficie: donde el alfa de `first_hit_refraction` baja de -2, su rgb es lo que refleja el
+cristal, que hay que sumar a la imagen, y los canales libres describen la superficie reflejada: su color en
+`first_hit_clear` rgb, la profundidad a la que aparece como -2 menos ese alfa, su movimiento en los alfas de
+`first_hit_diffuse_direct_light` (x) y `first_hit_specular` (y), y su normal en el alfa de `diffuse_albedo_metallic`:
+por 255 es x + 15 y, cada una de 0 a 14 para -1 a 1 de la normal octaédrica.
+
+Pon `denoiser_signals` en `"requires"`: las versiones anteriores de Radiante no separan la luz así,
+y con eso sabe Radiante que debe avisar al jugador, en la pantalla de paquetes y en el propio ajuste, de que con
+Reconstrucción de Rayos activada DLSS limpia el ruido en su lugar. El resto del paquete funciona igual. Estas imágenes son
+de Radiante PT y aún no forman parte de `radiante/v1`, así que un Radiante posterior puede cambiarlas.
+
 ## Si algo falla
 
 - Un paquete que no carga o no compila se cambia por Radiante PT, y los mensajes del compilador (archivo y línea)
@@ -275,7 +436,8 @@ sus ajustes en vivo) y `RadianteSky` (el sol y la luna, el clima, el bioma, el a
   (`radiante/v1/noise.glsl`), `clock` (`radianteTime`, `radianteFrame`), `player_state` (`radianteHealth`...),
   `named_resources` (texturas sin enlace), `shadow_softness`, `colour_settings` (deslizadores `vec3`),
   `glass_frost` (`hookGlassFrost`, `radianteIsGlassFrost`), `footprints` (`hookFootprints`), `falling_weather`
-  (`hookFallingWeather`) y `changes_every_frame` (`hookChangesEveryFrame`). Un Radiante sin alguna de ellas muestra el paquete con el nombre que falta
+  (`hookFallingWeather`), `changes_every_frame` (`hookChangesEveryFrame`) y `denoiser_signals`
+  ([un reductor de ruido propio](#un-reductor-de-ruido-propio)). Un Radiante sin alguna de ellas muestra el paquete con el nombre que falta
   en vez de fallar al compilarlo, en todas las versiones de Minecraft por igual.
 - Una función de la que tu paquete puede prescindir: no la pongas en la lista y usa
   `#ifdef RADIANTE_FEATURE_GLASS_FROST` alrededor del código que la usa. Todo Radiante que la tiene la define para tus

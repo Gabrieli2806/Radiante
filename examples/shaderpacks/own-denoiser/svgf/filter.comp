@@ -1,0 +1,84 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// Third pass, run SVGF_PASSES times by the script, SVGF_ROUND counting: a small blur whose taps lie twice as far apart
+// each round (a-trous), over neighbours on the same plane, facing the same way, whose light differs no more than the
+// variance explains. The first round's result is the history the next frame goes on from.
+
+#include "svgf/svgf.glsl"
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+const float KERNEL[3] = float[3](3.0 / 8.0, 1.0 / 4.0, 1.0 / 16.0);
+
+// The plane the pixel lies on. The guide's normal has the resource pack's normal map in it, and a plane tilted by that
+// leaves out every neighbour, so a normal near an axis is taken for a block's face. (Out of the depths beside the pixel
+// it cannot be had: they come in 16 bits, too coarse for the slope from one pixel to the next.)
+vec3 planeOf(vec3 normal) {
+    vec3 size = abs(normal);
+    float most = max(size.x, max(size.y, size.z));
+    return most > 0.8 ? normalize(sign(normal) * step(vec3(most), size)) : normal;
+}
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(clearImage);
+    if (any(greaterThanEqual(pixel, size))) { return; }
+
+    int roundNow = int(SVGF_ROUND);
+    int spacing = 1 << roundNow;
+    int from = (roundNow & 1) * VIEWS;
+    int to = VIEWS - from;
+
+    for (int view = 0; view < VIEWS; ++view) {
+        vec4 centre = imageLoad(workImage, ivec3(pixel, from + view));
+        Guide guide = guideAt(pixel, layerNow(view));
+        if (guide.depth > 0.0) {
+            // The variance is noisy itself: the average of the nearest pixels.
+            float variance = 0.0;
+            float varianceWeight = 0.0;
+            for (int y = -1; y <= 1; ++y) {
+                for (int x = -1; x <= 1; ++x) {
+                    ivec2 tap = clamp(pixel + ivec2(x, y), ivec2(0), size - 1);
+                    float weight = (x == 0 ? 2.0 : 1.0) * (y == 0 ? 2.0 : 1.0);
+                    if (imageLoad(guideImage, ivec3(tap, layerNow(view))).z <= 0.0) { continue; }
+                    float deviation = imageLoad(workImage, ivec3(tap, from + view)).a;
+                    variance += deviation * deviation * weight;
+                    varianceWeight += weight;
+                }
+            }
+            float allowed = SVGF_BLUR * sqrt(variance / max(varianceWeight, 1.0)) + 1e-4;
+
+            vec3 position = positionAt(pixel, guide.depth, size);
+            vec3 plane = planeOf(guide.normal);
+            float level = luma(centre.rgb);
+            // What a smooth surface reflects changes from pixel to pixel: its blur stays small.
+            float reach = 1.0 + 60.0 * guide.roughness * guide.roughness;
+            float own = KERNEL[0] * KERNEL[0];
+            vec4 sum = vec4(centre.rgb * own, centre.a * centre.a * own * own);
+            float total = own;
+            for (int y = -2; y <= 2; ++y) {
+                for (int x = -2; x <= 2; ++x) {
+                    if (x == 0 && y == 0) { continue; }
+                    ivec2 offset = ivec2(x, y) * spacing;
+                    ivec2 tap = pixel + offset;
+                    if (any(lessThan(tap, ivec2(0))) || any(greaterThanEqual(tap, size))) { continue; }
+                    Guide other = guideAt(tap, layerNow(view));
+                    if (other.depth <= 0.0) { continue; }
+                    vec4 there = imageLoad(workImage, ivec3(tap, from + view));
+
+                    float offPlane = abs(dot(plane, positionAt(tap, other.depth, size) - position));
+                    float facing = pow(max(dot(guide.normal, other.normal), 0.0), 8.0);
+                    float cost = offPlane / (0.004 * guide.depth + 0.01) + abs(luma(there.rgb) - level) / allowed +
+                                 length(vec2(offset)) / (reach * 8.0) + 2.0 * abs(other.roughness - guide.roughness);
+                    float weight = KERNEL[abs(x)] * KERNEL[abs(y)] * facing * exp(-cost);
+                    sum += vec4(there.rgb * weight, there.a * there.a * weight * weight);
+                    total += weight;
+                }
+            }
+            centre = vec4(sum.rgb / total, sqrt(sum.a) / total);
+        }
+        imageStore(workImage, ivec3(pixel, to + view), centre);
+        if (roundNow == 0) { imageStore(historyImage, ivec3(pixel, layerNow(view)), vec4(centre.rgb, 0.0)); }
+    }
+}

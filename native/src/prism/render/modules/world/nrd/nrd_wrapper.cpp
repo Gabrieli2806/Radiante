@@ -379,6 +379,7 @@ void NrdWrapper::retireConstantRing() {
 }
 
 void NrdWrapper::setCommonSettings(const nrd::CommonSettings &settings) {
+    constants_.usedThisFrame = 0;
     // NRD keeps the settings even when it finds fault with them, so the frame goes on; say so once.
     const nrd::Result result = nrd::SetCommonSettings(*instance_, settings);
     if (result != nrd::Result::SUCCESS && !commonSettingsRejected_) {
@@ -438,10 +439,12 @@ void NrdWrapper::denoise(gpu::CommandBuffer &commandBuffer,
     for (uint32_t d = 0; d < dispatchCount; d++) {
         if (bringsConstants(dispatches[d], constantSlots != 0)) constantSlots++;
     }
-    if (constantSlots > constants_.slotsPerFrame) {
-        radiante::out() << "[NRD] " << constantSlots << " dispatches with constants in one frame, room for "
+    if (constants_.usedThisFrame + constantSlots > constants_.slotsPerFrame) {
+        // A new ring, all of it free: what this frame recorded before keeps the old one.
+        radiante::out() << "[NRD] " << constantSlots << " more dispatches with constants in one frame, room for "
                         << constants_.slotsPerFrame << "; growing" << std::endl;
         createConstantRing(std::max(constantSlots, constants_.slotsPerFrame * 2));
+        constants_.usedThisFrame = 0;
     }
 
     // NRD's own textures never leave GENERAL. The application's are brought there, for compute work of any kind.
@@ -457,8 +460,9 @@ void NrdWrapper::denoise(gpu::CommandBuffer &commandBuffer,
     const VkCommandBuffer vkCommandBuffer = commandBuffer.vkCommandBuffer();
     auto *constantData = static_cast<uint8_t *>(constants_.buffer->mappedPtr());
     const VkDeviceSize frameBase = VkDeviceSize(frameSlot % frameSlots_) * constants_.slotsPerFrame * constantSlotSize_;
-    VkDeviceSize nextSlot = frameBase;
-    uint32_t constantOffset = static_cast<uint32_t>(frameBase);
+    const VkDeviceSize firstSlot = frameBase + VkDeviceSize(constants_.usedThisFrame) * constantSlotSize_;
+    VkDeviceSize nextSlot = firstSlot;
+    uint32_t constantOffset = static_cast<uint32_t>(firstSlot);
     bool constantsBound = false;
 
     for (uint32_t d = 0; d < dispatchCount; d++) {
@@ -508,7 +512,8 @@ void NrdWrapper::denoise(gpu::CommandBuffer &commandBuffer,
         vkCmdDispatch(vkCommandBuffer, dispatch.gridWidth, dispatch.gridHeight, 1);
     }
 
-    if (nextSlot != frameBase) constants_.buffer->flush();
+    constants_.usedThisFrame += constantSlots;
+    if (nextSlot != firstSlot) constants_.buffer->flush();
 }
 
 VkFormat NrdWrapper::normalRoughnessFormat() {

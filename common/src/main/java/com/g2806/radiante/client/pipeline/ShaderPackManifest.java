@@ -27,6 +27,9 @@ public final class ShaderPackManifest {
      */
     public static final int API_VERSION = 1;
 
+    /** The feature a pack with a denoiser of its own asks for. */
+    private static final String OWN_DENOISER = "denoiser_signals";
+
     /**
      * The parts of the pack interface a pack can ask for by name in {@code "requires": {"features": [...]}}, each
      * added to radiante/v1 or radiante-pt@1 after the first release that had shader packs. A pack that names one this
@@ -54,7 +57,32 @@ public final class ShaderPackManifest {
         // hooks/falling_weather.glsl, radianteIsSnowfall.
         "falling_weather",
         // hookChangesEveryFrame() for hookSurface.
-        "changes_every_frame");
+        "changes_every_frame",
+        // The noisy light apart, for a denoiser of the pack's own; see ownDenoiser.
+        OWN_DENOISER);
+
+    /**
+     * Whether the pack cleans the noise itself: it names {@code denoiser_signals}, as something it needs or as one it
+     * can do without ({@code "denoiser_signals?"}). DLSS Ray Reconstruction takes that denoiser's place, so the
+     * player is told so, and how to use the pack's.
+     */
+    public static boolean ownDenoiser(JsonObject manifest) {
+        JsonElement requires = manifest == null ? null : manifest.get("requires");
+        JsonElement features = requires == null || !requires.isJsonObject() ? null
+            : requires.getAsJsonObject().get("features");
+        if (features == null || !features.isJsonArray()) {
+            return false;
+        }
+        for (JsonElement feature : features.getAsJsonArray()) {
+            if (feature.isJsonPrimitive()) {
+                String name = feature.getAsString().trim().toLowerCase(Locale.ROOT);
+                if (name.equals(OWN_DENOISER) || name.equals(OWN_DENOISER + "?")) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
 
     /** Why a pack cannot be used: a translation key and its argument. */
     public record Problem(String key, String detail) {

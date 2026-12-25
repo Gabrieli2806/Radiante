@@ -24,13 +24,14 @@ Radiante es un mod de path tracing para Minecraft Java. Estas páginas describen
 ## Ajustes por sección
 
 [Calidad](opciones/calidad-y-escalado.md) · [Imagen](opciones/imagen.md) · [Iluminación](opciones/iluminacion.md) ·
-[Cielo y Niebla, Agua y Clima](opciones/cielo-niebla-agua.md) · [Rendimiento](opciones/rendimiento.md) ·
+[Cielo y Agua](opciones/cielo-niebla-agua.md) · [Extras](opciones/extras.md) · [Rendimiento](opciones/rendimiento.md) ·
 [Otros y Depuración](opciones/otros-y-depuracion.md)
 
 ## Crear cosas para Radiante
 
 | Página | Qué cubre |
 |---|---|
+| [Para servidores y paquetes de recursos](servidores.md) | Luces en modelos, textos y menús, luz sin lámpara: lo que un servidor puede hacer para Radiante con lo que Minecraft ya tiene |
 | [Hacer mods para Radiante](api.md) | La API pública: estado del trazado, el sol, tu propia geometría, tus opciones en los ajustes |
 | [Crear un paquete de shaders](paquetes-de-shaders.md) | Tu propio aspecto con path tracing sobre Radiante PT |
 | [Contribuir](../../CONTRIBUTING.es.md) | Compilar Radiante, probar un cambio, abrir un pull request |

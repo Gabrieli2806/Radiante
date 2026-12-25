@@ -3,7 +3,7 @@
 what it drew.
 
     python dev/smoke/smoke.py [--out <folder>] [--loader fabric|neoforge|forge] [--only <text>] [--golden <folder>]
-                              [--keep-settings]
+                              [--flicker] [--preset <key>] [--pack <zip or folder>] [--keep-settings]
 
 Run it before a release and after a Minecraft version bump. It needs the native renderer built (or downloaded) into
 common/src/main/resources/radiante-native, a GPU that can ray trace, and Python with Pillow and numpy.
@@ -21,9 +21,19 @@ What it does:
        - no error from the renderer in the log, and no pipeline that could not be built;
        - every picture was ray traced (the path tracer's pass is in its GPU times);
        - every screenshot was taken, and none is black or one flat colour;
-       - each toggle's two pictures differ.
+       - each toggle's two pictures differ;
+       - what should look the same does: a scene's "alike" names two boxes of its picture (the sky and the sky behind
+         glass) and how far apart their colours may be.
      With --golden, each picture is also compared with the one of the same name in that folder (kept per GPU vendor,
      since the vendors' denoisers and upscalers differ); a difference is reported, not failed.
+     With --flicker, ten frames in a row are taken of each scene, the camera still, and the share of the pixels that
+     jump from one to the next is reported, with a map of where they are (<name>_flicker.png). Noise and dropped
+     history show there and in no single picture. A scene fails over its "max_flicker" percent, if it has one
+     ("max_flicker_nrd" with a --preset that has NRD, which keeps a little more).
+     With --preset, the scenes are drawn by that pipeline (rt_nrd_fsr, rt_nrd_xess, rt_nrd_dlss, rt_dlss) in place of
+     the development settings': NRD, which players without an NVIDIA card have, goes wrong in ways of its own.
+     With --pack, they are drawn with that shader pack, such as one of build/shaderpacks (./gradlew
+     shaderPackExamples), at the settings of a <pack>.txt beside it, if there is one, or its defaults.
   5. Writes report.html next to the screenshots, with every picture, what to look at in it and the frame rate there.
 
 Scenes are data: add a regression that was fixed as a scene in scenes.json, with the commands that set it up and a
@@ -54,7 +64,23 @@ HARMLESS = ("Realms", "Block-attached entity", "FabricLoader/Mixin", "Failed to 
             "Error loading class", "sessionserver.mojang.com")
 
 
-def build_script(config, only):
+# Frames of a flicker burst, and how far a pixel's brightness has to stray over them (standard deviation, of 255) to count.
+FLICKER_FRAMES = 10
+FLICKER_JUMP = 5.0
+# What the copy of a pack under test is called by, in the game's folder of packs.
+PACK_PREFIX = "smoke-"
+
+
+def remove_pack(path):
+    """A pack's copy and the settings file the game wrote for it."""
+    if path.is_dir():
+        shutil.rmtree(path)
+    else:
+        path.unlink(missing_ok=True)
+    path.with_name(path.name + ".txt").unlink(missing_ok=True)
+
+
+def build_script(config, only, flicker=False, preset=None, pack=None):
     """The steps as 'tick:action', and what each screenshot is: (name, kind, scene)."""
     steps = []
     shots = []
@@ -63,6 +89,12 @@ def build_script(config, only):
         steps.append((tick, action))
         tick += 10
     tick += config.get("setup_ticks", 300)
+    if preset:
+        steps.append((tick, f"pipe=preset:render_pipeline.preset.{preset}"))
+        tick += 160
+    if pack:
+        steps.append((tick, f"shaderpack=shaderpacks/{pack}"))
+        tick += 200
     settle = config.get("settle_ticks", 70)
 
     def shot(name, kind, scene, wait):
@@ -80,6 +112,9 @@ def build_script(config, only):
             steps.append((tick, action))
             tick += 4
         shot(scene["name"], "scene", scene, scene.get("settle_ticks", settle))
+        if flicker:
+            steps.append((tick, f"burst=smoke_{scene['name']}_burst,{FLICKER_FRAMES},{FLICKER_FRAMES},0"))
+            tick += 20
         for action in scene.get("after", []):
             steps.append((tick, action))
             tick += 4
@@ -142,12 +177,39 @@ def difference(a, b):
     return float(numpy.abs(a - b).mean() * 100.0)
 
 
+def unlike(pixels, alike):
+    """How far apart the mean colours of a scene's two "alike" boxes are, in percent of full scale (the channel that
+    differs most). A box is [left, top, right, bottom] as shares of the picture."""
+    height, width = pixels.shape[:2]
+    means = [pixels[int(t * height):int(b * height), int(l * width):int(r * width)].mean(axis=(0, 1))
+             for l, t, r, b in alike["boxes"]]
+    return float(abs(means[0] - means[1]).max() * 100.0)
+
+
+def flicker_of(frames, target):
+    """The percent of the pixels that jump over a burst of a still view; writes the map of them to target."""
+    import numpy
+    from PIL import Image
+    pictures = []
+    for frame in frames:
+        with Image.open(frame) as image:
+            pictures.append(numpy.asarray(image.convert("RGB"), dtype=numpy.float32).mean(axis=2))
+    strays = numpy.stack(pictures).std(axis=0)
+    Image.fromarray(numpy.clip(strays * 12.0, 0, 255).astype("uint8")).save(target)
+    return float((strays > FLICKER_JUMP).mean() * 100.0)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", help="where the screenshots and the report go (default: build/smoke/<time>)")
     parser.add_argument("--loader", default="fabric", choices=("fabric", "neoforge", "forge"))
     parser.add_argument("--only", help="only the scenes and toggles whose name contains this")
     parser.add_argument("--golden", help="a folder of pictures from an earlier run to compare with")
+    parser.add_argument("--flicker", action="store_true",
+                        help="measure how much of each scene flickers with the camera still")
+    parser.add_argument("--preset", choices=("rt_dlss", "rt_nrd_dlss", "rt_nrd_fsr", "rt_nrd_xess", "rt_nrd"),
+                        help="the pipeline to draw with, instead of the one the development settings have")
+    parser.add_argument("--pack", type=Path, help="a shader pack to draw with, a zip or a folder")
     parser.add_argument("--keep-settings", action="store_true",
                         help="leave the development settings as the run left them")
     parser.add_argument("--timeout", type=int, default=1500, help="seconds before the client is given up on")
@@ -160,7 +222,7 @@ def main():
         sys.exit("the smoke test needs Pillow and numpy: python -m pip install pillow numpy")
 
     config = json.loads((HERE / "scenes.json").read_text(encoding="utf-8"))
-    script, shots = build_script(config, args.only)
+    script, shots = build_script(config, args.only, args.flicker, args.preset, args.pack and PACK_PREFIX + args.pack.name)
     if not shots:
         sys.exit("no scene or toggle matches")
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -171,6 +233,16 @@ def main():
     folders = [REPO / "run-shared", run_folder]
     backup = out / "settings-backup"
     backup_settings(folders, backup)
+    trial = None
+    if args.pack:
+        # A name of its own, so a pack of the same name the developer keeps there stays as it is.
+        trial = REPO / "run-shared" / "radiante" / "shaderpacks" / (PACK_PREFIX + args.pack.name)
+        remove_pack(trial)
+        trial.parent.mkdir(parents=True, exist_ok=True)
+        (shutil.copytree if args.pack.is_dir() else shutil.copy2)(args.pack, trial)
+        settings = args.pack.with_name(args.pack.name + ".txt")
+        if settings.is_file():
+            shutil.copy2(settings, trial.with_name(trial.name + ".txt"))
     screenshots = REPO / "screenshots"
     for stale in screenshots.glob("smoke_*.png"):
         stale.unlink()
@@ -193,6 +265,8 @@ def main():
     finally:
         if not args.keep_settings:
             restore_settings(folders, backup)
+        if trial:
+            remove_pack(trial)
 
     log_text = ANSI.sub("", log_path.read_text(encoding="utf-8", errors="replace"))
     lines = log_text.splitlines()
@@ -228,6 +302,8 @@ def main():
         source = screenshots / f"smoke_{name}.png"
         row = {"name": name, "what": scene.get("what", ""), "problems": [], "file": None,
                "fps": rates.get(name, (None, ""))[0], "gpu": rates.get(name, (None, ""))[1]}
+        if args.preset and args.preset != "rt_dlss" and name in rates and "Nrd " not in row["gpu"]:
+            row["problems"].append(f"not drawn by {args.preset} (no NRD in the GPU times)")
         if name in rates and " world " not in f" {row['gpu']} ":
             # No time for the path tracer's pass: the picture is not ray traced.
             row["problems"].append("no ray tracing in this frame (no world pass in the GPU times)")
@@ -244,10 +320,32 @@ def main():
                 row["problems"].append(f"the picture is black (mean brightness {mean:.4f})")
             elif spread < 0.004:
                 row["problems"].append(f"the picture is one flat colour (spread {spread:.4f})")
+            if scene.get("alike"):
+                apart = unlike(pixels, scene["alike"])
+                if apart > scene["alike"]["max"]:
+                    row["problems"].append(f"{scene['alike']['what']}: {apart:.1f}% apart (at most {scene['alike']['max']}%)")
             if args.golden:
                 golden = Path(args.golden) / f"{name}.png"
                 if golden.is_file():
                     row["golden"] = difference(pixels, picture_stats(golden)[0])
+            burst = sorted(screenshots.glob(f"smoke_{name}_burst_*.png"))
+            if args.flicker and kind == "scene":
+                if len(burst) < FLICKER_FRAMES:
+                    row["problems"].append(f"only {len(burst)} of {FLICKER_FRAMES} frames of the flicker burst were taken")
+                else:
+                    row["flicker"] = flicker_of(burst, out / f"{name}_flicker.png")
+                    most = scene.get("max_flicker")
+                    if args.preset and args.preset.startswith("rt_nrd"):
+                        most = scene.get("max_flicker_nrd", most)
+                    if most is not None and row["flicker"] > most:
+                        row["problems"].append(f"{row['flicker']:.2f}% of the still view flickers (at most {most}%)")
+                # The frames of a scene that failed are kept: what went wrong for one of them is in no other picture.
+                failed = row.get("flicker") is not None and most is not None and row["flicker"] > most
+                for frame in burst:
+                    if failed:
+                        shutil.move(frame, out / f"{name}_frame_{frame.stem.rsplit('_', 1)[-1]}.png")
+                    else:
+                        frame.unlink()
         rows.append(row)
     for toggle in config.get("toggles", []):
         off, on = pixels_of.get(f"{toggle['name']}_off"), pixels_of.get(f"{toggle['name']}_on")
@@ -285,6 +383,8 @@ def main():
             details.append(f"differs from off by {row['toggle']:.2f}%")
         if row.get("golden") is not None:
             details.append(f"differs from the golden picture by {row['golden']:.2f}%")
+        if row.get("flicker") is not None:
+            details.append(f"{row['flicker']:.2f}% of the still view flickers")
         if details:
             report.append(f"<p><code>{html.escape(', '.join(details))}</code></p>")
         if row["gpu"]:
@@ -292,6 +392,8 @@ def main():
         report += [f"<p class='bad'>{html.escape(problem)}</p>" for problem in row["problems"]]
         if row["file"]:
             report.append(f"<img src='{html.escape(row['file'])}' alt='{html.escape(row['name'])}'>")
+        if row.get("flicker") is not None:
+            report.append(f"<img src='{html.escape(row['name'])}_flicker.png' alt='where it flickers'>")
         report.append("</section>")
     (out / "report.html").write_text("\n".join(report), encoding="utf-8")
     summary = {"failures": failures, "pictures": [{k: v for k, v in row.items() if k != "problems"} for row in rows]}
@@ -300,7 +402,8 @@ def main():
     for row in rows:
         state = "FAIL" if row["problems"] else "ok  "
         rate = f"{row['fps']} fps" if row["fps"] is not None else ""
-        print(f"{state} {row['name']:<22} {rate}")
+        jumps = f"  {row['flicker']:.2f}% flickers" if row.get("flicker") is not None else ""
+        print(f"{state} {row['name']:<22} {rate}{jumps}")
     print(f"report: {out / 'report.html'}")
     if failures:
         print(f"{len(failures)} problem(s):")

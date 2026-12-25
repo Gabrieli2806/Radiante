@@ -133,16 +133,6 @@ float vptBlockLightDiffuseWeight(LabPBRMat mat) {
  * nothing yet).
  */
 /**
- * How much of a block light still reaches this far. A surface only looks for lights in its own section and the
- * ones next to it, so a light was felt in full up to that edge and not at all a block past it: a Nether lava sea
- * lit every wall up to y 47 orange and none from y 48, a hard line across the cavern. The light now fades out
- * before the edge of what is searched, so nothing ends at a section line.
- */
-float vptLightRangeFade(float distance) {
-    return 1.0 - smoothstep(10.0, 16.0, distance);
-}
-
-/**
  * Whether the player's own model (PLAYER_MASK) stops a block light's shadow ray: in third person, yes; in first
  * person, no, as for the held light. The model the first person shadow submits stood in the way of the lights round
  * the player: a torch set down at the feet lit a room a thirtieth of what the same torch held did, and a room lit by
@@ -172,6 +162,7 @@ vec3 sampleBlockLight(vec3 worldPos, vec3 geometricNormal, vec3 shadingNormal, v
     VptLightGridCell gridCell = vptLoadLightGridCell(worldPos, geometricNormal);
     VPT_FILTER_LIGHT_GRID_CELL(gridCell, slots, slotCount)
 
+    g_vptLitNormal = shadingNormal;
     vec3 diffuse = mat.albedo * (diffuseWeight / PI);
     vec3 cameraPos = vec3(worldUBO.cameraPos.xyz);
     float weightSum = 0.0;
@@ -211,8 +202,8 @@ vec3 sampleBlockLight(vec3 worldPos, vec3 geometricNormal, vec3 shadingNormal, v
         float cosSurface = dot(dir, shadingNormal);
         float cosLight = pointLight ? 1.0 : dot(light.normal.xyz, -dir);
         if (cosSurface <= 0.0 || cosLight <= 0.0) { continue; }
-        float falloff = (pointLight ? vptPointLightFalloff(light, worldPos) : cosLight / distance2) *
-                        vptLightRangeFade(lightDistance);
+        float falloff = pointLight ? vptPointLightFalloff(light, worldPos) :
+                                     cosLight / distance2 * vptLightRangeFade(lightDistance);
 
         vec3 castLight = vptCastLight(light.radiance, light.p0Area.w);
         float geomTerm = cosSurface * falloff;
@@ -396,7 +387,8 @@ float vptRestirTarget(vec3 worldPos, vec3 geometricNormal, vec3 shadingNormal, v
     float cosLight = pointFalloff >= 0.0 ? 1.0 : dot(lightNormal, -dir);
     if (cosSurface <= 0.0 || cosLight <= 0.0) { return 0.0; }
     contribution = radiance * diffuse *
-                   (cosSurface * (pointFalloff >= 0.0 ? pointFalloff : cosLight / distance2) * vptLightRangeFade(distance));
+                   (cosSurface *
+                    (pointFalloff >= 0.0 ? pointFalloff : cosLight / distance2 * vptLightRangeFade(distance)));
     return dot(contribution, vec3(0.2126, 0.7152, 0.0722));
 }
 
@@ -487,6 +479,7 @@ vec3 sampleBlockLightRestir(vec3 worldPos, vec3 geometricNormal, vec3 shadingNor
         vptRestirStore(pixel, writeHalf, vptEmptyReservoir(), surfaceDistance, storeNormal);
         return vec3(0.0);
     }
+    g_vptLitNormal = shadingNormal;
     vec3 diffuse = mat.albedo * (diffuseWeight / PI);
 
     // 1. New candidates, drawn from the adaptive light grid mixed defensively with the uniform slot list.
@@ -593,8 +586,9 @@ vec3 sampleBlockLightRestir(vec3 worldPos, vec3 geometricNormal, vec3 shadingNor
             float cosSurface = max(dot(chosenDir, shadingNormal), 0.0);
             float cosLight = chosenFalloff >= 0.0 ? 1.0 : max(dot(chosenNormal, -chosenDir), 0.0);
             float geomTerm = cosSurface *
-                             (chosenFalloff >= 0.0 ? chosenFalloff : cosLight / max(chosenDistance * chosenDistance, 1e-6)) *
-                             vptLightRangeFade(chosenDistance);
+                             (chosenFalloff >= 0.0 ? chosenFalloff :
+                                                     cosLight / max(chosenDistance * chosenDistance, 1e-6) *
+                                                         vptLightRangeFade(chosenDistance));
             float chosenIncident = dot(chosenRadiance, vec3(0.2126, 0.7152, 0.0722)) * geomTerm * area;
             bool recordGrid = gridCell.cellIndex >= 0 && vptShouldRecordLightGrid(gl_LaunchIDEXT.xy);
             if (chosenFalloff >= 0.0) {

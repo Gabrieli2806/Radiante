@@ -84,6 +84,7 @@ public final class EntityPbr {
             ATLASES_PENDING.clear();
             ATLASES_PENDING.addAll(ATLASES);
             RaisedPartModels.reload(resources);
+            ModelLights.reload();
             BlockEntityCache.invalidate();
         }
         if (!ATLASES_PENDING.isEmpty()) {
@@ -282,6 +283,7 @@ public final class EntityPbr {
                 if (emSuffix != null) {
                     stitchSpriteEmissive(resources, entry.getKey(), entry.getValue(), emSuffix, target, width, height);
                 }
+                ModelLights.noteEmission(entry.getValue(), target, width, height);
             }
             Identifier mapId = Identifier.fromNamespaceAndPath(atlasId.getNamespace(),
                 "radiante_atlas_" + atlasId.getPath() + "_s");

@@ -61,6 +61,8 @@ bool stillThere(ivec2 pixel, ivec2 size, ivec2 at, float depth) {
             ivec2 near = pixel + ivec2(x, y);
             if (any(lessThan(near, ivec2(0))) || any(greaterThanEqual(near, size))) { continue; }
             if (abs(imageLoad(linearDepth, near).r - depth) > tolerance) { continue; }
+            // Smoke and flames cannot say where they were: the next puff over is not the one that left.
+            if (imageLoad(specularAlbedo, near).a > 0.5) { continue; }
             vec2 from = vec2(near) + imageLoad(motionVector, near).xy;
             if (all(lessThanEqual(abs(from - vec2(at)), vec2(1.5)))) { return true; }
         }

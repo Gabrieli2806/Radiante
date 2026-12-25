@@ -53,6 +53,8 @@ class NrdModule : public WorldModule, public SharedObject<NrdModule> {
     void buildFrame(Frame &frame, const std::shared_ptr<gpu::Device> &device);
     // Records the frame's prepare, denoise and compose passes into the context's world command buffer.
     void record(FrameworkContext &context);
+    // Hands NRD the module's settings, for both denoisers.
+    void applySettings();
 
     // REBLUR's settings, kept for the switch back (kDenoiser); the module's attributes set RELAX's.
     nrd::ReblurSettings reblurSettings_;
@@ -66,6 +68,8 @@ class NrdModule : public WorldModule, public SharedObject<NrdModule> {
     // What NRD reads (written by the prepare pass) and writes (read by the compose pass). Frames run one after another
     // on the queue and NRD keeps its own history, so every frame slot uses the same images.
     NrdUserTextures nrdTextures_;
+    // The same for what lies under water (kBehindDenoiser), without a specular signal.
+    NrdUserTextures behindTextures_;
     std::shared_ptr<gpu::ComputePipeline> preparePipeline_;
     std::shared_ptr<gpu::ComputePipeline> composePipeline_;
     std::vector<std::unique_ptr<Frame>> frames_;

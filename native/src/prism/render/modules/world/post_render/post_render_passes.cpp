@@ -10,7 +10,8 @@ void PostRenderModule::ensureDynamicPipelines() {
     auto device = framework->device();
     const ShaderPackLoader::ShaderPack &pack = shaderPack_->shaderPack();
     const uint32_t executionSet = shaderPack_->executionSet(kRuntimeResourceSet);
-    const size_t executionBufferSize = pack.postRenderExecution.variables.size() * sizeof(float);
+    const auto executionBuffer = ShaderPack::createExecutionBuffer(
+        framework->device(), framework->vma(), pack.postRenderExecution.variables.size() * sizeof(float));
 
     fullScreenPasses_.clear();
     renderPasses_.clear();
@@ -46,7 +47,7 @@ void PostRenderModule::ensureDynamicPipelines() {
 
         switch (config.type) {
             case ShaderPackLoader::PassConfig::Type::FullScreen: {
-                auto [pass, extent] = createFullScreenPass(config.fullScreen, executionBufferSize);
+                auto [pass, extent] = createFullScreenPass(config.fullScreen, executionBuffer);
                 pass->fragmentShaders.resize(1);
                 requestShader(pass->fragmentShaders[0], pass->config.fragmentShaderPath, VK_SHADER_STAGE_FRAGMENT_BIT,
                               pass->config.definitions);
@@ -61,7 +62,7 @@ void PostRenderModule::ensureDynamicPipelines() {
                     inertPassNames_.insert(config.render.name);
                     break;
                 }
-                auto pass = createRenderPass(config.render, executionBufferSize);
+                auto pass = createRenderPass(config.render, executionBuffer);
                 // Packs may give shaders per kind of content; the stars are drawn with the "default" ones.
                 if (auto shaders = pass->config.shaderConfigs.find("default");
                     shaders != pass->config.shaderConfigs.end()) {
@@ -148,7 +149,7 @@ void PostRenderModule::ensureDynamicPipelines() {
 
 std::pair<std::shared_ptr<FullScreenPass>, VkExtent2D>
 PostRenderModule::createFullScreenPass(const ShaderPackLoader::FullScreenPassConfig &config,
-                                       size_t executionBufferSize) {
+                                       const std::shared_ptr<gpu::DeviceLocalBuffer> &executionBuffer) {
     if (config.outputs.images.size() != 1 || config.outputs.images[0] != config.target) {
         throw std::runtime_error("post_render full_screen pass must only write to its target: " + config.name);
     }
@@ -171,9 +172,7 @@ PostRenderModule::createFullScreenPass(const ShaderPackLoader::FullScreenPassCon
     auto device = framework->device();
     auto pass = std::make_shared<FullScreenPass>();
     pass->config = config;
-    if (executionBufferSize > 0) {
-        pass->executionBuffer = ShaderPack::createPassExecutionBuffer(device, framework->vma(), executionBufferSize);
-    }
+    pass->executionBuffer = executionBuffer;
 
     // Every texel is drawn, so what the target held is not loaded.
     pass->renderPass =
@@ -203,7 +202,7 @@ PostRenderModule::createFullScreenPass(const ShaderPackLoader::FullScreenPassCon
 }
 
 std::shared_ptr<RenderPass> PostRenderModule::createRenderPass(const ShaderPackLoader::RenderPassConfig &config,
-                                                               size_t executionBufferSize) {
+                                                               const std::shared_ptr<gpu::DeviceLocalBuffer> &executionBuffer) {
     const std::vector<std::string> &outputs = config.outputs.images;
     auto writes = [&outputs](std::string_view image) {
         return std::find(outputs.begin(), outputs.end(), image) != outputs.end();
@@ -223,9 +222,7 @@ std::shared_ptr<RenderPass> PostRenderModule::createRenderPass(const ShaderPackL
     auto pass = std::make_shared<RenderPass>();
     pass->config = config;
     pass->writesFirstHitDepth = writes(kFirstHitDepthImage);
-    if (executionBufferSize > 0) {
-        pass->executionBuffer = ShaderPack::createPassExecutionBuffer(device, framework->vma(), executionBufferSize);
-    }
+    pass->executionBuffer = executionBuffer;
 
     // Drawn over the output (and the first-hit distances, when the pass writes them), tested against the traced
     // depth; attachments and references share their numbering, the depth last.

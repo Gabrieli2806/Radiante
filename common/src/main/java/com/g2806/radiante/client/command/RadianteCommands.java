@@ -113,6 +113,15 @@ public final class RadianteCommands {
             return 0;
         }
         String shown = displayName(path);
+        // What its card says wrong never stops a pack, so only its author hears of it, here.
+        com.g2806.radiante.client.pipeline.ShaderPackLibrary.Entry entry =
+            com.g2806.radiante.client.pipeline.ShaderPackLibrary.entry(path);
+        if (entry != null) {
+            for (String warning : entry.info().warnings()) {
+                say(Component.translatable("command.radiante.pack.validate.card", warning)
+                    .withStyle(ChatFormatting.YELLOW));
+            }
+        }
         boolean started = ShaderPackHotReload.startCheck(Minecraft.getInstance(), path, false,
             result -> report(shown, result));
         if (!started) {

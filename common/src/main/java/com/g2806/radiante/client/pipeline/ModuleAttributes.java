@@ -165,6 +165,8 @@ final class ModuleAttributes {
                 }
             }
 
+            module.packDefaults = Map.copyOf(packDefaults);
+
             if (shaderPackAttributeStoragePath != null && Files.exists(shaderPackAttributeStoragePath)) {
                 Map<String, String> storedValues = new HashMap<>();
                 try {

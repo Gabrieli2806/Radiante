@@ -57,9 +57,9 @@ float bufferValue(const std::string &type, const std::string &value) {
 
 } // namespace
 
-std::shared_ptr<gpu::DeviceLocalBuffer> ShaderPack::createPassExecutionBuffer(std::shared_ptr<gpu::Device> device,
-                                                                              std::shared_ptr<gpu::VMA> vma,
-                                                                              size_t executionBufferSize) {
+std::shared_ptr<gpu::DeviceLocalBuffer> ShaderPack::createExecutionBuffer(std::shared_ptr<gpu::Device> device,
+                                                                          std::shared_ptr<gpu::VMA> vma,
+                                                                          size_t executionBufferSize) {
     if (executionBufferSize == 0) return nullptr;
     // Without a staging buffer: uploadExecutionBuffer writes the values through the command buffer.
     return gpu::DeviceLocalBuffer::create(vma, device, false, executionBufferSize,
@@ -184,7 +184,7 @@ void ShaderPack::uploadExecutionBuffer(ShaderPackLoader::Stage stage,
 
     // Written into the command buffer rather than into a staging buffer the CPU would rewrite for the next frame
     // before the GPU had copied it for this one: each run of a pass reads the values the script gave it.
-    // The previous run of this pass (this frame or the last) may still read the buffer: the write waits for it.
+    // The pass before this one (of this frame or the last) may still read the buffer: the write waits for it.
     commandBuffer->barriersBufferImage({{
                                            .srcStageMask = dstStageMask,
                                            .srcAccessMask = 0,

@@ -46,6 +46,16 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_collectN
     jni::guard("[Radiante] collectNativeModules", [] { Pipeline::collectWorldModules(); });
 }
 
+// An upscaler downloaded while the game runs. False: it can be used from the next start on.
+JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_enableUpscalerNative(JNIEnv *env,
+                                                                                                 jclass,
+                                                                                                 jstring name) {
+    return jni::boolean(jni::guard("[Radiante] enableUpscalerNative", false, [&] {
+        auto module = jni::utf8(env, name);
+        return module.has_value() && Pipeline::enableUpscaler(*module);
+    }));
+}
+
 JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isNativeModuleAvailable(JNIEnv *env,
                                                                                                     jclass,
                                                                                                     jstring name) {

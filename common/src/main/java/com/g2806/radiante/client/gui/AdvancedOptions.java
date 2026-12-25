@@ -145,7 +145,7 @@ final class AdvancedOptions {
             return new String[] {"SKY", "clouds"};
         }
         if (name.contains("water")) {
-            return new String[] {"WEATHER", "water"};
+            return new String[] {"SKY", "water"};
         }
         if (name.contains("fog") || name.contains("volumetric")) {
             return new String[] {"SKY", "fog"};

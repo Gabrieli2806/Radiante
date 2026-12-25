@@ -383,10 +383,10 @@ void collectEmissiveQuadLights(const Emission &emission,
         if ((v0.alphaMode & gpu::Vertex::alphaModePointLightFlag) != 0u) {
             lightInfos.push_back(LightInfo{
                 .p0 = v0.pos,
-                .p1 = v0.pos,
+                .p1 = v1.pos, // Where a lamp's beam goes, a block along it (norm.z 1); v0's place in the others.
                 .p2 = v0.pos,
                 .p3 = v0.pos,
-                .normal = glm::vec3(v0.norm.x, 0.0f, 0.0f),
+                .normal = glm::vec3(v0.norm.x, 0.0f, v0.norm.z),
                 .radiance = glm::vec3(v0.colorLayer) * v0.albedoEmission * multiplier,
                 .area = 1.0f,
                 .kind = 2.0f,

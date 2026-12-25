@@ -1,6 +1,8 @@
 #ifndef VPT_PT_GLASS_GLSL
 #define VPT_PT_GLASS_GLSL
 
+#include "util/text_mode.glsl"
+
 // Glass seen at a hit: in Radiante PT every blended block (glass, ice, slime, honey) is refracted
 // through and coloured face by face; otherwise the clear part of glass and panes is seen straight through with a
 // Fresnel reflection. Moved out of the default closest-hit shader unchanged; the hit is read through g_hit. Each
@@ -18,6 +20,56 @@ vec3 bedrockGlassFaceFilter(vec3 stored, float alpha, bool authored) {
     return sqrt(clamp(viewGlassTintBedrock(stored, alpha), vec3(0.0), vec3(1.0)));
 }
 
+// The rest of a veil (util/alpha_mode.glsl) once it is lit: its own glow, and the view straight on through it, which
+// keeps what the veil leaves of it. The ray generation reads its colour and alpha back from the material, for the
+// denoiser's guides, and where it was last frame (tracePrimary).
+void ptVeilPassThrough(TextureMapEntry textureMap,
+                       vec2 textureUV,
+                       vec3 colour,
+                       float coverage,
+                       bool ownColours,
+                       float vertexGlow) {
+    vec3 glow = vec3(0.0);
+    if (ownColours) {
+        glow = colour * vptOwnColours();
+    } else {
+        float seen = vptIsModelGlow(vertexGlow) ? vptModelGlow(vertexGlow) : abs(vertexGlow);
+        glow = colour * seen;
+        if (textureMap.specular >= 0) {
+            vec4 specular = sampleTexture(textures[nonuniformEXT(textureMap.specular)], textureUV, 0.0, false);
+            float emission = convertLabPBRMaterial(vec4(colour, 1.0), specular, vec4(0.0)).emission;
+            if (emission > 0.0) {
+#if defined(VPT_EMISSION_MODEL) && VPT_EMISSION_MODEL != 0
+                emission = sqrt(emission);
+#endif
+                emission = vptSeenGlow(14.0 * VPT_DIRECT_LIGHT_STRENGTH * emission / VPT_BEDROCK_SEEN_EMISSION, colour);
+                glow += vptSeenGlowColour(colour) *
+                        (emission * VPT_BEDROCK_SEEN_EMISSION * worldUBO.emissionBrightness);
+            }
+        }
+    }
+    mainRay.radiance += mainRay.throughput * glow * coverage;
+    mainRay.throughput *= 1.0 - coverage;
+    mainRay.hitT = g_hit.hitT;
+    mainRay.coneWidth += mainRay.hitT * mainRay.coneSpread;
+    mainRay.origin = g_hit.rayOrigin + g_hit.rayDir * (g_hit.hitT + PASS_THROUGH_STEP);
+    ptClearReflectionRequest();
+    vec3 prevScenePos;
+    mainRay.hasPrevScenePos = 0u;
+    if (loadPreviousScenePos(g_hit.geometryBufferIndex, g_hit.primitiveId, g_hit.bary, prevScenePos)) {
+        mainRay.prevScenePos = prevScenePos;
+        mainRay.hasPrevScenePos = 1u;
+    }
+    // A particle drifts and cannot say where it was (as in pt_shade_default.glsl).
+    if (radianteIsThin(g_hit.packedData)) { raySetFavourCurrent(mainRay, true); }
+    ptStoreMaterial(vec4(clamp(colour, vec3(0.0), vec3(1.0)), coverage), vec3(0.04), 1.0, 0.0, 1.0, 1.0, 0.0);
+    ptStoreAux(vec2(0.0));
+    raySetNoisy(mainRay, false);
+    raySetContinue(mainRay, true);
+    raySetPassThrough(mainRay, true);
+    raySetStop(mainRay, false);
+}
+
 bool ptBedrockGlassHit(uint textureID,
                        vec2 textureUV,
                        TextureMapEntry textureMap,
@@ -25,14 +77,35 @@ bool ptBedrockGlassHit(uint textureID,
                        vec3 colorLayer,
                        vec3 windingNormal,
                        vec3 baseGeoNormal,
-                       uint bounce) {
+                       uint bounce,
+                       float lod,
+                       float vertexGlow) {
+    // A veil (util/alpha_mode.glsl) met by what the camera sees shares the glass's lighting below: a call of its own to
+    // bedrockBlendedFaceLight would compile all of the lights once more.
+    uint alphaMode = getAlphaMode(g_hit.packedData);
+    // The text layers that are traced (RenderTypeInfo.tracedName); the modes below them are alpha modes here.
+    bool text = alphaMode >= POST_TEXT_MODE_BACKGROUND_SEE_THROUGH && alphaMode <= POST_TEXT_MODE_RGBA_POLYGON_OFFSET;
+    bool veil = false;
+    vec3 veilColour = vec3(0.0);
+    float veilCoverage = 0.0;
+    if ((text || alphaModeIsVeil(alphaMode)) && !g_hitIsGlass && !radianteIsBlend(g_hit.packedData) &&
+        !radianteIsHeld(g_hit.packedData) && !hasGlint(g_hit.packedData) &&
+        rayBlendsVeils(mainRay, g_viewBounce, veilMaxSteps(radianteIsThin(g_hit.packedData)))) {
+        vec4 veilTexel = sampleTexture(textures[nonuniformEXT(textureID)], textureUV, lod, false);
+        veilCoverage = text ? resolveTextCoverage(veilTexel, true, colorLayerValue.a, alphaMode) :
+                              clamp(veilTexel.a * colorLayerValue.a, 0.0, 1.0);
+        if (alphaMode == ALPHA_MODE_DECAL) { veilCoverage = decalAlpha(veilCoverage, veilTexel.rgb); }
+        veil = veilCoverage < VEIL_SOLID;
+        if (text) { veilTexel = resolveTextTextureColor(veilTexel, true, alphaMode); }
+        veilColour = vptSurfaceColour(veilTexel.rgb * colorLayer);
+    }
     // Glass, and the other blocks Bedrock draws blended (ice, slime, honey): the camera sees through their
     // see-through texels, bent at each face by the glass's index, coloured by each face it crosses, with the
     // world reflected on the face it enters by.
-    if (g_hitIsGlass || radianteIsBlend(g_hit.packedData)) {
+    if (veil || g_hitIsGlass || radianteIsBlend(g_hit.packedData)) {
         vec4 texel = sampleTexture(textures[nonuniformEXT(textureID)], textureUV, 0.0, false);
         float alpha = clamp(texel.a * colorLayerValue.a, 0.0, 1.0);
-        bool hidden = !radianteIsHeld(g_hit.packedData) && seamlessGlassHidesFace(g_hit.p0.pos, g_hit.p1.pos, g_hit.p2.pos, g_hit.packedData);
+        bool hidden = !veil && !radianteIsHeld(g_hit.packedData) && seamlessGlassHidesFace(g_hit.p0.pos, g_hit.p1.pos, g_hit.p2.pos, g_hit.packedData);
         // What the camera sees: straight on, or off and through the surfaces before (a mirror, the water), as
         // Bedrock's view goes on through one surface after another.
         bool cameraView = bounce == 0u || rayCameraPath(mainRay);
@@ -42,7 +115,7 @@ bool ptBedrockGlassHit(uint textureID,
         // away: the faces in between (the inner cube of a slime or honey block) are not there for it, nor is the
         // far shell once it is out. Crossed one by one, each bent the view again and coloured it twice over.
         // Not what is held: its faces may be wound either way. (The any-hit shader leaves them out already.)
-        if (viewRay && !radianteIsHeld(g_hit.packedData) &&
+        if (!veil && viewRay && !radianteIsHeld(g_hit.packedData) &&
             inside == (dot(windingNormal, g_hit.rayDir) < 0.0)) {
             hidden = true;
         }
@@ -67,7 +140,7 @@ bool ptBedrockGlassHit(uint textureID,
             raySetStop(mainRay, false);
             return true;
         }
-        if (hidden || alpha < 0.999) {
+        if (veil || hidden || alpha < 0.999) {
             vec3 incident = normalize(g_hit.rayDir);
             bool water = rayInWater(mainRay);
             bool parentWater = rayGlassParentWater(mainRay);
@@ -75,11 +148,22 @@ bool ptBedrockGlassHit(uint textureID,
             // of its own colour over what shows through the rest: ice over deep water is frosted blue, not black
             // glass. Bedrock shows it so on the first face the camera's view crosses; on the faces after that the
             // view only refracts.
-            float opacity = clamp(alpha * 2.0 - 1.0, 0.0, 1.0);
-            if (!hidden && !inside && opacity > 0.0 && cameraView && !rayCrossedGlass(mainRay)) {
+            float opacity = veil ? veilCoverage : clamp(alpha * 2.0 - 1.0, 0.0, 1.0);
+            vec3 faceColour = veil ? veilColour : vptSurfaceColour(texel.rgb * colorLayer);
+            bool ownColours = veil && vertexGlow < VPT_OWN_COLOURS_MARK;
+            bool lit = veil ? !ownColours && max(faceColour.r, max(faceColour.g, faceColour.b)) > 1e-4 :
+                              !hidden && !inside && cameraView && !rayCrossedGlass(mainRay);
+            if (lit && opacity > 0.0) {
                 mainRay.radiance += bedrockBlendedFaceLight(g_hit.rayOrigin + incident * g_hit.hitT, baseGeoNormal,
-                                                            -incident, vptSurfaceColour(texel.rgb * colorLayer),
-                                                            opacity);
+                                                            -incident, faceColour, opacity,
+                                                            veil ? VEIL_F0 : 0.0);
+            }
+            if (veil) {
+                ptVeilPassThrough(textureMap, textureUV, veilColour, veilCoverage, ownColours, vertexGlow);
+                // Which way it faces, for the light other surfaces send it; none where it takes no light. Nor for
+                // particles: a cloud of smoke fills the view, and the sun, the sky and the lamps are nearly all it shows.
+                mainRay.normal = lit && !radianteIsThin(g_hit.packedData) ? baseGeoNormal : vec3(0.0);
+                return true;
             }
             float n1 = inside ? 1.5 : (water ? 1.33 : 1.0);
             float n2 = inside ? (parentWater ? 1.33 : 1.0) : 1.5;

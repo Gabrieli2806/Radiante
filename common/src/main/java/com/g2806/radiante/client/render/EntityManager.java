@@ -436,7 +436,9 @@ public final class EntityManager {
             && frame.isGlowFrame) {
             emission = Glow.GLOW_ITEM_FRAME;
         }
-        emission = Math.max(emission, selfLitEmission(minecraft, state));
+        boolean ownColours = EntityBlockEntities.showsOwnColours(minecraft, state);
+        COLLECTOR.ownColours(ownColours);
+        emission = ownColours ? 0.0f : Math.max(emission, selfLitEmission(minecraft, state));
         if (emission > 0.0f) {
             COLLECTOR.entityEmission(emission);
         }
@@ -569,7 +571,7 @@ public final class EntityManager {
                     .glintTextureId(0)
                     // Falling leaves, smoke and dust let light through as thin surfaces do.
                     .thin(true)
-                    // Translucent ones (smoke, campfire, dust) are kept by their alpha at random, as solid surfaces: traced as
+                    // Translucent ones (smoke, campfire, dust) are laid over what is behind them by their alpha: traced as
                     // see-through geometry they looked like glass, the world showing through them clearer than in vanilla.
                     .alphaMode(layer.translucent() ? PBRVertexWriter.ALPHA_MODE_STOCHASTIC : PBRVertexWriter.ALPHA_MODE_CUTOUT)
                     .coordinate(NativeGeometry.COORDINATE_WORLD)
@@ -869,7 +871,9 @@ public final class EntityManager {
             profiledVertices += writer.vertexCount();
             // Text casts no shadow, as in vanilla: the letters of a sign stand a hair off its board, and their
             // shadow on it read as a second, darker line of text behind the first.
-            boolean overlay = collector.isNameTagLayer(entry.getKey()) || info.groupName().startsWith("text");
+            // Nor does an item shown as in a menu.
+            boolean overlay = collector.isNameTagLayer(entry.getKey()) || info.groupName().startsWith("text")
+                || collector.showsOwnColours();
             (overlay ? nameTagLayers : layers).add(layer);
         }
         int rigidLayers = 0;

@@ -9,6 +9,7 @@
 #include <glm/gtc/type_ptr.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <array>
 #include <cstring>
 #include <filesystem>
@@ -27,7 +28,10 @@ namespace {
 // percent of its brightness. prepare.comp and compose.comp pack and unpack RELAX's signal. REBLUR's settings
 // (defaultReblurSettings, clampReblurSettings) are kept for the switch back; the module's attributes set RELAX's.
 constexpr nrd::Denoiser kDenoiser = nrd::Denoiser::RELAX_DIFFUSE_SPECULAR;
-constexpr std::array kDenoisers = {kDenoiser};
+// The second view of a pixel of water, what lies under its surface (prepareWater in prepare.comp), with guides of its
+// own. NRD skips the tiles without any.
+constexpr nrd::Denoiser kBehindDenoiser = nrd::Denoiser::RELAX_DIFFUSE;
+constexpr std::array kDenoisers = {kDenoiser, kBehindDenoiser};
 
 // The module's input images, in the order the pipeline hands them over.
 namespace in {
@@ -64,8 +68,15 @@ constexpr std::array kPrepareWrites = {
     nrd::ResourceType::IN_MV,                    nrd::ResourceType::IN_NORMAL_ROUGHNESS,
     nrd::ResourceType::IN_VIEWZ,
 };
-constexpr std::array<uint32_t, 6> kComposeReads = {
-    in::DiffuseAlbedoMetallic, in::SpecularAlbedo, in::ClearRadiance, in::BaseEmission, in::Fog, in::FogTransmission,
+constexpr std::array kBehindWrites = {
+    nrd::ResourceType::IN_DIFF_RADIANCE_HITDIST,
+    nrd::ResourceType::IN_MV,
+    nrd::ResourceType::IN_NORMAL_ROUGHNESS,
+    nrd::ResourceType::IN_VIEWZ,
+};
+constexpr std::array<uint32_t, 8> kComposeReads = {
+    in::DiffuseAlbedoMetallic, in::SpecularAlbedo,  in::ClearRadiance,            in::BaseEmission,
+    in::Fog,                   in::FogTransmission, in::SpecularIndirectRadiance, in::RefractionRadiance,
 };
 constexpr std::array kComposeDenoised = {
     nrd::ResourceType::OUT_DIFF_RADIANCE_HITDIST,
@@ -226,6 +237,28 @@ void clampRelaxSettings(Relax &r) {
     r.atrousIterationNum = std::clamp(r.atrousIterationNum, 2u, 8u);
 }
 
+// The settings as NRD gets them for a picture this high. Its blurs are in pixels, set for a full screen; the light is
+// traced at a third to two thirds of one, where the same pixels span two or three times as much of the picture: the
+// shadow of a post was gone and the light of one wall lay on the next. They shrink with the picture, and the spatial
+// filter does a pass less for each halving, as each reaches twice as far as the one before.
+nrd::RelaxSettings scaledSettings(nrd::RelaxSettings settings, uint32_t height) {
+    constexpr float kFullHeight = 1080.0f;
+    constexpr uint32_t kFewestPasses = 3;
+    const float scale = std::clamp(static_cast<float>(height) / kFullHeight, 0.25f, 1.0f);
+    settings.diffusePrepassBlurRadius *= scale;
+    settings.specularPrepassBlurRadius *= scale;
+    const auto stride = [scale](uint32_t pixels) {
+        return std::max(1u, static_cast<uint32_t>(std::lround(static_cast<float>(pixels) * scale)));
+    };
+    settings.historyFixBasePixelStride = stride(settings.historyFixBasePixelStride);
+    settings.historyFixAlternatePixelStride = stride(settings.historyFixAlternatePixelStride);
+    const auto fewer = static_cast<uint32_t>(std::lround(-std::log2(scale)));
+    if (settings.atrousIterationNum > kFewestPasses) {
+        settings.atrousIterationNum = std::max(kFewestPasses, settings.atrousIterationNum - fewer);
+    }
+    return settings;
+}
+
 // The camera NRD sees this frame and the last.
 nrd::CommonSettings commonSettings(const gpu::Data::WorldUBO &world,
                                    const gpu::Data::WorldUBO &lastWorld,
@@ -359,21 +392,22 @@ void NrdModule::build() {
 
     wrapper_ = NrdWrapper::create(framework, static_cast<uint16_t>(width_), static_cast<uint16_t>(height_),
                                   std::span<const nrd::Denoiser>(kDenoisers));
-    if constexpr (kDenoiser == nrd::Denoiser::REBLUR_DIFFUSE_SPECULAR) {
-        wrapper_->setReblurSettings(kDenoiser, reblurSettings_);
-    } else {
-        wrapper_->setRelaxSettings(kDenoiser, relaxSettings_);
-    }
+    applySettings();
     nrdFrameIndex_ = 0;
 
+    constexpr VkImageUsageFlags kUsage = VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
     nrdTextures_ = {};
+    behindTextures_ = {};
     for (const auto &[type, format] : kNrdTextureFormats) {
-        nrdTextures_[size_t(type)] =
-            makeImage(framework, width_, height_, format, VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
+        nrdTextures_[size_t(type)] = makeImage(framework, width_, height_, format, kUsage);
+        if (type != nrd::ResourceType::IN_SPEC_RADIANCE_HITDIST && type != nrd::ResourceType::OUT_SPEC_RADIANCE_HITDIST) {
+            behindTextures_[size_t(type)] = makeImage(framework, width_, height_, format, kUsage);
+        }
     }
-    nrdTextures_[size_t(nrd::ResourceType::IN_NORMAL_ROUGHNESS)] =
-        makeImage(framework, width_, height_, NrdWrapper::normalRoughnessFormat(),
-                  VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
+    for (auto *textures : {&nrdTextures_, &behindTextures_}) {
+        (*textures)[size_t(nrd::ResourceType::IN_NORMAL_ROUGHNESS)] =
+            makeImage(framework, width_, height_, NrdWrapper::normalRoughnessFormat(), kUsage);
+    }
 
     for (auto &frame : frames_) buildFrame(*frame, device);
 
@@ -405,7 +439,7 @@ void NrdModule::buildFrame(Frame &frame, const std::shared_ptr<gpu::Device> &dev
         return nrdTextures_[size_t(type)];
     };
 
-    frame.prepareTable = makeTable(device, kPrepareReads.size(), kPrepareWrites.size());
+    frame.prepareTable = makeTable(device, kPrepareReads.size(), kPrepareWrites.size() + kBehindWrites.size());
     frame.prepareUses.clear();
     for (uint32_t binding = 0; binding < kPrepareReads.size(); binding++) {
         const auto &image = frame.inputs[kPrepareReads[binding]];
@@ -418,8 +452,13 @@ void NrdModule::buildFrame(Frame &frame, const std::shared_ptr<gpu::Device> &dev
         frame.prepareTable->bindImage(image, VK_IMAGE_LAYOUT_GENERAL, 1, binding);
         frame.prepareUses.emplace_back(image, gpu::ImageUsage::StorageWrite, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT);
     }
+    for (uint32_t binding = 0; binding < kBehindWrites.size(); binding++) {
+        const auto &image = behindTextures_[size_t(kBehindWrites[binding])];
+        frame.prepareTable->bindImage(image, VK_IMAGE_LAYOUT_GENERAL, 1, uint32_t(kPrepareWrites.size()) + binding);
+        frame.prepareUses.emplace_back(image, gpu::ImageUsage::StorageWrite, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT);
+    }
 
-    frame.composeTable = makeTable(device, kComposeReads.size(), kComposeDenoised.size() + 1);
+    frame.composeTable = makeTable(device, kComposeReads.size(), kComposeDenoised.size() + 2);
     frame.composeUses.clear();
     for (uint32_t binding = 0; binding < kComposeReads.size(); binding++) {
         const auto &image = frame.inputs[kComposeReads[binding]];
@@ -431,7 +470,10 @@ void NrdModule::buildFrame(Frame &frame, const std::shared_ptr<gpu::Device> &dev
         frame.composeTable->bindImage(image, VK_IMAGE_LAYOUT_GENERAL, 1, binding);
         frame.composeUses.emplace_back(image, gpu::ImageUsage::StorageRead);
     }
-    frame.composeTable->bindImage(frame.output, VK_IMAGE_LAYOUT_GENERAL, 1, kComposeDenoised.size());
+    const auto &behind = behindTextures_[size_t(nrd::ResourceType::OUT_DIFF_RADIANCE_HITDIST)];
+    frame.composeTable->bindImage(behind, VK_IMAGE_LAYOUT_GENERAL, 1, kComposeDenoised.size());
+    frame.composeUses.emplace_back(behind, gpu::ImageUsage::StorageRead);
+    frame.composeTable->bindImage(frame.output, VK_IMAGE_LAYOUT_GENERAL, 1, kComposeDenoised.size() + 1);
     frame.composeUses.emplace_back(frame.output, gpu::ImageUsage::StorageWrite, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT);
 
     frame.boundWorldUniform = nullptr;
@@ -460,12 +502,17 @@ bool NrdModule::setRuntimeAttribute(const std::string &key, const std::string &v
     clampRelaxSettings(relaxSettings_);
     // NRD reads a denoiser's settings at every dispatch, so new ones apply from the next frame and its history stays.
     if (wrapper_ == nullptr) return false;
+    applySettings();
+    return true;
+}
+
+void NrdModule::applySettings() {
     if constexpr (kDenoiser == nrd::Denoiser::REBLUR_DIFFUSE_SPECULAR) {
         wrapper_->setReblurSettings(kDenoiser, reblurSettings_);
     } else {
-        wrapper_->setRelaxSettings(kDenoiser, relaxSettings_);
+        wrapper_->setRelaxSettings(kDenoiser, scaledSettings(relaxSettings_, height_));
     }
-    return true;
+    wrapper_->setRelaxSettings(kBehindDenoiser, scaledSettings(relaxSettings_, height_));
 }
 
 std::vector<std::shared_ptr<WorldModuleContext>> &NrdModule::contexts() {
@@ -523,6 +570,7 @@ void NrdModule::record(FrameworkContext &context) {
     vkCmdDispatch(commands.vkCommandBuffer(), groupsX, groupsY, 1);
 
     wrapper_->denoise(commands, context.frameIndex, kDenoiser, nrdTextures_);
+    wrapper_->denoise(commands, context.frameIndex, kBehindDenoiser, behindTextures_);
 
     commands.sync(frame.composeUses);
     commands.bindDescriptorTable(frame.composeTable, VK_PIPELINE_BIND_POINT_COMPUTE)

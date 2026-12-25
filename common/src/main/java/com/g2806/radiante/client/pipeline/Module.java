@@ -14,6 +14,8 @@ public class Module {
     public List<ImageConfig> outputImageConfigs;
     public List<AttributeConfig> attributeConfigs;
     public List<AttributeConfig> staticAttributeConfigs;
+    /** The defaults the shader pack declares for its attributes, by name; null for a module without any. */
+    public java.util.Map<String, String> packDefaults;
     public Map<String, String> dynamicTranslations = new HashMap<>();
     public String dynamicAttributeStoragePath;
 

@@ -55,11 +55,10 @@ su número de repeticiones. En Linux, ver [Linux](#linux).
 
 | Problema | Causa y solución |
 |---|---|
-| DLSS no está en la lista de Pipeline | DLSS es solo de NVIDIA. Sin instalar, sale como `RT-DLSS (Instalar)`. |
+| DLSS no está en la lista de Escalador | DLSS es solo de NVIDIA. Sin instalar, sale como `DLSS (Instalar)`. |
 | XeSS no aparece | XeSS es solo de Windows, y en GPUs que no son Intel el driver tiene que pasar la comprobación de XeSS. |
-| Sale `(Requiere reinicio)` | Está instalado, pero se carga al arrancar: reinicia. |
-| Instalé DLSS y sigo con FSR | Tras reiniciar elegiste **Mantener el pipeline actual**. Elige **RT-DLSS** en la lista de Pipeline. |
-| El botón de instalar pide salir del mundo | Los escaladores se instalan desde los menús y terminan en un reinicio. Ve al menú principal y luego Opciones → Ajustes de vídeo → Radiante. |
+| Sale `(Requiere reinicio)` | Está instalado, pero tu controlador solo lo inicia junto con el juego: reinicia. |
+| Instalé DLSS y sigo con FSR | Elegiste **Mantener el actual**. Elige **DLSS** en la lista de Escalador. |
 | La descarga falló | Casi siempre un firewall, un proxy o no hay conexión. FSR sigue funcionando; reintenta desde los ajustes. |
 
 Más en [Escaladores](escaladores.md).

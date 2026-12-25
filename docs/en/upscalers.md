@@ -10,35 +10,34 @@ XeSS are downloaded in game only if you want them, so the jar stays small.
 | Included | Built in | Downloaded, ~115 MB | Downloaded, ~73 MB |
 | GPU | Any | NVIDIA | Intel Arc recommended; others if the driver passes XeSS's check |
 | System | Windows, Linux | Windows, Linux | Windows |
-| Pipeline | RT-FSR | RT-DLSS | RT-XeSS |
+| Upscaler setting | FSR | DLSS | XeSS |
 | Frame generation | 2x | Up to 4x on RTX 50 | — |
 
-The pipelines themselves (and RT-Native, without an upscaler) are described in the
-[Quality section](settings/quality-and-upscaling.md#the-pipelines).
+The choices themselves (and Native, without an upscaler) are described in the
+[Quality section](settings/quality-and-upscaling.md#the-upscalers).
 
 ## Installing DLSS or XeSS
 
 **On first start**, NVIDIA GPUs are offered DLSS and Intel GPUs XeSS: **Download**, **Not now** or **Don't ask
-again**. The window stays while it downloads, and the game then asks you to restart, as the upscalers load when it
-starts. The same goes for an update of an installed one.
+again**. The window shows how much has come, how fast and how long is left; **Cancel** stops it and leaves nothing
+behind. When it is done, **Use it now** switches to it, without starting the game again.
 
 | Offer | Download |
 |---|---|
 | ![First-start offer to download DLSS](../images/ui/download-offer.png) | ![DLSS download with a progress bar](../images/ui/download-progress.png) |
 
-**Later, from the settings:** the **Pipeline** list shows what your GPU can use even when it is not installed, as
-`RT-DLSS (Install)` or `RT-DLSS (Restart required)`. Picking one puts **Install**, **Update**, **Restart** or
-**Delete** in the bottom bar.
+**Later, from the settings:** the **Upscaler** list shows what your GPU can use even when it is not installed, as
+`DLSS (Install)`. Picking one shows **Install** or **Update** right under it; **Delete** is there with Advanced on,
+and switches to another upscaler if the one deleted was in use. All of it works in a world too.
 
-![Pipeline selector showing (Install) and the Install DLSS button](../images/ui/pipeline-install.png)
+![Upscaler selector showing (Install) and the Install row](../images/ui/pipeline-install.png)
 
 > [!NOTE]
-> Upscalers load when the game starts, so installing or deleting one is done outside a world and always ends in a
-> restart.
+> Some graphics drivers only start XeSS together with the game. It then shows as `(Restart required)`, and the next
+> start asks whether to use it.
 
-After the restart, the first menu asks whether to switch to the new pipeline. If you keep the current one, pick
-**RT-DLSS** or **RT-XeSS** in the Pipeline list later. When a Radiante update brings a newer DLSS or XeSS, the same
-window offers the update; the installed one keeps working meanwhile.
+When a Radiante update brings a newer DLSS or XeSS, the same window offers the update. The one you have is loaded, so
+the new one goes in at the next start.
 
 Files live in the game's `radiante/` folder and are checked against their SHA-256 before use. If a download fails
 (usually a firewall, proxy or no connection), FSR keeps working: retry from the settings.

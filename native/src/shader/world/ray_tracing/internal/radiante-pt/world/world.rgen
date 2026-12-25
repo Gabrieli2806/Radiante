@@ -85,6 +85,7 @@
 
 #include "common/shared.hpp"
 #include "util/disney.glsl"
+#include "util/alpha_mode.glsl"
 #include "util/labpbr.glsl"
 #include "util/random.glsl"
 #include "util/ray_cone.glsl"
