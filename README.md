@@ -7,16 +7,20 @@ NeoForge and Forge) and 26.2 (Fabric).
 [Discord](https://discord.gg/DhBbAzugZ9) · [Documentation](docs/en/README.md) ·
 [Issues](https://github.com/Gabrieli2806/Radiante/issues) · Languages: **EN** · [ES](README.es.md)
 
-![Radiante with DLSS Quality: a pond in a flower forest in the morning sun](docs/images/scenes/hero.webp)
+![Radiante with DLAA: a lush cave open to the sunrise, with sun shafts in the fog over a small pond](docs/images/scenes/hero.webp)
 
-| Ray tracing off (vanilla) | Ray tracing on (DLSS Quality) |
+| Radiante off (vanilla) | Radiante on (DLAA) |
 |---|---|
-| ![Off (vanilla)](docs/images/compare/raytracing-off.webp) | ![On (DLSS Quality)](docs/images/compare/raytracing-on.webp) |
+| ![A river at dusk, vanilla](docs/images/compare/river-sunset-off.webp) | ![A river at dusk with pink clouds and birches mirrored in the water](docs/images/compare/river-sunset-on.webp) |
+| ![A frog on a lily pad, vanilla](docs/images/compare/frog-off.webp) | ![Close-up of an orange frog on a lily pad, reflected in the water](docs/images/compare/frog-on.webp) |
 
 | | |
 |---|---|
-| ![A pond with clear water and sugar cane](docs/images/scenes/pond.webp) | ![A flower forest in sunlight](docs/images/scenes/flower-forest.webp) |
-| ![A gate of stained glass and copper](docs/images/scenes/garden-gate.webp) | ![A lantern on a dock at night](docs/images/scenes/night-lantern.webp) |
+| ![A mangrove swamp in golden haze](docs/images/compare/mangrove-on.webp) | ![A turquoise lake in an old growth taiga](docs/images/compare/taiga-lake-on.webp) |
+| ![Cherry trees over a ravine, with a snowy mountain behind them](docs/images/compare/cherry-valley-on.webp) | ![Tulips and a bee with the sun low behind them](docs/images/compare/tulips-on.webp) |
+
+Eighteen scenes, each with Radiante off and on: **[Gallery](docs/en/gallery.md)**. Taken in Photo Mode with the Vanilla RTX
+resource pack.
 
 ## Features
 

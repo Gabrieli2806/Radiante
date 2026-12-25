@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Replace any file keeping its name (or edit this list). Paths are relative to docs/images/. UI screenshots are PNG, scenes and comparisons are WebP (quality 90). Everything was taken at 1920x1080 with DLSS Quality unless a label says otherwise. The scenes and comparisons are from the RadianteBenchmark test world with Radiante PT at its defaults.",
+  "note": "Replace any file keeping its name (or edit this list). Paths are relative to docs/images/. UI screenshots are PNG, scenes and comparisons are WebP (quality 90), all 1920x1080. Scenes and comparisons were taken on 2026-12-25 with Radiante PT at its defaults and the Vanilla RTX pack, with DLAA unless a label says otherwise.",
   "ui": [
     {
       "id": "settings-quality",
@@ -120,16 +120,8 @@
       "id": "hero",
       "file": "scenes/hero.webp",
       "alt": {
-        "en": "Radiante with DLSS Quality: a pond in a flower forest in the morning sun",
-        "es": "Radiante con DLSS Calidad: un estanque en un bosque de flores al sol de la mañana"
-      }
-    },
-    {
-      "id": "pond",
-      "file": "scenes/pond.webp",
-      "alt": {
-        "en": "A pond with clear water and sugar cane",
-        "es": "Un estanque de agua clara con caña de azúcar"
+        "en": "Radiante with DLAA: a lush cave open to the sunrise, with sun shafts in the fog over a small pond",
+        "es": "Radiante con DLAA: una cueva frondosa abierta al amanecer, con rayos de sol en la niebla sobre un estanque"
       }
     },
     {
@@ -141,27 +133,147 @@
       }
     },
     {
-      "id": "garden-gate",
-      "file": "scenes/garden-gate.webp",
+      "id": "lush-arch",
+      "file": "compare/lush-arch-on.webp",
       "alt": {
-        "en": "A gate of stained glass and copper",
-        "es": "Una puerta de cristal tintado y cobre"
+        "en": "A lush cave open to the sunrise, with sun shafts in the fog over a small pond",
+        "es": "Una cueva frondosa abierta al amanecer, con rayos de sol en la niebla sobre un estanque"
       }
     },
     {
-      "id": "night-lantern",
-      "file": "scenes/night-lantern.webp",
+      "id": "dripstone-lake",
+      "file": "compare/dripstone-lake-on.webp",
       "alt": {
-        "en": "A lantern on a dock at night",
-        "es": "Un farol en un muelle de noche"
+        "en": "A blue lake between stone cliffs, with stalagmites on the shore in morning light",
+        "es": "Un lago azul entre paredes de piedra, con estalagmitas en la orilla a la luz de la mañana"
       }
     },
     {
-      "id": "flower-forest",
-      "file": "scenes/flower-forest.webp",
+      "id": "taiga-lake",
+      "file": "compare/taiga-lake-on.webp",
       "alt": {
-        "en": "A flower forest in sunlight",
-        "es": "Un bosque de flores al sol"
+        "en": "A turquoise lake in an old growth taiga, with trees and a hillside mirrored in it",
+        "es": "Un lago turquesa en una taiga antigua, con los árboles y la ladera reflejados"
+      }
+    },
+    {
+      "id": "cherry-valley",
+      "file": "compare/cherry-valley-on.webp",
+      "alt": {
+        "en": "Cherry trees over a ravine, with a snowy mountain behind them",
+        "es": "Cerezos sobre un barranco, con una montaña nevada detrás"
+      }
+    },
+    {
+      "id": "mangrove",
+      "file": "compare/mangrove-on.webp",
+      "alt": {
+        "en": "A mangrove swamp in golden haze, with lily pads and a frog on the water",
+        "es": "Un manglar con bruma dorada, con nenúfares y una rana en el agua"
+      }
+    },
+    {
+      "id": "river-sunset",
+      "file": "compare/river-sunset-on.webp",
+      "alt": {
+        "en": "A river at dusk with pink clouds and birches mirrored in the water",
+        "es": "Un río al anochecer con nubes rosadas y abedules reflejados en el agua"
+      }
+    },
+    {
+      "id": "badlands",
+      "file": "compare/badlands-on.webp",
+      "alt": {
+        "en": "Badlands pillars against a low sun, with long shadows from the bushes",
+        "es": "Pilares de las badlands contra un sol bajo, con las sombras largas de los arbustos"
+      }
+    },
+    {
+      "id": "icebergs",
+      "file": "compare/icebergs-on.webp",
+      "alt": {
+        "en": "Icebergs at sunset, mirrored in a calm frozen ocean",
+        "es": "Icebergs al atardecer, reflejados en un océano helado en calma"
+      }
+    },
+    {
+      "id": "ice-spikes",
+      "file": "compare/ice-spikes-on.webp",
+      "alt": {
+        "en": "Ice spikes on snow under a pink sunset sky",
+        "es": "Picos de hielo sobre la nieve bajo un cielo rosado de atardecer"
+      }
+    },
+    {
+      "id": "nether-lava",
+      "file": "compare/nether-lava-on.webp",
+      "alt": {
+        "en": "A lava stream between basalt walls in the Nether, lit by the lava alone",
+        "es": "Un río de lava entre paredes de basalto en el Nether, alumbrado solo por la lava"
+      }
+    },
+    {
+      "id": "frog",
+      "file": "compare/frog-on.webp",
+      "alt": {
+        "en": "Close-up of an orange frog on a lily pad, reflected in the water",
+        "es": "Primer plano de una rana naranja sobre un nenúfar, reflejada en el agua"
+      }
+    },
+    {
+      "id": "tulips",
+      "file": "compare/tulips-on.webp",
+      "alt": {
+        "en": "Close-up of tulips and a bee with the sun low behind them",
+        "es": "Primer plano de tulipanes y una abeja con el sol bajo detrás"
+      }
+    },
+    {
+      "id": "cherry-petals",
+      "file": "compare/cherry-petals-on.webp",
+      "alt": {
+        "en": "Close-up of pink petals on the ground in a cherry grove",
+        "es": "Primer plano de pétalos rosados en el suelo de un bosque de cerezos"
+      }
+    },
+    {
+      "id": "campfire",
+      "file": "compare/campfire-on.webp",
+      "alt": {
+        "en": "A campfire at night between logs, with the forest behind it in the dark",
+        "es": "Una hoguera de noche entre troncos, con el bosque a oscuras detrás"
+      }
+    },
+    {
+      "id": "metals",
+      "file": "compare/metals-on.webp",
+      "alt": {
+        "en": "Blocks of gold, iron and copper with a lit copper bulb, reflecting the forest",
+        "es": "Bloques de oro, hierro y cobre con una bombilla de cobre encendida, reflejando el bosque"
+      }
+    },
+    {
+      "id": "amethyst",
+      "file": "compare/amethyst-on.webp",
+      "alt": {
+        "en": "Amethyst clusters glowing at night, with candles reflected in the floor",
+        "es": "Racimos de amatista que brillan de noche, con velas reflejadas en el suelo"
+      }
+    },
+    {
+      "id": "stained-glass",
+      "file": "compare/stained-glass-on.webp",
+      "alt": {
+        "en": "A wall of stained glass with its colours cast on the floor",
+        "es": "Una pared de vidrio tintado con sus colores proyectados en el suelo"
+      }
+    },
+    {
+      "id": "rain-lanterns",
+      "file": "compare/rain-lanterns-on.webp",
+      "alt": {
+        "en": "Lanterns on wet cobblestone in the rain, mirrored in the puddles",
+        "es": "Faroles sobre adoquines mojados bajo la lluvia, reflejados en los charcos"
       }
     }
   ],
@@ -188,8 +300,8 @@
         {
           "id": "on",
           "label": {
-            "en": "On (DLSS Quality)",
-            "es": "Encendido (DLSS Quality)"
+            "en": "On (DLAA)",
+            "es": "Encendido (DLAA)"
           },
           "file": "compare/raytracing-on.webp"
         }
@@ -268,8 +380,8 @@
         "es": "Escaladores"
       },
       "caption": {
-        "en": "The same view with each upscaler. The FSR and no-upscaler pipelines also draw a clearer sky, so judge the textures.",
-        "es": "La misma vista con cada escalador. Los pipelines FSR y sin escalador también dibujan un cielo más nítido: compara las texturas."
+        "en": "The same view with each upscaler: look at the leaves, the lines of the iron block and its reflections.",
+        "es": "La misma vista con cada escalador: fíjate en las hojas, en las líneas del bloque de hierro y en sus reflejos."
       },
       "variants": [
         {
@@ -313,8 +425,8 @@
         "es": "Niebla volumétrica"
       },
       "caption": {
-        "en": "Fog off and on at noon.",
-        "es": "Niebla apagada y encendida al mediodía."
+        "en": "Fog off and on at sunrise.",
+        "es": "Niebla apagada y encendida al amanecer."
       },
       "variants": [
         {
@@ -332,6 +444,528 @@
             "es": "Encendida"
           },
           "file": "compare/volumetric-fog-on.webp"
+        }
+      ]
+    },
+    {
+      "id": "lush-arch",
+      "title": {
+        "en": "Light through a cave mouth",
+        "es": "Luz por la boca de una cueva"
+      },
+      "caption": {
+        "en": "Volumetric fog and sun shafts at sunrise. The fog is lit by the sun and shadowed by the rock, so the beam has an edge.",
+        "es": "Niebla volumétrica y rayos de sol al amanecer. El sol ilumina la niebla y la roca le hace sombra, por eso el haz tiene borde."
+      },
+      "variants": [
+        {
+          "id": "off",
+          "label": {
+            "en": "Off (vanilla)",
+            "es": "Apagado (vanilla)"
+          },
+          "file": "compare/lush-arch-off.webp"
+        },
+        {
+          "id": "on",
+          "label": {
+            "en": "On (DLAA)",
+            "es": "Encendido (DLAA)"
+          },
+          "file": "compare/lush-arch-on.webp"
+        }
+      ]
+    },
+    {
+      "id": "dripstone-lake",
+      "title": {
+        "en": "Dripstone lake",
+        "es": "Lago de espeleotemas"
+      },
+      "caption": {
+        "en": "Bounced light fills the shaded wall, and the clear water shows the steps under it.",
+        "es": "La luz que rebota llena la pared en sombra, y el agua clara deja ver los escalones del fondo."
+      },
+      "variants": [
+        {
+          "id": "off",
+          "label": {
+            "en": "Off (vanilla)",
+            "es": "Apagado (vanilla)"
+          },
+          "file": "compare/dripstone-lake-off.webp"
+        },
+        {
+          "id": "on",
+          "label": {
+            "en": "On (DLAA)",
+            "es": "Encendido (DLAA)"
+          },
+          "file": "compare/dripstone-lake-on.webp"
+        }
+      ]
+    },
+    {
+      "id": "taiga-lake",
+      "title": {
+        "en": "Taiga lake",
+        "es": "Lago de taiga"
+      },
+      "caption": {
+        "en": "Water takes the colour of its biome and mirrors the trees and the hillside.",
+        "es": "El agua toma el color de su bioma y refleja los árboles y la ladera."
+      },
+      "variants": [
+        {
+          "id": "off",
+          "label": {
+            "en": "Off (vanilla)",
+            "es": "Apagado (vanilla)"
+          },
+          "file": "compare/taiga-lake-off.webp"
+        },
+        {
+          "id": "on",
+          "label": {
+            "en": "On (DLAA)",
+            "es": "Encendido (DLAA)"
+          },
+          "file": "compare/taiga-lake-on.webp"
+        }
+      ]
+    },
+    {
+      "id": "cherry-valley",
+      "title": {
+        "en": "Cherry valley",
+        "es": "Valle de cerezos"
+      },
+      "caption": {
+        "en": "Early sun, long soft shadows and volumetric clouds over a snowy peak.",
+        "es": "Sol temprano, sombras largas y suaves y nubes volumétricas sobre un pico nevado."
+      },
+      "variants": [
+        {
+          "id": "off",
+          "label": {
+            "en": "Off (vanilla)",
+            "es": "Apagado (vanilla)"
+          },
+          "file": "compare/cherry-valley-off.webp"
+        },
+        {
+          "id": "on",
+          "label": {
+            "en": "On (DLAA)",
+            "es": "Encendido (DLAA)"
+          },
+          "file": "compare/cherry-valley-on.webp"
+        }
+      ]
+    },
+    {
+      "id": "mangrove",
+      "title": {
+        "en": "Mangrove haze",
+        "es": "Bruma en el manglar"
+      },
+      "caption": {
+        "en": "Each biome has a haze of its own: here a thick, warm one that the low sun lights up.",
+        "es": "Cada bioma tiene su propia bruma: aquí una densa y cálida que el sol bajo enciende."
+      },
+      "variants": [
+        {
+          "id": "off",
+          "label": {
+            "en": "Off (vanilla)",
+            "es": "Apagado (vanilla)"
+          },
+          "file": "compare/mangrove-off.webp"
+        },
+        {
+          "id": "on",
+          "label": {
+            "en": "On (DLAA)",
+            "es": "Encendido (DLAA)"
+          },
+          "file": "compare/mangrove-on.webp"
+        }
+      ]
+    },
+    {
+      "id": "river-sunset",
+      "title": {
+        "en": "River after sunset",
+        "es": "Río tras el atardecer"
+      },
+      "caption": {
+        "en": "The sun is behind the trees: what lights the scene is the sky, and the river mirrors it.",
+        "es": "El sol está detrás de los árboles: lo que ilumina la escena es el cielo, y el río lo refleja."
+      },
+      "variants": [
+        {
+          "id": "off",
+          "label": {
+            "en": "Off (vanilla)",
+            "es": "Apagado (vanilla)"
+          },
+          "file": "compare/river-sunset-off.webp"
+        },
+        {
+          "id": "on",
+          "label": {
+            "en": "On (DLAA)",
+            "es": "Encendido (DLAA)"
+          },
+          "file": "compare/river-sunset-on.webp"
+        }
+      ]
+    },
+    {
+      "id": "badlands",
+      "title": {
+        "en": "Badlands at sunset",
+        "es": "Badlands al atardecer"
+      },
+      "caption": {
+        "en": "Every bush casts its own shadow, and the red ground tints the rock around it.",
+        "es": "Cada arbusto proyecta su sombra, y el suelo rojo tiñe la roca de alrededor."
+      },
+      "variants": [
+        {
+          "id": "off",
+          "label": {
+            "en": "Off (vanilla)",
+            "es": "Apagado (vanilla)"
+          },
+          "file": "compare/badlands-off.webp"
+        },
+        {
+          "id": "on",
+          "label": {
+            "en": "On (DLAA)",
+            "es": "Encendido (DLAA)"
+          },
+          "file": "compare/badlands-on.webp"
+        }
+      ]
+    },
+    {
+      "id": "icebergs",
+      "title": {
+        "en": "Icebergs",
+        "es": "Icebergs"
+      },
+      "caption": {
+        "en": "The sun, the clouds and the ice reflected in open water.",
+        "es": "El sol, las nubes y el hielo reflejados en mar abierto."
+      },
+      "variants": [
+        {
+          "id": "off",
+          "label": {
+            "en": "Off (vanilla)",
+            "es": "Apagado (vanilla)"
+          },
+          "file": "compare/icebergs-off.webp"
+        },
+        {
+          "id": "on",
+          "label": {
+            "en": "On (DLAA)",
+            "es": "Encendido (DLAA)"
+          },
+          "file": "compare/icebergs-on.webp"
+        }
+      ]
+    },
+    {
+      "id": "ice-spikes",
+      "title": {
+        "en": "Ice spikes",
+        "es": "Picos de hielo"
+      },
+      "caption": {
+        "en": "Snow in the shade takes the blue of the sky and the ice, and the pink of the sunset.",
+        "es": "La nieve en sombra toma el azul del cielo y del hielo, y el rosa del atardecer."
+      },
+      "variants": [
+        {
+          "id": "off",
+          "label": {
+            "en": "Off (vanilla)",
+            "es": "Apagado (vanilla)"
+          },
+          "file": "compare/ice-spikes-off.webp"
+        },
+        {
+          "id": "on",
+          "label": {
+            "en": "On (DLAA)",
+            "es": "Encendido (DLAA)"
+          },
+          "file": "compare/ice-spikes-on.webp"
+        }
+      ]
+    },
+    {
+      "id": "nether-lava",
+      "title": {
+        "en": "Basalt deltas",
+        "es": "Deltas de basalto"
+      },
+      "caption": {
+        "en": "Lava is the only light here, and it lights everything it reaches.",
+        "es": "Aquí la única luz es la lava, y alumbra todo lo que alcanza."
+      },
+      "variants": [
+        {
+          "id": "off",
+          "label": {
+            "en": "Off (vanilla)",
+            "es": "Apagado (vanilla)"
+          },
+          "file": "compare/nether-lava-off.webp"
+        },
+        {
+          "id": "on",
+          "label": {
+            "en": "On (DLAA)",
+            "es": "Encendido (DLAA)"
+          },
+          "file": "compare/nether-lava-on.webp"
+        }
+      ]
+    },
+    {
+      "id": "frog",
+      "title": {
+        "en": "On a lily pad",
+        "es": "Sobre un nenúfar"
+      },
+      "caption": {
+        "en": "Photo Mode's lens: the frog is sharp, and the swamp behind it melts into its own reflection.",
+        "es": "La lente del modo foto: la rana sale nítida y el pantano de atrás se funde con su reflejo."
+      },
+      "variants": [
+        {
+          "id": "off",
+          "label": {
+            "en": "Off (vanilla)",
+            "es": "Apagado (vanilla)"
+          },
+          "file": "compare/frog-off.webp"
+        },
+        {
+          "id": "on",
+          "label": {
+            "en": "On (DLAA)",
+            "es": "Encendido (DLAA)"
+          },
+          "file": "compare/frog-on.webp"
+        }
+      ]
+    },
+    {
+      "id": "tulips",
+      "title": {
+        "en": "Tulips and a bee",
+        "es": "Tulipanes y una abeja"
+      },
+      "caption": {
+        "en": "Low sun behind the flowers, with their shadows coming towards the camera.",
+        "es": "Sol bajo detrás de las flores, con sus sombras hacia la cámara."
+      },
+      "variants": [
+        {
+          "id": "off",
+          "label": {
+            "en": "Off (vanilla)",
+            "es": "Apagado (vanilla)"
+          },
+          "file": "compare/tulips-off.webp"
+        },
+        {
+          "id": "on",
+          "label": {
+            "en": "On (DLAA)",
+            "es": "Encendido (DLAA)"
+          },
+          "file": "compare/tulips-on.webp"
+        }
+      ]
+    },
+    {
+      "id": "cherry-petals",
+      "title": {
+        "en": "Cherry petals",
+        "es": "Pétalos de cerezo"
+      },
+      "caption": {
+        "en": "Shallow depth of field, traced through the lens instead of blurred afterwards.",
+        "es": "Poca profundidad de campo, trazada a través de la lente en vez de desenfocada después."
+      },
+      "variants": [
+        {
+          "id": "off",
+          "label": {
+            "en": "Off (vanilla)",
+            "es": "Apagado (vanilla)"
+          },
+          "file": "compare/cherry-petals-off.webp"
+        },
+        {
+          "id": "on",
+          "label": {
+            "en": "On (DLAA)",
+            "es": "Encendido (DLAA)"
+          },
+          "file": "compare/cherry-petals-on.webp"
+        }
+      ]
+    },
+    {
+      "id": "campfire",
+      "title": {
+        "en": "Campfire",
+        "es": "Hoguera"
+      },
+      "caption": {
+        "en": "A campfire and a lantern light the camp: the light comes from the flames.",
+        "es": "Una hoguera y un farol alumbran el campamento: la luz sale de las llamas."
+      },
+      "variants": [
+        {
+          "id": "off",
+          "label": {
+            "en": "Off (vanilla)",
+            "es": "Apagado (vanilla)"
+          },
+          "file": "compare/campfire-off.webp"
+        },
+        {
+          "id": "on",
+          "label": {
+            "en": "On (DLAA)",
+            "es": "Encendido (DLAA)"
+          },
+          "file": "compare/campfire-on.webp"
+        }
+      ]
+    },
+    {
+      "id": "metals",
+      "title": {
+        "en": "Gold, copper and iron",
+        "es": "Oro, cobre y hierro"
+      },
+      "caption": {
+        "en": "The Vanilla RTX pack's materials: metals mirror the forest and each other.",
+        "es": "Los materiales del pack Vanilla RTX: los metales reflejan el bosque y se reflejan entre sí."
+      },
+      "variants": [
+        {
+          "id": "off",
+          "label": {
+            "en": "Off (vanilla)",
+            "es": "Apagado (vanilla)"
+          },
+          "file": "compare/metals-off.webp"
+        },
+        {
+          "id": "on",
+          "label": {
+            "en": "On (DLAA)",
+            "es": "Encendido (DLAA)"
+          },
+          "file": "compare/metals-on.webp"
+        }
+      ]
+    },
+    {
+      "id": "amethyst",
+      "title": {
+        "en": "Amethyst by candlelight",
+        "es": "Amatista a la luz de las velas"
+      },
+      "caption": {
+        "en": "The crystals give their own light, and the polished floor carries the candles.",
+        "es": "Los cristales dan su propia luz, y el suelo pulido refleja las velas."
+      },
+      "variants": [
+        {
+          "id": "off",
+          "label": {
+            "en": "Off (vanilla)",
+            "es": "Apagado (vanilla)"
+          },
+          "file": "compare/amethyst-off.webp"
+        },
+        {
+          "id": "on",
+          "label": {
+            "en": "On (DLAA)",
+            "es": "Encendido (DLAA)"
+          },
+          "file": "compare/amethyst-on.webp"
+        }
+      ]
+    },
+    {
+      "id": "stained-glass",
+      "title": {
+        "en": "Stained glass",
+        "es": "Vidrio tintado"
+      },
+      "caption": {
+        "en": "Sunlight takes the colour of the glass it goes through and lays it on the floor.",
+        "es": "La luz del sol toma el color del vidrio que atraviesa y lo deja en el suelo."
+      },
+      "variants": [
+        {
+          "id": "off",
+          "label": {
+            "en": "Off (vanilla)",
+            "es": "Apagado (vanilla)"
+          },
+          "file": "compare/stained-glass-off.webp"
+        },
+        {
+          "id": "on",
+          "label": {
+            "en": "On (DLAA)",
+            "es": "Encendido (DLAA)"
+          },
+          "file": "compare/stained-glass-on.webp"
+        }
+      ]
+    },
+    {
+      "id": "rain-lanterns",
+      "title": {
+        "en": "Lanterns in the rain",
+        "es": "Faroles bajo la lluvia"
+      },
+      "caption": {
+        "en": "Rain wets the ground, puddles gather, and the lanterns are mirrored in them.",
+        "es": "La lluvia moja el suelo, se forman charcos y los faroles se reflejan en ellos."
+      },
+      "variants": [
+        {
+          "id": "off",
+          "label": {
+            "en": "Off (vanilla)",
+            "es": "Apagado (vanilla)"
+          },
+          "file": "compare/rain-lanterns-off.webp"
+        },
+        {
+          "id": "on",
+          "label": {
+            "en": "On (DLAA)",
+            "es": "Encendido (DLAA)"
+          },
+          "file": "compare/rain-lanterns-on.webp"
         }
       ]
     }
