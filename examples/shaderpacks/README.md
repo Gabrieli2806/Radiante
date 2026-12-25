@@ -79,6 +79,25 @@ denoiser cleans the noise as for Radiante PT.
 
 It shows a pack changing where rays start without changing where light is computed.
 
+## own-denoiser
+
+Radiante PT as it is, cleaned by a denoiser of the pack's own in place of NRD, in the pipelines without DLSS Ray
+Reconstruction (with it the pack changes nothing). It is SVGF: the light averaged over the frames that saw the same
+place, then blurred over neighbours on the same plane, as far as the light's own variance asks for. In the manner of
+A-SVGF the average is given up where the light changes, told here by a quick average beside the long one rather than by
+tracing old paths again. Water's reflection and what lies under it are cleaned apart.
+
+| Setting | File | What it does |
+| --- | --- | --- |
+| Frames Averaged (4-64) | `svgf/temporal.comp` | More is calmer and slower to follow a change. Changes live |
+| Blur Rounds (1-6) | `svgf/filter.comp` | Each round reaches twice as far as the one before |
+| Blur Strength (0.5-8) | `svgf/filter.comp` | How different the light of two pixels may be, in standard deviations, to be blended. Changes live |
+
+`svgf/prepare.comp` reads the path tracer's outputs and `svgf/compose.comp` puts the picture together into
+`first_hit_clear`. It shows a pack with passes, textures and a script of its own, a pass repeated by `while`, images
+kept from frame to frame, and a feature it needs (`denoiser_signals`); how it fits together is in
+[the guide](../../docs/en/shader-packs.md#a-denoiser-of-your-own).
+
 ## mellow-port
 
 The look of [Mellow](https://modrinth.com/shader/mellow), an Iris pack by TheCMK under the MIT licence

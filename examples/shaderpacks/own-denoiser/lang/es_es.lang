@@ -1,0 +1,10 @@
+# Own Denoiser: sus ajustes y sus descripciones; los demás nombres vienen de radiante-pt.
+render_pipeline.module.ray_tracing.attribute.svgf_history=Fotogramas promediados
+render_pipeline.module.ray_tracing.attribute.svgf_passes=Pasadas de desenfoque
+render_pipeline.module.ray_tracing.attribute.svgf_blur=Fuerza del desenfoque
+
+own_denoiser.group=Reductor de ruido
+
+own_denoiser.desc.history=Entre cuántos fotogramas se promedia la luz. Más es más estable y tarda más en seguir un cambio.
+own_denoiser.desc.passes=Pasadas del desenfoque; cada una llega el doble de lejos. Menos es más nítido, más rápido y con más ruido.
+own_denoiser.desc.blur=Cuánto puede diferir la luz de dos píxeles para mezclarse. Más bajo guarda más detalle y más ruido.

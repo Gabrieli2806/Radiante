@@ -162,6 +162,29 @@ public final class EntityBlockEntities {
     }
 
     /**
+     * Whether a display is something to be read rather than a thing in the world, shown in its own colours: writing
+     * given full brightness, and an item given it in the inventory's pose ("gui"), as servers build menus. A model in
+     * any other pose is part of the world and lit by it, however bright it was made.
+     */
+    static boolean showsOwnColours(Minecraft minecraft, EntityRenderState state) {
+        if (!(state instanceof net.minecraft.client.renderer.entity.state.DisplayEntityRenderState display)
+            || display.renderState == null || display.renderState.brightnessOverride() == -1
+            || net.minecraft.util.LightCoordsUtil.block(display.renderState.brightnessOverride()) < 15) {
+            return false;
+        }
+        if (state instanceof net.minecraft.client.renderer.entity.state.TextDisplayEntityRenderState) {
+            return true;
+        }
+        if (!(state instanceof net.minecraft.client.renderer.entity.state.ItemDisplayEntityRenderState)
+            || minecraft.level == null || !(minecraft.level.getEntity(((EntityIdHolder) state).radiante$entityId())
+                instanceof net.minecraft.world.entity.Display.ItemDisplay item)) {
+            return false;
+        }
+        net.minecraft.world.entity.Display.ItemDisplay.ItemRenderState shown = item.itemRenderState();
+        return shown != null && shown.itemTransform() == net.minecraft.world.item.ItemDisplayContext.GUI;
+    }
+
+    /**
      * How much of an entity's brightness comes from the entity rather than from the world. Vanilla mobs that light
      * themselves do it by overriding the block light handed to the renderer (GlowSquidRenderer returns 15, and so
      * do the blaze and the magma cube), which a lightmap would pick up and a path tracer cannot. Whatever that

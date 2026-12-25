@@ -2,6 +2,28 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+- What is seen through in part is no longer full of noise: the plate behind names and holograms, the half-clear textures servers give their objects (rings, signs, menus, effects), smoke and other soft particles, and the cracks of a block being broken. Each pixel of them showed the surface in one frame and what is behind it in the next; they are now laid over what is behind by their opacity, the same in every frame, and so are their shadows. Objects show the faces turned to you, as in Minecraft: a sign's back no longer thickens its front.
+- With volumetric clouds, smoke and anything else half clear that moves across the sky no longer draws a faint trail behind it, and the clouds show through windows, signs and smoke, where they were missing.
+- The sky seen through glass, ice or a window is the sky, with its clouds and its colour. Near the ground, where the air is thickest, it turned into a white sheet: it was taken for land thousands of blocks away and buried in that much fog. The glass held in the hand did the same.
+- Reflections and what is seen through water leave nothing of the sky out: the clouds (Vanilla and Volumetric), the glow round the sun, the stars and a shader pack's night sky show in water, in windows, in mirrors and behind a waterfall, however many surfaces the view goes through on the way. The land there is seen as far as everywhere else, where it could end 384 blocks away.
+- A shader pack that moves where reflections start without asking for the image that takes (`material_state` with a depth of 4) no longer makes Radiante write outside of it.
+- The glowing parts of an object's model light what is around them: the headlights of a vehicle a server builds, a crystal on a hat. What counts is what the model or its texture says (an element's `light_emission`, or the emission of a pack's `_s` map); it was seen and lit next to nothing. A flat, bright one, like a headlight, throws a beam ahead of it.
+- With DLSS Ray Reconstruction, the edges of torches, lamps and glowing parts of objects no longer jump from frame to frame. They were taken for fire, whose last pictures are thrown away.
+- The lights of mobs and objects flicker less, most of all with ReSTIR on: what was gathered of them was lost for all whenever one came or went.
+- Texts servers place with full brightness, and objects placed with it in the inventory's pose (`gui`), are shown in their own colours, by day and in the dark, and light nothing. Menus and holograms were dim in dark places.
+- Clear days are clearer: the pale veil the light shafts lay over what is near is two fifths thinner again, and the beams through windows and leaves are fainter with it. Light Shafts at about 170% is what it was; a value changed by hand stays.
+- Without DLSS Ray Reconstruction (AMD and Intel cards, and the FSR, XeSS and plain DLSS pipelines), water is clear: what it reflects and what lies under it are cleaned of noise apart, each as the surface it shows. The floor of a pool had lost its texture, and floor and reflections smeared together as you moved.
+- There too, what windows and glass reflect is clean: it stood on them as sparks of light.
+- There too, the light of a lamp that was taken away or went out leaves with it, as it already did with Ray Reconstruction. It faded from the ground and walls over a second.
+- With FSR and XeSS, the edges of blocks, mobs and hands stay smooth as you move. Neither was ever given the distance of what it shows, so what lies in front of what was a guess, and the edges came out in steps.
+- There too, light stays where it falls: the glow round lava, the shade under a ledge and the light of one wall on the next are close to what Ray Reconstruction shows. The denoiser blurred over a distance meant for a full screen, while the light is traced at a part of it.
+- Choosing a shader pack there no longer leaves the picture blurred until the next change of settings or restart: the pack was not told which denoiser it was drawn with.
+- For authors of shader packs: the variables of a pack's script reach each pass with the value they have at that run. Every pass read what the last one of the frame before had, so a pass repeated by `while` did the same thing each time.
+- For authors of shader packs: a pack can bring a denoiser of its own; a new example, own-denoiser, does ([guide](docs/en/shader-packs.md#a-denoiser-of-your-own)). With Ray Reconstruction on, DLSS denoises in its place and the rest of the pack works the same; the Shader Packs screen says so.
+- Volumetric Light costs the GPU about 0.1 ms less a frame.
+
 ## [1.2.3] - 2026-12-23
 
 - Characters a server draws with its resource pack alone show with ray tracing: emotes, or a player sitting in a kart. They are built out of stretched player heads that the pack's shader puts in place, which the ray tracer does not run, so they were invisible. A pack says how it builds them in a small file ([docs/dev/raised-parts.md](docs/dev/raised-parts.md)); packs based on stable_player_display need none.

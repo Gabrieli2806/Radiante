@@ -53,7 +53,7 @@ public final class ShaderPackLibrary {
      */
     public record Entry(String path, String fileName, String displayName, String version, String author,
                         String description, String license, String apiVersion, byte[] icon, String problem,
-                        String problemDetail, boolean builtIn) {
+                        String problemDetail, boolean builtIn, boolean ownDenoiser) {
     }
 
     /**
@@ -188,10 +188,10 @@ public final class ShaderPackLibrary {
             Entry read = read(zip, stored, true);
             return new Entry(read.path(), read.fileName(), read.displayName(), read.version(), "Radiante",
                 read.description(), read.license() != null ? read.license() : "GPL-3.0", read.apiVersion(),
-                read.icon(), read.problem(), read.problemDetail(), true);
+                read.icon(), read.problem(), read.problemDetail(), true, read.ownDenoiser());
         }
         return new Entry(stored, "radiante-pt.zip", "Radiante PT", null, "Radiante", null, "GPL-3.0", null, null,
-            null, null, true);
+            null, null, true, false);
     }
 
     /** One of {@link #BUILT_IN_EXTRAS}, read from where the native library installed it; null when it is missing. */
@@ -335,7 +335,7 @@ public final class ShaderPackLibrary {
                     : files.rasterShaderPack() ? "screen.radiante.shader_packs.problem.iris"
                     : "screen.radiante.shader_packs.problem.no_config";
                 return new Entry(stored, fileName, fallbackName, null, null, null, null, null, null, problem, nested,
-                    builtIn);
+                    builtIn, false);
             }
             JsonObject root;
             try {
@@ -346,7 +346,7 @@ public final class ShaderPackLibrary {
                 root = parsed.getAsJsonObject();
             } catch (RuntimeException e) {
                 return new Entry(stored, fileName, fallbackName, null, null, null, null, null, null,
-                    "screen.radiante.shader_packs.problem.bad_config", e.getMessage(), builtIn);
+                    "screen.radiante.shader_packs.problem.bad_config", e.getMessage(), builtIn, false);
             }
             JsonObject manifest = object(root, "radiante");
             if (manifest == null) {
@@ -370,10 +370,11 @@ public final class ShaderPackLibrary {
             }
             return new Entry(stored, fileName, displayName != null && !displayName.isBlank() ? displayName : fallbackName,
                 text(manifest, "version"), author(manifest), text(manifest, "description"), text(manifest, "license"),
-                text(manifest, "api_version"), icon, problem, problemDetail, builtIn);
+                text(manifest, "api_version"), icon, problem, problemDetail, builtIn,
+                ShaderPackManifest.ownDenoiser(manifest));
         } catch (IOException | RuntimeException e) {
             return new Entry(stored, fileName, fallbackName, null, null, null, null, null, null,
-                "screen.radiante.shader_packs.problem.unreadable", e.getMessage(), builtIn);
+                "screen.radiante.shader_packs.problem.unreadable", e.getMessage(), builtIn, false);
         }
     }
 

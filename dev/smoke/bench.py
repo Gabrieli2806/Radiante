@@ -13,6 +13,11 @@ within one run only, since the scene's lights differ a little between launches. 
 It prints a table per view (total and world pass in milliseconds, and the change against the first variant) and
 writes it with a picture of every variant to <out>/bench.md, so what a cheaper setting does to the picture can be
 seen next to what it saves. The development settings are backed up and put back, as smoke.py does.
+
+With --against <radiante-pt.zip> it compares two versions of the path tracer instead of the file's variants: the one
+built now and the one in that zip (keep a copy of radiante-native/shaders/world/ray_tracing/radiante-pt.zip before a
+change). Both run in the same client, turn about, and the one built now is measured twice: a change smaller than the
+difference between those two is noise. Between launches the same shaders come out as much as a fifth apart.
 """
 
 import argparse
@@ -23,12 +28,41 @@ import re
 import shutil
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 import smoke
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
+
+
+# The older version's pack, in the development shader packs only while the client runs.
+AGAINST_PACK = "zz-bench-against"
+
+
+def write_against_pack(old_zip, folder):
+    """A shader pack that turns today's radiante-pt back into the one of old_zip: the files that differ. Its settings
+    (configs.json) stay today's, so a change to those is not compared."""
+    built = REPO / "common/src/main/resources/radiante-native/shaders/world/ray_tracing/radiante-pt.zip"
+    changed = 0
+    with zipfile.ZipFile(old_zip) as old, zipfile.ZipFile(built) as new:
+        today = set(new.namelist())
+        for name in old.namelist():
+            if name.endswith("/") or name == "configs.json":
+                continue
+            if name in today and new.read(name) == old.read(name):
+                continue
+            target = folder / name
+            if folder.resolve() not in target.resolve().parents:
+                sys.exit(f"{old_zip} holds a file outside of the pack: {name}")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(old.read(name))
+            changed += 1
+    (folder / "configs.json").write_text(json.dumps({"radiante": {
+        "display_name": "Bench: before", "version": "1.0.0", "author": "bench", "license": "", "api_version": 0,
+        "description": "The version compared against", "extends": "radiante-pt@1"}}), encoding="utf-8")
+    return changed
 
 
 def main():
@@ -38,10 +72,24 @@ def main():
     parser.add_argument("--loader", default="fabric", choices=("fabric", "neoforge", "forge"))
     parser.add_argument("--repeat", type=int, default=3,
                         help="how many times each view's variants are gone through; the lowest time counts")
+    parser.add_argument("--against", help="a radiante-pt.zip of an older build to compare the one built now with")
     parser.add_argument("--timeout", type=int, default=3000)
     args = parser.parse_args()
 
     config = json.loads(Path(args.bench).read_text(encoding="utf-8"))
+    against = REPO / "run-shared" / "radiante" / "shaderpacks" / AGAINST_PACK
+    if args.against:
+        if against.exists():
+            shutil.rmtree(against)
+        print(f"{write_against_pack(args.against, against)} files differ from {args.against}")
+        # A pack keeps settings of its own: with its defaults instead of today's, the two differed where nothing did.
+        settings = REPO / "run-shared" / smoke.PACK_SETTINGS / "radiante-pt.zip.txt"
+        if settings.is_file():
+            shutil.copy2(settings, against.with_name(AGAINST_PACK + ".txt"))
+        now = ["shaderpack=builtin"]
+        config["variants"] = [{"name": "now", "actions": now},
+                              {"name": "before", "actions": [f"shaderpack=shaderpacks/{AGAINST_PACK}"]},
+                              {"name": "now_again", "actions": now}]
     steps = []
     tick = 100
     for action in config.get("setup", []):
@@ -95,6 +143,9 @@ def main():
                            stderr=subprocess.STDOUT, timeout=args.timeout)
     finally:
         smoke.restore_settings(folders, backup)
+        if args.against:
+            shutil.rmtree(against, ignore_errors=True)
+            against.with_name(AGAINST_PACK + ".txt").unlink(missing_ok=True)
 
     text = smoke.ANSI.sub("", log_path.read_text(encoding="utf-8", errors="replace"))
     measured = {}

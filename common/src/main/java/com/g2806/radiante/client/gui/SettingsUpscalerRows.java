@@ -5,8 +5,10 @@ import com.g2806.radiante.client.download.UpscalerDownloads;
 import com.g2806.radiante.client.option.Options;
 import com.g2806.radiante.client.pipeline.Pipeline;
 import com.g2806.radiante.client.pipeline.PipelineSettings;
+import com.g2806.radiante.client.pipeline.PipelineShaderPack;
 import com.g2806.radiante.client.pipeline.Presets;
 import com.g2806.radiante.client.pipeline.RtAttributes;
+import com.g2806.radiante.client.pipeline.ShaderPackLibrary;
 import com.g2806.radiante.client.render.FrameGeneration;
 import com.g2806.radiante.client.render.OutputResolution;
 import com.g2806.radiante.client.render.RadianteRenderer;
@@ -209,8 +211,14 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
             this.pendingRayReconstruction = !Objects.equals(Pipeline.INSTANCE.getActivePresetName(),
                 Presets.RT_NRD_DLSS.key);
         }
-        return OptionInstance.createBoolean("options.radiante.ray_reconstruction",
-            tooltip("options.radiante.ray_reconstruction"), this.pendingRayReconstruction,
+        // A shader pack with a denoiser of its own is cleaned by it only with this off: said here, where that is chosen.
+        ShaderPackLibrary.Entry pack = ShaderPackLibrary.entry(PipelineShaderPack.shaderPackPath());
+        OptionInstance.TooltipSupplier<Boolean> tooltip = pack == null || !pack.ownDenoiser()
+            ? tooltip("options.radiante.ray_reconstruction")
+            : OptionInstance.cachedConstantTooltip(
+                Component.translatable("options.radiante.ray_reconstruction.tooltip").append("\n\n")
+                    .append(Component.translatable("options.radiante.ray_reconstruction.own_denoiser")));
+        return OptionInstance.createBoolean("options.radiante.ray_reconstruction", tooltip, this.pendingRayReconstruction,
             value -> this.pendingRayReconstruction = value);
     }
 

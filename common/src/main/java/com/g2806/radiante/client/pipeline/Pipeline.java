@@ -222,6 +222,11 @@ public class Pipeline {
         }
     }
 
+    /** Whether DLSS Ray Reconstruction denoises the picture now, in place of NRD or a shader pack's own denoiser. */
+    public static boolean usesRayReconstruction() {
+        return Objects.equals(INSTANCE.getActivePresetName(), Presets.RT_DLSSRR.key);
+    }
+
     public static native boolean isRayReconstructionAvailable();
 
     /**
@@ -550,6 +555,8 @@ public class Pipeline {
         {"render_pipeline.module.ray_tracing.attribute.light_shafts", "0.015", "0.01"},
         // Balanced is the default Light Style, not Cinematic: five values that only mean it together.
         {LIGHT_STYLE_CHANGE},
+        // The same veil thinner again, by two fifths: it still showed on a clear day.
+        {"render_pipeline.module.ray_tracing.attribute.light_shafts", "0.01", "0.006"},
     };
 
     /** Forgets settings stored under older defaults, once; called before the pipeline is first loaded. */

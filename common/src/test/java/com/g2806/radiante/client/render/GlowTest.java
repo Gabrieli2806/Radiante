@@ -23,8 +23,9 @@ class GlowTest {
     }
 
     @Test
-    void aModelGlowsAsItAsksAndNoMoreThanEyes() {
-        assertEquals(0.0f, Glow.ofModel(0));
-        assertEquals(Glow.MOB_EYES, Glow.ofModel(15));
+    void aModelsGlowIsAMarkLessItsLevel() {
+        // Between vptOwnColours' mark (-500) and the glows seen but not cast, none of which comes near -100.
+        assertEquals(-100.0f, Glow.ofModel(0));
+        assertEquals(-101.0f, Glow.ofModel(15));
     }
 }

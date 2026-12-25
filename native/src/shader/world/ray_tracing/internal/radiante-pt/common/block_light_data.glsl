@@ -61,13 +61,57 @@ float vptFlameFalloff(float d2) {
     return 1.024 / (2.0 + exp2(0.9 * log2(max(d2, 1e-4))));
 }
 
-// How a point light's strength falls off at scenePos. The light lava's surface casts from over each block
+/**
+ * How much of a block light still reaches this far. A surface only looks for lights in its own section and the
+ * ones next to it, so a light was felt in full up to that edge and not at all a block past it: a Nether lava sea
+ * lit every wall up to y 47 orange and none from y 48, a hard line across the cavern. The light now fades out
+ * before the edge of what is searched, so nothing ends at a section line.
+ */
+float vptLightRangeFade(float distance) {
+    return 1.0 - smoothstep(10.0, 16.0, distance);
+}
+
+// A lamp that throws a beam (normal.z 1: a flat, bright glowing face of a model, LightClusters.java): half its light
+// goes all round as a point light's, half in a lobe ahead of it, towards p1. It belongs to an entity, whose lights every
+// surface looks at wherever it is, so it reaches further than a block's.
+#ifndef VPT_BEAM_SHARPNESS
+#    define VPT_BEAM_SHARPNESS 14.0
+#endif
+const float VPT_BEAM_FADE_START = 20.0;
+const float VPT_BEAM_FADE_END = 30.0;
+// A lamp a hand above the road meets it at so flat an angle that, by the cosine, the road stayed dark a few blocks
+// ahead. The beam's light on a surface counts as if it came in this much steeper, VPT_BEAM_GRAZING_MAX times at most.
+const float VPT_BEAM_GRAZING = 0.25;
+const float VPT_BEAM_GRAZING_MAX = 8.0;
+// The normal of the surface being lit, for the above; zero for none (the air).
+vec3 g_vptLitNormal = vec3(0.0);
+
+bool vptIsBeam(VptPackedLight light) {
+    return vptIsPointLight(light) && light.normal.z > 0.5;
+}
+
+/** How much more (or less) of a lamp's light goes from it towards direction than all round. */
+float vptBeamGain(VptPackedLight light, vec3 direction) {
+    vec3 axis = light.p1.xyz - light.p0Area.xyz;
+    float along = max(dot(axis, direction) / max(length(axis), 1e-6), 0.0);
+    float lobe = 0.5 * (VPT_BEAM_SHARPNESS + 1.0) * pow(along, VPT_BEAM_SHARPNESS);
+    float cosine = dot(g_vptLitNormal, -direction);
+    if (cosine > 0.0) { lobe *= min((cosine + VPT_BEAM_GRAZING) / max(cosine, 1e-3), VPT_BEAM_GRAZING_MAX); }
+    return 0.5 + lobe;
+}
+
+// How a point light's strength falls off at scenePos, its range's end included. The light lava's surface casts from over each block
 // (normal.y 1, emission.cpp) falls off as the square of the distance, as the face's own lights did: a lake of it is a
 // light every block, and with a flame's long reach they lit a whole field as brightly as the lava itself.
 float vptPointLightFalloff(VptPackedLight light, vec3 scenePos) {
     vec3 toCentre = light.p0Area.xyz - vec3(worldUBO.cameraPos.xyz) - scenePos;
     float d2 = dot(toCentre, toCentre);
-    return light.normal.y > 0.5 ? 1.0 / max(d2, 0.25) : vptFlameFalloff(d2);
+    float d = sqrt(d2);
+    if (vptIsBeam(light)) {
+        return vptFlameFalloff(d2) * vptBeamGain(light, -toCentre / max(d, 1e-4)) *
+               (1.0 - smoothstep(VPT_BEAM_FADE_START, VPT_BEAM_FADE_END, d));
+    }
+    return (light.normal.y > 0.5 ? 1.0 / max(d2, 0.25) : vptFlameFalloff(d2)) * vptLightRangeFade(d);
 }
 
 // The exposure the picture is shown at, as Radiante PT's meter tells it (exposure.comp), or a negative value where
@@ -141,6 +185,14 @@ float vptSeenGlowFloor(float emission) {
 #ifndef VPT_GLOW_DISPLAY_MAX
 #    define VPT_GLOW_DISPLAY_MAX 2.4
 #endif
+/** How brightly a model's glowing element is seen: as a lamp's texels are at least, at any exposure. */
+float vptModelGlow(float vertexGlow) {
+    float level = clamp(-100.0 - vertexGlow, 0.0, 1.0);
+    float exposure = vptMeteredExposure();
+    float setting = clamp(worldUBO.emissionBrightness / 0.12, 0.0, 2.0);
+    return exposure > 0.0 ? VPT_GLOW_DISPLAY * sqrt(level) * setting / exposure : 0.5 * level * setting;
+}
+
 float vptSeenGlow(float emission, vec3 tint) {
     const float LUMINANCE_FULL = 0.8;
     float floorEmission = vptSeenGlowFloor(emission);
@@ -148,6 +200,24 @@ float vptSeenGlow(float emission, vec3 tint) {
     float shape = clamp(dot(tint, vec3(0.2126, 0.7152, 0.0722)) / LUMINANCE_FULL, 0.05, 1.0);
     float ceilingEmission = floorEmission * (VPT_GLOW_DISPLAY_MAX / VPT_GLOW_DISPLAY) * shape * shape;
     return max(min(emission, ceilingEmission), floorEmission);
+}
+
+// What is shown in its own colours, neither lit nor lighting anything (Glow.OWN_COLOURS, given as its vertex glow):
+// writing and menus a server gives full brightness. This many times its colour, which the picture's exposure takes back
+// to the colour itself; with another meter in use, as a name tag glows.
+const float VPT_OWN_COLOURS_MARK = -500.0;
+#ifndef VPT_OWN_COLOURS_DISPLAY
+#    define VPT_OWN_COLOURS_DISPLAY 1.0
+#endif
+// A model's glowing element (Glow.ofModel, given as its vertex glow: this mark less its level, 0 to 1).
+const float VPT_MODEL_GLOW_MARK = -99.5;
+bool vptIsModelGlow(float vertexGlow) {
+    return vertexGlow < VPT_MODEL_GLOW_MARK && vertexGlow > VPT_OWN_COLOURS_MARK;
+}
+
+float vptOwnColours() {
+    float exposure = vptMeteredExposure();
+    return exposure > 0.0 ? VPT_OWN_COLOURS_DISPLAY / exposure : 1.0;
 }
 
 // The light of an exact light (radiance.w 1) on the scale of the others, which the shaders multiply by

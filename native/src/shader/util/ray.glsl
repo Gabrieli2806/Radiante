@@ -125,6 +125,11 @@ ivec3 rayMaterialStateCoord(int layer) {
     return ivec3(ivec2(gl_LaunchIDEXT.xy), layer);
 }
 
+// Whether the image has the fourth layer, which a pack's hooks/ray_origins.glsl hands its reflection origins over in. A
+// pack that replaces the hook without asking for it ("depth": 4 for material_state in its configs.json) keeps the
+// camera ray's hit: written all the same, the origins landed past the end of the image.
+bool rayHasReflectionOrigins() { return imageSize(rayMaterialStateImage).z > 3; }
+
 void raySetBounce(inout MainRay ray, uint bounce) {
     ray.stateBits = (ray.stateBits & ~rayBounceMask) | (bounce & rayBounceMask);
 }
@@ -208,6 +213,14 @@ const uint RAY_VIEW_BOUNCE_MARK = 1u;
 // The lobe a pass-through of the view leaves when it was weather (a rain or snow streak, a splash), not glass: no
 // surface scatters into it (0 diffuse, 1 reflection, 2 refraction). The primary loop counts weather by it.
 const uint RAY_LOBE_WEATHER = 3u;
+
+// Whether this ray lays the veils it meets over what is behind them (util/alpha_mode.glsl) rather than keeping them at
+// random: what the camera sees, straight or in a reflection. Asked by the any-hit shaders and by the hit shader, which
+// knows the mark apart: a hit overwrites pad0.
+bool rayBlendsVeils(MainRay ray, bool viewMark, uint maxSteps) {
+    return !rayCacheUpdate(ray) && rayBounce(ray) < maxSteps &&
+           (rayBounce(ray) == 0u || rayCameraPath(ray) || viewMark);
+}
 
 // The pack controls a source's visible glow, also through mirrors and glass. Per-source tints affect illumination
 // gathered for surfaces and the radiance cache, independently of how the source looks to the camera, except for its

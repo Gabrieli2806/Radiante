@@ -226,6 +226,37 @@ vec3 endSkyRadiance(vec3 dir, bool seen) {
     return sky;
 }
 
+// The night's stars for a view off or through water, a mirror or a rough pane. The stars themselves are drawn over the
+// finished picture, where the camera looks straight at the sky (post_render/render_star), so the sky in a lake had none.
+// These stand for them there: as many, turning with the sky as they do, one candidate per cell of a grid on the
+// direction, and a little wider, so that a pixel of a reflection finds the same star in every frame.
+const float REFLECTED_STAR_CELLS = 120.0;
+const float REFLECTED_STAR_SHARE = 0.0065;
+const float REFLECTED_STAR_RADIANCE = 0.35;
+
+vec3 reflectedStars(vec3 dir) {
+    float night = smoothstep(0.0, -0.2, skyUBO.sunDirection.y) * (1.0 - skyUBO.rainGradient);
+    // As render_star.frag reads it: negative where another mod draws the stars, 0 for the usual clearness.
+    float clarity = skyUBO.fogControls.w;
+    if (night <= 0.0 || clarity < 0.0 || dir.y < 0.0) { return vec3(0.0); }
+    if (clarity == 0.0) { clarity = 1.0; }
+    // The direction in the field's own frame, whose +x points at the sun.
+    vec3 x = normalize(skyUBO.sunDirection);
+    vec3 z = normalize(cross(x, abs(x.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0)));
+    vec3 turned = vec3(dot(dir, x), dot(dir, cross(z, x)), dot(dir, z));
+    vec3 cell = floor(turned * REFLECTED_STAR_CELLS);
+    uvec3 h3 = uvec3(ivec3(cell) + ivec3(1 << 20));
+    uint h = h3.x * 73856093u ^ h3.y * 19349663u ^ h3.z * 83492791u;
+    h ^= h >> 15u;
+    h *= 2246822519u;
+    h ^= h >> 13u;
+    if (float(h & 0xFFFFu) / 65535.0 > REFLECTED_STAR_SHARE) { return vec3(0.0); }
+    float fromCentre = length(turned - normalize(cell + 0.5)) * REFLECTED_STAR_CELLS;
+    float bright = 0.3 + 0.7 * float((h >> 16u) & 0xFFu) / 255.0;
+    return vec3(0.95, 0.97, 1.0) * (REFLECTED_STAR_RADIANCE * bright * clarity * night) *
+           smoothstep(0.45, 0.1, fromCentre);
+}
+
 #include "common/water_medium.glsl"
 #include "hooks/sky.glsl"
 #include "hooks/stars.glsl"
@@ -233,6 +264,13 @@ vec3 endSkyRadiance(vec3 dir, bool seen) {
 #include "hooks/clouds.glsl"
 #include "hooks/celestial.glsl"
 #include "hooks/dimension_sky.glsl"
+
+// Whether the sky this ray ends in is what the camera sees, straight on or off and through water, glass and mirrors, and
+// not light gathered for a surface. Only the camera's own ray counted, and the sky in a pool or behind a waterfall had no
+// glow round the sun, no pack's night sky and the overcast that lights the world in place of the one overhead.
+bool missIsSeen() {
+    return rayBounce(mainRay) == 0u || rayCameraPath(mainRay) || mainRay.pad0 == RAY_VIEW_BOUNCE_MARK;
+}
 
 // The sky a ray reaches while still in water. Hit shaders fog each stretch of water a ray crosses up to the surface it
 // hits; a ray that leaves the loaded world under water (a sea running past the render distance, water held up by
@@ -272,13 +310,13 @@ void main() {
             // end stone is softly lit from above instead of flat.
 #ifdef RADIANTE_HOOK_DIMENSION_SKY_DEFAULT
             mainRay.radiance += waterMissRadiance(endSkyRadiance(normalize(gl_WorldRayDirectionEXT),
-                                               rayBounce(mainRay) == 0u || rayCameraPath(mainRay))) *
+                                               missIsSeen())) *
                                 mainRay.throughput;
 #else
         {
             // A pack's End sky (hooks/dimension_sky.glsl), over radiante-pt's.
             vec3 endDir = normalize(gl_WorldRayDirectionEXT);
-            bool endSeen = rayBounce(mainRay) == 0u || rayCameraPath(mainRay);
+            bool endSeen = missIsSeen();
             vec3 endSky = endSkyRadiance(endDir, endSeen);
             hookEndSky(endSky, endDir, endSeen);
             mainRay.radiance += waterMissRadiance(endSky) * mainRay.throughput;
@@ -309,7 +347,7 @@ void main() {
     float celestialSeen = rayCrossedCloud(mainRay) ? CLOUD_DISC_SEEN : 1.0;
     mainRay.directLightRadiance.x *= celestialSeen;
     // The sky of the weather (celestial.glsl): the one the camera sees for a view ray, the one that lights for the rest.
-    vec3 rainyRadiance = celestialOvercastSky(rayDir, rayBounce(mainRay) == 0u || rayCameraPath(mainRay));
+    vec3 rainyRadiance = celestialOvercastSky(rayDir, missIsSeen());
     // A lightning flash lights the clouds: the sky over the bolt the most, all of it a little (celestial.glsl).
     float lightning = lightningFlash();
     if (lightning > 0.0) {
@@ -380,7 +418,7 @@ void main() {
 
     // A soft halo around the sun and moon, as Bedrock RTX draws: faint, and only where the camera looks, so it
     // adds nothing to the light bounced around the world.
-    if (worldUBO.skyType == 1 && (rayBounce(mainRay) == 0u || rayCameraPath(mainRay))) {
+    if (worldUBO.skyType == 1 && missIsSeen()) {
         // Both reddened and dimmed by the air towards their body, and fading as it sets: at full strength under a
         // set sun the halo was a white blot below the horizon, the brightest thing in the dusk sky.
         float rHalo = clamp(VPT_ATMOSPHERE_RG + worldUBO.cameraViewMatInv[3].y + 70.0, VPT_ATMOSPHERE_RG,
@@ -401,17 +439,21 @@ void main() {
     // A pack's night sky (hooks/stars.glsl), where the camera looks and not under water; it can hide radiante-pt's
     // own stars where it draws its own. Called whatever radiante-pt's own star mask says: with that mask at 0 (its
     // stars off, or hidden), a pack's night sky - Mellow's aurora - was never drawn at all.
-    if (worldUBO.skyType == 1 && (rayBounce(mainRay) == 0u || rayCameraPath(mainRay))) {
+    if (worldUBO.skyType == 1 && missIsSeen()) {
         mainRay.directLightRadiance.x *= clamp(hookStars(backgroundRadiance, rayDir), 0.0, 1.0);
     }
 #endif
+    if (worldUBO.skyType == 1 && mainRay.pad0 == RAY_VIEW_BOUNCE_MARK && rayBounce(mainRay) > 0u &&
+        !rayCameraPath(mainRay)) {
+        backgroundRadiance += reflectedStars(rayDir) * mainRay.directLightRadiance.x;
+    }
 #ifndef RADIANTE_HOOK_SKY_EMISSION_DEFAULT
     // A pack's glowing sky (hooks/sky_emission.glsl) for every ray, so it lights the world as well as being seen;
     // bounced rays ask for the cheap version (seen false). Behind a vanilla cloud like the discs, and under the
     // pack's clouds, which come next.
     if (worldUBO.skyType == 1) {
         backgroundRadiance +=
-            hookSkyEmission(rayDir, rayBounce(mainRay) == 0u || rayCameraPath(mainRay)) * celestialSeen;
+            hookSkyEmission(rayDir, missIsSeen()) * celestialSeen;
     }
 #endif
 #ifndef RADIANTE_HOOK_CLOUDS_DEFAULT

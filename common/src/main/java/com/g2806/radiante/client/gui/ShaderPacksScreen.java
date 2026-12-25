@@ -398,6 +398,12 @@ public final class ShaderPacksScreen extends PanelScreen {
         int wrap = this.panelW > 0 ? this.panelW - PAD * 2 : this.listW - PAD * 2;
         Entry picked = picked();
         int textTop = this.top + PAD;
+        // Above the description, which can fill the panel. Said before the pack is used and while it is: with Ray
+        // Reconstruction on, DLSS denoises in place of the pack's own denoiser.
+        if (picked != null && picked.problem() == null && picked.ownDenoiser() && Pipeline.usesRayReconstruction()) {
+            add(lines, colors, Component.translatable("screen.radiante.shader_packs.own_denoiser"), ACCENT, wrap);
+            blank(lines, colors);
+        }
         if (this.panelW > 0 && picked != null) {
             // The name beside the icon, the rest under both.
             int nameWrap = wrap - PANEL_ICON - 6;

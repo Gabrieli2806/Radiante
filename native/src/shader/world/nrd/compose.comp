@@ -16,10 +16,13 @@ layout(set = 0, binding = 2, rgba16f) uniform readonly image2D clearRadianceImag
 layout(set = 0, binding = 3, rgba16f) uniform readonly image2D baseEmissionImage;
 layout(set = 0, binding = 4, rgba16f) uniform readonly image2D fogImage;
 layout(set = 0, binding = 5, rgba16f) uniform readonly image2D fogTransmissionImage;
+layout(set = 0, binding = 6, rgba16f) uniform readonly image2D specularRadianceImage;
+layout(set = 0, binding = 7, rgba16f) uniform readonly image2D refractionRadianceImage;
 
 layout(set = 1, binding = 0, rgba16f) uniform readonly image2D denoisedDiffuseImage;
 layout(set = 1, binding = 1, rgba16f) uniform readonly image2D denoisedSpecularImage;
-layout(set = 1, binding = 2, rgba16f) uniform writeonly image2D outputImage;
+layout(set = 1, binding = 2, rgba16f) uniform readonly image2D denoisedBehindImage;
+layout(set = 1, binding = 3, rgba16f) uniform writeonly image2D outputImage;
 
 layout(set = 2, binding = 0) uniform SkyUniform {
     SkyUBO skyUBO;
@@ -41,6 +44,23 @@ void main() {
                     max(imageLoad(specularAlbedoImage, pixel).rgb, kSpecularAlbedoFloor);
 
     vec4 clear = imageLoad(clearRadianceImage, pixel);
+    // Water: its two views, each its denoised light on the colour of the surface seen there (prepareWater in
+    // prepare.comp), or as it was traced where the view ends in the sky.
+    vec4 refraction = imageLoad(refractionRadianceImage, pixel);
+    int views = int(refraction.a + 0.5) - 2;
+    if (views >= 0) {
+        diffuse = (views & 1) != 0 ? RELAX_BackEnd_UnpackRadiance(imageLoad(denoisedDiffuseImage, pixel)).rgb *
+                                         max(clear.rgb, kDiffuseAlbedoFloor) :
+                                     imageLoad(specularRadianceImage, pixel).rgb;
+        specular = (views & 2) != 0 ? RELAX_BackEnd_UnpackRadiance(imageLoad(denoisedBehindImage, pixel)).rgb *
+                                          max(imageLoad(diffuseAlbedoMetallicImage, pixel).rgb, kDiffuseAlbedoFloor) :
+                                      refraction.rgb;
+    }
+    // What glass in front reflects (prepareGlassReflection in prepare.comp).
+    if (refraction.a < -2.0) {
+        specular += RELAX_BackEnd_UnpackRadiance(imageLoad(denoisedBehindImage, pixel)).rgb *
+                    max(clear.rgb, kDiffuseAlbedoFloor);
+    }
     vec4 emission = imageLoad(baseEmissionImage, pixel);
 
     // fog.a says how the fog applies: -2 means a coloured transmittance in the fog transmission image, 0..1 a grey one
@@ -54,7 +74,8 @@ void main() {
 
     vec3 result;
     if (clear.a > 0.0) {
-        vec3 clearRadiance = clear.rgb * clear.a;
+        // The alpha only says what kind of pixel it is (main_guides.glsl).
+        vec3 clearRadiance = clear.rgb;
         result = colouredFog ? clearRadiance * transmittance + inscattered : clearRadiance;
     } else {
         vec3 radiance = diffuse + specular + emission.rgb * emission.a;

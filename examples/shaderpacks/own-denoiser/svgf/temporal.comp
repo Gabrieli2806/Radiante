@@ -1,0 +1,123 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// Second pass: each view's light averaged over the frames that saw the same place, and how much it varies, which tells
+// the filter how far to blur. The average is given up as fast as the light changes: a quick average of the last few
+// frames runs beside the long one, and where the two differ by more than the noise explains, the long one is out of
+// date (A-SVGF measures the same by tracing some of last frame's paths again).
+
+#include "svgf/svgf.glsl"
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+// The share of a new frame in the quick average, and what such an average keeps of the variance of one frame.
+const float QUICK_SHARE = 0.25;
+const float QUICK_VARIANCE = QUICK_SHARE / (2.0 - QUICK_SHARE);
+
+// How many times brighter than the brightest pixel round it a sample may be.
+const float SPARK_LIMIT = 3.0;
+
+struct Kept {
+    vec3 light;
+    vec4 moments; // the mean of the luminance, of its square, the quick mean, the frames averaged
+};
+
+// Loose about the normal and silent about the roughness: a resource pack's maps change both from texel to texel, and
+// far away the camera's jitter lands on another texel every frame.
+bool sameSurface(Guide now, Guide before) {
+    return before.depth > 0.0 && abs(before.depth - now.depth) < 0.1 * now.depth &&
+           dot(before.normal, now.normal) > 0.4;
+}
+
+bool keptAt(vec2 position, int view, Guide now, ivec2 size, out Kept kept) {
+    kept = Kept(vec3(0.0), vec4(0.0));
+    ivec2 corner = ivec2(floor(position));
+    vec2 part = position - vec2(corner);
+    float total = 0.0;
+    for (int i = 0; i < 4; ++i) {
+        ivec2 offset = ivec2(i & 1, i >> 1);
+        ivec2 tap = corner + offset;
+        if (any(lessThan(tap, ivec2(0))) || any(greaterThanEqual(tap, size))) { continue; }
+        if (!sameSurface(now, guideAt(tap, layerBefore(view)))) { continue; }
+        vec2 share = mix(1.0 - part, part, vec2(offset));
+        float weight = max(share.x * share.y, 1e-4);
+        kept.light += imageLoad(historyImage, ivec3(tap, layerBefore(view))).rgb * weight;
+        kept.moments += imageLoad(momentsImage, ivec3(tap, layerBefore(view))) * weight;
+        total += weight;
+    }
+    if (total < 0.01) { return false; }
+    kept.light /= total;
+    kept.moments /= total;
+    return true;
+}
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(clearImage);
+    if (any(greaterThanEqual(pixel, size))) { return; }
+
+    for (int view = 0; view < VIEWS; ++view) {
+        Guide now = guideAt(pixel, layerNow(view));
+        if (now.depth <= 0.0) {
+            imageStore(historyImage, ivec3(pixel, layerNow(view)), vec4(0.0));
+            imageStore(momentsImage, ivec3(pixel, layerNow(view)), vec4(0.0));
+            imageStore(workImage, ivec3(pixel, view), vec4(0.0));
+            continue;
+        }
+
+        // The neighbourhood this frame: what one sample may be at most, and how much one varies. A lamp few rays find
+        // is dark for many frames and then very bright: by its own past alone, a pixel takes that for no noise at all,
+        // and the flash that ends it for a change of the light.
+        vec3 light = imageLoad(signalImage, ivec3(pixel, view)).rgb;
+        float brightest = 0.0;
+        vec2 aroundMoments = vec2(0.0);
+        float aroundWeight = 0.0;
+        for (int y = -2; y <= 2; ++y) {
+            for (int x = -2; x <= 2; ++x) {
+                ivec2 tap = pixel + ivec2(x, y);
+                if (any(lessThan(tap, ivec2(0))) || any(greaterThanEqual(tap, size))) { continue; }
+                Guide other = guideAt(tap, layerNow(view));
+                if (!sameSurface(now, other)) { continue; }
+                vec3 there = imageLoad(signalImage, ivec3(tap, view)).rgb;
+                float level = luma(there);
+                if (x != 0 || y != 0) { brightest = max(brightest, level); }
+                aroundMoments += vec2(level, level * level);
+                aroundWeight += 1.0;
+            }
+        }
+        // A spark far brighter than everything round it is a rare path the average would show for a second. Some of it
+        // stays: rare paths carry a good part of the light beside lava, and cut to their neighbours they left it dim.
+        float level = luma(light);
+        float most = SPARK_LIMIT * brightest;
+        if (aroundWeight > 3.0 && level > most) {
+            light *= most / max(level, 1e-6);
+            level = most;
+        }
+        aroundMoments /= max(aroundWeight, 1.0);
+        float spatialVariance = max(aroundMoments.y - aroundMoments.x * aroundMoments.x, 0.0);
+
+        vec2 motion = imageLoad(motionImage, ivec3(pixel, view)).xy;
+        Kept kept;
+        vec4 moments = vec4(level, level * level, level, 1.0);
+        vec3 average = light;
+        if (SVGF_READY && !any(isnan(motion)) && keptAt(vec2(pixel) + motion, view, now, size, kept)) {
+            float frames = min(kept.moments.w + 1.0, float(SVGF_HISTORY));
+            float quick = mix(kept.moments.z, level, QUICK_SHARE);
+            float variance = max(kept.moments.y - kept.moments.x * kept.moments.x, spatialVariance);
+            float noise = 3.0 * sqrt(variance * (QUICK_VARIANCE + 1.0 / frames)) + 0.02 * kept.moments.x;
+            float change = abs(quick - kept.moments.x);
+            float stale = clamp((change - noise) / max(max(quick, kept.moments.x), 1e-6), 0.0, 1.0);
+            float share = max(1.0 / frames, stale * QUICK_SHARE * 2.0);
+            average = mix(kept.light, light, share);
+            moments = vec4(mix(kept.moments.xy, vec2(level, level * level), share), quick, 1.0 / share);
+        }
+
+        // Of the average, which varies less the more frames are in it.
+        float variance = max(moments.y - moments.x * moments.x, spatialVariance) / max(moments.w, 1.0);
+
+        imageStore(momentsImage, ivec3(pixel, layerNow(view)), moments);
+        // filter.comp's first round writes it again, filtered.
+        imageStore(historyImage, ivec3(pixel, layerNow(view)), vec4(average, 0.0));
+        imageStore(workImage, ivec3(pixel, view), vec4(average, sqrt(variance)));
+    }
+}

@@ -1,3 +1,4 @@
+#include "prism/render/light_slots.hpp"
 #include "prism/render/entities.hpp"
 #include "prism/render/scene_stats.hpp"
 #include "prism/render/hand_primary_bounds.hpp"
@@ -429,6 +430,10 @@ struct Entities::State {
     std::vector<LightCandidate> lightCandidates;
     std::vector<LightInfo> transformedLights;
     std::vector<PackedLightData> packedLights;
+    LightSlots lightSlots;
+    std::vector<const LightCandidate *> litCandidates;
+    std::vector<uint64_t> lightIds;
+    std::vector<uint32_t> lightOrder;
 
     PersistentSlot &currentSlot(Framework &framework) {
         const size_t ringCount = std::max<size_t>(4, static_cast<size_t>(framework.swapchain()->imageCount()) + 1);
@@ -771,14 +776,24 @@ void Entities::buildLightBuffer() {
         candidates.resize(MAX_ENTITY_LIGHTS);
     }
 
-    auto &packed = s.packedLights;
-    packed.clear();
+    const auto lightOf = [&](const State::LightCandidate &candidate) -> const LightInfo & {
+        return candidate.transformedIndex >= 0 ? transformed[candidate.transformedIndex] : *candidate.light;
+    };
+    s.litCandidates.clear();
+    s.lightIds.clear();
     for (const State::LightCandidate &candidate : candidates) {
-        const LightInfo &light =
-            candidate.transformedIndex >= 0 ? transformed[candidate.transformedIndex] : *candidate.light;
+        const LightInfo &light = lightOf(candidate);
         const float maxRadiance = std::max({light.radiance.r, light.radiance.g, light.radiance.b});
         if (light.area <= 1e-6f || maxRadiance <= 1e-6f) continue;
-        packed.push_back(packLightAt(light, candidate.origin));
+        s.litCandidates.push_back(&candidate);
+        s.lightIds.push_back(light.stableID);
+    }
+    s.lightSlots.assign(s.lightIds, s.lightOrder);
+    auto &packed = s.packedLights;
+    packed.clear();
+    for (uint32_t index : s.lightOrder) {
+        const State::LightCandidate &candidate = *s.litCandidates[index];
+        packed.push_back(packLightAt(lightOf(candidate), candidate.origin));
     }
     if (packed.empty()) {
         publish();

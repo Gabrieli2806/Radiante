@@ -20,8 +20,9 @@ namespace {
 enum Input : uint32_t { kColor, kDepth, kMotionVectors, kFirstHitDepth, kNormalRoughness };
 enum Output : uint32_t { kUpscaledColor, kUpscaledFirstHitDepth, kUpscaledMotionVectors, kUpscaledNormalRoughness };
 
-// The bindings of the table the four passes share (shaders/world/upscaler): the depth conversion uses 0 to 3, the
-// first-hit depth upscale 0 and 1, the motion upscale 2 and 4, the normal and roughness upscale 5 and 6.
+// The bindings of the four passes (shaders/world/upscaler): the first-hit depth upscale uses 0 and 1, the motion
+// upscale 2 and 4, the normal and roughness upscale 5 and 6. The depth conversion, with a table of its own, uses 0 to 3:
+// the linear depth in 0, FSR's depth in 1.
 enum Binding : uint32_t {
     kBindingFirstHitDepthIn,
     kBindingFirstHitDepthOut,
@@ -194,22 +195,8 @@ void FSRUpscalerModule::createFrameResources() {
     auto device = framework->device();
 
     for (Frame &frame : frames_) {
-        gpu::DescriptorTableBuilder builder;
-        auto &bindings = builder.beginDescriptorLayoutSet().beginDescriptorLayoutSetBinding();
-        for (uint32_t binding = 0; binding < kBindingCount; binding++) {
-            bindings.defineDescriptorLayoutSetBinding({
-                .binding = binding,
-                .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
-                .descriptorCount = 1,
-                .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT,
-            });
-        }
-        bindings.endDescriptorLayoutSetBinding().endDescriptorLayoutSet().definePushConstant({
-            .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT,
-            .offset = 0,
-            .size = kPushConstantSize,
-        });
-        frame.descriptorTable = builder.build(device);
+        frame.descriptorTable = upscaler::createPassTable(device, kBindingCount, kPushConstantSize);
+        frame.depthTable = upscaler::createPassTable(device, kBindingCount, kPushConstantSize);
 
         frame.deviceDepth =
             gpu::DeviceLocalImage::create(device, framework->vma(), false, renderWidth_, renderHeight_, 1,
@@ -218,8 +205,8 @@ void FSRUpscalerModule::createFrameResources() {
             gpu::DeviceLocalImage::create(device, framework->vma(), false, renderWidth_, renderHeight_, 1,
                                           VK_FORMAT_R16G16_SFLOAT, VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
 
-        // Written once: the images never change. The set is read as it stands when a frame is submitted, so this is
-        // what every pass of every frame has always seen (see recordDepthConversion for what that means for it).
+        // Written once: the images never change. A set is read as it stands when a frame is submitted, not when a pass
+        // is recorded, so the depth conversion, which wants other images at 0 and 1, has a set of its own.
         const std::pair<uint32_t, std::shared_ptr<gpu::DeviceLocalImage>> images[] = {
             {kBindingFirstHitDepthIn, frame.inputs[kFirstHitDepth]},
             {kBindingFirstHitDepthOut, frame.outputs[kUpscaledFirstHitDepth]},
@@ -231,7 +218,10 @@ void FSRUpscalerModule::createFrameResources() {
         };
         for (const auto &[binding, image] : images) {
             frame.descriptorTable->bindImage(image, VK_IMAGE_LAYOUT_GENERAL, 0, binding);
+            frame.depthTable->bindImage(image, VK_IMAGE_LAYOUT_GENERAL, 0, binding);
         }
+        frame.depthTable->bindImage(frame.inputs[kDepth], VK_IMAGE_LAYOUT_GENERAL, 0, 0);
+        frame.depthTable->bindImage(frame.deviceDepth, VK_IMAGE_LAYOUT_GENERAL, 0, 1);
     }
 }
 
@@ -360,16 +350,11 @@ void FSRUpscalerModuleContext::recordBlit(gpu::CommandBuffer &commandBuffer) {
 void FSRUpscalerModuleContext::recordDepthConversion(FSRUpscalerModule &module,
                                                      gpu::CommandBuffer &commandBuffer,
                                                      glm::vec2 jitter) {
-    // This pass is meant to turn the linear depth into deviceDepth for FSR, but the table is update-after-bind, so it
-    // uses the bindings as they stand at submission, and 0 and 1 hold the first-hit depth pair there (as they always
-    // did): it converts the first-hit depth into the upscaled first-hit depth, which is rewritten in full afterwards,
-    // and deviceDepth keeps whatever it was made with. Binding the intended pair would change FSR's image, so it is
-    // left so, and both pairs are readied.
+    // Without a depth FSR cannot tell which of two surfaces is in front, and the edge of a near one moving over a far
+    // one, or over the sky, came out in steps a traced pixel wide.
     commandBuffer.sync({
         {frame_.inputs[kDepth], gpu::ImageUsage::StorageRead},
-        {frame_.deviceDepth, gpu::ImageUsage::StorageWrite},
-        {frame_.inputs[kFirstHitDepth], gpu::ImageUsage::StorageRead},
-        {frame_.outputs[kUpscaledFirstHitDepth], gpu::ImageUsage::StorageWrite, 0, true},
+        {frame_.deviceDepth, gpu::ImageUsage::StorageWrite, 0, true},
         {frame_.inputs[kMotionVectors], gpu::ImageUsage::StorageRead},
         {frame_.fsrMotionVectors, gpu::ImageUsage::StorageWrite, 0, true},
     });
@@ -377,7 +362,7 @@ void FSRUpscalerModuleContext::recordDepthConversion(FSRUpscalerModule &module,
     const DepthConversionPushConstants constants{
         kCameraNear, kCameraFar, module.renderWidth_, module.renderHeight_, jitter.x, jitter.y,
     };
-    upscaler::recordPass(commandBuffer, frame_.descriptorTable, module.depthConversionPipeline_, constants,
+    upscaler::recordPass(commandBuffer, frame_.depthTable, module.depthConversionPipeline_, constants,
                          module.renderWidth_, module.renderHeight_);
 }
 

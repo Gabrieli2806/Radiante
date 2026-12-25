@@ -90,6 +90,9 @@ bool initTransparent(MainRay rayState,
 // Crossings of water or clear glass a light-gathering path makes for free (traceSecondary): one in and one out, which
 // is what the floor of a pool needs to see the sky.
 const int GATHER_FREE_CROSSINGS = 2;
+// Clouds' faces, beams and see-through particles a view past its first surface may meet, as many as the camera's own
+// (preparePrimary): into a cloud and out of it.
+const int VIEW_LAYERS = 2;
 // How rough a surface may be for its reflection to count as what the camera sees (traceSecondary's viewChain).
 const float VIEW_CHAIN_MAX_ROUGHNESS = 0.3;
 // How much of the pixel a view past its first surface must still carry to go on as one (traceSecondary's viewChain).
@@ -111,6 +114,47 @@ bool checkerboardCell(ivec2 pixel) {
 // The path being traced is one of the two a water or glass surface splits into (traceTransparent): see where
 // traceSecondary reads it.
 bool g_transparentBranch = false;
+
+#if VPT_NRD_SIGNALS
+// What one of those two views shows, for NRD, which cleans each by the surface seen in it and not by the water's own
+// (main_guides.glsl): the first surface that is no window, its colour and side, how far along the view it is, how far
+// its own light came, and the light met on the way to it, which is not its own.
+const int SEEN_NOTHING = 0;
+const int SEEN_SURFACE = 1;
+const int SEEN_SKY = 2;
+struct SeenSurface {
+    int kind;
+    vec3 albedo;
+    vec3 normal;
+    float distance;
+    float bounce;
+    vec3 before;
+};
+const SeenSurface SEEN_NONE = SeenSurface(SEEN_NOTHING, vec3(0.0), vec3(0.0, 1.0, 0.0), 0.0, 0.0, vec3(0.0));
+SeenSurface g_seen = SEEN_NONE;
+// The path being traced is a reflection on glass in front of the surface in view (main_primary.glsl).
+bool g_noteReflection = false;
+
+void noteSeen(MainRay ray) {
+    bool sky = ray.hitT == INF_DISTANCE;
+    if (g_seen.kind == SEEN_NOTHING) {
+        if (sky) {
+            g_seen.kind = SEEN_SKY;
+            return;
+        }
+        g_seen.distance += ray.hitT;
+        // Nor is a cloud or a beam the surface seen: their light has no noise.
+        if (rayIsPassThrough(ray) || rayShouldContinue(ray)) { return; }
+        vec4 albedo = rayLoadMaterial(ray).albedoValue;
+        g_seen.kind = SEEN_SURFACE;
+        g_seen.albedo = albedo.rgb * albedo.a;
+        g_seen.before = min(max(ray.prevScenePos, vec3(0.0)), ray.radiance);
+        g_seen.normal = dot(ray.normal, ray.normal) > 0.25 ? normalize(ray.normal) : vec3(0.0, 1.0, 0.0);
+    } else if (g_seen.kind == SEEN_SURFACE && g_seen.bounce == 0.0) {
+        g_seen.bounce = sky ? 1000.0 : ray.hitT;
+    }
+}
+#endif
 
 void traceSecondary(inout MainRay rayState,
                    int startBounce,
@@ -138,11 +182,16 @@ void traceSecondary(inout MainRay rayState,
     bool viewChain = false;
     // The view chain has been off a mirror-like surface at least once, not only through see-through ones.
     bool viewReflected = false;
+    // The view chain has just gone through a vanilla cloud, a beam or a particle, which bend and scatter nothing: it is
+    // still that view. Ended there, a cloud in a reflection had black behind it for the sky. Each is a step on top of the
+    // budget: paid out of the mirrors', the clouds behind two sheets of falling water were dark for want of the sky.
+    bool throughLayer = false;
+    int layersMet = 0;
     // Counted from the surface the camera first stops at: each glass face the view crossed on its way there is one
     // step of startBounce, and a wall seen through two blocks of glass had used up the whole budget before its first
     // bounce and came out black.
     int budget = VPT_NUM_RAY_BOUNCES + max(startBounce - 1, 0);
-    for (int b = startBounce; b < budget + extraBounces; b++) {
+    for (int b = startBounce; b < budget + extraBounces + min(layersMet, VIEW_LAYERS + 1); b++) {
         if (rayShouldStop(rayState)) break;
 
         uint mask;
@@ -163,9 +212,9 @@ void traceSecondary(inout MainRay rayState,
         // (the camera's, or a branch's first ray) it goes on as light gathered, which crosses water untouched and
         // asks the radiance cache. A mirror, clear glass and water at a slant keep far more than that.
         viewChain = (b == startBounce || viewChain) &&
-                    (leavingLobeType == 2u ||
+                    (leavingLobeType == 2u || throughLayer ||
                      (leavingLobeType == 1u && rayLoadMaterial(rayState).roughness < VIEW_CHAIN_MAX_ROUGHNESS)) &&
-                    (b == startBounce ||
+                    (b == startBounce || throughLayer ||
                      max(rayState.throughput.r, max(rayState.throughput.g, rayState.throughput.b)) >=
                          VIEW_CHAIN_MIN_THROUGHPUT);
         viewReflected = viewChain && (viewReflected || leavingLobeType == 1u);
@@ -174,9 +223,14 @@ void traceSecondary(inout MainRay rayState,
         // passes (the far face of a glass block, more glass). prepareSecondaryBase leaves the weather out of bounces,
         // whose random streaks speckled the light; a view is not light gathered.
         if (b == startBounce) { weatherView = viewChain && leavingLobeType == 2u; }
+        throughLayer = false;
         bool weatherSeen = weatherView && weatherStreaks < 2;
         resetMainRay(rayState, b);
-        prepareSecondary(b, isHand, len, mask);
+        // A view looks as far, and for the same things, after its tenth surface as after its first. By the count of its
+        // steps the glass in front and the far side of a waterfall used them up, and what was seen past them had no
+        // vanilla clouds, no particles and nothing further than 384 blocks.
+        prepareSecondary(viewChain ? min(b, 1) : b, isHand, len, mask);
+        if (viewChain && layersMet >= VIEW_LAYERS) { mask &= ~uint(CLOUD_MASK | PARTICLE_MASK); }
         if (weatherSeen) { mask |= WEATHER_MASK | PARTICLE_MASK; }
         // In first person a mirror-like view (wet ground, a puddle, water, a window) shows the player, as it does in
         // third person: their body is in the scene only while First Person Shadow is on. Light gathered by rough
@@ -191,10 +245,12 @@ void traceSecondary(inout MainRay rayState,
         vec3 tracedDirection = rayState.direction;
         mainRay = rayState;
         uint missId = VPT_WORLD_NO_VOLUMETRIC_MISS_INDEX;
+        // The sky with its volumetric clouds for as long as this is a view, not at its first step only: through the two
+        // sides of a waterfall, or in a mirror seen in the water, the sky had none.
         bool allowIndirectCloudMiss =
-            (firstBounceLobeType == 1u || firstBounceLobeType == 2u) &&
+            (viewChain || firstBounceLobeType == 1u || firstBounceLobeType == 2u) &&
             rayUseIndirectVolumetricCloud(rayState);
-        if (b == startBounce && VPT_CAPTURE_VOLUMETRIC_CLOUD_INDIRECT != 0 && allowIndirectCloudMiss) {
+        if (VPT_CAPTURE_VOLUMETRIC_CLOUD_INDIRECT != 0 && allowIndirectCloudMiss) {
             missId = VPT_WORLD_MISS_INDEX;
         }
         RADIANTE_DEBUG_COUNT_BOUNCE();
@@ -236,7 +292,13 @@ void traceSecondary(inout MainRay rayState,
             VPT_TRACE_PATH(VPT_RAY_FLAGS, mask, 1, 1, missId, mainRay.origin, 0.001, mainRay.direction, len);
         }
         rayState = mainRay;
+#if VPT_NRD_SIGNALS
+        if (g_transparentBranch || g_noteReflection) { noteSeen(rayState); }
+#endif
         raySetIgnoreWaterSelf(rayState, false);
+        // These a ray goes on through without it being a pass-through (world/clouds.rchit, transparent_only.rchit).
+        throughLayer = viewChain && rayShouldContinue(rayState) && !rayIsPassThrough(rayState);
+        if (throughLayer) { layersMet++; }
         if (weatherView) {
             if (!rayIsPassThrough(rayState)) {
                 weatherView = false;
@@ -281,10 +343,10 @@ void traceSecondary(inout MainRay rayState,
             // Seen straight through (the side of a waterfall the view crosses, see default.rchit): not a bounce.
             bool passedThrough = rayIsPassThrough(rayState);
             bool isPerfectMirrorOrTransparent =
-                passedThrough || ((hitMat.roughness < 0.02) && (rayLobeType(rayState) != 0u));
+                passedThrough || throughLayer || ((hitMat.roughness < 0.02) && (rayLobeType(rayState) != 0u));
             if (!isPerfectMirrorOrTransparent) { isPrimaryCameraPath = false; }
             bool mirrorBounce = false;
-            if ((passedThrough || (hitMat.roughness < 0.08 && rayLobeType(rayState) != 0u)) &&
+            if (!throughLayer && (passedThrough || (hitMat.roughness < 0.08 && rayLobeType(rayState) != 0u)) &&
                 extraBounces < MIRROR_EXTRA_BOUNCES) {
                 // Free for what the camera sees, mirror after mirror. Light gathered for a surface (the path has
                 // scattered) gets GATHER_FREE_CROSSINGS of them and pays for the rest out of its budget: every
@@ -332,6 +394,9 @@ void traceTransparent(inout MainRay transparentRay,
                       out bool hasTransparentSecondHit,
                       out float transparentSecondHitDistance) {
     g_transparentBranch = true;
+#if VPT_NRD_SIGNALS
+    g_seen = SEEN_NONE;
+#endif
     traceSecondary(transparentRay, startBounce, isHand,
 #if USE_SHARC && SHARC_QUERY
                   sharcParameters, sharcDebugBounceCount, sharcDebugCacheHit,

@@ -109,7 +109,7 @@ enum Tunable {
     // How much sun leaves and plants let through from behind, and how far round ice and snow it wraps.
     TRANSLUCENCY(null, "render_pipeline.module.ray_tracing.attribute.translucency", 0.01, 0, 200, 100, Format.PERCENT),
     SUN_GLOW(null, "render_pipeline.module.ray_tracing.attribute.sun_glow", 0.0008, 0, 300, 100, Format.PERCENT),
-    LIGHT_SHAFTS(null, "render_pipeline.module.ray_tracing.attribute.light_shafts", 0.0001, 0, 600, 100,
+    LIGHT_SHAFTS(null, "render_pipeline.module.ray_tracing.attribute.light_shafts", 0.00006, 0, 1000, 100,
         Format.PERCENT),
     // How much the light shafts' air dims what is behind it, as a share of the light it scatters: distant lava and
     // lights fade into the fog instead of keeping their whole glow under a pale veil.

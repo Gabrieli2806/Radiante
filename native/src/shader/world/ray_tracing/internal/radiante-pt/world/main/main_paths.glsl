@@ -24,6 +24,9 @@
     vec3 cameraDelta = vec3(currCameraPos - lastCameraPos);
     mat4 prevRelativeMVP = lastWorldUBO.cameraProjMat * lastWorldUBO.cameraEffectedViewMat;
 
+    // NRD filters by the depth, and is handed the light of what lies behind.
+    float veilDepth = VPT_NRD_SIGNALS == 0 ? g_veilDepth : 0.0;
+
     if (hitSky) {
         mainRay.radiance += glassReflectionRadiance;
         imageStore(outputImage, pixel, vec4(storedRadiance(mainRay.radiance), 1.0));
@@ -34,11 +37,14 @@
         // channel instead keeps the sky's light on the scale of what is next to it.
         float skyLevel = max(max(mainRay.radiance.r, max(mainRay.radiance.g, mainRay.radiance.b)), SKY_GUIDE_MIN_LEVEL);
         imageStore(diffuseAlbedoImage, pixel, vec4(clamp(mainRay.radiance / skyLevel, 0.0, 1.0), 0));
-        imageStore(specularAlbedoImage, pixel, vec4(0));
+        imageStore(specularAlbedoImage, pixel, vec4(vec3(0.0), rayHistoryMark(mainRay)));
         imageStore(normalRoughnessImage, pixel, vec4(0.0));
 
-        imageStore(linearDepthImage, pixel, vec4(INF_DISTANCE));
+        imageStore(linearDepthImage, pixel, vec4(veilDepth > 0.0 ? veilDepth : INF_DISTANCE));
         vec2 motionVec = computeCameraMotionVector(prevRelativeMVP, pixelCenter, vec4(orgDirection, 0.0));
+        if (g_veilPrevious.w > 0.0) {
+            motionVec = computeCameraMotionVector(prevRelativeMVP, pixelCenter, vec4(g_veilPrevious.xyz, 1.0));
+        }
         imageStore(motionVectorImage, pixel, vec4(motionVec, vec2(0.0)));
 
         psrHitSky = true;
@@ -64,8 +70,11 @@
 
         firstHitMat = rayLoadMaterial(mainRay);
         firstHitWaterSurface = rayLoadAux(mainRay).y > 0.5;
-        imageStore(diffuseAlbedoImage, pixel,
-                   vec4(firstHitMat.albedoValue.rgb * firstHitMat.albedoValue.a, firstHitMat.metallic));
+        vec3 albedoGuide = firstHitMat.albedoValue.rgb * firstHitMat.albedoValue.a * g_veilThrough;
+#if !VPT_NRD_SIGNALS
+        albedoGuide += g_veilColour; // NRD is handed the veils' light apart, not as light on a surface
+#endif
+        imageStore(diffuseAlbedoImage, pixel, vec4(albedoGuide, firstHitMat.metallic));
         vec3 specularGuide = firstHitMat.f0;
         // The denoiser's specular guide as the reflectance in the view's direction, not at normal incidence.
         float guideNoV = abs(dot(-firstHitIncomingDirection, firstHitNormal));
@@ -85,11 +94,12 @@
 
         imageStore(normalRoughnessImage, pixel, vec4(mainRay.normal, firstHitMat.roughness));
 
-        imageStore(linearDepthImage, pixel, vec4(viewDepth));
+        imageStore(linearDepthImage, pixel, vec4(veilDepth > 0.0 ? veilDepth : viewDepth));
 
         {
             vec3 originRelativeToPrevCam = origin + orgDirection * selectedFirstHit.tracedDistance + cameraDelta;
             if (mainRay.hasPrevScenePos > 0u) { originRelativeToPrevCam = mainRay.prevScenePos; }
+            if (g_veilPrevious.w > 0.0) { originRelativeToPrevCam = g_veilPrevious.xyz; }
             // The held item and arm are fixed to the camera, not the world: they turn and move with it. Their world
             // position would send the upscaler's history looking for them where the world was, and they smeared
             // into ghosts whenever the camera turned. They are not fixed to the screen either, though: view bobbing
@@ -221,6 +231,9 @@
 #    endif
                                          hasTransparentReflectionSecondHit, transparentReflectionSecondHitDistance);
                         transparentReflectionRadiance = transparentReflectionRay.radiance;
+#if VPT_NRD_SIGNALS
+                        reflectionSeen = g_seen;
+#endif
                         hasTransparentReflection = true;
                         favourPastFirstHit = favourPastFirstHit || rayFavourCurrent(transparentReflectionRay);
                     }
@@ -240,6 +253,9 @@
 #    endif
                                          hasTransparentRefractionSecondHit, transparentRefractionSecondHitDistance);
                         transparentRefractionRadiance = transparentRefractionRay.radiance;
+#if VPT_NRD_SIGNALS
+                        refractionSeen = g_seen;
+#endif
                         hasTransparentRefraction = true;
                         favourPastFirstHit = favourPastFirstHit || rayFavourCurrent(transparentRefractionRay);
                     }
@@ -250,6 +266,12 @@
                         transparentRefractionRadiance += firstHitRay.directLightRadiance;
                         mainRay.radiance += firstHitRay.directLightRadiance;
                     }
+#if VPT_NRD_SIGNALS
+                    reflectionSeen.before += g_passThroughRadiance;
+                    if (firstHitWaterSurface) { refractionSeen.before += firstHitRay.directLightRadiance; }
+                    reflectionTraced = transparentReflectionRadiance;
+                    refractionTraced = transparentRefractionRadiance;
+#endif
                     mainRay.directLightRadiance = vec3(0.0);
                 } else {
                     traceSecondary(mainRay, startBounce, isHand,

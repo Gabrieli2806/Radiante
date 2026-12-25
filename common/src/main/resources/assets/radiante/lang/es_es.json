@@ -832,6 +832,8 @@
   "screen.radiante.shader_packs.failed.short": "No funcionó la última vez.",
   "screen.radiante.shader_packs.failed.no_detail": "El renderizador no dio motivo. Revisa el registro del juego.",
   "screen.radiante.shader_packs.needs_emission": "Este paquete necesita Emisión de Bloques, que está apagada.",
+  "screen.radiante.shader_packs.own_denoiser": "DLSS sustituye solo al denoiser de este paquete. Para usar el suyo, desactiva Reconstrucción de Rayos en Calidad > Avanzado.",
+  "options.radiante.ray_reconstruction.own_denoiser": "El paquete de shaders en uso trae su propio denoiser. Activado, DLSS ocupa su lugar; desactivado, se usa el del paquete.",
   "screen.radiante.shader_packs.problem.nested": "configs.json está dentro de la carpeta \"%s\": comprime los archivos del paquete, no la carpeta.",
   "screen.radiante.shader_packs.problem.no_config": "No hay configs.json arriba del todo: no es un paquete de shaders de Radiante.",
   "screen.radiante.shader_packs.problem.iris": "Paquete de shaders de Iris u OptiFine: Radiante no los ejecuta. Úsalo con Iris, desde la carpeta shaderpacks del juego.",

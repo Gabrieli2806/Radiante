@@ -253,6 +253,65 @@ A `vec3` setting shows in the pack's settings as three sliders, one a channel, 0
 uniforms with `#include <radiante/v1/uniforms.glsl>`: `RadianteWorld` (the camera, the fog, the hands' lights, the
 wind, its live settings) and `RadianteSky` (the sun and the moon, the weather, the biome, the water).
 
+### A denoiser of your own
+
+In the pipelines without DLSS Ray Reconstruction, Radiante cleans the noise with NRD. A pack can do it itself: compute
+passes that run after the world is traced, keep what they need from frame to frame in textures of their own, and write
+the finished picture. The `own-denoiser` example is a whole one (SVGF, with a history that is given up as fast as the
+light changes), in four short shaders.
+
+- **Run only there.** `VPT_NRD_SIGNALS` is 1 while the pipeline has NRD. Use it as the condition in the script, and
+  to make your textures one texel wide otherwise: `"width": "if(VPT_NRD_SIGNALS, RENDER_WIDTH, 1)"`.
+- **After everything else.** In `"execution"`, `"commands": [{"base": true}, ...]` runs Radiante PT's own script first
+  and your passes after it. `"while"` repeats a pass; a variable of the script is a define in every shader, with the
+  value it has at that run.
+- **Say so.** Write the picture to `out:first_hit_clear` with an alpha of 1. NRD leaves such a pixel as it is.
+- **Keep history** in textures marked `"shared": true`, with a layer for this frame and one for the last, and a
+  variable that swaps them.
+
+What a compute pass finds in set 3, at the resolution the world is traced at:
+
+| Binding | Image | Holds |
+| --- | --- | --- |
+| 1 | `out:diffuse_albedo_metallic` | rgb the diffuse colour |
+| 2 | `out:specular_albedo` | rgb the specular colour; a over 0.9: a light just went out here, drop the history |
+| 3 | `out:normal_roughness` | xyz the normal in the world, w the roughness |
+| 4 | `out:motion_vector` | where the pixel was last frame, less where it is, in pixels |
+| 5 | `out:linear_depth` | the depth along the camera's axis in blocks; over 60000 is the sky |
+| 6 | `out:specular_hit_depth` | how far the reflected ray went |
+| 8 | `out:first_hit_diffuse_direct_light` | rgb the light of the sun and the lamps |
+| 9 | `out:first_hit_diffuse_indirect_light` | rgb the bounced light, a how far it came from (0: this frame's ray took the reflection) |
+| 10 | `out:first_hit_specular` | rgb the reflected light |
+| 11 | `out:first_hit_clear` | a colour that is finished already, where its alpha is over 0 |
+| 12 | `out:first_hit_base_emission` | rgb times a: light without noise, added at the end |
+| 13 | `out:fog_image` | rgb the fog's light, a what it lets through; -1 no fog, -2 a coloured one Radiante adds itself |
+| 14 | `out:first_hit_refraction` | rgb light seen through the surface; a from 2 up marks water, under -2 glass |
+
+Divide the light by the colour of its surface before you blur it and multiply it back after, or the textures blur too.
+
+**Water** is two pictures in one pixel, what it reflects and what lies under it, each to be cleaned by itself. Where
+the alpha of `first_hit_refraction` is 2 or more, less 2 it says which of them show a surface (1 the reflection, 2 what
+is under the water; a view of the sky has no noise), and the images hold them instead:
+
+| | The reflection | Under the water |
+| --- | --- | --- |
+| Light | `first_hit_specular` rgb | `first_hit_refraction` rgb |
+| Colour of the surface | `first_hit_clear` rgb | `diffuse_albedo_metallic` rgb |
+| Its normal (octahedral) | `specular_albedo` rg, from 0..1 | `first_hit_diffuse_direct_light` xy |
+| Depth it appears at | `first_hit_diffuse_direct_light` w | `first_hit_diffuse_direct_light` z |
+| Motion | `first_hit_diffuse_indirect_light` zw | `first_hit_diffuse_indirect_light` xy |
+
+**Glass** in front of a surface: where the alpha of `first_hit_refraction` is under -2, its rgb is what the glass
+reflects, to be added to the picture, and the images' free channels tell of the surface reflected: its colour in
+`first_hit_clear` rgb, the depth it appears at as -2 less that alpha, its motion in the alphas of
+`first_hit_diffuse_direct_light` (x) and `first_hit_specular` (y), and its normal in the alpha of
+`diffuse_albedo_metallic`: that times 255 is x + 15 y, each 0 to 14 for -1 to 1 of the octahedral normal.
+
+List `denoiser_signals` in `"requires"`: older versions of Radiante have no such split, and it is how Radiante knows
+to tell players, in the Shader Packs screen and on the setting itself, that with Ray Reconstruction on DLSS denoises in
+its place. The rest of your pack runs the same there. These images are Radiante PT's
+own and not part of `radiante/v1` yet, so a later Radiante may change them.
+
 ## When something goes wrong
 
 - A pack that does not load or compile is replaced by Radiante PT, and the compiler's messages (file and line) show
@@ -266,7 +325,8 @@ wind, its live settings) and `RadianteSky` (the sun and the moon, the weather, t
   (`radiante/v1/noise.glsl`), `clock` (`radianteTime`, `radianteFrame`), `player_state` (`radianteHealth`...),
   `named_resources` (textures without a binding), `shadow_softness`, `colour_settings` (`vec3` sliders),
   `glass_frost` (`hookGlassFrost`, `radianteIsGlassFrost`), `footprints` (`hookFootprints`), `falling_weather`
-  (`hookFallingWeather`) and `changes_every_frame` (`hookChangesEveryFrame`). A Radiante without one of them lists the pack with the missing name
+  (`hookFallingWeather`), `changes_every_frame` (`hookChangesEveryFrame`) and `denoiser_signals`
+  ([a denoiser of your own](#a-denoiser-of-your-own)). A Radiante without one of them lists the pack with the missing name
   instead of failing to compile it, on every Minecraft version alike.
 - A feature your pack can do without: leave it out of the list and test `#ifdef RADIANTE_FEATURE_GLASS_FROST`
   round the code that uses it. Every Radiante that has the feature defines it for your shaders; an older one leaves

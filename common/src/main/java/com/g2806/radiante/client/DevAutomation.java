@@ -601,6 +601,20 @@ public final class DevAutomation {
             RadianteClient.LOGGER.info("[dev] shader pack {} rebuilt {}", path, changed && applyPipelineChange(true));
             return;
         }
+        if (action.startsWith("code=")) {
+            // code=<file>: the shared settings code in that file, for a player's own settings in one step.
+            try {
+                com.g2806.radiante.client.option.SettingsCode.Parsed code =
+                    com.g2806.radiante.client.option.SettingsCode.parse(
+                        java.nio.file.Files.readString(java.nio.file.Path.of(action.substring(5).trim())).trim());
+                boolean rebuild = code != null && com.g2806.radiante.client.option.SettingsCode.apply(code);
+                RadianteClient.LOGGER.info("[dev] settings code read {} rebuilt {}", code != null,
+                    rebuild && applyPipelineChange(true));
+            } catch (java.io.IOException e) {
+                RadianteClient.LOGGER.error("[dev] the settings code {} could not be read", action.substring(5), e);
+            }
+            return;
+        }
         if (action.startsWith("section=")) {
             // section=DEBUG: the settings screen on that section, for a screenshot of it.
             minecraft.gui.setScreen(com.g2806.radiante.client.gui.RadianteOptionsScreen.showingSection(

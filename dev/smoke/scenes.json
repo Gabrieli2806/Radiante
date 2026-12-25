@@ -229,6 +229,149 @@
       "after": [
         "cmd=/time set 6000"
       ]
+    },
+    {
+      "name": "water_floor",
+      "max_flicker": 0.5,
+      "max_flicker_nrd": 0.6,
+      "what": "A pool's floor through the water and walls mirrored in it: the blocks' joints and textures sharp under the water, the walls' in the reflection, and no colour of one block spilling into the next.",
+      "actions": [
+        "cmd=/tp @s 3042.5 201.4 22.5 0 32",
+        "cmd=/time set 6000",
+        "cmd=/time set 6000",
+        "cmd=/time set 6000",
+        "cmd=/time set 6000",
+        "cmd=/time set 6000",
+        "cmd=/time set 6000",
+        "cmd=/time set 6000",
+        "cmd=/time set 6000",
+        "cmd=/kill @e[type=!player]",
+        "cmd=/fill 3034 199 20 3050 199 40 minecraft:stone_bricks",
+        "cmd=/fill 3036 196 24 3048 199 36 minecraft:stone_bricks",
+        "cmd=/fill 3037 197 25 3047 199 35 minecraft:water",
+        "cmd=/fill 3037 196 25 3039 196 35 minecraft:gold_block",
+        "cmd=/fill 3040 196 25 3042 196 35 minecraft:oak_planks",
+        "cmd=/fill 3043 196 25 3045 196 35 minecraft:white_concrete",
+        "cmd=/fill 3046 196 25 3047 196 35 minecraft:lapis_block",
+        "cmd=/fill 3037 200 38 3041 204 38 minecraft:lime_concrete",
+        "cmd=/fill 3042 200 38 3047 203 38 minecraft:bookshelf",
+        "cmd=/tp @s 3042.5 201.4 22.5 0 32"
+      ],
+      "settle_ticks": 160,
+      "after": [
+        "cmd=/fill 3034 200 20 3050 206 40 minecraft:air"
+      ]
+    },
+    {
+      "name": "glass_wall",
+      "max_flicker": 0.6,
+      "max_flicker_nrd": 1.0,
+      "actions": [
+        "cmd=/tp @s 3100.5 201 0.5 180 0",
+        "cmd=/time set 3000",
+        "cmd=/time set 3000",
+        "cmd=/time set 3000",
+        "cmd=/time set 3000",
+        "cmd=/time set 3000",
+        "cmd=/time set 3000",
+        "cmd=/time set 3000",
+        "cmd=/time set 3000",
+        "cmd=/fill 3090 199 -12 3111 199 12 stone_bricks",
+        "cmd=/fill 3094 200 -10 3107 206 -4 deepslate_bricks hollow",
+        "cmd=/fill 3095 200 -4 3106 205 -4 glass",
+        "cmd=/fill 3099 200 -4 3102 205 -4 blue_stained_glass",
+        "cmd=/fill 3096 200 -9 3097 201 -9 bookshelf",
+        "cmd=/setblock 3104 200 -8 lantern",
+        "cmd=/fill 3094 200 10 3098 206 10 white_concrete",
+        "cmd=/fill 3099 200 10 3103 204 10 red_concrete",
+        "cmd=/fill 3104 200 10 3107 207 10 gold_block",
+        "cmd=/tp @s 3100.5 201 0.5 180 0"
+      ],
+      "settle_ticks": 160,
+      "after": [
+        "cmd=/fill 3090 199 -12 3111 207 12 air"
+      ],
+      "what": "What the windows reflect (the white, red and gold walls behind the camera) is clean, over the dark room and the lantern seen through them: no sparks on the glass, no double edge."
+    },
+    {
+      "name": "server_signs",
+      "what": "A server's boards and name plates, half clear, before the sky and a lamp: the world behind them even and sharp, without specks, the left board in its own colours and the right one lit by the world.",
+      "actions": [
+        "cmd=/kill @e[type=!player]",
+        "cmd=/summon minecraft:text_display 3028.4 205 26.5 {billboard:\"center\",background:-1879048192,brightness:{sky:15,block:15},text:\"RACE 1/3 - STANDINGS\\n1. Axle +15\\n2. Torque +12\\n3. Gasket +10\\n4. Piston +8\"}",
+        "cmd=/summon minecraft:text_display 3024.6 205 26.5 {billboard:\"center\",background:-1879048192,text:\"RACE 1/3 - STANDINGS\\n1. Axle +15\\n2. Torque +12\\n3. Gasket +10\\n4. Piston +8\"}",
+        "cmd=/summon minecraft:armor_stand 3026.5 203 27 {NoGravity:1b,CustomNameVisible:1b,CustomName:\"Player_01\"}",
+        "cmd=/setblock 3026 206 31 minecraft:sea_lantern",
+        "cmd=/fill 3023 199 21 3029 199 27 minecraft:stone_bricks",
+        "cmd=/tp @s 3026.5 201 21.5 0 -35"
+      ],
+      "settle_ticks": 120,
+      "max_flicker": 0.3,
+      "max_flicker_nrd": 0.8,
+      "after": [
+        "cmd=/setblock 3026 206 31 minecraft:air",
+        "cmd=/fill 3023 199 21 3029 199 27 minecraft:lava",
+        "cmd=/kill @e[type=!player]"
+      ]
+    },
+    {
+      "name": "glass_sky",
+      "what": "The sky through clear glass (left half) and beside it (right), low over a swamp, where the air is thick: the same sky, colour and clouds, on both sides of the frame.",
+      "actions": [
+        "cmd=/tp @s 3200.5 60 0.5 180 -30",
+        "cmd=/time set 6000",
+        "opt=biomeAmbiance=true",
+        "cmd=/fill 3190 59 -8 3211 59 8 stone_bricks",
+        "cmd=/fill 3190 60 -8 3211 70 8 air",
+        "cmd=/fill 3190 60 -3 3199 69 -3 glass",
+        "cmd=/fillbiome 3192 48 -12 3211 72 11 minecraft:swamp",
+        "cmd=/tp @s 3200.5 60 0.5 180 -30"
+      ],
+      "settle_ticks": 200,
+      "max_flicker": 0.5,
+      "max_flicker_nrd": 0.8,
+      "alike": {
+        "what": "the sky through the glass and beside it",
+        "boxes": [
+          [
+            0.2,
+            0.1,
+            0.45,
+            0.6
+          ],
+          [
+            0.55,
+            0.1,
+            0.8,
+            0.6
+          ]
+        ],
+        "max": 10.0
+      },
+      "after": [
+        "opt=biomeAmbiance=false",
+        "cmd=/fill 3190 59 -8 3211 70 8 air"
+      ]
+    },
+    {
+      "name": "water_sky",
+      "what": "The sky in a pool and behind a sheet of falling water: the clouds and the glow of the sun are in both, as bright as in the sky itself.",
+      "actions": [
+        "cmd=/tp @s 3240.5 60.5 6.5 90 5",
+        "cmd=/time set 9000",
+        "cmd=/fill 3216 57 -8 3244 59 20 stone_bricks",
+        "cmd=/fill 3216 60 -8 3244 70 20 air",
+        "cmd=/fill 3222 59 -6 3238 59 18 water",
+        "cmd=/fill 3234 66 0 3234 66 5 stone",
+        "cmd=/fill 3234 67 0 3234 67 5 water",
+        "cmd=/tp @s 3240.5 60.5 6.5 90 5"
+      ],
+      "settle_ticks": 200,
+      "max_flicker": 1.0,
+      "max_flicker_nrd": 1.5,
+      "after": [
+        "cmd=/fill 3216 57 -8 3244 70 20 air"
+      ]
     }
   ],
   "toggles": [

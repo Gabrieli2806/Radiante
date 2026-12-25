@@ -262,6 +262,65 @@ Un ajuste `vec3` aparece en los ajustes del paquete como tres deslizadores, uno 
 con `#include <radiante/v1/uniforms.glsl>`: `RadianteWorld` (la cámara, la niebla, las luces de las manos, el viento,
 sus ajustes en vivo) y `RadianteSky` (el sol y la luna, el clima, el bioma, el agua).
 
+### Un reductor de ruido propio
+
+En los pipelines sin DLSS Ray Reconstruction, Radiante limpia el ruido con NRD. Un paquete puede hacerlo él mismo: pases
+de compute que corren después de trazar el mundo, guardan lo que necesitan de un fotograma a otro en texturas propias y
+escriben la imagen terminada. El ejemplo `own-denoiser` es uno completo (SVGF, con un historial que se abandona tan
+rápido como cambia la luz), en cuatro shaders cortos.
+
+- **Que corra solo ahí.** `VPT_NRD_SIGNALS` vale 1 mientras el pipeline tiene NRD. Úsalo como condición en el script y
+  para que tus texturas midan un texel cuando no: `"width": "if(VPT_NRD_SIGNALS, RENDER_WIDTH, 1)"`.
+- **Después de todo lo demás.** En `"execution"`, `"commands": [{"base": true}, ...]` ejecuta primero el script de
+  Radiante PT y luego tus pases. `"while"` repite un pase; una variable del script es un define en cada shader, con el
+  valor que tiene en esa pasada.
+- **Avisa.** Escribe la imagen en `out:first_hit_clear` con alfa 1. NRD deja ese píxel como está.
+- **Guarda el historial** en texturas con `"shared": true`, con una capa para este fotograma y otra para el anterior, y
+  una variable que las intercambie.
+
+Lo que un pase de compute encuentra en el set 3, a la resolución a la que se traza el mundo:
+
+| Enlace | Imagen | Contiene |
+| --- | --- | --- |
+| 1 | `out:diffuse_albedo_metallic` | rgb el color difuso |
+| 2 | `out:specular_albedo` | rgb el color especular; a por encima de 0.9: aquí se acaba de apagar una luz, descarta el historial |
+| 3 | `out:normal_roughness` | xyz la normal en el mundo, w la rugosidad |
+| 4 | `out:motion_vector` | dónde estaba el píxel en el fotograma anterior menos dónde está, en píxeles |
+| 5 | `out:linear_depth` | la profundidad a lo largo del eje de la cámara, en bloques; más de 60000 es el cielo |
+| 6 | `out:specular_hit_depth` | hasta dónde llegó el rayo reflejado |
+| 8 | `out:first_hit_diffuse_direct_light` | rgb la luz del sol y de las lámparas |
+| 9 | `out:first_hit_diffuse_indirect_light` | rgb la luz rebotada, a desde qué distancia vino (0: el rayo de este fotograma fue al reflejo) |
+| 10 | `out:first_hit_specular` | rgb la luz reflejada |
+| 11 | `out:first_hit_clear` | un color ya terminado, donde su alfa pasa de 0 |
+| 12 | `out:first_hit_base_emission` | rgb por a: luz sin ruido, se suma al final |
+| 13 | `out:fog_image` | rgb la luz de la niebla, a lo que deja pasar; -1 sin niebla, -2 una de color que añade Radiante |
+| 14 | `out:first_hit_refraction` | rgb luz vista a través de la superficie; a desde 2 marca el agua, por debajo de -2 el cristal |
+
+Divide la luz por el color de su superficie antes de desenfocarla y multiplícala después, o se borran las texturas.
+
+**El agua** son dos imágenes en un píxel, lo que refleja y lo que hay debajo, y cada una se limpia por separado. Donde
+el alfa de `first_hit_refraction` es 2 o más, restándole 2 dice cuáles muestran una superficie (1 el reflejo, 2 lo que
+hay bajo el agua; una vista del cielo no tiene ruido), y las imágenes las guardan en lugar de lo anterior:
+
+| | El reflejo | Bajo el agua |
+| --- | --- | --- |
+| Luz | `first_hit_specular` rgb | `first_hit_refraction` rgb |
+| Color de la superficie | `first_hit_clear` rgb | `diffuse_albedo_metallic` rgb |
+| Su normal (octaédrica) | `specular_albedo` rg, desde 0..1 | `first_hit_diffuse_direct_light` xy |
+| Profundidad a la que aparece | `first_hit_diffuse_direct_light` w | `first_hit_diffuse_direct_light` z |
+| Movimiento | `first_hit_diffuse_indirect_light` zw | `first_hit_diffuse_indirect_light` xy |
+
+**Cristal** delante de una superficie: donde el alfa de `first_hit_refraction` baja de -2, su rgb es lo que refleja el
+cristal, que hay que sumar a la imagen, y los canales libres describen la superficie reflejada: su color en
+`first_hit_clear` rgb, la profundidad a la que aparece como -2 menos ese alfa, su movimiento en los alfas de
+`first_hit_diffuse_direct_light` (x) y `first_hit_specular` (y), y su normal en el alfa de `diffuse_albedo_metallic`:
+por 255 es x + 15 y, cada una de 0 a 14 para -1 a 1 de la normal octaédrica.
+
+Pon `denoiser_signals` en `"requires"`: las versiones anteriores de Radiante no separan la luz así,
+y con eso sabe Radiante que debe avisar al jugador, en la pantalla de paquetes y en el propio ajuste, de que con
+Reconstrucción de Rayos activada DLSS limpia el ruido en su lugar. El resto del paquete funciona igual. Estas imágenes son
+de Radiante PT y aún no forman parte de `radiante/v1`, así que un Radiante posterior puede cambiarlas.
+
 ## Si algo falla
 
 - Un paquete que no carga o no compila se cambia por Radiante PT, y los mensajes del compilador (archivo y línea)
@@ -275,7 +334,8 @@ sus ajustes en vivo) y `RadianteSky` (el sol y la luna, el clima, el bioma, el a
   (`radiante/v1/noise.glsl`), `clock` (`radianteTime`, `radianteFrame`), `player_state` (`radianteHealth`...),
   `named_resources` (texturas sin enlace), `shadow_softness`, `colour_settings` (deslizadores `vec3`),
   `glass_frost` (`hookGlassFrost`, `radianteIsGlassFrost`), `footprints` (`hookFootprints`), `falling_weather`
-  (`hookFallingWeather`) y `changes_every_frame` (`hookChangesEveryFrame`). Un Radiante sin alguna de ellas muestra el paquete con el nombre que falta
+  (`hookFallingWeather`), `changes_every_frame` (`hookChangesEveryFrame`) y `denoiser_signals`
+  ([un reductor de ruido propio](#un-reductor-de-ruido-propio)). Un Radiante sin alguna de ellas muestra el paquete con el nombre que falta
   en vez de fallar al compilarlo, en todas las versiones de Minecraft por igual.
 - Una función de la que tu paquete puede prescindir: no la pongas en la lista y usa
   `#ifdef RADIANTE_FEATURE_GLASS_FROST` alrededor del código que la usa. Todo Radiante que la tiene la define para tus

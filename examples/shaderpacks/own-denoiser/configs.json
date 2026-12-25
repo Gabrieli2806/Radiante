@@ -1,0 +1,278 @@
+{
+    "radiante": {
+        "display_name": "Own Denoiser",
+        "version": "1.0.0",
+        "author": "G2806",
+        "license": "GPL-3.0",
+        "description": "Radiante PT cleaned by a denoiser that is the pack's own (SVGF) in place of NRD. An example for pack authors; with DLSS Ray Reconstruction it changes nothing.",
+        "icon": "pack.png",
+        "api_version": 0,
+        "extends": "radiante-pt@1",
+        "requires": {
+            "features": [
+                "denoiser_signals"
+            ]
+        }
+    },
+    "attributes": [
+        {
+            "name": "render_pipeline.module.ray_tracing.attribute.svgf_history",
+            "type": "int_range:4-64",
+            "default_value": "32",
+            "runtime": true,
+            "define": "SVGF_HISTORY",
+            "group": "own_denoiser.group",
+            "order": 10,
+            "step": 4,
+            "description": "own_denoiser.desc.history"
+        },
+        {
+            "name": "render_pipeline.module.ray_tracing.attribute.svgf_passes",
+            "type": "int_range:1-6",
+            "default_value": "4",
+            "define": "SVGF_PASSES",
+            "group": "own_denoiser.group",
+            "order": 11,
+            "description": "own_denoiser.desc.passes",
+            "performance_impact": "medium"
+        },
+        {
+            "name": "render_pipeline.module.ray_tracing.attribute.svgf_blur",
+            "type": "float_range:0.5-8.0",
+            "default_value": "3.0",
+            "runtime": true,
+            "define": "SVGF_BLUR",
+            "group": "own_denoiser.group",
+            "order": 12,
+            "step": 0.5,
+            "description": "own_denoiser.desc.blur"
+        }
+    ],
+    "textures": [
+        {
+            "name": "svgf_signal",
+            "type": "intermediate",
+            "dimension": "2d_array",
+            "format": "R16G16B16A16_SFLOAT",
+            "width": "if(VPT_NRD_SIGNALS, RENDER_WIDTH, 1)",
+            "height": "if(VPT_NRD_SIGNALS, RENDER_HEIGHT, 1)",
+            "depth": 2,
+            "storage_binding": 64
+        },
+        {
+            "name": "svgf_motion",
+            "type": "intermediate",
+            "dimension": "2d_array",
+            "format": "R16G16B16A16_SFLOAT",
+            "width": "if(VPT_NRD_SIGNALS, RENDER_WIDTH, 1)",
+            "height": "if(VPT_NRD_SIGNALS, RENDER_HEIGHT, 1)",
+            "depth": 2,
+            "storage_binding": 65
+        },
+        {
+            "name": "svgf_guides",
+            "type": "intermediate",
+            "shared": true,
+            "dimension": "2d_array",
+            "format": "R16G16B16A16_SFLOAT",
+            "width": "if(VPT_NRD_SIGNALS, RENDER_WIDTH, 1)",
+            "height": "if(VPT_NRD_SIGNALS, RENDER_HEIGHT, 1)",
+            "depth": 4,
+            "storage_binding": 66
+        },
+        {
+            "name": "svgf_history",
+            "type": "intermediate",
+            "shared": true,
+            "dimension": "2d_array",
+            "format": "R16G16B16A16_SFLOAT",
+            "width": "if(VPT_NRD_SIGNALS, RENDER_WIDTH, 1)",
+            "height": "if(VPT_NRD_SIGNALS, RENDER_HEIGHT, 1)",
+            "depth": 4,
+            "storage_binding": 67
+        },
+        {
+            "name": "svgf_moments",
+            "type": "intermediate",
+            "shared": true,
+            "dimension": "2d_array",
+            "format": "R32G32B32A32_SFLOAT",
+            "width": "if(VPT_NRD_SIGNALS, RENDER_WIDTH, 1)",
+            "height": "if(VPT_NRD_SIGNALS, RENDER_HEIGHT, 1)",
+            "depth": 4,
+            "storage_binding": 68
+        },
+        {
+            "name": "svgf_work",
+            "type": "intermediate",
+            "dimension": "2d_array",
+            "format": "R16G16B16A16_SFLOAT",
+            "width": "if(VPT_NRD_SIGNALS, RENDER_WIDTH, 1)",
+            "height": "if(VPT_NRD_SIGNALS, RENDER_HEIGHT, 1)",
+            "depth": 4,
+            "storage_binding": 69
+        }
+    ],
+    "passes": [
+        {
+            "type": "compute",
+            "name": "svgf_prepare",
+            "inputs": {
+                "images": [
+                    "out:diffuse_albedo_metallic",
+                    "out:specular_albedo",
+                    "out:normal_roughness",
+                    "out:motion_vector",
+                    "out:linear_depth",
+                    "out:specular_hit_depth",
+                    "out:first_hit_diffuse_direct_light",
+                    "out:first_hit_diffuse_indirect_light",
+                    "out:first_hit_specular",
+                    "out:first_hit_clear",
+                    "out:first_hit_refraction"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "svgf_signal",
+                    "svgf_motion",
+                    "svgf_guides"
+                ]
+            },
+            "compute": "svgf/prepare.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1"
+        },
+        {
+            "type": "compute",
+            "name": "svgf_temporal",
+            "inputs": {
+                "images": [
+                    "svgf_signal",
+                    "svgf_motion",
+                    "svgf_guides"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "svgf_history",
+                    "svgf_moments",
+                    "svgf_work"
+                ]
+            },
+            "compute": "svgf/temporal.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1"
+        },
+        {
+            "type": "compute",
+            "name": "svgf_filter",
+            "inputs": {
+                "images": [
+                    "svgf_guides"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "svgf_history",
+                    "svgf_work"
+                ]
+            },
+            "compute": "svgf/filter.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1"
+        },
+        {
+            "type": "compute",
+            "name": "svgf_compose",
+            "inputs": {
+                "images": [
+                    "out:diffuse_albedo_metallic",
+                    "out:specular_albedo",
+                    "out:first_hit_specular",
+                    "out:first_hit_refraction",
+                    "out:first_hit_base_emission",
+                    "out:fog_image",
+                    "svgf_work"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "out:first_hit_clear"
+                ]
+            },
+            "compute": "svgf/compose.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1"
+        }
+    ],
+    "execution": {
+        "global_variables": [
+            {
+                "SVGF_PING": true
+            },
+            {
+                "SVGF_READY": false
+            },
+            {
+                "SVGF_ROUND": 0
+            }
+        ],
+        "commands": [
+            {
+                "base": true
+            },
+            {
+                "if_else": {
+                    "condition": "VPT_NRD_SIGNALS",
+                    "then": [
+                        {
+                            "pass": "svgf_prepare"
+                        },
+                        {
+                            "pass": "svgf_temporal"
+                        },
+                        {
+                            "assign": {
+                                "SVGF_ROUND": 0
+                            }
+                        },
+                        {
+                            "while": {
+                                "condition": "SVGF_ROUND < SVGF_PASSES",
+                                "then": [
+                                    {
+                                        "pass": "svgf_filter"
+                                    },
+                                    {
+                                        "assign": {
+                                            "SVGF_ROUND": "SVGF_ROUND + 1"
+                                        }
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "pass": "svgf_compose"
+                        },
+                        {
+                            "assign": {
+                                "SVGF_PING": "!SVGF_PING"
+                            }
+                        },
+                        {
+                            "assign": {
+                                "SVGF_READY": true
+                            }
+                        }
+                    ],
+                    "else": []
+                }
+            }
+        ]
+    }
+}

@@ -99,12 +99,14 @@ vec2 handMotionVector(mat4 prevMVP, vec2 pixelCenter, vec3 position) {
  * step: the view's step, counted without the glass it went through (tracePrimary). Rain, snow, particles and clouds
  * are looked for on the first two steps only, so that a pixel shows at most two streaks and the view does not run out
  * of steps in a storm; counted with the glass, a view through a window, whose two faces took those two steps, met no
- * snow and no rain behind it, and it looked as if the weather had stopped outside. The miss shader goes by the real
- * step (realStep).
+ * snow and no rain behind it, and it looked as if the weather had stopped outside. The hand goes by the real step
+ * (realStep).
  */
 void preparePrimary(int step, int realStep, int isHand, out float len, out uint mask, out uint missId) {
     if (isHand == 0) {
-        missId = realStep == 0 ? VPT_WORLD_MISS_INDEX : VPT_WORLD_NO_VOLUMETRIC_MISS_INDEX;
+        // The sky with its volumetric clouds at every step: this is all the camera's own view, and past the first one
+        // the clouds were missing from the sky behind a window.
+        missId = VPT_WORLD_MISS_INDEX;
         if (step == 0) {
             len = worldTraceDistance();
             if (worldUBO.isFirstPerson > 0) {
@@ -118,7 +120,8 @@ void preparePrimary(int step, int realStep, int isHand, out float len, out uint 
             mask = WORLD_MASK | PLAYER_MASK | FISHING_BOBBER_MASK | WEATHER_MASK | PARTICLE_MASK | CLOUD_MASK |
                    BOAT_WATER_MASK;
         } else {
-            len = 384.0;
+            // As far as before: these are the steps past a cloud, and the land behind it ended 384 blocks away.
+            len = worldTraceDistance();
             mask = WORLD_MASK | PLAYER_MASK | FISHING_BOBBER_MASK | BOAT_WATER_MASK;
         }
     } else {
@@ -130,11 +133,11 @@ void preparePrimary(int step, int realStep, int isHand, out float len, out uint 
         } else if (step <= 1) {
             len = 384.0;
             mask = WORLD_MASK | FISHING_BOBBER_MASK | WEATHER_MASK | PARTICLE_MASK | CLOUD_MASK | BOAT_WATER_MASK;
-            missId = step == 1 ? VPT_WORLD_MISS_INDEX : VPT_WORLD_NO_VOLUMETRIC_MISS_INDEX;
+            missId = VPT_WORLD_MISS_INDEX;
         } else {
             len = 384.0;
             mask = WORLD_MASK | FISHING_BOBBER_MASK | BOAT_WATER_MASK;
-            missId = VPT_WORLD_NO_VOLUMETRIC_MISS_INDEX;
+            missId = VPT_WORLD_MISS_INDEX;
         }
     }
 }
@@ -194,6 +197,7 @@ void tracePrimary(vec3 eyePos,
     firstHit.reflectionIncoming = vec3(0.0);
 #endif
 
+    if (isHand == 0) { clearVeils(); }
     bool surfaceDepthSampled = false;
     bool cameraPath = true;
     // The view was turned back by a mirror somewhere on its way (see the player's mask below).
@@ -251,6 +255,33 @@ void tracePrimary(vec3 eyePos,
             g_glassReflectionWeight = rayState.directLightRadiance;
             g_glassReflectionMedium = uint(round(rayLoadAux(rayState).y));
         }
+        // A veil leaves its colour and its alpha behind; every other pass-through an alpha of 1.
+        if (isHand == 0 && rayIsPassThrough(rayState) && rayLobeType(rayState) != RAY_LOBE_WEATHER) {
+            vec4 veil = rayLoadMaterial(rayState).albedoValue;
+            if (veil.a < 0.999) {
+                float share = g_veilThrough * veil.a;
+                if (g_veilDepth <= 0.0) {
+                    vec3 at = eyePos + orgDirection * (firstHit.tracedDistance + rayState.hitT);
+                    g_veilDepth = (worldUBO.cameraEffectedViewMat * vec4(at, 1.0)).z;
+                }
+                g_veilColour += veil.rgb * share;
+                g_veilThrough *= 1.0 - veil.a;
+                g_veilRadiance += rayState.radiance - g_passThroughRadiance;
+                if (dot(rayState.normal, rayState.normal) > 0.5) {
+                    g_veilLit += (veil.rgb + VEIL_F0) * share;
+                    if (share > g_veilLitShare) {
+                        g_veilLitShare = share;
+                        g_veilOrigin = tracedOrigin + tracedDirection * rayState.hitT;
+                        g_veilNormal = rayState.normal;
+                    }
+                }
+                // A dark plate too, though what is seen through it stands still: handed the motion of what lies
+                // behind, the letters on a board that moved were smeared, and they are what is read.
+                if (share >= 0.5 && rayState.hasPrevScenePos > 0u) {
+                    g_veilPrevious = vec4(rayState.prevScenePos, 1.0);
+                }
+            }
+        }
         // A mirror the view is looked into leaves the material of a perfect mirror behind (pt_shade_default.glsl)
         // and a new direction; water and glass leave neither.
         if (rayIsPassThrough(rayState) && rayLoadMaterial(rayState).metallic > 0.5 &&
@@ -262,9 +293,12 @@ void tracePrimary(vec3 eyePos,
         raySetCameraPath(rayState, false);
 
         if (!surfaceDepthSampled && !rayIsPassThrough(rayState)) {
-            firstHit.surfaceDepth = firstHit.tracedDistance + rayState.hitT;
             surfaceDepthSampled = true;
+            // The sky keeps INF_DISTANCE exactly, which is how everything after this tells it from a surface. With the
+            // way to the glass in front added, the sky in a window counted as land 65 000 blocks off, behind that much
+            // of the air's fog: a white sheet in place of the sky and its clouds.
             if (rayState.hitT != INF_DISTANCE) {
+                firstHit.surfaceDepth = firstHit.tracedDistance + rayState.hitT;
                 vec3 hitPos = eyePos + orgDirection * (firstHit.tracedDistance + rayState.hitT);
                 hitPos -= worldUBO.cameraViewMatInv[3].xyz;
                 firstHit.firstHitLinearDepth = (mat3(worldUBO.cameraEffectedViewMat) * hitPos).z;
@@ -303,7 +337,8 @@ void tracePrimary(vec3 eyePos,
         // which is never more than a block away for a texel; anything further is not a reflection origin and is
         // dropped.
         memoryBarrierImage();
-        vec3 reflectionOffset = imageLoad(rayMaterialStateImage, rayMaterialStateCoord(3)).xyz;
+        vec3 reflectionOffset = rayHasReflectionOrigins() ?
+                                    imageLoad(rayMaterialStateImage, rayMaterialStateCoord(3)).xyz : vec3(0.0);
         if (!(dot(reflectionOffset, reflectionOffset) <= 1.0)) { reflectionOffset = vec3(0.0); }
         firstHit.reflectionPos = firstHit.worldPos + reflectionOffset;
         vec3 toReflectionPos = firstHit.reflectionPos - tracedOrigin;

@@ -77,7 +77,8 @@ class FSRUpscalerModule : public WorldModule, public SharedObject<FSRUpscalerMod
         std::array<std::shared_ptr<gpu::DeviceLocalImage>, outputImageNum> outputs;
         std::shared_ptr<gpu::DeviceLocalImage> deviceDepth;      // FSR's depth input
         std::shared_ptr<gpu::DeviceLocalImage> fsrMotionVectors; // the motion vectors with NaN and Inf zeroed
-        std::shared_ptr<gpu::DescriptorTable> descriptorTable;   // shared by the four compute passes
+        std::shared_ptr<gpu::DescriptorTable> descriptorTable;   // shared by the three guide upscales
+        std::shared_ptr<gpu::DescriptorTable> depthTable;        // the depth conversion's
     };
 
     // The render size for the current display size: the chosen share of it, or the quality mode's.
