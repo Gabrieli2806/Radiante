@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-25
+
 - The settings are simpler. Without Advanced only what does something is shown: a setting that needs another one appears once that one is on. What most players look for is at the top, and the fine tuning (Exposure, Local Tone Mapping, Chunk Building) moved to Advanced.
 - Changing a setting is easier. Values picked from a list have an arrow on each side; a setting away from its default shows an arrow that puts it back (or press Delete) and says what the default is; what is not applied yet is marked, and Apply counts it. A click on a slider's name no longer sends it to its lowest value.
 - The settings search finds advanced settings without turning Advanced on, looks through the descriptions too, and ignores accents.
