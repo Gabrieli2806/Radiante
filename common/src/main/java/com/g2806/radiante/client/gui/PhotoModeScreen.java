@@ -101,8 +101,8 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
 
     @Override
     public boolean isPauseScreen() {
-        // Except for the moment the sky and the rain take to follow a change of time or weather (PhotoCinema).
-        return !PhotoMode.isFollowingSky();
+        // On a server, where Minecraft pauses for no screen, PhotoFreeze holds the world instead.
+        return PhotoMode.isFrozen();
     }
 
     @Override
@@ -236,6 +236,11 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
 
         // A time of day and a weather for the photo alone, on a server as well (PhotoCinema).
         y = header(named, "gui.radiante.photo.group.scene", innerX, y, innerW);
+        button(() -> Component.translatable(PhotoMode.isFrozen()
+                ? "gui.radiante.photo.world.frozen" : "gui.radiante.photo.world.moving"),
+            "gui.radiante.photo.world.tooltip", innerX, y, innerW, this::toggleFrozen, null,
+            () -> !PhotoMode.isCapturePending(), false);
+        y += BUTTON_H + 4;
         button(() -> Component.translatable("gui.radiante.photo.scene", PhotoCinema.scene() == null
                 ? Component.translatable("gui.radiante.photo.preset.pick")
                 : Component.translatable(PhotoCinema.scene().key())),
@@ -298,6 +303,12 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
             }, null, () -> true, false);
         y += BUTTON_H + PAD;
         this.cinemaH = y - this.cinemaY;
+    }
+
+    private void toggleFrozen() {
+        if (this.minecraft != null && !PhotoMode.isCapturePending()) {
+            PhotoMode.setFrozen(this.minecraft, !PhotoMode.isFrozen());
+        }
     }
 
     private void save(boolean png, boolean exr) {
@@ -449,7 +460,9 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
         int current = PhotoMode.sampleCount();
         int target = Math.max(1, PhotoMode.targetSamples());
         int shownSamples = Math.min(current, target);
-        Component sampleLabel = Component.translatable("gui.radiante.photo.samples", shownSamples, target);
+        Component sampleLabel = PhotoMode.isFrozen()
+            ? Component.translatable("gui.radiante.photo.samples", shownSamples, target)
+            : Component.translatable("gui.radiante.photo.live");
         g.text(this.font, sampleLabel, innerX, headerY + 11, current >= target ? ACCENT : TEXT_DIM);
 
         // Progress bar
@@ -516,7 +529,9 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
         // Bottom viewport hint & capture banner
         int hintLeft = this.cinemaX + this.cinemaW + 6;
         int maxHintRoom = this.panelX - 6 - hintLeft;
-        if (maxHintRoom > 80) {
+        if (PhotoMode.showsShareNotice()) {
+            drawShareNotice(g);
+        } else if (maxHintRoom > 80) {
             String rawHint = Component.translatable("gui.radiante.photo.controls_hint").getString();
             if (this.font.width(rawHint) > maxHintRoom - 12) {
                 rawHint = this.font.plainSubstrByWidth(rawHint, Math.max(0, maxHintRoom - 18)) + "…";
@@ -559,6 +574,25 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
         g.fill(x, y, x + w, y + 16, PANEL_DARK);
         g.outline(x, y, w, 16, color);
         g.text(this.font, text, x + 8, y + 4, color);
+    }
+
+    /** On a server, before anything happens to them: the player's character is still in the world. */
+    private void drawShareNotice(GuiGraphicsExtractor g) {
+        // Along the bottom, where the controls' hint is otherwise: between the panels there is too little room.
+        var lines = this.font.split(Component.translatable("gui.radiante.photo.share_notice"),
+            Math.min(440, this.width - 28));
+        int w = 16;
+        for (var line : lines) {
+            w = Math.max(w, this.font.width(line) + 16);
+        }
+        int h = lines.size() * 10 + 7;
+        int x = (this.width - w) / 2;
+        int y = this.height - h - 5;
+        g.fill(x, y, x + w, y + h, PANEL_DARK);
+        g.outline(x, y, w, h, ACCENT);
+        for (int i = 0; i < lines.size(); i++) {
+            g.text(this.font, lines.get(i), x + 8, y + 4 + i * 10, TEXT);
+        }
     }
 
     private boolean insidePanel(double x, double y) {
@@ -682,6 +716,10 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
     public boolean keyPressed(KeyEvent event) {
         if (event.key() == InputConstants.KEY_H || event.key() == InputConstants.KEY_F1) {
             this.hudHidden = !this.hudHidden;
+            return true;
+        }
+        if (event.key() == InputConstants.KEY_F) {
+            toggleFrozen();
             return true;
         }
         if (event.key() == InputConstants.KEY_F2 && this.minecraft != null && !PhotoMode.isCapturePending()) {
