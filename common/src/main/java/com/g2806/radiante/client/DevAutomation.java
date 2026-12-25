@@ -44,6 +44,8 @@ public final class DevAutomation {
     }
     /** A test world is being opened: its experimental-settings backup prompt is answered here, not by a person. */
     private static boolean openingTestWorld;
+    /** On the server connect= joined, one of this machine's own: a script runs there as in a test world. */
+    private static boolean onTestServer;
     private static net.minecraft.client.gui.screens.Screen answeredBackup;
     private static final String TEST_WORLD_PREFIX = "Radiante";
 
@@ -347,7 +349,7 @@ public final class DevAutomation {
     private static boolean isTestWorld(Minecraft minecraft) {
         var server = minecraft.getSingleplayerServer();
         if (server == null) {
-            return false;
+            return onTestServer;
         }
         // The save folder counts too: a copy of a player's world made for testing keeps the world's own name.
         String folder = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).normalize()
@@ -404,6 +406,33 @@ public final class DevAutomation {
         worldTicks++;
         while (next < STEPS.size() && STEPS.get(next).tick() <= worldTicks) {
             run(minecraft, STEPS.get(next++).action());
+        }
+        runLive(minecraft);
+    }
+
+    // RADIANTE_DEV_LIVE=<file>: every line added to that file while the game runs is one more action, for work that
+    // goes by what the last picture showed (finding a view), where a script would start the game over each time.
+    private static final java.nio.file.Path LIVE_FILE = System.getenv("RADIANTE_DEV_LIVE") == null ? null
+        : java.nio.file.Path.of(System.getenv("RADIANTE_DEV_LIVE"));
+    private static int liveLines;
+
+    private static void runLive(Minecraft minecraft) {
+        if (LIVE_FILE == null) {
+            return;
+        }
+        try {
+            String text = java.nio.file.Files.readString(LIVE_FILE);
+            // A line is whole once its end is written.
+            List<String> lines = text.substring(0, text.lastIndexOf('\n') + 1).lines().toList();
+            while (liveLines < lines.size()) {
+                String action = lines.get(liveLines++).trim();
+                if (!action.isEmpty()) {
+                    run(minecraft, action);
+                    RadianteClient.LOGGER.info("[dev] live {} done", liveLines);
+                }
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            RadianteClient.LOGGER.warn("[dev] live line {} failed", liveLines, e);
         }
     }
 
@@ -837,7 +866,7 @@ public final class DevAutomation {
         } else if (action.startsWith("pad=")) {
             DevGamepad.run(action.substring(4));
         } else if (action.startsWith("key=")) {
-            // key=up / down / left / right / enter / space / tab / esc / delete, optionally ",shift": the key pressed and let
+            // key=up / down / left / right / enter / space / tab / esc / delete / f, optionally ",shift": the key pressed and let
             // go on the open screen, as a keyboard (or a controller mod that presses keys) does.
             String[] parts = action.substring(4).split(",");
             int[] codes = switch (parts[0]) {
@@ -850,6 +879,7 @@ public final class DevAutomation {
                 case "tab" -> new int[] {com.mojang.blaze3d.platform.InputConstants.KEY_TAB, 9};
                 case "esc" -> new int[] {com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE, 27};
                 case "delete" -> new int[] {com.mojang.blaze3d.platform.InputConstants.KEY_DELETE, 127};
+                case "f" -> new int[] {com.mojang.blaze3d.platform.InputConstants.KEY_F, 102};
                 default -> null;
             };
             var screen = minecraft.gui.screen();
@@ -1017,6 +1047,9 @@ public final class DevAutomation {
             repository.setSelected(selected);
             minecraft.options.updateResourcePacks(repository);
             RadianteClient.LOGGER.info("[dev] packs {}", value);
+        } else if (action.startsWith("title=")) {
+            // Says on the window that a script is at work, so nobody closes it; Minecraft sets its own when it changes.
+            minecraft.getWindow().setTitle(action.substring(6));
         } else if (action.equals("reload")) {
             minecraft.reloadResourcePacks();
             RadianteClient.LOGGER.info("[dev] reload");
@@ -1027,6 +1060,16 @@ public final class DevAutomation {
             openOrCreateTestWorld(minecraft, action.substring(7));
         } else if (action.startsWith("testworld=")) {
             openOrCreateTestWorld(minecraft, action.substring(10));
+        } else if (action.startsWith("connect=")) {
+            // connect=<port>: a test server on this machine, and no other, for what a singleplayer world cannot show.
+            String address = "127.0.0.1:" + Integer.parseInt(action.substring(8));
+            onTestServer = true;
+            net.minecraft.client.gui.screens.ConnectScreen.startConnecting(
+                new net.minecraft.client.gui.screens.TitleScreen(), minecraft,
+                net.minecraft.client.multiplayer.resolver.ServerAddress.parseString(address),
+                new net.minecraft.client.multiplayer.ServerData("Radiante test", address,
+                    net.minecraft.client.multiplayer.ServerData.Type.OTHER), false, null);
+            RadianteClient.LOGGER.info("[dev] connect {}", address);
         } else if (action.startsWith("join=")) {
             String levelId = action.substring(5);
             minecraft.createWorldOpenFlows().openWorld(levelId, () -> RadianteClient.LOGGER.info("[dev] join failed"));
@@ -1169,6 +1212,18 @@ public final class DevAutomation {
             RadianteClient.LOGGER.info("[dev] photo target samples {}", spec.substring(8));
             return;
         }
+        if (spec.equals("hideui")) {
+            // H, as the player hides the panels for an unobstructed picture.
+            if (minecraft.gui.screen() instanceof com.g2806.radiante.client.gui.PhotoModeScreen screen) {
+                screen.keyPressed(VersionCompat.keyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_H, 104, 0));
+            }
+            return;
+        }
+        if (spec.startsWith("freeze:")) {
+            com.g2806.radiante.client.photo.PhotoMode.setFrozen(minecraft, Boolean.parseBoolean(spec.substring(7)));
+            RadianteClient.LOGGER.info("[dev] photo freeze {}", com.g2806.radiante.client.photo.PhotoMode.isFrozen());
+            return;
+        }
         if (spec.startsWith("denoise:")) {
             com.g2806.radiante.client.photo.PhotoMode.setDenoise(Boolean.parseBoolean(spec.substring(8)));
             RadianteClient.LOGGER.info("[dev] photo denoise {}", spec.substring(8));
@@ -1203,6 +1258,13 @@ public final class DevAutomation {
             RadianteClient.LOGGER.info("[dev] photo time {}", spec.substring(5));
             return;
         }
+        if (spec.startsWith("png:")) {
+            // The PNG alone, without the EXR beside it.
+            com.g2806.radiante.client.photo.PhotoMode.requestSaveNamed(minecraft, spec.substring(4), true, false, true,
+                false);
+            RadianteClient.LOGGER.info("[dev] photo png queued {}", spec.substring(4));
+            return;
+        }
         if (spec.startsWith("save:")) {
             String stem = spec.substring(5);
             com.g2806.radiante.client.photo.PhotoMode.requestSaveNamed(minecraft, stem, true, true, true, false);
@@ -1211,8 +1273,10 @@ public final class DevAutomation {
         }
         if (spec.equals("status")) {
             com.g2806.radiante.client.photo.PhotoMode.pollStatus();
-            RadianteClient.LOGGER.info("[dev] photo status active={} samples={}/{} focus={} banner='{}'",
+            RadianteClient.LOGGER.info("[dev] photo status active={} frozen={} held={} paused={} samples={}/{} focus={} banner='{}'",
                 com.g2806.radiante.client.photo.PhotoMode.isActive(),
+                com.g2806.radiante.client.photo.PhotoMode.isFrozen(),
+                com.g2806.radiante.client.photo.PhotoFreeze.heldPackets(), minecraft.isPaused(),
                 com.g2806.radiante.client.photo.PhotoMode.sampleCount(),
                 com.g2806.radiante.client.photo.PhotoMode.targetSamples(),
                 com.g2806.radiante.client.photo.PhotoMode.focusDistance(),

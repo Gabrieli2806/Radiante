@@ -204,7 +204,7 @@ public final class RainExposure {
             Arrays.fill(tileX, Integer.MIN_VALUE);
             centerX = Integer.MIN_VALUE;
         }
-        if (!minecraft.isPaused()) {
+        if (!com.g2806.radiante.client.photo.PhotoMode.isSkyHeld(minecraft)) {
             float rain = world.getRainLevel(1.0f);
             // Soaks over the Wet-Up Time of steady rain (95 % by then, 150 s by default): the ground darkens within
             // seconds (the shaders follow the square root) while water gathers into one sheet, drops then puddles as

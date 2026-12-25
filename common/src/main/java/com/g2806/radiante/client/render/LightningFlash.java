@@ -55,7 +55,7 @@ public final class LightningFlash {
                     bearing = (float) Math.atan2(dz, dx);
                 }
             }
-        } else if (!minecraft.isPaused()) {
+        } else if (!com.g2806.radiante.client.photo.PhotoMode.isSkyHeld(minecraft)) {
             strength *= (float) Math.exp(-dt / FADE_SECONDS);
             if (strength < 0.002f) {
                 strength = 0.0f;

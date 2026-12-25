@@ -17,6 +17,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
@@ -83,6 +84,8 @@ public final class PhotoMode {
     private static int lastCaptureStatus;
     private static String statusBanner = "";
     private static long statusBannerUntilMillis;
+    private static final long SHARE_NOTICE_MILLIS = 10_000L;
+    private static long shareNoticeUntilMillis;
 
     private PhotoMode() {
     }
@@ -131,6 +134,9 @@ public final class PhotoMode {
         statusBannerUntilMillis = 0L;
         lastCaptureStatus = 0;
 
+        PhotoFreeze.set(true);
+        shareNoticeUntilMillis = PhotoFreeze.sharesWorld(minecraft) ? Util.getMillis() + SHARE_NOTICE_MILLIS : 0L;
+
         savedHideGui = minecraft.gui.hud.isHidden();
         if (!savedHideGui) {
             minecraft.gui.hud.toggle();
@@ -152,6 +158,7 @@ public final class PhotoMode {
             return;
         }
         active = false;
+        PhotoFreeze.set(false);
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft != null && minecraft.gui != null && minecraft.gui.hud != null
             && minecraft.gui.hud.isHidden() != savedHideGui) {
@@ -170,6 +177,48 @@ public final class PhotoMode {
         if (sceneChanged && minecraft != null && minecraft.level != null) {
             minecraft.level.environmentAttributes().invalidateTickCache();
         }
+    }
+
+    /** Ends Photo Mode for the player, with a line over the hotbar saying why (null for none). */
+    static void leave(Minecraft minecraft, String messageKey) {
+        // Closing the screen leaves Photo Mode (PhotoModeScreen.removed); a script may have it on without one.
+        if (minecraft.gui.screen() instanceof PhotoModeScreen) {
+            minecraft.gui.setScreen(null);
+        }
+        exit();
+        if (messageKey != null) {
+            minecraft.gui.hud.setOverlayMessage(Component.translatable(messageKey), false);
+        }
+    }
+
+    /** True while the world stands still for the photo (PhotoFreeze), as it does unless the player lets it go. */
+    public static boolean isFrozen() {
+        return PhotoFreeze.isFrozen();
+    }
+
+    /** Stops the world for the photo, or lets it go on to wait for another moment. */
+    public static void setFrozen(Minecraft minecraft, boolean freeze) {
+        if (!active || freeze == PhotoFreeze.isFrozen()) {
+            return;
+        }
+        PhotoFreeze.set(freeze);
+        PhotoProxy.resetAccumulation();
+        if (freeze) {
+            frozenMillis = Util.getMillis();
+        } else {
+            // Pausing silenced the world's sounds, which only closing a screen brings back.
+            minecraft.getSoundManager().resume();
+        }
+    }
+
+    /** Whether to say, on opening, that the character stays in a world that goes on. */
+    public static boolean showsShareNotice() {
+        return active && Util.getMillis() < shareNoticeUntilMillis;
+    }
+
+    /** True while the sky and the rain stand still: the game is paused, and not for a change of the photo's sky. */
+    public static boolean isSkyHeld(Minecraft minecraft) {
+        return minecraft.isPaused() && !isFollowingSky();
     }
 
     /** Exits when leaving a world, and restarts progressive accumulation when switching worlds or reloading chunks. */
@@ -239,6 +288,10 @@ public final class PhotoMode {
         checkWorld(minecraft);
         if (!active) {
             return;
+        }
+        if (!PhotoFreeze.isFrozen()) {
+            // A world on the move would smear in the average: each frame is shown on its own.
+            PhotoProxy.resetAccumulation();
         }
         if (needsInitialSync) {
             needsInitialSync = false;
@@ -546,18 +599,21 @@ public final class PhotoMode {
     }
 
     public static long frozenMillis() {
+        if (!PhotoFreeze.isFrozen()) {
+            frozenMillis = Util.getMillis();
+        }
         return frozenMillis;
     }
 
     public static float frozenDayFraction(float liveDayFraction) {
-        if (frozenDayFraction < 0.0f || isFollowingSky()) {
+        if (frozenDayFraction < 0.0f || !PhotoFreeze.isFrozen() || isFollowingSky()) {
             frozenDayFraction = liveDayFraction;
         }
         return frozenDayFraction;
     }
 
     public static float frozenWindTime(float liveWindTime) {
-        if (frozenWindTime < 0.0f) {
+        if (frozenWindTime < 0.0f || !PhotoFreeze.isFrozen()) {
             frozenWindTime = liveWindTime;
         }
         return frozenWindTime;
@@ -568,8 +624,8 @@ public final class PhotoMode {
      * the next frame, and the picture starts over from it.
      */
     static void releaseFrozenSky(long millis) {
-        // The sky and the rain move with the game's ticks, which a paused world does not run: for this long the
-        // world runs on (isFollowingSky) and the sky follows it, then it is caught again where it got to.
+        // The sky and the rain move with the game's ticks, which a paused world does not run: for this long they
+        // alone run on (PhotoFreeze.afterPausedTick, isSkyHeld), then the sky is caught again where it got to.
         followSkyUntil = Math.max(followSkyUntil, Util.getMillis() + millis);
         if (active) {
             PhotoProxy.resetAccumulation();
@@ -578,13 +634,13 @@ public final class PhotoMode {
 
     private static long followSkyUntil;
 
-    /** True while the world runs on after a change of time or weather, so Photo Mode does not pause it. */
+    /** True while the sky and the rain follow a change of the photo's time or weather. */
     public static boolean isFollowingSky() {
         return active && Util.getMillis() < followSkyUntil;
     }
 
     public static float frozenSunAngle(float liveSunAngle) {
-        if (Float.isNaN(frozenSunAngle) || isFollowingSky()) {
+        if (Float.isNaN(frozenSunAngle) || !PhotoFreeze.isFrozen() || isFollowingSky()) {
             frozenSunAngle = liveSunAngle;
         }
         return frozenSunAngle;
@@ -619,6 +675,8 @@ public final class PhotoMode {
         if (!active || (!savePng && !saveExr)) {
             return;
         }
+        // The photo is of this moment.
+        setFrozen(minecraft, true);
         Path dir = minecraft.gameDirectory.toPath().resolve("screenshots");
         try {
             Files.createDirectories(dir);

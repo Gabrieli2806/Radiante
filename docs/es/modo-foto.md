@@ -2,7 +2,7 @@
 
 # Modo foto
 
-El modo foto pausa la escena, libera la cámara y promedia un fotograma tras otro de la imagen trazada a través de una lente delgada física trazada desde la cámara. Con el **Denoiser** activado (por defecto) promedia la imagen ya limpia y queda sin ruido en unas decenas de muestras; desactivado, promedia el trazado de rayos tal cual, una imagen de referencia sin denoiser que necesita miles de muestras para que desaparezca el ruido.
+El modo foto congela el mundo, libera la cámara y promedia un fotograma tras otro de la imagen trazada a través de una lente delgada física trazada desde la cámara. Con el **Denoiser** activado (por defecto) promedia la imagen ya limpia y queda sin ruido en unas decenas de muestras; desactivado, promedia el trazado de rayos tal cual, una imagen de referencia sin denoiser que necesita miles de muestras para que desaparezca el ruido.
 
 ## Cómo abrir el modo foto
 
@@ -10,6 +10,17 @@ El modo foto no tiene tecla hasta que le asignes una: en **Opciones → Controle
 
 > [!TIP]
 > Entra al modo foto desde primera persona para una cámara limpia sin tu personaje, o cambia antes a tercera persona (`F5`) si quieres que tu personaje quede posando en el mundo mientras vuelas con la cámara a su alrededor.
+
+## El mundo se queda quieto
+
+Todo se detiene al abrir el modo foto: mobs, jugadores, objetos, partículas, agua, fuego y el cielo. Nada se mueve mientras la imagen acumula sus muestras, así que nada sale borroso.
+
+Para esperar el momento justo, pulsa `F` o haz clic en **Mundo**: el mundo sigue mientras encuadras y la vista es en vivo. Pulsa `F` otra vez en el instante que quieras. Guardar también lo congela.
+
+> [!IMPORTANT]
+> En un servidor, y en un mundo abierto a LAN, solo tú ves el mundo detenido. Los demás siguen jugando y **tu personaje sigue ahí**: te pueden atacar mientras haces la foto. El modo foto lo avisa al abrirse, y recibir daño lo cierra. En un mundo de un jugador el juego está en pausa y no te puede pasar nada.
+
+Lo que pasa mientras tanto en el servidor te llega al salir del modo foto o al soltar el mundo: los mobs y los jugadores aparecen entonces donde están de verdad. Un personaje congelado en el aire baja al suelo en el servidor, aunque la foto lo conserva en el aire. Si el mundo se queda congelado mucho tiempo en un servidor con mucha gente, se suelta solo.
 
 ## Controles
 
@@ -21,6 +32,7 @@ El modo foto no tiene tecla hasta que le asignes una: en **Opciones → Controle
 | Clic izquierdo (en la escena) | Enfocar la lente en el bloque o entidad bajo el cursor |
 | `H` o `F1` | Ocultar o mostrar la interfaz del modo foto |
 | `F2` | Guardar un PNG al alcanzar las muestras objetivo |
+| `F` | Congelar el mundo o dejar que siga |
 | `R` | Restablecer posición, lente y exposición |
 | `Esc` | Salir del modo foto y volver al juego normal |
 
@@ -43,9 +55,10 @@ El panel de la izquierda:
 - **Guías**: líneas de composición sobre el encuadre (tercios, proporción áurea, centro con zona segura, diagonales). Nunca salen en la foto guardada.
 - **Lente**: recorre objetivos full frame (14, 24, 35, 50, 85, 135 mm) ajustando el campo de visión, que también muestra su distancia focal.
 - **Logo**: el logo y el nombre de Radiante en una esquina de la foto (arriba o abajo, izquierda o derecha), apagado si no se elige. La pantalla lo muestra donde quedará y se dibuja en el PNG guardado; el EXR conserva la imagen sin él.
+- **Mundo**: Congelado o En marcha, igual que `F` (ver [arriba](#el-mundo-se-queda-quieto)).
 - **Escena**: horas y climas preparados por turnos: Amanecer, Mañana, Mediodía, Hora Dorada, Atardecer, Hora Azul, Luz de Luna, Día Lluvioso, Tormenta y Noche de Tormenta. El clic derecho vuelve atrás, igual que en Estilo, Lente, Marco, Guías y Clima.
 - **Estilo**: ajustes de cámara preparados por turnos, el objetivo, la profundidad de campo y la exposición a la vez: Natural, Paisaje, Retrato, Macro, Cinemático, Nocturno y Dramático. Los controles los afinan.
-- **Hora del día** y **Clima**: la hora y el clima propios de la foto, para la hora dorada, la hora azul, la noche, la lluvia o una tormenta. Solo los ves tú, en un servidor igual que en tu mundo, y terminan con el Modo Foto: la hora y el clima del mundo no se cambian nunca. **La del mundo** vuelve a los del mundo. El mundo avanza un momento para que el cielo y el suelo mojado los sigan.
+- **Hora del día** y **Clima**: la hora y el clima propios de la foto, para la hora dorada, la hora azul, la noche, la lluvia o una tormenta. Solo los ves tú, en un servidor igual que en tu mundo, y terminan con el Modo Foto: la hora y el clima del mundo no se cambian nunca. **La del mundo** vuelve a los del mundo. El cielo y el suelo mojado tardan un momento en seguirlos; todo lo demás se queda como estaba.
 
 ## Guardar PNG y OpenEXR HDR
 
