@@ -2,7 +2,7 @@
 
 Idiomas: **ES** · [EN](../en/README.md)
 
-![Radiante con DLSS Quality: un estanque en un bosque de flores al sol de la mañana](../images/scenes/hero.webp)
+![Radiante con DLAA: una cueva frondosa abierta al amanecer, con rayos de sol en la niebla sobre un estanque](../images/scenes/hero.webp)
 
 Radiante es un mod de path tracing para Minecraft Java. Estas páginas describen la versión para 26.4.1; las de 26.2 y
 26.3 funcionan igual.
@@ -17,6 +17,7 @@ Radiante es un mod de path tracing para Minecraft Java. Estas páginas describen
 | [Escaladores, generación de fotogramas y Reflex](escaladores.md) | FSR, DLSS y XeSS, cómo instalarlos, generación de fotogramas, Reflex |
 | [HDR](hdr.md) | Activar y calibrar HDR |
 | [Modo foto](modo-foto.md) | Trazado de referencia progresivo, bokeh con lente física y exportación PNG / OpenEXR HDR |
+| [Galería](galeria.md) | Dieciocho escenas con Radiante apagado y encendido |
 | [Bedrock RTX](bedrock-rtx.md) | Packs `.mcpack` de Bedrock y el aspecto de Bedrock RTX |
 | [Distant Horizons](distant-horizons.md) | Terreno lejano, también trazado (experimental) |
 | [Solución de problemas](solucion-de-problemas.md) | Pantallas al arrancar, escaladores, HDR, Linux, imagen lenta o mal |

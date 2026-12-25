@@ -2,7 +2,7 @@
 
 Languages: **EN** · [ES](../es/README.md)
 
-![Radiante with DLSS Quality: a pond in a flower forest in the morning sun](../images/scenes/hero.webp)
+![Radiante with DLAA: a lush cave open to the sunrise, with sun shafts in the fog over a small pond](../images/scenes/hero.webp)
 
 Radiante is a path tracing mod for Minecraft Java. These pages describe the 26.4.1 version; the 26.2 and 26.3 builds
 work the same.
@@ -17,6 +17,7 @@ work the same.
 | [Upscalers, frame generation and Reflex](upscalers.md) | FSR, DLSS and XeSS, installing them, frame generation, Reflex |
 | [HDR](hdr.md) | Turning HDR on and calibrating it |
 | [Photo Mode](photo-mode.md) | Progressive reference path tracing, physical thin-lens bokeh and PNG / HDR OpenEXR export |
+| [Gallery](gallery.md) | Eighteen scenes with Radiante off and on |
 | [Bedrock RTX](bedrock-rtx.md) | Bedrock `.mcpack` packs and the Bedrock RTX look |
 | [Distant Horizons](distant-horizons.md) | Far terrain, traced (experimental) |
 | [Troubleshooting](troubleshooting.md) | Start-up screens, upscalers, HDR, Linux, slow or wrong picture |
