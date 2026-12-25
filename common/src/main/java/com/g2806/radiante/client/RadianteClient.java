@@ -96,14 +96,6 @@ public final class RadianteClient {
             && com.g2806.radiante.client.gui.UnsupportedHardwareScreen.shouldShow()) {
             minecraft.gui.setScreen(new com.g2806.radiante.client.gui.UnsupportedHardwareScreen(title));
         }
-        // After installing or removing an upscaler the game must restart before going on: nothing else is offered.
-        var restart = com.g2806.radiante.client.download.UpscalerDownloads.restartRequiredFor();
-        if (restart != null && !(minecraft.gui.screen() instanceof com.g2806.radiante.client.gui.UpscalerDownloadScreen screen
-            && screen.isRestartScreen())) {
-            minecraft.gui.setScreen(new com.g2806.radiante.client.gui.UpscalerDownloadScreen(minecraft.gui.screen(),
-                restart, com.g2806.radiante.client.gui.UpscalerDownloadScreen.Mode.RESTART));
-            return;
-        }
         // DLSS or XeSS are downloaded on request; the first menu offers the one that suits this GPU.
         if (RadianteRenderer.isActive()
             && minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen title) {

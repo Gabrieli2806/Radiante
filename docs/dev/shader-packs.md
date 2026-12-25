@@ -96,7 +96,8 @@ In `configs.json`, under `"radiante"`:
 | --- | --- | --- |
 | `display_name` | yes | Name in the list |
 | `version` | yes | The pack's own version |
-| `author` | yes | Shown in the list |
+| `author`, `authors` | yes | Shown in the list; `authors` is a list of names or `{"name", "role"}` |
+| `credits` | yes | What the pack is based on, on its card |
 | `license` | yes | SPDX id, shown in the list |
 | `description` | yes | One line |
 | `icon` | yes | Image in the pack, shown in the list |
@@ -104,7 +105,8 @@ In `configs.json`, under `"radiante"`:
 | `extends` | yes | The pack this one builds on: `"radiante-pt"` or `"radiante-pt@1"` (section 5) |
 | `requires` | `radiante` checked | `{"radiante": ">=1.4", "features": ["omm?"]}`. `radiante`: `>=`, `>`, `=`, `<=`, `<` or a bare version (meaning `>=`) against the mod version. `features`: the parts of the interface the pack needs, by name (`ShaderPackManifest.FEATURES`: `noise`, `clock`, `player_state`, `named_resources`, `shadow_softness`, `colour_settings`, `glass_frost`, `footprints`, `falling_weather`, `changes_every_frame`, `denoiser_signals`); a name this Radiante does not know refuses the pack in the list, with the name. Every pack compile has `RADIANTE_FEATURE_<NAME>` defined to 1 for each feature this Radiante has (`shader_pack_features.hpp`, the native list, which `ShaderPackManifestTest` checks against the Java one), whatever the manifest lists, so a pack that can do without a feature leaves it out of the list and tests it with `#ifdef` (Neon Dusk does so for falling snow and frost): it then runs on any Radiante. A name ending in `?` marks such a feature for readers and never refuses the pack, from the release after 1.2.0 on (1.2.0 refuses it as an unknown name) |
 | `id` | planned | Stable id (lowercase), for settings files and future pack lists |
-| `homepage` | planned | Link shown in the list |
+| `links` | yes | Buttons on the card, `https` only: `homepage`, `discord`, `source`, `issues`, `wiki`, `donate`, or a name of the pack's own (`ShaderPackInfo`) |
+| `about.md` | yes | A file, not a field: the pack's page in Markdown, by language too (`PackMarkdown` reads it, `PanelBody` lays it out) |
 
 A pack that extends an unknown base or another major of radiante-pt, asks for an `api_version` newer than Radiante
 offers, or needs another Radiante version, is listed with that reason and cannot be chosen (`ShaderPackManifest`,

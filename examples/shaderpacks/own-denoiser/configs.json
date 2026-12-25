@@ -3,6 +3,12 @@
         "display_name": "Own Denoiser",
         "version": "1.0.0",
         "author": "G2806",
+        "links": {
+            "homepage": "https://modrinth.com/project/radiante",
+            "discord": "https://discord.gg/DhBbAzugZ9",
+            "source": "https://github.com/Gabrieli2806/Radiante/tree/mc/26.4/examples/shaderpacks/own-denoiser",
+            "issues": "https://github.com/Gabrieli2806/Radiante/issues"
+        },
         "license": "GPL-3.0",
         "description": "Radiante PT cleaned by a denoiser that is the pack's own (SVGF) in place of NRD. An example for pack authors; with DLSS Ray Reconstruction it changes nothing.",
         "icon": "pack.png",

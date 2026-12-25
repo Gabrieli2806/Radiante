@@ -96,7 +96,15 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
             this.shownPreset = null;
         }
 
-        return new OptionInstance<>("options.radiante.preset", tooltip("options.radiante.preset"),
+        // What an upscaler is, and the one shown: all four at once covered half the screen.
+        return new OptionInstance<>("options.radiante.preset", value -> net.minecraft.client.gui.components.Tooltip.create(
+            Component.translatable("options.radiante.preset.tooltip").append("\n").append(Component.translatable(
+                switch (value) {
+                    case RT_DLSSRR, RT_NRD_DLSS -> "options.radiante.preset.about.dlss";
+                    case RT_NRD_XESS -> "options.radiante.preset.about.xess";
+                    case RT_NRD_FSR -> "options.radiante.preset.about.fsr";
+                    default -> "options.radiante.preset.about.native";
+                }))),
             (caption, value) -> available.contains(value) ? Component.translatable(value.key)
                 : Component.translatable(value.key).append(" ").append(Component.translatable(
                     UpscalerDownloads.isInstalled(downloadFor(value)) ? "options.radiante.download.restart_needed"
@@ -280,7 +288,7 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
         return new OptionInstance<>("options.radiante.frame_generation",
             OptionInstance.cachedConstantTooltip(Component.translatable("options.radiante.frame_generation.tooltip",
                 backendName == null ? "" : backendName)),
-            (caption, value) -> value == 0 ? Component.translatable("options.off")
+            (caption, value) -> value == 0 ? Component.translatable("options.radiante.reflex.off")
                 : Component.literal((value + 1) + "x" + (backendName == null ? "" : " (" + backendName + ")")),
             new OptionInstance.Enum<>(values, Codec.intRange(0, max)),
             Math.min(this.pendingGeneratedFrames, max), value -> {

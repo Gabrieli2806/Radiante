@@ -17,7 +17,7 @@ detail and materials.
 | What | How it is used |
 |---|---|
 | Colour, MER(S) and normal or height maps | Converted to LabPBR (`_s`, `_n`). With **Bedrock Pack Materials** on (default), metal, roughness and glow are read from the pack's own MER maps at full detail, as Bedrock does. |
-| Per-biome fog and water | Feed [Biome Ambiance](settings/sky-fog-water.md#biome-ambiance), at Radiante's subtler strength. |
+| Per-biome fog and water | Feed [Biome Ambiance](settings/extras.md#biome-ambiance), at Radiante's subtler strength. |
 | Vibrant Visuals light colours (`local_lighting.json`) | Torches, lanterns, campfires and other lights take the pack's colour. Candles, amethyst and other listed blocks get a point light in that colour. |
 | Shield attachables (e.g. dynamic light torches) | Drawn on the shield in hand; it glows and lights the world like a held torch. |
 

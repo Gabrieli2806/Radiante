@@ -27,6 +27,9 @@ class Device : public SharedObject<Device> {
 
     bool isDlssDeviceExtensionsCompatible() const;
     bool isXessDeviceExtensionsCompatible() const;
+    // XeSS downloaded while the game runs: whether this device was made with every extension and feature it asks for,
+    // so that it can be used without starting the game again.
+    bool adoptXess();
     bool isDlssFrameGenerationDeviceExtensionsCompatible() const;
     bool isFsrFrameGenerationDeviceExtensionsCompatible() const;
     // VK_EXT_opacity_micromap with its micromap feature, and the deepest subdivision level it takes in both formats.

@@ -123,7 +123,7 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
     }
 
     /** Reset to Defaults was pressed: the stored pipeline and shader pack settings go too, on apply. */
-    private boolean forgetStoredSettings;
+    boolean forgetStoredSettings;
 
     /** Advanced options changed and not applied yet, by AdvancedOptions.key; shared by the screens of one visit. */
     java.util.Map<String, String> pendingAdvanced = new java.util.HashMap<>();

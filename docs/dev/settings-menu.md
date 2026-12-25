@@ -19,21 +19,39 @@ Each section (`RadianteOptionsScreen.Category`) has three layers, in this order:
 
 Nothing is ever removed from the menu to simplify it: it moves to `addAdvanced`.
 
+Without Advanced, a row that does nothing as things are set is not shown: `blockedReason` in
+`RadianteOptionsScreen` says which (Cloud Shadows without volumetric clouds, Wind Strength without wind). With
+Advanced on, or with ray tracing off, it is there in grey and its description says why. A setting that hangs on
+another one therefore needs its case there, and its line in `AFFECTS`.
+
+## What a row does by itself
+
+- **Its default.** The arrow that puts a row back and "Default: ..." in its description are read off a screen that is
+  never shown, put back as Reset to Defaults does (`RadianteOptionsScreen.readDefaults`). A new option only needs its
+  default in `resetToDefaults`; a pipeline attribute's comes from the pack or the module.
+- **Changed, not applied.** The amber mark and the number on Apply compare each row with what it held when the screen
+  was opened or last applied. A row that acts at once and holds no value goes in `instantRows` (`actionRow` does it).
+- **Its value.** A `Boolean` with the usual On and Off is a switch, an `Enum` gets an arrow on each side, an
+  `IntRange` a track.
+- **The search** looks at every row, advanced or not, by name, and by description when no name matches.
+
 ## The sections
 
 | Section | What belongs there | Groups |
 |---|---|---|
 | Quality | What decides how the frame is produced: ray tracing, the quality level, upscaling, frame generation | Upscaling, Frame Generation |
 | Image | How the finished picture looks: style, exposure, tone, HDR, camera effects | Tone & Exposure, HDR, Camera Effects |
-| Lighting | How bright things are and what casts light | Player, Light Sources |
-| Sky & Fog | Everything above the ground and in the air: sky, sun and moon, stars, clouds, fog | Sky, Clouds, Fog |
-| Water & Weather | What the weather does to the world, and water | Rain, Snow, Water, Wind |
-| Performance | Settings whose point is speed, not look | Materials, Ray Tracing, World Building |
-| Other | Interface and compatibility, and what fits nowhere else | Glass & Portals |
+| Lighting | How bright things are and what casts light | Light Sources |
+| Sky & Water | Everything above the ground and in the air, and how the water looks | Sky, Clouds, Fog, Water |
+| Extras | What Radiante adds to the world that Minecraft does not have and ray tracing does not need: a switch each | Weather, World, Player |
+| Performance | Settings whose point is speed, not look | Materials, Ray Tracing, World Building (advanced) |
+| Other | Interface and compatibility, and what fits nowhere else | none |
 | Debug | Developer tools; only with Advanced on | none |
 
 ## Adding a setting
 
+0. **Is it an extra?** An effect of its own, that the picture is complete without (footprints, frost, wind), goes in
+   Extras with its switch, wherever its shader is. A setting of the light, the sky or the picture does not.
 1. **Pick the section by what the player sees change**, not by which module implements it. A look setting never
    goes in Performance because it happens to cost frames: the tooltip's performance impact says that.
 2. **Pick the group**, or add one when three or more rows share a subject none of the groups covers. A new group

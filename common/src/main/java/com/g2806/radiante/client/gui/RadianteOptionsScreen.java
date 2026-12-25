@@ -6,6 +6,7 @@ import com.g2806.radiante.client.RadianteClient;
 import com.g2806.radiante.client.option.Options;
 import com.g2806.radiante.client.pipeline.Pipeline;
 import com.g2806.radiante.client.pipeline.PipelineSettings;
+import com.g2806.radiante.client.pipeline.PipelineShaderPack;
 import com.g2806.radiante.client.pipeline.RtAttributes;
 import com.g2806.radiante.client.pipeline.Presets;
 import com.g2806.radiante.compat.VersionCompat;
@@ -30,7 +31,7 @@ public class RadianteOptionsScreen extends SettingsRows {
 
     /** The part of the settings shown; kept while the game runs, so the screen reopens where it was left. */
     enum Category {
-        QUALITY, IMAGE, LIGHTING, SKY, WEATHER, PERFORMANCE, OTHER,
+        QUALITY, IMAGE, LIGHTING, SKY, EXTRAS, PERFORMANCE, OTHER,
         /** The settings of the shader pack in use (PackSettingsPage), named after it; only with a pack other than Radiante PT. */
         PACK,
         /** Other mods' options (RadianteAddons); only there when one registered. */
@@ -60,6 +61,9 @@ public class RadianteOptionsScreen extends SettingsRows {
     private RadianteOptionsScreen(RadianteOptionsScreen previous) {
         this(previous.lastScreen, previous.options);
         carryOver(previous);
+        this.appliedValues = previous.appliedValues;
+        this.defaultValues = previous.defaultValues;
+        this.defaultsOf = previous.defaultsOf;
         this.scroll = previous.layout != null ? previous.layout.scroll() : previous.scroll;
         this.search = previous.layout != null ? previous.layout.searchText() : previous.search;
     }
@@ -117,49 +121,149 @@ public class RadianteOptionsScreen extends SettingsRows {
     }
 
     /**
-     * The bottom-bar button for the upscaler of the pipeline in the selector: Install when it is not downloaded,
-     * Restart when it is downloaded but not loaded yet, Update when it is in use and this build has a newer version,
-     * Delete when it is in use. None for FSR and the others. Always
-     * shown: picking a pipeline reopens the screen, which drops the focus a row-anchored button would wait for.
+     * The row about the upscaler of the pipeline in the selector: Install when it is not downloaded, Restart when it
+     * is downloaded but not loaded yet, Update when this build has a newer version, all under the selector where they
+     * are looked for; Delete, among the advanced ones. None for FSR and the others.
      */
-    private SettingsLayout.Extra upscalerFooterButton() {
+    @Override
+    Manage manageUpscaler() {
         Presets shown = this.shownPreset != null ? this.shownPreset : this.pendingPreset;
         UpscalerDownloads.Component component = shown == null ? null : downloadFor(shown);
         if (component == null || !offersDownload(component)) {
             return null;
         }
         String name = component == UpscalerDownloads.Component.DLSS ? "DLSS" : "XeSS";
-        // Installing or deleting swaps libraries the renderer loads at start: done from the menus, then a restart.
-        boolean inWorld = this.minecraft != null && this.minecraft.level != null;
-        Component manageTooltip = Component.translatable(inWorld ? "options.radiante.download.leave_world"
-            : "options.radiante.download.tooltip");
-        var progress = UpscalerDownloads.running(component);
-        if (progress != null && !progress.finished) {
-            return new SettingsLayout.Extra(Component.translatable("options.radiante.download.button.downloading",
-                name, Math.round(progress.fraction() * 100.0f)), null, () -> openUpscalerScreen(component), true, null);
-        }
+        Component tooltip = Component.translatable("options.radiante.download.tooltip");
+        Component open = Component.translatable("options.radiante.download.action");
+        Runnable manage = () -> openUpscalerScreen(component);
+        int megabytes = Math.round(component.downloadBytes / 1_000_000.0f);
         if (!UpscalerDownloads.isInstalled(component)) {
-            return new SettingsLayout.Extra(Component.translatable("options.radiante.download.button.install", name,
-                Math.round(component.downloadBytes / 1_000_000.0)),
-                manageTooltip, () -> openUpscalerScreen(component), !inWorld, null);
+            return new Manage(Component.translatable("options.radiante.download.button.install", name, megabytes),
+                tooltip, open, manage, true);
         }
         if (!entryAvailable(shown)) {
-            return new SettingsLayout.Extra(Component.translatable("options.radiante.download.button.restart", name),
-                null, () -> {
+            return new Manage(Component.translatable("options.radiante.download.button.restart", name), null, open,
+                () -> {
                     this.applied = true;
                     this.minecraft.gui.setScreen(new RestartRequiredScreen(new RadianteOptionsScreen(this),
                         List.of(Component.literal(name))));
-                }, true, null);
+                }, true);
         }
         if (UpscalerDownloads.isOutdated(component)) {
             // Skipping the start-up offer only hides that prompt: the way to update stays here.
-            return new SettingsLayout.Extra(Component.translatable("options.radiante.download.button.update", name,
-                Math.round(component.downloadBytes / 1_000_000.0)),
-                manageTooltip, () -> openUpscalerScreen(component), !inWorld, null);
+            return new Manage(Component.translatable("options.radiante.download.button.update", name, megabytes),
+                tooltip, open, manage, true);
         }
-        return new SettingsLayout.Extra(Component.translatable("options.radiante.download.button.delete", name),
-            manageTooltip, () -> openUpscalerScreen(component), !inWorld, null);
+        return new Manage(Component.translatable("options.radiante.download.button.delete", name), tooltip, open,
+            manage, false);
     }
+
+    /**
+     * Every row's value as applied, and on a fresh install, by the row's key; carried from screen to screen of one
+     * visit. A row that is in neither (it only shows once another is changed) counts as unchanged.
+     */
+    private java.util.Map<String, Object> appliedValues;
+    private java.util.Map<String, Object> defaultValues;
+    private String defaultsOf;
+
+    /**
+     * Reads the defaults off the rows of a screen that is never shown, put back as Reset to Defaults does: every row
+     * then has its default, whatever it is made of, with no second list of them to keep in step. The pipeline chosen
+     * here stays, as its own rows (FSR's modes) are only there with it.
+     */
+    private void readDefaults() {
+        presetOption();
+        String of = this.pendingPreset + "|" + PipelineShaderPack.shaderPackPath();
+        if (of.equals(this.defaultsOf)) {
+            return;
+        }
+        this.defaultsOf = of;
+        this.defaultValues = java.util.Map.of();
+        try {
+            RadianteOptionsScreen fresh = new RadianteOptionsScreen(this.lastScreen, this.options);
+            fresh.buildPage();
+            fresh.resetToDefaults();
+            Presets preset = fresh.pendingPreset;
+            fresh.pendingPreset = this.pendingPreset;
+            fresh.pendingUpscalerMode = fresh.upscalerModes() == null ? null : fresh.upscalerModes().get(0);
+            fresh.pendingDebugView = Pipeline.DEBUG_VIEW_OFF;
+            for (String module : AdvancedOptions.MODULES) {
+                PipelineSettings.moduleDefaults(module).forEach((name, value) -> {
+                    fresh.pendingAdvanced.put(AdvancedOptions.key(module, name), value);
+                    if (value.equals("render_pipeline.true") || value.equals("render_pipeline.false")) {
+                        fresh.pendingPackToggles.putIfAbsent(name, value.equals("render_pipeline.true"));
+                    }
+                    if (name.equals(SEAMLESS_SCOPE)) {
+                        fresh.pendingSeamlessScope = value;
+                    }
+                });
+            }
+            fresh.buildPage();
+            java.util.Map<String, Object> values = values(fresh);
+            values.put(O + "preset", preset);
+            // Follows from the others, and which level is a machine's is not a default.
+            values.remove(O + "quality");
+            this.defaultValues = values;
+        } catch (RuntimeException e) {
+            com.g2806.radiante.client.RadianteClient.LOGGER.warn("The settings' defaults could not be read", e);
+        }
+    }
+
+    private final SettingsLayout.Changes changes = new SettingsLayout.Changes() {
+        @Override
+        public boolean isAction(OptionInstance<?> option) {
+            return instantRows.contains(option) && !SettingsLayout.isCheckbox(option);
+        }
+
+        @Override
+        public boolean pending(OptionInstance<?> option) {
+            if (instantRows.contains(option)) {
+                return false;
+            }
+            String key = SettingsLayout.focusKey(option);
+            if (shownPreset != null && key.equals(O + "preset")) {
+                // One that is not installed is only looked at: Apply has nothing to do with it.
+                return false;
+            }
+            Object before = appliedValues.get(key);
+            return before != null && !before.equals(option.get());
+        }
+
+        @Override
+        public int count() {
+            int[] count = {0};
+            eachRow(option -> count[0] += pending(option) ? 1 : 0);
+            // Reset to Defaults also forgets settings that have no row here.
+            return forgetStoredSettings ? Math.max(1, count[0]) : count[0];
+        }
+
+        @Override
+        public Component defaultText(OptionInstance<?> option) {
+            Object standard = instantRows.contains(option) ? null
+                : defaultValues.get(SettingsLayout.focusKey(option));
+            return standard == null || standard.equals(option.get()) ? null
+                : SettingsLayout.valueText(option, standard);
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public void reset(OptionInstance<?> option) {
+            String key = SettingsLayout.focusKey(option);
+            Object standard = defaultValues.get(key);
+            if (standard == null) {
+                return;
+            }
+            ((OptionInstance<Object>) option).set(standard);
+            for (String module : AdvancedOptions.MODULES) {
+                // An attribute's slider has steps: the default itself, not the step nearest to it.
+                String staged = AdvancedOptions.key(module, key);
+                String exact = PipelineSettings.moduleDefaults(module).get(key);
+                if (exact != null && pendingAdvanced.containsKey(staged)) {
+                    pendingAdvanced.put(staged, exact);
+                }
+            }
+        }
+    };
 
     /** Downloads, deletes or reports on an upscaler, coming back to these settings afterwards. */
     private void openUpscalerScreen(UpscalerDownloads.Component component) {
@@ -172,7 +276,16 @@ public class RadianteOptionsScreen extends SettingsRows {
             ? UpscalerDownloadScreen.Mode.CONFIRM
             : UpscalerDownloads.isOutdated(component) ? UpscalerDownloadScreen.Mode.UPDATE
             : UpscalerDownloadScreen.Mode.DELETE;
-        this.minecraft.gui.setScreen(new UpscalerDownloadScreen(back, component, mode));
+        this.minecraft.gui.setScreen(new UpscalerDownloadScreen(back, component, mode)
+            .whenUsed(() -> {
+                // As picking it in the selector and Apply: with whatever else was changed here.
+                RadianteOptionsScreen chosen = new RadianteOptionsScreen(this);
+                chosen.shownPreset = null;
+                chosen.pendingPreset = UpscalerDownloadScreen.presetOf(component);
+                chosen.pendingRayReconstruction = Boolean.TRUE;
+                chosen.applyAndOpen(() -> new RadianteOptionsScreen(this.lastScreen, this.options));
+            })
+            .whenDeleted(() -> this.minecraft.gui.setScreen(new RadianteOptionsScreen(this.lastScreen, this.options))));
     }
 
     @Override
@@ -180,14 +293,17 @@ public class RadianteOptionsScreen extends SettingsRows {
         BeforeAfterPreview.ensureSession(this.minecraft);
         boolean inTracedWorld = this.minecraft != null && this.minecraft.level != null
             && RadianteRenderer.isRayTracingEnabled();
+        readDefaults();
         buildPage();
+        if (this.appliedValues == null) {
+            this.appliedValues = values(this);
+        }
         this.layout = new SettingsLayout(this.font, this.width, this.height, this.sections,
             new SettingsLayout.Actions(
                 () -> {
                     resetToDefaults();
                     reopenWithSameChoices();
                 },
-                RadianteRenderer.isActive() ? this::startOptimizeGpu : null,
                 () -> {
                     // Undo: a fresh screen reads everything back from what is applied, the sliders shown live put
                     // back first.
@@ -209,7 +325,7 @@ public class RadianteOptionsScreen extends SettingsRows {
                     });
                     apply.run();
                 },
-                this::onClose, upscalerFooterButton(),
+                this::onClose,
                 () -> {
                     // Leaving through Share must not apply what is only staged here.
                     this.applied = true;
@@ -269,6 +385,12 @@ public class RadianteOptionsScreen extends SettingsRows {
             }
 
             @Override
+            public boolean hides(String optionKey) {
+                // With ray tracing off nothing does anything, and the reason has to be seen.
+                return (!RadianteRenderer.isActive() || Options.rayTracingEnabled) && blockedReason(optionKey) != null;
+            }
+
+            @Override
             public OptionImpact impact(OptionInstance<?> option) {
                 return packImpacts.get(option);
             }
@@ -286,6 +408,7 @@ public class RadianteOptionsScreen extends SettingsRows {
                 return names;
             }
         });
+        this.layout.changes(this.changes);
         net.minecraft.client.gui.components.EditBox searchField = this.layout.init(this.scroll, this.search);
         // The list goes in ahead of the search field: a controller mod's first focus lands on the options.
         addWidget(this.layout.focusTarget());
@@ -361,9 +484,12 @@ public class RadianteOptionsScreen extends SettingsRows {
         java.util.Map.entry(O + "block_light_sampling", List.of(O + "adaptive_light_grid", O + "restir")),
         java.util.Map.entry(O + "held_item_light", List.of(O + "held_light_brightness")),
         java.util.Map.entry(O + "snow_accumulation", List.of(T + "snow_frost")),
+        java.util.Map.entry(O + "rain_wetness", List.of(T + "puddles", T + "rain_wetness", T + "rain_wet_walls",
+            T + "rain_wet_up_time", T + "rain_drying_time")),
+        java.util.Map.entry(O + "wind", List.of(T + "wind_strength")),
         java.util.Map.entry(O + "biome_ambiance", List.of(O + "biome_ambiance_strength")),
         java.util.Map.entry(O + "seamless_glass", List.of(SEAMLESS_SCOPE)),
-        java.util.Map.entry(O + "cloud_mode", List.of(O + "cloud_height", O + "cloud_shadows", T + "cloud_coverage",
+        java.util.Map.entry(O + "cloud_mode", List.of(O + "cloud_height", O + "cloud_thickness", O + "cloud_shadows", T + "cloud_coverage",
             T + "cloud_density", T + "cloud_quality")),
         java.util.Map.entry(O + "parallax", List.of(O + "parallax_transparent_edges", T + "parallax_depth")),
         java.util.Map.entry(O + "preset", List.of(T + "fsr_sharpness")),
@@ -517,10 +643,14 @@ public class RadianteOptionsScreen extends SettingsRows {
                 staged("heldItemLight", Options.heldItemLight) ? null : needs(O + "held_item_light");
             case "tunable.snow_frost", "snow_on_paths" ->
                 staged("snowAccumulation", Options.snowAccumulation) ? null : needs(O + "snow_accumulation");
+            case "tunable.puddles", "tunable.rain_wetness", "tunable.rain_wet_walls", "tunable.rain_wet_up_time",
+                "tunable.rain_drying_time" ->
+                staged("rainWetness", Options.rainWetness) ? null : needs(O + "rain_wetness");
+            case "tunable.wind_strength" -> packToggleOn(RtAttributes.WIND_ATTRIBUTE) ? null : needs(O + "wind");
             case "biome_ambiance_strength" -> this.pendingBiomeAmbiance ? null : needs(O + "biome_ambiance");
             case "atmosphere_style" -> bedrockFilesPresent("sky.png", "look_up_tables.png") ? null
                 : Component.translatable("options.radiante.blocked.bedrock_files");
-            case "cloud_height" -> this.pendingCloudMode == null
+            case "cloud_height", "cloud_thickness" -> this.pendingCloudMode == null
                 || this.pendingCloudMode.equals(PipelineSettings.CLOUD_MODES.get(1)) ? null
                 : needsValue(O + "cloud_mode", PipelineSettings.CLOUD_MODES.get(1));
             case "cloud_shadows", "tunable.cloud_coverage", "tunable.cloud_density", "tunable.cloud_quality" ->
@@ -549,6 +679,7 @@ public class RadianteOptionsScreen extends SettingsRows {
     }
 
     /** Runs a live world GPU probe when in a traced world, or an immediate hardware/VRAM estimate from the menus. */
+    @Override
     public void startOptimizeGpu() {
         if (this.minecraft == null || !RadianteRenderer.isActive()) {
             return;

@@ -51,7 +51,8 @@ public class Pipeline {
     static final Host RENDERER = new Host() {
         @Override
         public boolean hasModule(String name) {
-            return isNativeModuleAvailable(name);
+            return isNativeModuleAvailable(name)
+                && !com.g2806.radiante.client.download.UpscalerDownloads.isModuleRemoved(name);
         }
 
         @Override
@@ -331,6 +332,9 @@ public class Pipeline {
     public static native void collectNativeModules();
 
     public static native boolean isNativeModuleAvailable(String name);
+
+    /** Makes the module of an upscaler that was just downloaded available; false when only a restart can. */
+    public static native boolean enableUpscalerNative(String name);
 
     public static native String getAttributes(String name, String[] attributes, String language);
 

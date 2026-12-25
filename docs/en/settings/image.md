@@ -22,7 +22,7 @@ Defaults are radiante-pt's, the Bedrock RTX look ([bedrock-rtx.md](../bedrock-rt
 | **Local Tone Mapping** | 0% – 100% | 40% | Brings the bright and the dark parts of one picture closer together: the sky or the sunlit ground seen from a cave or through a window is no longer white, the sun and its glare at dusk keep their shape, and a dark corner is lifted a little. Every block keeps its pixels and the midtones keep their contrast. 0% is the picture as Bedrock RTX maps it. |
 | **Low-Light Boost** | 1% – 200% | 100% | How much the exposure may brighten a dark scene. Higher lets you see more in caves and at night; lower keeps the dark dark. 100% is Bedrock RTX's limit. Grey with Bedrock RTX's metering. |
 | **Daytime Low-Light Limit** | 50% – 3200% | 250% | How far the exposure may open by day in a dark place. Low keeps closed rooms dark; high brightens rooms lit only through a window. Grey unless the metering mode is Incident Light (Bedrock). |
-| **FSR Sharpness** | 0% – 100% | 70% | How much FSR sharpens the upscaled image. Higher is crisper but can show halos on edges. RT-FSR only. |
+| **FSR Sharpness** | 0% – 100% | 70% | How much FSR sharpens the upscaled image. Higher is crisper but can show halos on edges. FSR only. |
 | **HDR Output** | On / Off | Off | HDR on an HDR display; the brightness controls below it show when it is on. See [HDR](../hdr.md). |
 | **Motion Blur** | On / Off | Off | Smears what moves across the screen along its motion, as a camera does. Changing it rebuilds the shaders (a brief hitch when applying). |
 | **Depth of Field** | On / Off | Off | Keeps what you look at sharp and blurs what is much nearer or farther, focusing on the centre of the screen. Also rebuilds the shaders when changed. |
@@ -60,7 +60,7 @@ Some rows are grey at the defaults, and the panel on the right says why:
 |---|---|---|
 | ![Natural](../../images/compare/styles-natural.webp) | ![Bedrock](../../images/compare/styles-bedrock.webp) | ![Vivid](../../images/compare/styles-vivid.webp) |
 
-Picture Style and **Atmosphere** (in [Sky & Fog](sky-fog-water.md)) are independent: Atmosphere picks where the
+Picture Style and **Atmosphere** (in [Sky & Water](sky-fog-water.md)) are independent: Atmosphere picks where the
 sky's colours come from, Picture Style how the final picture is processed.
 
 HDR Output and its brightness controls are explained in [HDR](../hdr.md).

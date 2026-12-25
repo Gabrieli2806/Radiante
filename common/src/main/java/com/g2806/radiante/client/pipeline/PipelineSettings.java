@@ -330,6 +330,26 @@ public final class PipelineSettings {
         return values;
     }
 
+    /** What every attribute of a module of the active pipeline is on a fresh install, by name; empty without it. */
+    public static Map<String, String> moduleDefaults(String moduleName) {
+        Map<String, String> defaults = new java.util.HashMap<>();
+        for (Module module : INSTANCE.modules) {
+            if (module != null && Objects.equals(module.name, moduleName)) {
+                if (module.staticAttributeConfigs != null) {
+                    for (AttributeConfig attribute : module.staticAttributeConfigs) {
+                        if (attribute != null && attribute.name != null && attribute.value != null) {
+                            defaults.put(attribute.name, attribute.value);
+                        }
+                    }
+                }
+                if (module.packDefaults != null) {
+                    defaults.putAll(module.packDefaults);
+                }
+            }
+        }
+        return defaults;
+    }
+
     /** The declared type of a module's attribute ("bool", "int_range:1-8", "enum:a-b"...), or null without it. */
     public static String getModuleAttributeType(String moduleName, String attributeName) {
         for (Module module : INSTANCE.modules) {

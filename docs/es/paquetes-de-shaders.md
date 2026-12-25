@@ -22,10 +22,111 @@ salen los rayos de sombra y de reflejo (abajo).
 
 1. Clona el repositorio y copia uno de ellos a una carpeta nueva a su lado.
 2. En `configs.json`, dentro de `"radiante"`, cambia `display_name`, `version`, `author`, `license`, `description` e
-   `icon`. Deja `"extends": "radiante-pt@1"`.
+   `icon` ([más](#la-ficha-y-la-página-de-tu-paquete)). Deja `"extends": "radiante-pt@1"`.
 3. Cambia los archivos de hooks, añade ajustes, pases o shaders; quédate solo con los archivos que cambies.
 4. `./gradlew shaderPackExamples` lo comprime en `build/shaderpacks/<carpeta>.zip`.
 5. Copia el zip a `radiante/shaderpacks/` y elígelo en **Paquetes de shaders**.
+
+## La ficha y la página de tu paquete
+
+Lo que los jugadores ven de tu paquete en **Paquetes de shaders**: su nombre e imagen, botones para tus enlaces, la
+descripción, una tabla pequeña y, debajo, una página tuya. Todo es opcional.
+
+```json
+"radiante": {
+    "display_name": "My Pack",
+    "version": "1.0.0",
+    "authors": ["Ana", {"name": "Luis", "role": "Nubes"}],
+    "credits": "Basado en Mellow, de TheCMK",
+    "license": "MIT",
+    "description": "Un aspecto suave para tardes largas.",
+    "icon": "pack.png",
+    "links": {
+        "homepage": "https://modrinth.com/shader/my-pack",
+        "discord": "https://discord.gg/example",
+        "source": "https://github.com/me/my-pack",
+        "issues": "https://github.com/me/my-pack/issues"
+    },
+    "extends": "radiante-pt@1",
+    "api_version": 1,
+    "requires": {"radiante": ">=1.2"}
+}
+```
+
+| Campo | Se muestra como |
+| --- | --- |
+| `authors` | Nombres, cada uno un texto o `{"name", "role"}`. `author`, un solo texto, vale para uno |
+| `credits` | En qué se basa el paquete y a quién agradecer |
+| `license` | La licencia, con su nombre SPDX (`MIT`, `GPL-3.0`) |
+| `links` | Un botón cada uno: `homepage`, `discord`, `source`, `issues`, `wiki` y `donate` tienen nombre en todos los idiomas; cualquier otra clave es el nombre del botón (`"Modrinth"`). Hasta 8 |
+| `requires.radiante`, `api_version` | «Hecho para», y si funciona con el Radiante del jugador |
+
+Los enlaces tienen que ser direcciones `https` simples, y Minecraft pregunta antes de abrir uno, con la dirección
+completa. Un campo mal escrito se omite y el paquete carga igual: `/radiante pack validate` dice cuál.
+
+### La página: `about.md`
+
+Un archivo junto a `configs.json`, escrito en Markdown, como un README. Radiante lo muestra debajo de la ficha.
+
+| Escribes | Sale |
+| --- | --- |
+| `# Título`, `## Sección`, `### Parte` | Títulos: grande, subrayado, en negrita |
+| `**negrita**`, `*cursiva*`, `` `código` `` | **negrita**, *cursiva*, `código` |
+| `- elemento`, `1. elemento` | Listas; dos espacios delante meten uno dentro del anterior |
+| `> nota` | Una cita, con una barra a su lado |
+| `\| a \| b \|` | Una tabla; la fila sobre `\| --- \| --- \|` es su cabecera |
+| `[texto](https://...)` | Un enlace, que pregunta antes de abrirse |
+| `![Lo que muestra](about/sky.png)` | Una imagen, en una línea propia |
+| `---` | Una línea de lado a lado |
+| Tres acentos graves antes y después | Un bloque de código |
+
+El HTML no se lee, y sale tal como está escrito.
+
+**Imágenes**
+
+- Pocas: una arriba y una o dos más dicen lo suficiente. Van dentro del paquete, así que cada una lo hace más pesado de
+  descargar para todos.
+- **1920x1080 como máximo.** El panel mide unos cientos de píxeles de ancho en casi todas las pantallas, así que una más
+  pequeña, de 960x540, ya se ve nítida ahí y ocupa la cuarta parte.
+- Archivos PNG dentro del paquete, de 4 MB cada uno como máximo (y 2048 píxeles por lado). Una herramienta como
+  [Squoosh](https://squoosh.app) u `oxipng` suele dejarlos en la mitad. No se cargan imágenes de internet.
+- Las anchas (16:9, o una franja como la de Aether, 640x240) dejan más sitio al texto que las cuadradas.
+
+**Idiomas.** A quien juega en español se le muestra `about.es_es.md`, en chino `about.zh_cn.md`, y así con el código de
+cualquier idioma del juego. Si no hay, se muestra `about.md`. Las imágenes se comparten.
+
+**Una buena descripción y una buena página**
+
+1. `description`: una o dos frases sobre el aspecto, no una lista de todo. Es lo primero que se lee.
+2. La página empieza con una imagen y sigue con lo que cambia el paquete, en una lista corta.
+3. Lo que el jugador tiene que saber: cuántos FPS cuesta, qué ajustes necesita, qué apagar si no le gusta.
+4. Dónde pedir ayuda, al final.
+
+Una página para empezar:
+
+```markdown
+![Una mañana en el valle](about/morning.png)
+
+Una o dos frases: cómo se ve y para quién es.
+
+## Qué cambia
+
+- **Cielo**: ...
+- **Agua**: ...
+
+## Conviene saber
+
+> Necesita **Niebla Volumétrica**, activada por defecto.
+
+| Si quieres | Cambia |
+| --- | --- |
+| Más FPS | Apaga las *nubes* |
+
+¿Algo se ve mal? Dínoslo en [Discord](https://discord.gg/example).
+```
+
+`radiante-example` tiene una página con un ejemplo de cada cosa para copiar; Aether tiene una terminada, en dos idiomas.
+Un cambio en la página de un paquete en carpeta se ve tras **Actualizar**.
 
 ## Construir sobre Radiante PT: `extends`
 
@@ -227,7 +328,8 @@ herramientas de `native/src/tools/`: los errores salen con archivo y línea, com
 
 | Parte | Dónde | Notas |
 | --- | --- | --- |
-| Manifiesto | `configs.json`, `"radiante"` | Nombre, versión, autor, licencia, descripción, icono: se muestran en la lista |
+| Manifiesto | `configs.json`, `"radiante"` | Nombre, versión, autores, enlaces, licencia, descripción, icono ([su ficha](#la-ficha-y-la-página-de-tu-paquete)) |
+| Página | `about.md`, `about.<idioma>.md` | Lo que los jugadores leen del paquete, en Markdown |
 | Ajustes | `configs.json`, `"attributes"` | Cada atributo es un ajuste y un define de GLSL; con `"runtime": true` cambia en vivo, sin recompilar |
 | Nombres de los ajustes | `lang/en_us.lang`, `es_es`, `zh_cn` | Por el nombre del atributo; también los nombres de grupos, descripciones y preajustes |
 | Página de ajustes | `configs.json`, claves de los atributos, `"presets"` | Grupos, orden, descripciones, coste, preajustes ([arriba](#tu-página-de-ajustes)) |

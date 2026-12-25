@@ -71,6 +71,21 @@ class LangFilesTest {
         }
     }
 
+    /** A line break written twice escaped is shown as a backslash and an n in the middle of the text. */
+    @Test
+    void lineBreaksAreLineBreaks() throws IOException {
+        for (String language : LANGUAGES) {
+            JsonObject texts = load(language);
+            Set<String> broken = new TreeSet<>();
+            for (String key : texts.keySet()) {
+                if (texts.get(key).getAsString().contains("\\n")) {
+                    broken.add(key);
+                }
+            }
+            assertEquals(Set.of(), broken, language + " shows \\n as text");
+        }
+    }
+
     @Test
     void theLanguagesAreFound() {
         org.junit.jupiter.api.Assertions.assertTrue(LANGUAGES.contains("en_us") && LANGUAGES.size() >= 2,

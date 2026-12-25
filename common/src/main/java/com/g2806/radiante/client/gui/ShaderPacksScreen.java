@@ -3,26 +3,26 @@ package com.g2806.radiante.client.gui;
 import com.g2806.radiante.client.RadianteClient;
 import com.g2806.radiante.client.pipeline.Pipeline;
 import com.g2806.radiante.client.pipeline.PipelineShaderPack;
+import com.g2806.radiante.client.pipeline.ShaderPackInfo;
 import com.g2806.radiante.client.pipeline.ShaderPackLibrary;
 import com.g2806.radiante.client.pipeline.ShaderPackLibrary.Entry;
 import com.g2806.radiante.compat.VersionCompat;
+import com.g2806.radiante.platform.RadiantePlatform;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.FormattedCharSequence;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -36,17 +36,12 @@ import java.util.function.Supplier;
  * runs, going back to the built-in one when it fails. What the renderer said then (the compiler's messages, or why
  * configs.json was rejected) is shown with the pack, with a button that copies it.
  *
- * <p>Laid out like the settings and the Presets screen ({@link ShareSettingsScreen}), so the three read as one place:
- * the mod and the folder on the left, the packs as flat rows in the middle - picked with a click, switched to with a
- * second one, Use or Enter - what the picked pack is on the right, and flat buttons along the bottom.
+ * <p>A pack is added by dropping its {@code .zip} on the screen, or by putting it in the folder.
  */
 public final class ShaderPacksScreen extends PanelScreen {
 
-    /** The side of a pack's icon in its row, and in the panel. */
-    private static final int ROW_ICON = 16;
-    /** An Iris or OptiFine pack put in Radiante's folder: named as one in its row rather than marked as broken. */
+    /** An Iris or OptiFine pack put in Radiante's folder: named as one on its card rather than marked as broken. */
     private static final String IRIS_PROBLEM = "screen.radiante.shader_packs.problem.iris";
-    private static final int PANEL_ICON = 32;
     /** Icons by pack path and content, kept for the session as the addons' are. */
     private static final Map<String, Optional<Identifier>> ICONS = new HashMap<>();
 
@@ -59,8 +54,8 @@ public final class ShaderPacksScreen extends PanelScreen {
     private String selected;
     private boolean pickedFirst;
     private Component notice;
+    private int noticeColor;
     private String typedSearch = "";
-    private EditBox search;
 
     public ShaderPacksScreen(Supplier<Screen> back) {
         super(Component.translatable("screen.radiante.shader_packs.title"));
@@ -77,96 +72,39 @@ public final class ShaderPacksScreen extends PanelScreen {
         this.packs = ShaderPackLibrary.scan();
         // Opens on the pack that just failed, whose report is what the player came back to, or else on the one in
         // use, so the list starts from where the player is.
-        if (!this.pickedFirst) {
+        boolean first = !this.pickedFirst;
+        if (first) {
             this.pickedFirst = true;
             ShaderPackTrial.Failure failure = ShaderPackTrial.lastFailure();
             this.selected = failure != null ? failure.packPath() : PipelineShaderPack.shaderPackPath();
         }
         filter();
-
-        int margin = Math.max(8, this.width / 24);
-        this.top = 40;
-        this.bottom = this.height - 30;
-        this.sidebarX = margin;
-        this.sidebarW = Math.max(128, Math.min(150, this.width / 4));
-        this.listX = this.sidebarX + this.sidebarW + GAP;
-        int remaining = this.width - margin - this.listX;
-        this.panelW = remaining > 290 ? Math.min(200, remaining / 3) : 0;
-        this.listW = remaining - (this.panelW > 0 ? this.panelW + GAP : 0);
-        this.panelX = this.listX + this.listW + GAP;
-        this.scroll = clampScroll(this.scroll);
-
-        this.search = new EditBox(this.font, this.sidebarX, 12, this.width - margin * 2, 18,
+        place();
+        EditBox search = new EditBox(this.font, this.panelX, 11, this.panelW, 18,
             Component.translatable("options.radiante.search"));
-        this.search.setHint(Component.translatable("options.radiante.search").withStyle(ChatFormatting.DARK_GRAY));
-        this.search.setValue(this.typedSearch);
-        this.search.setResponder(text -> {
+        search.setHint(Component.translatable("options.radiante.search").withStyle(ChatFormatting.DARK_GRAY));
+        search.setValue(this.typedSearch);
+        search.setResponder(text -> {
             this.typedSearch = text;
-            this.scroll = 0.0;
             filter();
+            fill();
         });
-        addRenderableWidget(this.search);
-
-        // ---- the sidebar: the folder the packs come from ----
-        this.entries.clear();
-        int y = this.top + 38;
-        this.entries.add(entry("screen.radiante.shader_packs.open_folder",
-            "screen.radiante.shader_packs.open_folder.tooltip", y, () -> {
-                Path folder = ShaderPackLibrary.folder();
-                if (folder != null) {
-                    VersionCompat.openFolder(folder);
-                }
-            }));
-        y += ENTRY;
-        this.entries.add(entry("screen.radiante.shader_packs.refresh", null, y,
-            () -> this.minecraft.gui.setScreen(reopened())));
-
-        // ---- the bottom: what is done with the picked one ----
-        this.buttons.clear();
-        Entry picked = picked();
-        int buttonY = this.height - 24;
-        int x = this.width - margin;
-        x = button("gui.done", null, this::onClose, true, x, buttonY, true);
-        button("screen.radiante.shader_packs.use", "screen.radiante.shader_packs.use.tooltip",
-            () -> choose(picked()), picked != null && !active(picked) && picked.problem() == null, x, buttonY, true);
-        ShaderPackTrial.Failure failure = ShaderPackTrial.lastFailure();
-        if (failure != null) {
-            button("screen.radiante.shader_packs.copy_error", null,
-                () -> this.minecraft.keyboardHandler.setClipboard(fullReport(failure)), true, this.sidebarX, buttonY,
-                false);
+        addRenderableWidget(search);
+        fill();
+        if (first) {
+            showPicked();
         }
     }
 
     private void filter() {
-        String text = this.typedSearch.trim().toLowerCase(Locale.ROOT);
-        List<Entry> matches = new ArrayList<>();
-        for (Entry entry : this.packs) {
-            if (text.isEmpty() || entry.displayName().toLowerCase(Locale.ROOT).contains(text)) {
-                matches.add(entry);
-            }
-        }
-        this.shown = matches;
+        String text = SettingsSearch.fold(this.typedSearch.trim());
+        this.shown = this.packs.stream().filter(entry -> text.isEmpty()
+            || SettingsSearch.matches(text, entry.displayName() + " " + entry.author())).toList();
     }
 
-    private Entry picked() {
-        if (this.selected == null) {
-            return null;
-        }
-        for (Entry entry : this.packs) {
-            if (ShaderPackLibrary.samePack(entry.path(), this.selected)) {
-                return entry;
-            }
-        }
-        return null;
-    }
-
-    private int pickedRow() {
-        for (int i = 0; i < this.shown.size(); i++) {
-            if (this.selected != null && ShaderPackLibrary.samePack(this.shown.get(i).path(), this.selected)) {
-                return i;
-            }
-        }
-        return -1;
+    private Entry pickedEntry() {
+        int card = picked();
+        return card < 0 ? null : this.shown.get(card);
     }
 
     private static boolean active(Entry entry) {
@@ -182,30 +120,273 @@ public final class ShaderPacksScreen extends PanelScreen {
         return failure.packName() + " (" + failure.packPath() + ")\n" + String.join("\n", failure.lines());
     }
 
-    // ---- what the clicks do ----
+    // ---- the list ----
 
-    private void pick(int row) {
-        this.selected = this.shown.get(row).path();
-        Entry entry = this.shown.get(row);
-        this.notice = entry.problem() == null ? null : Component.translatable(entry.problem(), entry.problemDetail());
-        showPicked();
-        this.rebuildWidgets();
+    @Override
+    protected List<Card> cards() {
+        List<Card> cards = new ArrayList<>();
+        for (Entry entry : this.shown) {
+            Component line = about(entry);
+            int color = TEXT_DIM;
+            if (IRIS_PROBLEM.equals(entry.problem())) {
+                line = Component.literal("Iris / OptiFine");
+            } else if (entry.problem() != null) {
+                line = Component.translatable("screen.radiante.shader_packs.unusable");
+                color = BAD;
+            } else if (failedLastTime(entry)) {
+                line = Component.translatable("screen.radiante.shader_packs.failed.short");
+                color = BAD;
+            }
+            cards.add(new Card(Component.literal(entry.displayName()), line, color,
+                active(entry) ? Component.translatable("screen.radiante.shader_packs.active") : null,
+                entry.problem() != null));
+        }
+        return cards;
     }
 
-    /** Switches to a pack, or says why it cannot be. */
-    private void choose(Entry entry) {
-        if (entry == null) {
+    @Override
+    protected int picked() {
+        for (int i = 0; i < this.shown.size(); i++) {
+            if (this.selected != null && ShaderPackLibrary.samePack(this.shown.get(i).path(), this.selected)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    @Override
+    protected void pick(int card) {
+        this.selected = this.shown.get(card).path();
+        this.notice = null;
+        fill();
+        showPicked();
+    }
+
+    @Override
+    protected Component listHint() {
+        return Component.translatable("screen.radiante.shader_packs.hint", ShaderPackLibrary.FOLDER);
+    }
+
+    @Override
+    protected Component emptyText() {
+        return Component.translatable("options.radiante.search.none");
+    }
+
+    @Override
+    protected void drawIcon(GuiGraphicsExtractor g, int card, int x, int y, int size) {
+        Identifier icon = icon(this.shown.get(card));
+        if (icon != null) {
+            g.blit(icon, x, y, x + size, y + size, 0.0f, 1.0f, 0.0f, 1.0f);
+        } else {
+            // A pack without a picture: its first letter, on a colour that stays its own.
+            String name = this.shown.get(card).displayName();
+            g.fill(x, y, x + size, y + size, java.awt.Color.HSBtoRGB((name.hashCode() & 0xFFFF) / 65535.0f, 0.4f, 0.4f)
+                | 0xFF000000);
+            String letter = name.isEmpty() ? "?" : name.substring(0, name.offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT);
+            g.pose().pushMatrix();
+            g.pose().translate(x + size / 2.0f, y + size / 2.0f);
+            g.pose().scale(size / 16.0f, size / 16.0f);
+            g.text(this.font, letter, -this.font.width(letter) / 2, -4, TEXT);
+            g.pose().popMatrix();
+        }
+    }
+
+    // ---- the picked pack ----
+
+    @Override
+    protected Component about(int card) {
+        return about(this.shown.get(card));
+    }
+
+    /** Who made it and its version, or its file's name; or that it comes with Radiante. */
+    private static Component about(Entry entry) {
+        List<String> parts = new ArrayList<>();
+        if (entry.builtIn()) {
+            parts.add(Component.translatable("screen.radiante.shader_packs.built_in").getString());
+        } else if (entry.author() != null) {
+            parts.add(entry.author());
+        }
+        if (entry.version() != null) {
+            parts.add(entry.version());
+        }
+        return Component.literal(parts.isEmpty() ? entry.fileName() : String.join("  ·  ", parts));
+    }
+
+    @Override
+    protected void describe(int card) {
+        if (this.notice != null) {
+            say(this.notice, this.noticeColor);
+        }
+        if (card < 0) {
+            say(Component.translatable("screen.radiante.shader_packs.hint.pick"), TEXT_DIM);
             return;
         }
+        Entry entry = this.shown.get(card);
         if (entry.problem() != null) {
-            this.notice = Component.translatable(entry.problem(), entry.problemDetail());
+            say(Component.translatable(entry.problem(), entry.problemDetail()), BAD);
+        } else if (ShaderPackTrial.trying(entry.path())) {
+            say(Component.translatable("screen.radiante.shader_packs.trying"), ACCENT);
+        }
+        ShaderPackTrial.Failure failure = ShaderPackTrial.lastFailure();
+        if (failure != null && failedLastTime(entry)) {
+            say(Component.translatable("screen.radiante.shader_packs.failed", failure.packName()), BAD);
+            say(failure.lines().isEmpty() ? Component.translatable("screen.radiante.shader_packs.failed.no_detail")
+                : Component.literal(String.join("\n", failure.lines())), TEXT_DIM);
+        }
+        // Said before the pack is used and while it is: with Ray Reconstruction on, DLSS denoises in place of the
+        // pack's own denoiser.
+        if (entry.problem() == null && entry.ownDenoiser() && Pipeline.usesRayReconstruction()) {
+            say(Component.translatable("screen.radiante.shader_packs.own_denoiser"), ACCENT);
+        }
+        ShaderPackInfo info = entry.info();
+        List<Component> names = new ArrayList<>();
+        for (ShaderPackInfo.Link link : info.links()) {
+            names.add(link.known() ? Component.translatable("screen.radiante.shader_packs.link." + link.kind())
+                : Component.literal(link.kind()));
+        }
+        body().links(names, info.links().stream().map(ShaderPackInfo.Link::address).toList());
+        if (entry.description() != null && !entry.description().isBlank()) {
+            say(Component.literal(entry.description()), TEXT);
+        } else if (ShaderPackLibrary.samePack(entry.path(), PipelineShaderPack.builtInShaderPackPath())) {
+            say(Component.translatable("screen.radiante.shader_packs.radiante_pt"), TEXT);
+        }
+        facts(entry);
+        String about = ShaderPackLibrary.about(entry.path(), this.minecraft.options.languageCode);
+        if (about != null && !about.isBlank()) {
+            body().rule();
+            body().page(PackMarkdown.parse(about), path -> picture(entry, path));
+        }
+    }
+
+    /** The pack's card: who made it, what it is based on, its licence, what it is for and what it brings. */
+    private void facts(Entry entry) {
+        ShaderPackInfo info = entry.info();
+        Map<String, Component> facts = new LinkedHashMap<>();
+        // One author is under the name already.
+        if (info.authors().size() > 1 || info.authors().stream().anyMatch(author -> author.role() != null)) {
+            facts.put("authors", Component.literal(String.join("\n", info.authors().stream()
+                .map(author -> author.role() == null ? author.name() : author.name() + " (" + author.role() + ")")
+                .toList())));
+        }
+        if (info.credits() != null) {
+            facts.put("credits", Component.literal(info.credits()));
+        }
+        if (entry.license() != null) {
+            facts.put("licence", Component.literal(entry.license()));
+        }
+        if (info.madeFor() != null) {
+            facts.put("made_for", Component.literal(info.madeFor()));
+        }
+        var settings = entry.problem() != null ? null : ShaderPackLibrary.settings(entry.path());
+        if (settings != null && !settings.attributes().isEmpty()) {
+            facts.put("settings", settings.presets().isEmpty()
+                ? Component.literal(String.valueOf(settings.attributes().size()))
+                : Component.translatable("screen.radiante.shader_packs.fact.settings.presets",
+                    settings.attributes().size(), settings.presets().size()));
+        }
+        boolean works = entry.problem() == null && !entry.builtIn();
+        if (facts.isEmpty() && !works) {
             return;
         }
-        if (active(entry)) {
+        int column = 0;
+        for (String fact : facts.keySet()) {
+            column = Math.max(column, this.font.width(Component.translatable("screen.radiante.shader_packs.fact." + fact)));
+        }
+        if (works) {
+            column = Math.max(column, this.font.width(Component.translatable("screen.radiante.shader_packs.fact.works")));
+        }
+        int width = column + 10;
+        body().rule();
+        body().gap(3);
+        facts.forEach((fact, value) -> body().fact(
+            Component.translatable("screen.radiante.shader_packs.fact." + fact), value, width, TEXT));
+        if (works) {
+            body().fact(Component.translatable("screen.radiante.shader_packs.fact.works"),
+                Component.translatable("screen.radiante.shader_packs.fact.works.yes",
+                    RadiantePlatform.INSTANCE.modVersion()), width, ACCENT);
+        }
+    }
+
+    /** The largest side of a picture on a pack's page: a small file can unpack to gigabytes of pixels. */
+    private static final int LARGEST_PICTURE = 2048;
+    /** Pictures by pack and path, kept for the session; empty for one that cannot be shown. */
+    private static final Map<String, Optional<PanelBody.Picture>> PICTURES = new HashMap<>();
+
+    private static PanelBody.Picture picture(Entry entry, String path) {
+        byte[] file = ShaderPackLibrary.picture(entry.path(), path);
+        String key = entry.path() + "#" + path + "#" + Arrays.hashCode(file);
+        return PICTURES.computeIfAbsent(key, ignored -> {
+            int[] size = PackMarkdown.pngSize(file);
+            if (size == null || size[0] > LARGEST_PICTURE || size[1] > LARGEST_PICTURE) {
+                if (file != null) {
+                    RadianteClient.LOGGER.warn("Shader pack {}: {} is not a PNG of at most {} pixels a side",
+                        entry.path(), path, LARGEST_PICTURE);
+                }
+                return Optional.empty();
+            }
+            Identifier texture = texture("shader_pack_page/", key, file, false);
+            return texture == null ? Optional.empty()
+                : Optional.of(new PanelBody.Picture(texture, size[0], size[1]));
+        }).orElse(null);
+    }
+
+    @Override
+    protected List<Button> panelButtons() {
+        List<Button> buttons = new ArrayList<>();
+        Entry entry = pickedEntry();
+        if (entry != null && active(entry)) {
+            if (!ShaderPackLibrary.settings(entry.path()).attributes().isEmpty()) {
+                buttons.add(new Button("screen.radiante.shader_packs.settings",
+                    "screen.radiante.shader_packs.settings.tooltip", this::openSettings, true, true));
+            }
+        } else {
+            buttons.add(new Button("screen.radiante.shader_packs.use", "screen.radiante.shader_packs.use.tooltip",
+                this::use, entry != null && entry.problem() == null, true));
+        }
+        ShaderPackTrial.Failure failure = ShaderPackTrial.lastFailure();
+        if (failure != null && entry != null && failedLastTime(entry)) {
+            buttons.add(new Button("screen.radiante.shader_packs.copy_error", null,
+                () -> this.minecraft.keyboardHandler.setClipboard(fullReport(failure)), true, false));
+        }
+        return buttons;
+    }
+
+    @Override
+    protected List<Button> footButtons() {
+        return List.of(
+            new Button("screen.radiante.shader_packs.open_folder", "screen.radiante.shader_packs.open_folder.tooltip",
+                () -> {
+                    Path folder = ShaderPackLibrary.folder();
+                    if (folder != null) {
+                        VersionCompat.openFolder(folder);
+                    }
+                }, true, false),
+            new Button("screen.radiante.shader_packs.refresh", null, this::rebuildWidgets, true, false));
+    }
+
+    // ---- what the clicks do ----
+
+    private void note(Component text, int color) {
+        this.notice = text;
+        this.noticeColor = color;
+        fill();
+    }
+
+    /** The pack's own page of the settings. */
+    private void openSettings() {
+        SettingsLayout.select(RadianteOptionsScreen.Category.PACK);
+        onClose();
+    }
+
+    /** Switches to the picked pack, or says why it cannot be. */
+    @Override
+    protected void use() {
+        Entry entry = pickedEntry();
+        if (entry == null || entry.problem() != null || active(entry)) {
             return;
         }
         if (PipelineShaderPack.shaderPackUnavailable(entry.path())) {
-            this.notice = Component.translatable("screen.radiante.shader_packs.needs_emission");
+            note(Component.translatable("screen.radiante.shader_packs.needs_emission"), BAD);
             return;
         }
         com.g2806.radiante.client.render.GpuCrashGuard.leaveSafeMode();
@@ -217,296 +398,47 @@ public final class ShaderPacksScreen extends PanelScreen {
         BackgroundRebuild.open(this.minecraft, reopened(), true);
     }
 
-    /** Scrolls the list so that the picked pack is in view. */
-    private void showPicked() {
-        int row = pickedRow();
-        if (row < 0) {
+    /** Packs dropped on the window go into the folder; one that is there already is left as it is. */
+    @Override
+    public void onFilesDrop(List<Path> files) {
+        Path folder = ShaderPackLibrary.folder();
+        if (folder == null) {
             return;
         }
-        int view = this.bottom - this.top - HEADER;
-        int rowTop = row * ROW;
-        if (rowTop < this.scroll) {
-            this.scroll = rowTop;
-        } else if (rowTop + ROW > this.scroll + view) {
-            this.scroll = rowTop + ROW - view;
-        }
-        this.scroll = clampScroll(this.scroll);
-    }
-
-    // ---- input ----
-
-    @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (super.mouseClicked(event, doubleClick)) {
-            return true;
-        }
-        double x = event.x();
-        double y = event.y();
-        for (List<Action> group : List.of(this.entries, this.buttons)) {
-            for (Action action : group) {
-                if (action.enabled() && inside(x, y, action.x(), action.y(), action.w(), action.h())) {
-                    AbstractWidget.playButtonClickSound(this.minecraft.getSoundManager());
-                    action.run().run();
-                    return true;
-                }
-            }
-        }
-        int listTop = this.top + HEADER;
-        if (inside(x, y, this.listX, listTop, this.listW, this.bottom - listTop)) {
-            int row = (int) ((y - listTop + this.scroll) / ROW);
-            if (row >= 0 && row < this.shown.size()) {
-                AbstractWidget.playButtonClickSound(this.minecraft.getSoundManager());
-                this.setFocused(null);
-                // A switch rebuilds the pipeline, so a click only picks the pack: a second click or Use switches.
-                if (doubleClick && row == pickedRow()) {
-                    choose(this.shown.get(row));
-                    return true;
-                }
-                pick(row);
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Up and Down move through the list (from the search field too), Enter or Space switches to the picked pack;
-     * read through the event's own tests, as the settings screen does, so controller mods that press keys reach it.
-     */
-    @Override
-    public boolean keyPressed(KeyEvent event) {
-        if ((event.isUp() || event.isDown()) && !this.shown.isEmpty()) {
-            int row = pickedRow();
-            int next = row < 0 ? 0 : Math.max(0, Math.min(this.shown.size() - 1, row + (event.isUp() ? -1 : 1)));
-            if (event.isUp() && row == 0 && this.search != null) {
-                this.setFocused(this.search);
-                return true;
-            }
-            this.setFocused(null);
-            pick(next);
-            return true;
-        }
-        // Space is typed into the search field, so a selection key only switches with the field not in use.
-        if (event.isSelection() && this.getFocused() != this.search) {
-            choose(picked());
-            return true;
-        }
-        return super.keyPressed(event);
-    }
-
-    @Override
-    protected void setInitialFocus() {
-        // The list, not the search field: Enter switches to the pack in view straight away.
-    }
-
-    // ---- drawing ----
-
-    @Override
-    protected int rows() {
-        return this.shown.size();
-    }
-
-    @Override
-    protected String bullet() {
-        return "\u203A ";
-    }
-
-    /** Where packs go. */
-    @Override
-    protected Component sidebarHint() {
-        return Component.translatable("screen.radiante.shader_packs.hint", ShaderPackLibrary.FOLDER);
-    }
-
-    @Override
-    protected void drawList(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        g.fill(this.listX, this.top, this.listX + this.listW, this.bottom, PANEL);
-        g.fill(this.listX, this.top, this.listX + this.listW, this.top + HEADER, PANEL_DARK);
-        g.text(this.font, Component.literal("◆ ").append(this.title), this.listX + PAD, this.top + 7, ACCENT);
-        Component count = Component.literal(Integer.toString(this.shown.size()));
-        g.text(this.font, count, this.listX + this.listW - PAD - this.font.width(count), this.top + 7, TEXT_DIM);
-
-        int listTop = this.top + HEADER;
-        int pickedRow = pickedRow();
-        g.enableScissor(this.listX, listTop, this.listX + this.listW, this.bottom);
-        for (int row = 0; row < this.shown.size(); row++) {
-            int y = listTop + row * ROW - (int) this.scroll;
-            if (y + ROW <= listTop || y >= this.bottom) {
+        Component said = null;
+        int color = ACCENT;
+        for (Path file : files) {
+            String name = file.getFileName().toString();
+            if (!Files.isRegularFile(file) || !name.toLowerCase(Locale.ROOT).endsWith(".zip")) {
+                said = Component.translatable("screen.radiante.shader_packs.drop.not_zip", name);
+                color = BAD;
                 continue;
             }
-            Entry entry = this.shown.get(row);
-            boolean hover = inside(mouseX, mouseY, this.listX, Math.max(y, listTop), this.listW, ROW)
-                && mouseY >= listTop && mouseY < this.bottom;
-            if (row == pickedRow) {
-                g.fill(this.listX + 4, y, this.listX + this.listW - 4, y + ROW, PANEL_DARK);
-                g.fill(this.listX + 4, y, this.listX + 7, y + ROW, ACCENT);
-            } else if (hover) {
-                g.fill(this.listX + 4, y, this.listX + this.listW - 4, y + ROW, ROW_HOVER);
+            Path target = folder.resolve(name);
+            if (Files.exists(target)) {
+                said = Component.translatable("screen.radiante.shader_packs.drop.exists", name);
+                color = BAD;
+                continue;
             }
-            int left = this.listX + PAD + 8;
-            Identifier icon = icon(entry);
-            if (icon != null) {
-                g.blit(icon, left, y + 2, left + ROW_ICON, y + 2 + ROW_ICON, 0.0f, 1.0f, 0.0f, 1.0f);
-            } else {
-                g.fill(left, y + 2, left + ROW_ICON, y + 2 + ROW_ICON, 0x40FFFFFF);
-            }
-            left += ROW_ICON + 6;
-            // On the right: in use, or why it cannot be or did not work, or that it comes with Radiante.
-            int right = this.listX + this.listW - PAD - 4;
-            Component tag = null;
-            int tagColor = TEXT_DIM;
-            if (active(entry)) {
-                tag = Component.translatable("screen.radiante.shader_packs.active");
-                tagColor = ACCENT;
-            } else if (IRIS_PROBLEM.equals(entry.problem())) {
-                tag = Component.literal("Iris / OptiFine");
-                tagColor = TEXT_DIM;
-            } else if (entry.problem() != null || failedLastTime(entry)) {
-                tag = Component.literal("!");
-                tagColor = BAD;
-            } else if (ShaderPackTrial.trying(entry.path())) {
-                tag = Component.literal("...");
-                tagColor = ACCENT;
-            } else if (entry.builtIn()) {
-                tag = Component.translatable("screen.radiante.shader_packs.built_in");
-            }
-            if (tag != null) {
-                g.text(this.font, tag, right - this.font.width(tag), y + 6, tagColor);
-                right -= this.font.width(tag) + 8;
-            }
-            String name = this.font.plainSubstrByWidth(entry.displayName(), Math.max(0, right - left));
-            int color = entry.problem() != null ? TEXT_DIM : row == pickedRow ? ACCENT : TEXT;
-            g.text(this.font, Component.literal(name), left, y + 6, color);
-        }
-        g.disableScissor();
-        int view = this.bottom - listTop;
-        int content = this.shown.size() * ROW;
-        if (content > view) {
-            int bar = Math.max(16, view * view / content);
-            int barY = listTop + (int) ((view - bar) * this.scroll / (content - view));
-            g.fill(this.listX + this.listW - 2, barY, this.listX + this.listW, barY + bar, ACCENT);
-        }
-    }
-
-    /**
-     * What the picked pack is, why it cannot be used or did not work (with the renderer's messages), and what just
-     * happened: in the panel beside the list, or along the foot of the list when narrow.
-     */
-    @Override
-    protected void drawDetails(GuiGraphicsExtractor g) {
-        List<FormattedCharSequence> lines = new ArrayList<>();
-        List<Integer> colors = new ArrayList<>();
-        int wrap = this.panelW > 0 ? this.panelW - PAD * 2 : this.listW - PAD * 2;
-        Entry picked = picked();
-        int textTop = this.top + PAD;
-        // Above the description, which can fill the panel. Said before the pack is used and while it is: with Ray
-        // Reconstruction on, DLSS denoises in place of the pack's own denoiser.
-        if (picked != null && picked.problem() == null && picked.ownDenoiser() && Pipeline.usesRayReconstruction()) {
-            add(lines, colors, Component.translatable("screen.radiante.shader_packs.own_denoiser"), ACCENT, wrap);
-            blank(lines, colors);
-        }
-        if (this.panelW > 0 && picked != null) {
-            // The name beside the icon, the rest under both.
-            int nameWrap = wrap - PANEL_ICON - 6;
-            List<FormattedCharSequence> name = this.font.split(
-                Component.literal(picked.displayName()).withStyle(ChatFormatting.BOLD), nameWrap);
-            List<FormattedCharSequence> details = this.font.split(details(picked), nameWrap);
-            g.fill(this.panelX, this.top, this.panelX + this.panelW, this.bottom, PANEL);
-            int x = this.panelX + PAD;
-            Identifier icon = icon(picked);
-            if (icon != null) {
-                g.blit(icon, x, textTop, x + PANEL_ICON, textTop + PANEL_ICON, 0.0f, 1.0f, 0.0f, 1.0f);
-            } else {
-                g.fill(x, textTop, x + PANEL_ICON, textTop + PANEL_ICON, 0x40FFFFFF);
-            }
-            int y = textTop + 2;
-            for (FormattedCharSequence line : name) {
-                g.text(this.font, line, x + PANEL_ICON + 6, y, ACCENT);
-                y += 10;
-            }
-            for (FormattedCharSequence line : details) {
-                g.text(this.font, line, x + PANEL_ICON + 6, y, TEXT_DIM);
-                y += 10;
-            }
-            textTop = Math.max(textTop + PANEL_ICON, y) + 8;
-            if (picked.description() != null && !picked.description().isBlank()) {
-                add(lines, colors, Component.literal(picked.description()), TEXT, wrap);
-                blank(lines, colors);
+            try {
+                Files.createDirectories(folder);
+                Files.copy(file, target);
+                this.selected = ShaderPackLibrary.FOLDER + "/" + name;
+                said = Component.translatable("screen.radiante.shader_packs.drop.added", name);
+                color = ACCENT;
+            } catch (IOException e) {
+                RadianteClient.LOGGER.warn("Could not add the shader pack {}", file, e);
+                said = Component.translatable("screen.radiante.shader_packs.drop.failed", name);
+                color = BAD;
             }
         }
-        if (picked != null) {
-            if (picked.problem() != null) {
-                add(lines, colors, Component.translatable(picked.problem(), picked.problemDetail()), BAD, wrap);
-            } else if (ShaderPackTrial.trying(picked.path())) {
-                add(lines, colors, Component.translatable("screen.radiante.shader_packs.trying"), ACCENT, wrap);
-            } else if (this.panelW > 0) {
-                add(lines, colors, Component.translatable(active(picked) ? "screen.radiante.shader_packs.hint.in_use"
-                    : "screen.radiante.shader_packs.hint.use"), TEXT_DIM, wrap);
-            }
-            ShaderPackTrial.Failure failure = ShaderPackTrial.lastFailure();
-            if (failure != null && failedLastTime(picked)) {
-                blank(lines, colors);
-                add(lines, colors, Component.translatable("screen.radiante.shader_packs.failed", failure.packName()),
-                    BAD, wrap);
-                for (String line : failure.lines().isEmpty()
-                    ? List.of(Component.translatable("screen.radiante.shader_packs.failed.no_detail").getString())
-                    : failure.lines()) {
-                    add(lines, colors, Component.literal(line), TEXT_DIM, wrap);
-                }
-            }
-        } else if (this.panelW > 0) {
-            add(lines, colors, Component.translatable("screen.radiante.shader_packs.hint.pick"), TEXT_DIM, wrap);
+        if (said != null) {
+            this.typedSearch = "";
+            this.notice = said;
+            this.noticeColor = color;
+            this.rebuildWidgets();
+            showPicked();
         }
-        if (this.notice != null && (picked == null || picked.problem() == null)) {
-            if (!lines.isEmpty()) {
-                blank(lines, colors);
-            }
-            add(lines, colors, this.notice, BAD, wrap);
-        }
-        if (this.panelW > 0) {
-            if (picked == null) {
-                g.fill(this.panelX, this.top, this.panelX + this.panelW, this.bottom, PANEL);
-            }
-            int y = textTop;
-            for (int i = 0; i < lines.size() && y + 9 <= this.bottom - 4; i++) {
-                g.text(this.font, lines.get(i), this.panelX + PAD, y, colors.get(i));
-                y += 10;
-            }
-        } else if (!lines.isEmpty()) {
-            // No room for the panel: as much as fits along the foot of the list, up to a third of it.
-            int most = Math.max(2, (this.bottom - this.top) / 3 / 10);
-            List<FormattedCharSequence> foot = lines.subList(0, Math.min(lines.size(), most));
-            int y = this.bottom - 4 - foot.size() * 10;
-            g.fill(this.listX, y - 4, this.listX + this.listW, this.bottom, PANEL_DARK);
-            for (int i = 0; i < foot.size(); i++) {
-                g.text(this.font, foot.get(i), this.listX + PAD, y, colors.get(i));
-                y += 10;
-            }
-        }
-    }
-
-    /** Version, author and license, those the pack gives, or its file name. */
-    private static Component details(Entry entry) {
-        List<String> parts = new ArrayList<>();
-        if (entry.version() != null) {
-            parts.add(entry.version());
-        }
-        if (entry.author() != null) {
-            parts.add(entry.author());
-        }
-        if (entry.license() != null) {
-            parts.add(entry.license());
-        }
-        if (parts.isEmpty()) {
-            parts.add(entry.fileName());
-        }
-        Component text = Component.literal(String.join("  ·  ", parts));
-        return entry.builtIn() ? Component.empty().append(text).append("  ·  ")
-            .append(Component.translatable("screen.radiante.shader_packs.built_in")) : text;
-    }
-
-    private static void blank(List<FormattedCharSequence> lines, List<Integer> colors) {
-        lines.add(FormattedCharSequence.EMPTY);
-        colors.add(TEXT);
     }
 
     @Override
@@ -523,25 +455,31 @@ public final class ShaderPacksScreen extends PanelScreen {
     }
 
     private static Identifier loadIcon(Entry entry) {
+        return texture("shader_pack_icon/", entry.path(), entry.icon(), true);
+    }
+
+    /** A texture made of a PNG of a pack's, or null when it cannot be read; an icon is made smaller first. */
+    private static Identifier texture(String folder, String of, byte[] png, boolean icon) {
         NativeImage image = null;
         try {
-            image = NativeImage.read(entry.icon());
-            NativeImage shown = AddonIcons.shrink(image);
-            if (shown != image) {
-                image.close();
-                image = shown;
+            image = NativeImage.read(png);
+            if (icon) {
+                NativeImage shown = AddonIcons.shrink(image);
+                if (shown != image) {
+                    image.close();
+                    image = shown;
+                }
             }
-            String name = entry.path().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9/._-]", "_");
+            String name = of.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9/._-]", "_");
             Identifier id = Identifier.fromNamespaceAndPath("radiante",
-                "shader_pack_icon/" + name + "_" + Integer.toHexString(Arrays.hashCode(entry.icon())));
+                folder + name + "_" + Integer.toHexString(Arrays.hashCode(png)));
             // Where the texture owns the image from here on it closes it with itself; elsewhere the finally does.
-            if (VersionCompat.registerImageTexture(id, () -> "Radiante shader pack icon " + entry.path(),
-                image)) {
+            if (VersionCompat.registerImageTexture(id, () -> "Radiante shader pack picture " + of, image)) {
                 image = null;
             }
             return id;
         } catch (IOException | RuntimeException e) {
-            RadianteClient.LOGGER.warn("Shader pack {}: its icon is not a PNG that can be read", entry.path(), e);
+            RadianteClient.LOGGER.warn("Shader pack picture {}: not a PNG that can be read", of, e);
             return null;
         } finally {
             if (image != null) {

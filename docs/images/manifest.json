@@ -35,6 +35,30 @@
       }
     },
     {
+      "id": "settings-extras",
+      "file": "ui/settings-extras.png",
+      "alt": {
+        "en": "Radiante settings: Extras",
+        "es": "Ajustes de Radiante: Extras"
+      }
+    },
+    {
+      "id": "shader-packs",
+      "file": "ui/shader-packs.png",
+      "alt": {
+        "en": "The Shader Packs screen",
+        "es": "La pantalla Paquetes de shaders"
+      }
+    },
+    {
+      "id": "presets",
+      "file": "ui/presets.png",
+      "alt": {
+        "en": "The Presets screen",
+        "es": "La pantalla Presets"
+      }
+    },
+    {
       "id": "settings-performance",
       "file": "ui/settings-performance.png",
       "alt": {
@@ -62,8 +86,8 @@
       "id": "pipeline-install",
       "file": "ui/pipeline-install.png",
       "alt": {
-        "en": "Pipeline selector showing (Install) and the Install DLSS button",
-        "es": "Selector de pipeline con (Install) y el botón Instalar DLSS"
+        "en": "Upscaler selector showing (Install) and the Install row",
+        "es": "Selector de escalador con (Instalar) y la fila para instalarlo"
       }
     },
     {

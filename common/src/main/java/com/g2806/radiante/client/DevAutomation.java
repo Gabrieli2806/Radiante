@@ -632,6 +632,14 @@ public final class DevAutomation {
                     action.substring(7).toUpperCase(java.util.Locale.ROOT)));
             return;
         }
+        if (action.startsWith("upscaler=")) {
+            // upscaler=offer:dlss: the download screen in one of its modes (offer, update, confirm, delete, switch...).
+            String[] what = action.substring(9).toUpperCase(java.util.Locale.ROOT).split(":");
+            minecraft.gui.setScreen(new com.g2806.radiante.client.gui.UpscalerDownloadScreen(minecraft.gui.screen(),
+                com.g2806.radiante.client.download.UpscalerDownloads.Component.valueOf(what[1]),
+                com.g2806.radiante.client.gui.UpscalerDownloadScreen.Mode.valueOf(what[0])));
+            return;
+        }
         if (action.startsWith("download=")) {
             // download=dlss / download=xess: what the download button does, for testing the downloader.
             var component = com.g2806.radiante.client.download.UpscalerDownloads.Component.valueOf(
@@ -829,7 +837,7 @@ public final class DevAutomation {
         } else if (action.startsWith("pad=")) {
             DevGamepad.run(action.substring(4));
         } else if (action.startsWith("key=")) {
-            // key=up / down / left / right / enter / space / tab / esc, optionally ",shift": the key pressed and let
+            // key=up / down / left / right / enter / space / tab / esc / delete, optionally ",shift": the key pressed and let
             // go on the open screen, as a keyboard (or a controller mod that presses keys) does.
             String[] parts = action.substring(4).split(",");
             int[] codes = switch (parts[0]) {
@@ -841,6 +849,7 @@ public final class DevAutomation {
                 case "space" -> new int[] {com.mojang.blaze3d.platform.InputConstants.KEY_SPACE, 32};
                 case "tab" -> new int[] {com.mojang.blaze3d.platform.InputConstants.KEY_TAB, 9};
                 case "esc" -> new int[] {com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE, 27};
+                case "delete" -> new int[] {com.mojang.blaze3d.platform.InputConstants.KEY_DELETE, 127};
                 default -> null;
             };
             var screen = minecraft.gui.screen();

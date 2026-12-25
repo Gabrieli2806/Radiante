@@ -23,8 +23,9 @@ import org.jspecify.annotations.Nullable;
 /**
  * NVIDIA DLSS and Intel XeSS are not in the jar: they are most of its size and only some players can use them. The
  * player downloads them here, from NVIDIA's and Intel's own repositories at a fixed version, each file checked
- * against the hash it was tested with. They take effect on the next start: NGX and the XeSS runtime are set up once,
- * when the Vulkan device is created. FSR is built into the renderer and always there.
+ * against the hash it was tested with. They are started in the running game ({@link #enableNow}): the Vulkan device is
+ * made with what DLSS needs whether it is there or not, and often has what XeSS needs. FSR is built into the renderer
+ * and always there.
  */
 public final class UpscalerDownloads {
 
@@ -91,8 +92,13 @@ public final class UpscalerDownloads {
     public static final class Progress {
         public volatile long done;
         public volatile long total;
+        /** Over, one way or another: with {@link #error} set, or cancelled, nothing was installed. */
         public volatile boolean finished;
         public volatile @Nullable String error;
+        /** The files wait beside older ones that are loaded, and go in at the next start. */
+        public volatile boolean staged;
+        private volatile boolean cancelled;
+        private volatile @Nullable Thread worker;
 
         public float fraction() {
             long t = this.total;
@@ -156,13 +162,6 @@ public final class UpscalerDownloads {
     }
 
     private static boolean offered;
-
-    /** Set once something was installed or removed this session: the game has to be restarted before it is used. */
-    private static volatile @Nullable Component restartFor;
-
-    public static @Nullable Component restartRequiredFor() {
-        return restartFor;
-    }
 
     /**
      * True when the player deleted it: a development build ships DLSS and XeSS in its resources and would otherwise
@@ -295,7 +294,6 @@ public final class UpscalerDownloads {
         }
         state().setProperty(component.id + ".delete", Boolean.toString(!all));
         state().setProperty(component.id + ".removed", "true");
-        restartFor = component;
         state().setProperty(component.id + ".declined", "true");
         saveState();
     }
@@ -348,7 +346,7 @@ public final class UpscalerDownloads {
         return component == runningComponent ? running : null;
     }
 
-    /** Starts downloading in the background; returns the progress to show, or the one already running. */
+    /** Starts downloading on a thread of its own; returns the progress to show, or the one already running. */
     public static synchronized Progress start(Component component) {
         if (running != null && !running.finished) {
             return running;
@@ -361,89 +359,222 @@ public final class UpscalerDownloads {
         progress.total = total;
         running = progress;
         runningComponent = component;
-        state().setProperty(component.id + ".delete", "false");
-        state().setProperty(component.id + ".removed", "false");
-        saveState();
 
         Thread worker = new Thread(() -> {
             try {
                 download(component, progress);
             } catch (Exception e) {
-                RadianteClient.LOGGER.warn("Downloading {} failed", component.id, e);
-                progress.error = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                if (progress.cancelled) {
+                    RadianteClient.LOGGER.info("Download of {} cancelled", component.id);
+                } else {
+                    RadianteClient.LOGGER.warn("Downloading {} failed", component.id, e);
+                    progress.error = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                }
+                deleteDownloads(component);
             } finally {
                 progress.finished = true;
             }
         }, "Radiante upscaler download");
         worker.setDaemon(true);
+        progress.worker = worker;
         worker.start();
         return progress;
     }
 
-    private static void download(Component component, Progress progress) throws Exception {
-        HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL)
-            .connectTimeout(Duration.ofSeconds(20)).build();
-        long before = 0;
-        boolean update = isInstalled(component);
+    /** Stops a download; what came of it is deleted. */
+    public static synchronized void cancel(Component component) {
+        Progress progress = running(component);
+        if (progress == null || progress.finished) {
+            return;
+        }
+        progress.cancelled = true;
+        Thread worker = progress.worker;
+        if (worker != null) {
+            // Out of a read that waits for a server which does not answer.
+            worker.interrupt();
+        }
+        running = null;
+        runningComponent = null;
+    }
+
+    private static Path downloadOf(Part part) {
+        Path target = dir().resolve(part.target());
+        return target.resolveSibling(target.getFileName() + ".download");
+    }
+
+    private static void deleteDownloads(Component component) {
         for (Part part : component.parts()) {
-            Path target = dir().resolve(part.target());
-            Files.createDirectories(target.getParent());
-            Path temp = target.resolveSibling(target.getFileName() + ".download");
-            HttpResponse<InputStream> response = client.send(
-                HttpRequest.newBuilder(URI.create(part.url())).timeout(Duration.ofMinutes(10)).build(),
-                HttpResponse.BodyHandlers.ofInputStream());
-            if (response.statusCode() != 200) {
-                response.body().close();
-                throw new IOException("HTTP " + response.statusCode() + " for " + part.url());
-            }
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            try (InputStream body = response.body(); OutputStream out = Files.newOutputStream(temp)) {
-                InputStream in = body;
-                ZipInputStream zip = null;
-                if (part.zipEntry() != null) {
-                    zip = new ZipInputStream(body);
-                    ZipEntry entry;
-                    while ((entry = zip.getNextEntry()) != null && !entry.getName().equals(part.zipEntry())) {
-                        // Skip to the one file wanted from the SDK archive.
-                    }
-                    if (entry == null) {
-                        throw new IOException(part.zipEntry() + " not found in " + part.url());
-                    }
-                    in = zip;
-                }
-                byte[] buffer = new byte[1 << 16];
-                long written = 0;
-                int n;
-                while ((n = in.read(buffer)) > 0) {
-                    out.write(buffer, 0, n);
-                    digest.update(buffer, 0, n);
-                    written += n;
-                    progress.done = before + Math.min(written, part.size());
-                }
-            }
-            String actual = HexFormat.of().formatHex(digest.digest());
-            if (!actual.equals(part.sha256())) {
-                Files.deleteIfExists(temp);
-                throw new IOException("checksum mismatch for " + part.target());
-            }
             try {
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+                Files.deleteIfExists(downloadOf(part));
+            } catch (IOException ignored) {
+                // Left over; the next download writes over it.
+            }
+        }
+    }
+
+    /**
+     * Development: RADIANTE_DOWNLOAD_MIRROR, an address the files are fetched from by their name alone, to test
+     * downloads without the 115 MB. Their hashes are checked all the same.
+     */
+    private static String address(Part part) {
+        String mirror = System.getenv("RADIANTE_DOWNLOAD_MIRROR");
+        return mirror == null || mirror.isBlank() ? part.url()
+            : mirror + "/" + part.url().substring(part.url().lastIndexOf('/') + 1);
+    }
+
+    /** Whether the very file is in place already: deleted in this session while it was loaded, for one. */
+    private static boolean inPlace(Part part) throws Exception {
+        Path target = dir().resolve(part.target());
+        if (!Files.exists(target) || Files.size(target) != part.size()) {
+            return false;
+        }
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream in = Files.newInputStream(target)) {
+            byte[] buffer = new byte[1 << 16];
+            int n;
+            while ((n = in.read(buffer)) > 0) {
+                digest.update(buffer, 0, n);
+            }
+        }
+        return HexFormat.of().formatHex(digest.digest()).equals(part.sha256());
+    }
+
+    private static void download(Component component, Progress progress) throws Exception {
+        boolean update = isInstalled(component);
+        long before = 0;
+        java.util.List<Part> fetched = new java.util.ArrayList<>();
+        try (HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL)
+            .connectTimeout(Duration.ofSeconds(20)).build()) {
+            try {
+                for (Part part : component.parts()) {
+                    if (!inPlace(part)) {
+                        fetch(client, part, progress, before);
+                        fetched.add(part);
+                    }
+                    before += part.size();
+                    progress.done = before;
+                }
+            } finally {
+                // Not waited for: a cancelled transfer would hold the thread until the server ended it.
+                client.shutdownNow();
+            }
+        }
+        if (progress.cancelled) {
+            throw new InterruptedException("cancelled");
+        }
+        // Only once every file is there and is the right one: a download that stops halfway installs nothing.
+        for (Part part : fetched) {
+            try {
+                Files.move(downloadOf(part), dir().resolve(part.target()), StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException inUse) {
                 if (!update) {
                     throw inUse;
                 }
                 // The old library is loaded: the new one waits beside it and goes in at the next start.
+                progress.staged = true;
             }
-            before += part.size();
-            progress.done = before;
         }
-        RadianteClient.LOGGER.info("Downloaded {}; it takes effect after restarting the game", component.id);
-        // Asked on the next start, once the upscaler can actually be used; an update is in use already.
-        if (!update) {
+        RadianteClient.LOGGER.info("Downloaded {}{}", component.id,
+            progress.staged ? "; it takes effect after restarting the game" : "");
+        synchronized (UpscalerDownloads.class) {
+            state().setProperty(component.id + ".delete", "false");
+            state().setProperty(component.id + ".removed", "false");
+            state().remove(component.id + ".update_skipped");
+            saveState();
+        }
+    }
+
+    private static void fetch(HttpClient client, Part part, Progress progress, long before) throws Exception {
+        Path temp = downloadOf(part);
+        Files.createDirectories(temp.getParent());
+        String address = address(part);
+        HttpResponse<InputStream> response = client.send(
+            HttpRequest.newBuilder(URI.create(address)).timeout(Duration.ofMinutes(10)).build(),
+            HttpResponse.BodyHandlers.ofInputStream());
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream body = response.body(); OutputStream out = Files.newOutputStream(temp)) {
+            if (response.statusCode() != 200) {
+                throw new IOException("HTTP " + response.statusCode() + " for " + address);
+            }
+            InputStream in = body;
+            if (part.zipEntry() != null) {
+                ZipInputStream zip = new ZipInputStream(body);
+                ZipEntry entry;
+                while ((entry = zip.getNextEntry()) != null && !entry.getName().equals(part.zipEntry())) {
+                    // Skip to the one file wanted from the SDK archive.
+                }
+                if (entry == null) {
+                    throw new IOException(part.zipEntry() + " not found in " + address);
+                }
+                in = zip;
+            }
+            byte[] buffer = new byte[1 << 16];
+            long written = 0;
+            int n;
+            while ((n = in.read(buffer)) > 0) {
+                if (progress.cancelled) {
+                    throw new InterruptedException("cancelled");
+                }
+                out.write(buffer, 0, n);
+                digest.update(buffer, 0, n);
+                written += n;
+                progress.done = before + Math.min(written, part.size());
+            }
+        }
+        if (!HexFormat.of().formatHex(digest.digest()).equals(part.sha256())) {
+            throw new IOException("checksum mismatch for " + part.target());
+        }
+    }
+
+    // ---- using it at once ----
+
+    private static String moduleOf(Component component) {
+        return component == Component.DLSS ? com.g2806.radiante.client.pipeline.Pipeline.DLSS_MODULE_NAME
+            : com.g2806.radiante.client.pipeline.PipelineSettings.XESS_MODULE_NAME;
+    }
+
+    /**
+     * Whether a render module is one of an upscaler the player deleted: its library stays loaded until the game ends,
+     * so the renderer still has it.
+     */
+    public static boolean isModuleRemoved(String module) {
+        for (Component component : Component.values()) {
+            if (moduleOf(component).equals(module)) {
+                return isRemovedByPlayer(component);
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Starts a component that was just installed, in the running game. False when the Vulkan device was made without
+     * something it needs: it is then there after a restart, whose first menu offers to switch to it.
+     */
+    public static boolean enableNow(Component component) {
+        boolean[] ready = new boolean[1];
+        // The stack the renderer is initialised with, as this is a part of that.
+        Thread thread = new Thread(null, () -> {
+            try {
+                if (component == Component.XESS) {
+                    // The renderer's library binds to it by name, so it has to be loaded first.
+                    System.load(dir().resolve("libxess.dll").toAbsolutePath().toString());
+                }
+                ready[0] = com.g2806.radiante.client.pipeline.Pipeline.enableUpscalerNative(moduleOf(component));
+            } catch (LinkageError e) {
+                RadianteClient.LOGGER.warn("Could not start {} in the running game", component.id, e);
+            }
+        }, "Radiante upscaler start", 512L * 1024L * 1024L);
+        thread.start();
+        try {
+            thread.join();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        RadianteClient.LOGGER.info("{} {}", component.id, ready[0] ? "is ready" : "needs a restart");
+        if (!ready[0]) {
             state().setProperty(component.id + ".switch", "true");
+            saveState();
         }
-        state().remove(component.id + ".update_skipped");
-        saveState();
-        restartFor = component;
+        return ready[0];
     }
 }

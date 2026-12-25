@@ -53,11 +53,10 @@ count. On Linux, see [Linux](#linux).
 
 | Problem | Cause and fix |
 |---|---|
-| DLSS is missing from the Pipeline list | DLSS is NVIDIA only. Not installed, it shows as `RT-DLSS (Install)`. |
+| DLSS is missing from the Upscaler list | DLSS is NVIDIA only. Not installed, it shows as `DLSS (Install)`. |
 | XeSS is missing | XeSS is Windows only, and on non-Intel GPUs the driver must pass XeSS's own check. |
-| It shows `(Restart required)` | Installed, but it loads at start: restart. |
-| I installed DLSS and still use FSR | After the restart you chose **Keep the current pipeline**. Pick **RT-DLSS** in the Pipeline list. |
-| The install button asks me to leave the world | Upscalers are installed from the menus and end in a restart. Go to the title screen, then Options → Video Settings → Radiante. |
+| It shows `(Restart required)` | Installed, but your driver only starts it together with the game: restart. |
+| I installed DLSS and still use FSR | You chose **Keep the current one**. Pick **DLSS** in the Upscaler list. |
 | The download failed | Usually a firewall, proxy or no connection. FSR keeps working; retry from the settings. |
 
 More in [Upscalers](upscalers.md).

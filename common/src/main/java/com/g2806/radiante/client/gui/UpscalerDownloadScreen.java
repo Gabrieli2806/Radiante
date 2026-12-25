@@ -3,19 +3,18 @@ package com.g2806.radiante.client.gui;
 import com.g2806.radiante.client.download.UpscalerDownloads;
 import com.g2806.radiante.client.download.UpscalerDownloads.Component;
 import com.g2806.radiante.client.download.UpscalerDownloads.Progress;
-import com.g2806.radiante.compat.VersionCompat;
+import com.g2806.radiante.client.pipeline.Pipeline;
+import com.g2806.radiante.client.pipeline.Presets;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.MultiLineTextWidget;
-import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.Screen;
 
 /**
- * Asks before downloading DLSS or XeSS (see {@link UpscalerDownloads}), shows the download with a progress bar, and
- * confirms deleting one. On the title screen it offers the upscaler that suits the GPU; from the settings it is
- * reached by choosing one that is not downloaded yet.
+ * Asks before downloading DLSS or XeSS (see {@link UpscalerDownloads}), shows the download, and confirms deleting
+ * one. On the title screen it offers the upscaler that suits the GPU; from the settings it is reached by choosing one
+ * that is not downloaded yet. A download is watched to its end or cancelled; once it is there the upscaler is started
+ * in the running game, and only where the graphics device lacks something it needs is a restart asked for.
  */
-public class UpscalerDownloadScreen extends VersionCompat.DrawnScreen {
+public class UpscalerDownloadScreen extends DialogScreen {
 
     public enum Mode {
         /** Offered on startup: download, not now, or never ask again. */
@@ -26,26 +25,55 @@ public class UpscalerDownloadScreen extends VersionCompat.DrawnScreen {
         CONFIRM,
         /** Delete or cancel. */
         DELETE,
-        /** Installed or removed: the only way on is restarting the game. */
+        /** Installed, but this device was made without something it needs: it works from the next start on. */
         RESTART,
-        /** Installed and usable after the restart: switch the pipeline to it, or keep the current one. */
+        /** An update is there and goes in at the next start, as the old one is loaded. */
+        UPDATED,
+        /** Installed and usable: switch the pipeline to it, or keep the current one. */
         SWITCH
     }
 
-    private static final int WIDGET_WIDTH = 240;
+    private static final int BAR_HEIGHT = 10;
+    /** How often the speed is worked out again: more often it cannot be read. */
+    private static final long SPEED_EVERY_NANOS = 500_000_000L;
 
     private final Screen parent;
     private final Component component;
-    private final Mode mode;
+    private Mode mode;
     private Progress progress;
-    private boolean layoutForProgress;
+    /** Whether the widgets are those of a running download. */
+    private boolean laidOutRunning;
+    /** What using it does, and what comes after deleting it; the settings screen has its own. */
+    private Runnable use;
+    private Runnable deleted;
+
+    private long speedSince;
+    private long speedFrom;
+    private double bytesPerSecond;
 
     public UpscalerDownloadScreen(Screen parent, Component component, Mode mode) {
         super(net.minecraft.network.chat.Component.translatable("screen.radiante.download." + component.id + ".title"));
         this.parent = parent;
         this.component = component;
         this.mode = mode;
-        this.progress = mode == Mode.RESTART || mode == Mode.SWITCH ? null : UpscalerDownloads.running(component);
+        this.progress = mode == Mode.CONFIRM || mode == Mode.OFFER || mode == Mode.UPDATE
+            ? UpscalerDownloads.running(component) : null;
+        this.use = () -> {
+            Pipeline.switchToPresetMode(presetOf(this.component).key);
+            Pipeline.savePipeline();
+            BackgroundRebuild.open(this.minecraft, this.parent, true);
+        };
+        this.deleted = this::onClose;
+    }
+
+    UpscalerDownloadScreen whenUsed(Runnable use) {
+        this.use = use;
+        return this;
+    }
+
+    UpscalerDownloadScreen whenDeleted(Runnable deleted) {
+        this.deleted = deleted;
+        return this;
     }
 
     private static net.minecraft.network.chat.Component text(String key, Object... args) {
@@ -53,9 +81,8 @@ public class UpscalerDownloadScreen extends VersionCompat.DrawnScreen {
     }
 
     /** The pipeline that uses an upscaler. */
-    public static com.g2806.radiante.client.pipeline.Presets presetOf(Component component) {
-        return component == Component.DLSS ? com.g2806.radiante.client.pipeline.Presets.RT_DLSSRR
-            : com.g2806.radiante.client.pipeline.Presets.RT_NRD_XESS;
+    public static Presets presetOf(Component component) {
+        return component == Component.DLSS ? Presets.RT_DLSSRR : Presets.RT_NRD_XESS;
     }
 
     /**
@@ -63,158 +90,193 @@ public class UpscalerDownloadScreen extends VersionCompat.DrawnScreen {
      * to switch to DLSS there would only turn Ray Reconstruction back on.
      */
     public static boolean isInUse(Component component) {
-        var active = com.g2806.radiante.client.pipeline.Presets.byKey(
-            com.g2806.radiante.client.pipeline.Pipeline.INSTANCE.getActivePresetName());
+        var active = Presets.byKey(Pipeline.INSTANCE.getActivePresetName());
         if (active == null) {
             return false;
         }
         return component == Component.DLSS ? active.usesDlss() : active == presetOf(component);
     }
 
-    public boolean isRestartScreen() {
-        return this.mode == Mode.RESTART;
-    }
-
-    /** A download that is running: the screen stays until it ends (the game then asks for the restart it needs). */
     private boolean downloading() {
-        Progress current = this.progress;
-        return current != null && !current.finished && current.error == null;
+        return this.progress != null && !this.progress.finished;
     }
 
     @Override
-    public boolean shouldCloseOnEsc() {
-        return this.mode != Mode.RESTART && !downloading();
-    }
-
-    @Override
-    protected void init() {
-        this.layoutForProgress = this.progress != null;
-        LinearLayout layout = LinearLayout.vertical().spacing(8);
-        layout.defaultCellSetting().alignHorizontallyCenter();
-        layout.addChild(new MultiLineTextWidget(this.title, this.font).setMaxWidth(320).setCentered(true));
-
-        if (this.mode == Mode.RESTART) {
-            // The renderer sets DLSS and XeSS up when the game starts; carrying on now could load half of a change.
-            layout.addChild(new MultiLineTextWidget(text("screen.radiante.download.restart.message"), this.font)
-                .setMaxWidth(320).setCentered(true));
-            layout.addChild(Button.builder(text("options.radiante.restart.quit"), button -> this.minecraft.stop())
-                .width(WIDGET_WIDTH).build());
-        } else if (this.mode == Mode.SWITCH) {
-            layout.addChild(new MultiLineTextWidget(text("screen.radiante.download." + this.component.id + ".switch"),
-                this.font).setMaxWidth(320).setCentered(true));
-            layout.addChild(Button.builder(text("screen.radiante.download.switch.yes"), button -> {
-                UpscalerDownloads.clearSwitchOffer(this.component);
-                com.g2806.radiante.client.pipeline.Pipeline.switchToPresetMode(presetOf(this.component).key);
-                com.g2806.radiante.client.pipeline.Pipeline.savePipeline();
-                BackgroundRebuild.open(this.minecraft, this.parent, true);
-            }).width(WIDGET_WIDTH).build());
-            layout.addChild(Button.builder(text("screen.radiante.download.switch.no"), button -> {
-                UpscalerDownloads.clearSwitchOffer(this.component);
-                this.onClose();
-            }).width(WIDGET_WIDTH).build());
-        } else if (this.progress != null) {
-            // Room for the bar and its text, drawn in extractRenderState.
-            layout.addChild(new MultiLineTextWidget(net.minecraft.network.chat.Component.empty(), this.font)
-                .setMaxWidth(320));
-            layout.addChild(new MultiLineTextWidget(net.minecraft.network.chat.Component.literal(" \n \n "), this.font));
-            // No way out while it runs, and none to carry on in the background: the libraries are loaded when the game
-            // starts, so the download ends in the restart screen (RadianteClient) and nothing else is worth doing
-            // meanwhile. A failed one can be left.
-            if (this.progress.finished || this.progress.error != null) {
-                layout.addChild(Button.builder(text(this.progress.finished ? "gui.done" : "gui.back"),
-                    button -> this.onClose()).width(WIDGET_WIDTH).build());
-            }
-        } else if (this.mode == Mode.DELETE) {
-            layout.addChild(new MultiLineTextWidget(text("screen.radiante.download.delete.message"), this.font)
-                .setMaxWidth(320).setCentered(true));
-            layout.addChild(Button.builder(text("screen.radiante.download.delete"), button -> {
-                UpscalerDownloads.delete(this.component);
-                this.minecraft.gui.setScreen(new UpscalerDownloadScreen(this.parent, this.component, Mode.RESTART));
-            }).width(WIDGET_WIDTH).build());
-            layout.addChild(Button.builder(text("gui.cancel"), button -> this.onClose()).width(WIDGET_WIDTH).build());
-        } else {
-            long megabytes = Math.round(this.component.downloadBytes / 1_000_000.0);
-            boolean update = this.mode == Mode.UPDATE;
-            layout.addChild(new MultiLineTextWidget(text("screen.radiante.download." + this.component.id
-                + (update ? ".update" : ".message"), update ? this.component.version : megabytes, megabytes),
-                this.font).setMaxWidth(320).setCentered(true));
-            layout.addChild(Button.builder(text(update ? "screen.radiante.download.update"
-                : "screen.radiante.download.start", megabytes), button -> {
-                this.progress = UpscalerDownloads.start(this.component);
-                this.rebuildWidgets();
-            }).width(WIDGET_WIDTH).build());
-            if (this.mode == Mode.OFFER || update) {
-                layout.addChild(Button.builder(text("screen.radiante.download.later"), button -> this.onClose())
-                    .width(WIDGET_WIDTH).build());
-                layout.addChild(Button.builder(text(update ? "screen.radiante.download.skip_update"
-                    : "screen.radiante.download.never"), button -> {
-                    if (update) {
-                        UpscalerDownloads.skipUpdate(this.component);
-                    } else {
-                        UpscalerDownloads.setDeclined(this.component, true);
-                    }
-                    this.onClose();
-                }).width(WIDGET_WIDTH).build());
+    protected void fill() {
+        this.laidOutRunning = downloading();
+        if (this.progress != null) {
+            if (this.progress.error != null) {
+                say(text("screen.radiante.download.failed"), Theme.BAD);
+                say(net.minecraft.network.chat.Component.literal(this.progress.error), Theme.TEXT_DIM);
+                choice(text("screen.radiante.download.retry"), this::start);
+                choice(text("gui.back"), this::onClose);
             } else {
-                layout.addChild(Button.builder(text("gui.cancel"), button -> this.onClose())
-                    .width(WIDGET_WIDTH).build());
+                say(text("screen.radiante.download.from." + this.component.id), Theme.TEXT_DIM);
+                room(BAR_HEIGHT + 30);
+                choice(text("gui.cancel"), this::cancel);
+            }
+            return;
+        }
+        long megabytes = Math.round(this.component.downloadBytes / 1_000_000.0);
+        String key = "screen.radiante.download." + this.component.id;
+        switch (this.mode) {
+            case OFFER, CONFIRM -> {
+                say(text(key + ".message", megabytes));
+                choice(text("screen.radiante.download.start", megabytes), this::start);
+                if (this.mode == Mode.CONFIRM) {
+                    choice(text("gui.cancel"), this::onClose);
+                } else {
+                    choice(text("screen.radiante.download.later"), this::onClose);
+                    choice(text("screen.radiante.download.never"), () -> {
+                        UpscalerDownloads.setDeclined(this.component, true);
+                        onClose();
+                    });
+                }
+            }
+            case UPDATE -> {
+                say(text(key + ".update", this.component.version, megabytes));
+                choice(text("screen.radiante.download.update", megabytes), this::start);
+                choice(text("screen.radiante.download.later"), this::onClose);
+                choice(text("screen.radiante.download.skip_update"), () -> {
+                    UpscalerDownloads.skipUpdate(this.component);
+                    onClose();
+                });
+            }
+            case DELETE -> {
+                say(text("screen.radiante.download.delete.message"));
+                choice(text("screen.radiante.download.delete"), this::delete);
+                choice(text("gui.cancel"), this::onClose);
+            }
+            case SWITCH -> {
+                say(text(key + ".switch"));
+                choice(text("screen.radiante.download.switch.yes"), () -> {
+                    UpscalerDownloads.clearSwitchOffer(this.component);
+                    this.use.run();
+                });
+                choice(text("screen.radiante.download.switch.no"), () -> {
+                    UpscalerDownloads.clearSwitchOffer(this.component);
+                    onClose();
+                });
+            }
+            case RESTART -> {
+                say(text("screen.radiante.download.restart.message"));
+                choice(text("options.radiante.restart.quit"), () -> this.minecraft.stop());
+                choice(text("options.radiante.restart.later"), this::onClose);
+            }
+            case UPDATED -> {
+                say(text("screen.radiante.download.updated"));
+                choice(text("gui.done"), this::onClose);
             }
         }
-
-        layout.arrangeElements();
-        layout.visitWidgets(this::addRenderableWidget);
-        layout.setPosition(this.width / 2 - layout.getWidth() / 2, this.height / 2 - layout.getHeight() / 2);
-        this.iconY = this.height / 2 - layout.getHeight() / 2 - 40;
     }
 
-    private int iconY;
+    // ---- what the buttons do ----
 
-    @Override
-    public void tick() {
-        // The button shows when the download ends, finished or failed.
-        if (this.progress != null && (this.progress.finished || this.progress.error != null)
-            && this.layoutForProgress) {
-            this.layoutForProgress = false;
+    private void start() {
+        this.progress = UpscalerDownloads.start(this.component);
+        this.speedSince = 0L;
+        this.bytesPerSecond = 0.0;
+        this.rebuildWidgets();
+    }
+
+    private void cancel() {
+        UpscalerDownloads.cancel(this.component);
+        this.progress = null;
+        if (this.mode == Mode.CONFIRM) {
+            onClose();
+        } else {
+            // Back to the question, which has more answers than "later".
             this.rebuildWidgets();
         }
     }
 
+    private void delete() {
+        boolean inUse = isInUse(this.component);
+        UpscalerDownloads.delete(this.component);
+        if (inUse) {
+            // The pipeline of an upscaler that is gone becomes the best one there is without it.
+            Pipeline.switchToPresetMode(presetOf(this.component).key);
+            Pipeline.savePipeline();
+            BackgroundRebuild.start();
+        }
+        this.deleted.run();
+    }
+
     @Override
-    protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        // Above the widgets, which are centred on the screen as a block.
-        ApplyingSettingsScreen.drawIcon(graphics, this.width / 2, Math.max(4, this.iconY));
-        Progress current = this.progress;
-        if (current == null) {
+    public void tick() {
+        if (!this.laidOutRunning || downloading()) {
             return;
         }
-        int centerX = this.width / 2;
-        int y = this.height / 2 - 8;
-        net.minecraft.network.chat.Component status;
-        int color = Theme.TEXT_DIM;
-        if (current.error != null) {
-            status = text("screen.radiante.download.failed", current.error);
-            color = Theme.BAD;
-        } else if (current.finished) {
-            status = text("screen.radiante.download.finished");
-            color = Theme.ACCENT;
-        } else {
-            status = text("screen.radiante.download.progress", current.done / 1_000_000, current.total / 1_000_000,
-                Math.round(current.fraction() * 100.0f));
+        if (this.progress != null && this.progress.error == null) {
+            boolean staged = this.progress.staged;
+            this.progress = null;
+            this.mode = staged ? Mode.UPDATED : UpscalerDownloads.enableNow(this.component) ? Mode.SWITCH : Mode.RESTART;
         }
-        graphics.centeredText(this.font, status, centerX, y - 14, color);
-        int barWidth = Math.min(240, this.width - 40);
-        int x = centerX - barWidth / 2;
-        graphics.fill(x - 1, y - 1, x + barWidth + 1, y + 7, 0xFFFFFFFF);
-        graphics.fill(x, y, x + barWidth, y + 6, 0xFF000000);
-        graphics.fill(x, y, x + Math.round(barWidth * current.fraction()), y + 6,
-            current.error != null ? 0xFFE06060 : Theme.ACCENT);
+        this.rebuildWidgets();
+    }
+
+    // ---- the download ----
+
+    private void measure(long done) {
+        long now = System.nanoTime();
+        if (this.speedSince == 0L || done < this.speedFrom) {
+            this.speedSince = now;
+            this.speedFrom = done;
+        } else if (now - this.speedSince >= SPEED_EVERY_NANOS) {
+            double speed = (done - this.speedFrom) / ((now - this.speedSince) / 1.0e9);
+            // Evened out, or the time left jumps about.
+            this.bytesPerSecond = this.bytesPerSecond == 0.0 ? speed : this.bytesPerSecond * 0.7 + speed * 0.3;
+            this.speedSince = now;
+            this.speedFrom = done;
+        }
+    }
+
+    @Override
+    protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        Progress current = this.progress;
+        if (current == null || current.finished) {
+            return;
+        }
+        long done = current.done;
+        measure(done);
+        int x = this.roomX;
+        int y = this.roomY + 10;
+        int width = this.roomWidth;
+        g.fill(x, y, x + width, y + BAR_HEIGHT, 0xFF2A302E);
+        if (done == 0L) {
+            // Nothing has come yet, or it is being looked for in Intel's archive: something moves all the same.
+            int piece = width / 5;
+            int at = (int) ((System.nanoTime() / 6_000_000L) % (width + piece)) - piece;
+            g.fill(x + Math.max(0, at), y, x + Math.min(width, at + piece), y + BAR_HEIGHT, Theme.ACCENT);
+            g.text(this.font, text("screen.radiante.download.connecting"), x, y + BAR_HEIGHT + 6, Theme.TEXT);
+            return;
+        }
+        g.fill(x, y, x + Math.round(width * current.fraction()), y + BAR_HEIGHT, Theme.ACCENT);
+        int textY = y + BAR_HEIGHT + 6;
+        g.text(this.font, text("screen.radiante.download.progress", String.valueOf(done / 1_000_000),
+            String.valueOf(current.total / 1_000_000), String.valueOf((int) (current.fraction() * 100.0f))), x, textY,
+            Theme.TEXT);
+        if (this.bytesPerSecond > 0.0) {
+            long seconds = (long) Math.ceil((current.total - done) / this.bytesPerSecond);
+            net.minecraft.network.chat.Component speed = text("screen.radiante.download.speed",
+                String.format(java.util.Locale.ROOT, "%.1f", this.bytesPerSecond / 1.0e6),
+                seconds >= 60 ? text("screen.radiante.download.minutes", String.valueOf((seconds + 59) / 60))
+                    : text("screen.radiante.download.seconds", String.valueOf(seconds)));
+            g.text(this.font, speed, x + width - this.font.width(speed), textY, Theme.TEXT_DIM);
+        }
     }
 
     @Override
     public void onClose() {
-        if (this.mode == Mode.RESTART) {
-            return;
+        if (downloading()) {
+            UpscalerDownloads.cancel(this.component);
         }
         this.minecraft.gui.setScreen(this.parent);
+    }
+
+    /** Esc does not throw away a download by accident: Cancel does. */
+    @Override
+    public boolean shouldCloseOnEsc() {
+        return !downloading();
     }
 }

@@ -298,6 +298,14 @@ void NativeFrameGeneration::setPreference(Backend preference) {
     if (probed_) selectBackend();
 }
 
+void NativeFrameGeneration::releaseBackend() {
+    if (generator_ != nullptr) generator_->release();
+    generator_.reset();
+    backend_ = Backend::Off;
+    probed_ = false;
+    reset();
+}
+
 uint32_t NativeFrameGeneration::maxGeneratedFramesFor(Backend which) {
     probe();
     switch (which) {
