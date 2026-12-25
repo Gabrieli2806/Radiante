@@ -5,6 +5,7 @@ import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -51,6 +52,20 @@ class ShaderPackManifestTest {
         assertNull(check("{\"requires\": {\"features\": [\"glass_frost?\", \"block_ids?\"]}}", "1.1.0"));
         assertEquals("block_ids",
             check("{\"requires\": {\"features\": [\"omm?\", \"block_ids\"]}}", "1.1.0").detail());
+    }
+
+    @Test
+    void aPackWithItsOwnDenoiserIsKnown() {
+        assertTrue(ownDenoiser("{\"requires\": {\"features\": [\"noise\", \"Denoiser_Signals\"]}}"));
+        assertTrue(ownDenoiser("{\"requires\": {\"features\": [\"denoiser_signals?\"]}}"));
+        assertFalse(ownDenoiser("{\"requires\": {\"features\": [\"noise\"]}}"));
+        assertFalse(ownDenoiser("{\"requires\": {\"radiante\": \">=1.2\"}}"));
+        assertFalse(ownDenoiser("{}"));
+        assertFalse(ShaderPackManifest.ownDenoiser(null));
+    }
+
+    private static boolean ownDenoiser(String manifest) {
+        return ShaderPackManifest.ownDenoiser(JsonParser.parseString(manifest).getAsJsonObject());
     }
 
     /** The loader defines RADIANTE_FEATURE_<NAME> from its own list: the two must name the same features. */

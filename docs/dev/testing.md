@@ -105,8 +105,20 @@ automatic checks only catch what is plainly broken. About five minutes; it needs
 that can ray trace, and Python with Pillow and numpy. It backs up the development settings and puts them back.
 
 - `--loader neoforge` (or `forge`) runs another loader's client; `--only <text>` the scenes whose name has it.
+- `--flicker` takes ten frames in a row of each scene with the camera still, reports how much of the picture jumps
+  from one to the next and writes a map of where (`<name>_flicker.png`). Noise and dropped history show there and in
+  no single picture; what moves by itself (fire, water, particles) shows as well. A scene fails over its
+  `max_flicker` (`max_flicker_nrd` with an NRD preset), and its ten frames are kept (`<name>_frame_<n>.png`). A scene with a limit
+  has nothing in it that moves by itself: an ember of lava passing close to the camera fills the picture.
+- `--preset rt_nrd_fsr` draws the scenes with NRD and FSR, as players without an NVIDIA card see them. Run it as well
+  after a change to the denoisers, to water or glass, or to what the path tracer hands on.
+- `--pack build/shaderpacks/<pack>.zip` draws them with a shader pack (`./gradlew shaderPackExamples` first).
 - `--golden <folder>` compares each picture with the one of the same name from an earlier run (keep one set per
   GPU vendor: their denoisers and upscalers differ) and reports the difference without failing on it.
+- A scene's `alike` names two boxes of its picture that should show the same (the sky, and the sky through glass)
+  and how far apart their colours may be: `glass_sky` failed by 16% while the sky behind glass was a white sheet.
+- `code=<file>` in a dev script applies a player's shared settings code. Reproduce a player's report with it: that
+  white sky needed a setting which is off by default.
 - Scenes are data, in `dev/smoke/scenes.json`: the commands that set a view up and a line saying what to check.
   Add a scene for a regression once it is fixed. Regressions that need a setup of their own go on the bench at x
   3000, y 200 in the same world (`bench_build` puts it up; the scenes after it look at the redstone torch's halo,
@@ -118,6 +130,15 @@ that can ray trace, and Python with Pillow and numpy. It backs up the developmen
 
 ```sh
 python dev/smoke/bench.py
+```
+
+To compare two versions of the path tracer, keep a copy of the built `radiante-pt.zip` before the change and give it to
+`--against`: both run in the same client, turn about, and the new one is measured twice. A change smaller than the
+difference between those two is noise; between two launches the same shaders come out as much as a fifth apart.
+`--bench dev/smoke/bench-signs.json` has a server's signs, rings and smoke.
+
+```
+python dev/smoke/bench.py --bench dev/smoke/bench-signs.json --against radiante-pt.before.zip
 ```
 
 walks a client through the views of `dev/smoke/bench.json` and, at each, through its variants (a setting moved

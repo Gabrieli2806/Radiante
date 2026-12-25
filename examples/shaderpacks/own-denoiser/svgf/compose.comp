@@ -1,0 +1,46 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// Last pass: the filtered light on the colours of its surfaces, the light that needed no filter, and the fog. It goes
+// into first_hit_clear with an alpha of 1, which tells Radiante's own denoiser that the pixel is finished.
+
+#include "svgf/svgf.glsl"
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+const vec3 UNDERWATER = vec3(0.0, 0.48, 0.65);
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(pixel, imageSize(clearImage)))) { return; }
+    vec4 clear = imageLoad(clearImage, pixel);
+    if (clear.a > 0.0) { return; }
+
+    int result = (int(SVGF_PASSES) & 1) * VIEWS;
+    vec3 first = imageLoad(workImage, ivec3(pixel, result)).rgb;
+    vec3 second = imageLoad(workImage, ivec3(pixel, result + 1)).rgb;
+    vec3 diffuseAlbedo = max(imageLoad(diffuseAlbedoImage, pixel).rgb, ALBEDO_FLOOR);
+    vec4 refraction = imageLoad(refractionImage, pixel);
+
+    int seen = int(refraction.a + 0.5) - 2;
+    vec3 light;
+    if (seen >= 0) {
+        light = (seen & 1) != 0 ? first * max(clear.rgb, ALBEDO_FLOOR) : imageLoad(specularLightImage, pixel).rgb;
+        light += (seen & 2) != 0 ? second * diffuseAlbedo : refraction.rgb;
+    } else {
+        light = first * diffuseAlbedo + second * max(imageLoad(specularAlbedoImage, pixel).rgb, ALBEDO_FLOOR);
+    }
+    // What a window in front reflects, as it was traced: cleaning it takes a third view.
+    if (refraction.a < -2.0) { light += refraction.rgb; }
+    vec4 emission = imageLoad(emissionImage, pixel);
+    light += emission.rgb * emission.a;
+
+    // The fog's alpha: how much of the picture it lets through, -1 for no fog, -2 for a coloured one, which Radiante
+    // lays over finished pixels too.
+    vec4 fog = imageLoad(fogImage, pixel);
+    if (fog.a >= 0.0) {
+        if (sky.submersion == 1u) { light *= UNDERWATER; }
+        light = light * min(fog.a, 1.0) + fog.rgb;
+    }
+    imageStore(clearImage, pixel, vec4(finiteLight(light), 1.0));
+}

@@ -39,6 +39,7 @@ interface, versioning, error reporting and a settings layout around the pack for
 | Example pack built as an overlay on Radiante PT (`examples/shaderpacks/`) | Done, replaced by `extends` |
 | Pack inheritance (`extends`) and hook points in Radiante PT | Done, roadmap phase 1 |
 | Example packs on `extends` and hooks (radiante-example, Inkwell, Pixelated Lighting) | Done; Inkwell's outlines shimmer |
+| A pack with a denoiser of its own in place of NRD (own-denoiser) | Done with today's passes and textures; NRD still runs, on empty pixels |
 | A pack built on radiante-pt that comes with Radiante (Pixelated Lighting) | Done: zipped by the native build (`PRISM_BUILT_IN_EXTENDING_PACKS`), listed as built in (`ShaderPackLibrary.BUILT_IN_EXTRAS`) |
 | Versioned public headers (`radiante/v1`) | In progress, phase 2: `surface.glsl`, used by Radiante PT and the example packs |
 | `api_version` and `requires.radiante` checked in the list | Done (groundwork for phase 2) |
@@ -95,15 +96,17 @@ In `configs.json`, under `"radiante"`:
 | --- | --- | --- |
 | `display_name` | yes | Name in the list |
 | `version` | yes | The pack's own version |
-| `author` | yes | Shown in the list |
+| `author`, `authors` | yes | Shown in the list; `authors` is a list of names or `{"name", "role"}` |
+| `credits` | yes | What the pack is based on, on its card |
 | `license` | yes | SPDX id, shown in the list |
 | `description` | yes | One line |
 | `icon` | yes | Image in the pack, shown in the list |
 | `api_version` | checked | The `radiante/vN` interface the pack is written for; 0 = built on Radiante PT's internals, 1 = uses the `radiante/v1` headers. Radiante offers up to 1; a pack asking for more is refused in the list |
 | `extends` | yes | The pack this one builds on: `"radiante-pt"` or `"radiante-pt@1"` (section 5) |
-| `requires` | `radiante` checked | `{"radiante": ">=1.4", "features": ["omm?"]}`. `radiante`: `>=`, `>`, `=`, `<=`, `<` or a bare version (meaning `>=`) against the mod version. `features`: the parts of the interface the pack needs, by name (`ShaderPackManifest.FEATURES`: `noise`, `clock`, `player_state`, `named_resources`, `shadow_softness`, `colour_settings`, `glass_frost`, `footprints`, `falling_weather`, `changes_every_frame`); a name this Radiante does not know refuses the pack in the list, with the name. Every pack compile has `RADIANTE_FEATURE_<NAME>` defined to 1 for each feature this Radiante has (`shader_pack_features.hpp`, the native list, which `ShaderPackManifestTest` checks against the Java one), whatever the manifest lists, so a pack that can do without a feature leaves it out of the list and tests it with `#ifdef` (Neon Dusk does so for falling snow and frost): it then runs on any Radiante. A name ending in `?` marks such a feature for readers and never refuses the pack, from the release after 1.2.0 on (1.2.0 refuses it as an unknown name) |
+| `requires` | `radiante` checked | `{"radiante": ">=1.4", "features": ["omm?"]}`. `radiante`: `>=`, `>`, `=`, `<=`, `<` or a bare version (meaning `>=`) against the mod version. `features`: the parts of the interface the pack needs, by name (`ShaderPackManifest.FEATURES`: `noise`, `clock`, `player_state`, `named_resources`, `shadow_softness`, `colour_settings`, `glass_frost`, `footprints`, `falling_weather`, `changes_every_frame`, `denoiser_signals`); a name this Radiante does not know refuses the pack in the list, with the name. Every pack compile has `RADIANTE_FEATURE_<NAME>` defined to 1 for each feature this Radiante has (`shader_pack_features.hpp`, the native list, which `ShaderPackManifestTest` checks against the Java one), whatever the manifest lists, so a pack that can do without a feature leaves it out of the list and tests it with `#ifdef` (Neon Dusk does so for falling snow and frost): it then runs on any Radiante. A name ending in `?` marks such a feature for readers and never refuses the pack, from the release after 1.2.0 on (1.2.0 refuses it as an unknown name) |
 | `id` | planned | Stable id (lowercase), for settings files and future pack lists |
-| `homepage` | planned | Link shown in the list |
+| `links` | yes | Buttons on the card, `https` only: `homepage`, `discord`, `source`, `issues`, `wiki`, `donate`, or a name of the pack's own (`ShaderPackInfo`) |
+| `about.md` | yes | A file, not a field: the pack's page in Markdown, by language too (`PackMarkdown` reads it, `PanelBody` lays it out) |
 
 A pack that extends an unknown base or another major of radiante-pt, asks for an `api_version` newer than Radiante
 offers, or needs another Radiante version, is listed with that reason and cannot be chosen (`ShaderPackManifest`,
@@ -423,6 +426,11 @@ Not done: `requires_feature`; rows for `vec3` attributes. (Live settings in post
 
 - Today: `textures`, `buffers`, `passes` (`ray_tracing`, `compute`, `full_screen`, `render`) and `execution`
   scripts; SHaRC through `sharc.update_pass`/`resolve_comp`.
+- A denoiser of the pack's own: compute passes after the base's script, on the first hit's light as NRD's pipelines
+  get it (`VPT_NRD_SIGNALS`, set by `PipelineBuild.syncDenoiserSignals`), writing the finished pixel to
+  `out:first_hit_clear` with an alpha of 1, which `nrd/prepare.comp` and `nrd/compose.comp` leave alone. The images and
+  what they hold: [the guide](../en/shader-packs.md#a-denoiser-of-your-own), `own-denoiser` the example. NRD's passes
+  still run, over empty pixels (about 0.45 ms); a way to turn them off for such a pack is not built.
 - Planned (phase 6): built-in resources by name; custom resources with generated declarations
   (`radiante/pack_resources.glsl`); declared outputs for the denoiser (the pack states which guide images it writes,
   Radiante picks NRD or DLSS-RR); ReSTIR reservoir helpers; optional extra outputs (segmentation, separate

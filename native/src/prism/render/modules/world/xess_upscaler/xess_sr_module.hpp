@@ -76,7 +76,8 @@ class XessSrModule : public WorldModule, public SharedObject<XessSrModule> {
         std::array<std::shared_ptr<gpu::DeviceLocalImage>, outputImageNum> outputs;
         std::shared_ptr<gpu::DeviceLocalImage> deviceDepth;      // XeSS's depth input
         std::shared_ptr<gpu::DeviceLocalImage> xessMotionVector; // the motion vectors with NaN and Inf zeroed
-        std::shared_ptr<gpu::DescriptorTable> descriptors;       // one set for all four helper passes
+        std::shared_ptr<gpu::DescriptorTable> descriptors;       // one set for the three guide upscales
+        std::shared_ptr<gpu::DescriptorTable> depthDescriptors;  // the depth conversion's
     };
 
     void updateRenderResolution();

@@ -46,6 +46,9 @@ class NativeFrameGeneration {
     uint32_t maxGeneratedFrames();
     // The backend the player asked for; Off is automatic (DLSS where it runs, FSR otherwise).
     void setPreference(Backend preference);
+    // Lets go of the backend in use, before the NGX context it was made with goes; the backends are looked for again
+    // at the next question.
+    void releaseBackend();
     bool available(Backend which);
     uint32_t maxGeneratedFramesFor(Backend which);
 

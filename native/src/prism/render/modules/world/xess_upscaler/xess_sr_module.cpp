@@ -297,22 +297,8 @@ std::unique_ptr<prism::XeSSWrapper> XessSrModule::createXeSS(Framework &framewor
 
 void XessSrModule::createDescriptorTables(Framework &framework) {
     for (Frame &frame : frames_) {
-        gpu::DescriptorTableBuilder builder;
-        auto &bindings = builder.beginDescriptorLayoutSet().beginDescriptorLayoutSetBinding();
-        for (uint32_t binding = 0; binding < BindingCount; binding++) {
-            bindings.defineDescriptorLayoutSetBinding({
-                .binding = binding,
-                .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
-                .descriptorCount = 1,
-                .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT,
-            });
-        }
-        bindings.endDescriptorLayoutSetBinding().endDescriptorLayoutSet().definePushConstant({
-            .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT,
-            .offset = 0,
-            .size = kPushConstantSize,
-        });
-        frame.descriptors = builder.build(framework.device());
+        frame.descriptors = upscaler::createPassTable(framework.device(), BindingCount, kPushConstantSize);
+        frame.depthDescriptors = upscaler::createPassTable(framework.device(), BindingCount, kPushConstantSize);
     }
 }
 
@@ -327,14 +313,13 @@ void XessSrModule::createImages(Framework &framework) {
 }
 
 void XessSrModule::bindDescriptors() {
-    // A frame's set is read as it stands when the frame is submitted (its bindings are update-after-bind), and the
-    // passes used to rebind it while recording, the first-hit depth upscale last. So the GPU has always run all four
-    // passes with these bindings: the depth conversion reads the first-hit depth and writes the upscaled first-hit
-    // depth, which the upscale pass then overwrites, and deviceDepth, XeSS's depth input, is never written. Binding
-    // what the conversion was written for would change XeSS's output.
+    // A frame's set is read as it stands when the frame is submitted (its bindings are update-after-bind), not when a
+    // pass is recorded: the depth conversion, which wants other images at 0 and 1, has a set of its own. On the shared
+    // one it wrote the upscaled first-hit depth, and XeSS's depth input stayed empty.
     for (Frame &frame : frames_) {
         const auto bind = [&frame](Binding binding, const std::shared_ptr<gpu::DeviceLocalImage> &image) {
             frame.descriptors->bindImage(image, VK_IMAGE_LAYOUT_GENERAL, 0, binding);
+            frame.depthDescriptors->bindImage(image, VK_IMAGE_LAYOUT_GENERAL, 0, binding);
         };
         bind(DepthIn, frame.inputs[Input::FirstHitDepth]);
         bind(DepthOut, frame.outputs[Output::UpscaledFirstHitDepth]);
@@ -343,6 +328,8 @@ void XessSrModule::bindDescriptors() {
         bind(UpscaledMotionOut, frame.outputs[Output::UpscaledMotionVector]);
         bind(NormalRoughnessIn, frame.inputs[Input::NormalRoughness]);
         bind(UpscaledNormalRoughnessOut, frame.outputs[Output::UpscaledNormalRoughness]);
+        frame.depthDescriptors->bindImage(frame.inputs[Input::Depth], VK_IMAGE_LAYOUT_GENERAL, 0, DepthIn);
+        frame.depthDescriptors->bindImage(frame.deviceDepth, VK_IMAGE_LAYOUT_GENERAL, 0, DepthOut);
     }
 }
 
@@ -381,16 +368,16 @@ bool XessSrModule::upscaleWithXeSS(Frame &frame, gpu::CommandBuffer &commandBuff
     if (worldUniforms == nullptr) return false;
     const auto &world = *static_cast<const gpu::Data::WorldUBO *>(worldUniforms->mappedPtr());
 
-    // The depth conversion zeroes NaN and Inf motion vectors for XeSS (its images are explained in bindDescriptors).
+    // XeSS's depth, out of the linear one; the pass also zeroes NaN and Inf motion vectors.
     commandBuffer.sync({
-        {frame.inputs[Input::FirstHitDepth], gpu::ImageUsage::StorageRead, kCompute},
-        {frame.outputs[Output::UpscaledFirstHitDepth], gpu::ImageUsage::StorageWrite, kCompute},
+        {frame.inputs[Input::Depth], gpu::ImageUsage::StorageRead, kCompute},
+        {frame.deviceDepth, gpu::ImageUsage::StorageWrite, kCompute},
         {frame.inputs[Input::MotionVector], gpu::ImageUsage::StorageRead, kCompute},
         {frame.xessMotionVector, gpu::ImageUsage::StorageWrite, kCompute},
     });
     const DepthConversionPushConstants conversion{
         kNearPlane, kFarPlane, renderWidth_, renderHeight_, world.cameraJitter.x, world.cameraJitter.y};
-    upscaler::recordPass(commandBuffer, frame.descriptors, depthConversionPipeline_, conversion, renderWidth_, renderHeight_);
+    upscaler::recordPass(commandBuffer, frame.depthDescriptors, depthConversionPipeline_, conversion, renderWidth_, renderHeight_);
 
     commandBuffer.sync({
         {frame.inputs[Input::Color], gpu::ImageUsage::Sampled, kCompute},

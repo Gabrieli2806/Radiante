@@ -601,6 +601,20 @@ public final class DevAutomation {
             RadianteClient.LOGGER.info("[dev] shader pack {} rebuilt {}", path, changed && applyPipelineChange(true));
             return;
         }
+        if (action.startsWith("code=")) {
+            // code=<file>: the shared settings code in that file, for a player's own settings in one step.
+            try {
+                com.g2806.radiante.client.option.SettingsCode.Parsed code =
+                    com.g2806.radiante.client.option.SettingsCode.parse(
+                        java.nio.file.Files.readString(java.nio.file.Path.of(action.substring(5).trim())).trim());
+                boolean rebuild = code != null && com.g2806.radiante.client.option.SettingsCode.apply(code);
+                RadianteClient.LOGGER.info("[dev] settings code read {} rebuilt {}", code != null,
+                    rebuild && applyPipelineChange(true));
+            } catch (java.io.IOException e) {
+                RadianteClient.LOGGER.error("[dev] the settings code {} could not be read", action.substring(5), e);
+            }
+            return;
+        }
         if (action.startsWith("section=")) {
             // section=DEBUG: the settings screen on that section, for a screenshot of it.
             minecraft.gui.setScreen(com.g2806.radiante.client.gui.RadianteOptionsScreen.showingSection(
@@ -616,6 +630,14 @@ public final class DevAutomation {
             com.g2806.radiante.client.download.UpscalerDownloads.delete(
                 com.g2806.radiante.client.download.UpscalerDownloads.Component.valueOf(
                     action.substring(7).toUpperCase(java.util.Locale.ROOT)));
+            return;
+        }
+        if (action.startsWith("upscaler=")) {
+            // upscaler=offer:dlss: the download screen in one of its modes (offer, update, confirm, delete, switch...).
+            String[] what = action.substring(9).toUpperCase(java.util.Locale.ROOT).split(":");
+            minecraft.gui.setScreen(new com.g2806.radiante.client.gui.UpscalerDownloadScreen(minecraft.gui.screen(),
+                com.g2806.radiante.client.download.UpscalerDownloads.Component.valueOf(what[1]),
+                com.g2806.radiante.client.gui.UpscalerDownloadScreen.Mode.valueOf(what[0])));
             return;
         }
         if (action.startsWith("download=")) {
@@ -815,7 +837,7 @@ public final class DevAutomation {
         } else if (action.startsWith("pad=")) {
             DevGamepad.run(action.substring(4));
         } else if (action.startsWith("key=")) {
-            // key=up / down / left / right / enter / space / tab / esc, optionally ",shift": the key pressed and let
+            // key=up / down / left / right / enter / space / tab / esc / delete, optionally ",shift": the key pressed and let
             // go on the open screen, as a keyboard (or a controller mod that presses keys) does.
             String[] parts = action.substring(4).split(",");
             int[] codes = switch (parts[0]) {
@@ -827,6 +849,7 @@ public final class DevAutomation {
                 case "space" -> new int[] {com.mojang.blaze3d.platform.InputConstants.KEY_SPACE, 32};
                 case "tab" -> new int[] {com.mojang.blaze3d.platform.InputConstants.KEY_TAB, 9};
                 case "esc" -> new int[] {com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE, 27};
+                case "delete" -> new int[] {com.mojang.blaze3d.platform.InputConstants.KEY_DELETE, 127};
                 default -> null;
             };
             var screen = minecraft.gui.screen();

@@ -185,8 +185,11 @@ public final class PipelineBuild {
     static boolean buildInternal(boolean prewarmOnly) {
         connectFogTransmission();
         fallbackUnavailableShaderPacks();
-        syncDenoiserSignals();
         getModuleAttributes();
+        // After the attributes are read: a pack chosen since the last build brings its own, and set before, the value
+        // went to the pack it replaces. Under NRD every pack then drew with Ray Reconstruction's signals until the
+        // next build: blurred textures under water, sparks on walls.
+        syncDenoiserSignals();
 
         Map<ImageConfig, ImageConfig> dstTosrcMap = new HashMap<>();
         for (Map.Entry<ImageConfig, List<ImageConfig>> entry : INSTANCE.moduleConnections.entrySet()) {

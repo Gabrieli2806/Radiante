@@ -443,7 +443,9 @@ vec3 bedrockFaceSkyLight(vec3 position, vec3 normal, vec3 scale) {
 // Bedrock RTX lights such a surface as far as it is opaque and sees through the rest: the sun, the lights around and
 // the sky on a matt surface of the texel's colour, times its opacity. The light that reaches it by way of other
 // surfaces is left out (the camera's ray goes on through, and is not there to gather it).
-vec3 bedrockBlendedFaceLight(vec3 position, vec3 normal, vec3 viewDir, vec3 colour, float opacity) {
+// f0 is the sheen of an ordinary surface, which a veil keeps (util/alpha_mode.glsl) and Bedrock's blended blocks do not
+// have.
+vec3 bedrockBlendedFaceLight(vec3 position, vec3 normal, vec3 viewDir, vec3 colour, float opacity, float f0) {
     SampledSurface face;
     face.uv = vec2(0.0);
     face.depth = 0.0;
@@ -457,7 +459,7 @@ vec3 bedrockBlendedFaceLight(vec3 position, vec3 normal, vec3 viewDir, vec3 colo
     face.tint = colour;
     face.authoredMer = false;
     face.mat.albedo = colour * opacity;
-    face.mat.f0 = vec3(0.0);
+    face.mat.f0 = vec3(f0 * opacity);
     face.mat.roughness = 1.0;
     face.mat.metallic = 0.0;
     face.mat.subSurface = 0.0;
@@ -474,7 +476,7 @@ vec3 bedrockBlendedFaceLight(vec3 position, vec3 normal, vec3 viewDir, vec3 colo
                                           vec3(0.0, 0.0, 1.0), normal, false, -1, 0.0, false);
     light += sampleBlockLight(position, normal, normal, viewDir, face.mat, false);
     light += sampleHeldLight(position, normal, normal, face.mat);
-    light += bedrockFaceSkyLight(position, normal, mainRay.throughput * face.mat.albedo);
+    light += bedrockFaceSkyLight(position, normal, mainRay.throughput * (face.mat.albedo + face.mat.f0));
     g_translucencyKind = translucencyKind;
     g_translucency = translucency;
     return light;

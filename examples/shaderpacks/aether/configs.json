@@ -3,8 +3,14 @@
         "display_name": "Aether",
         "version": "1.2.0",
         "author": "G2806",
+        "links": {
+            "homepage": "https://modrinth.com/project/radiante",
+            "discord": "https://discord.gg/DhBbAzugZ9",
+            "source": "https://github.com/Gabrieli2806/Radiante/tree/mc/26.4/examples/shaderpacks/aether",
+            "issues": "https://github.com/Gabrieli2806/Radiante/issues"
+        },
         "license": "GPL-3.0",
-        "description": "A cinematic, gently fantastic look on Radiante's path-traced light: a painted sky with golden and blue hours, a round sun with a corona, soft silver-lined clouds and their drifting shadows, coloured stars and a milky way that lights the night, golden haze for god rays, puddles and rainbows after rain, turquoise water, candle-warm torches, a quiet End sky, an aurora over the snow and a filmic grade with glow, a soft anamorphic streak, film grain and an optional wide-screen frame.",
+        "description": "A cinematic, gently fantastic look: a painted sky, silver-lined clouds, golden haze, turquoise water and an aurora over the snow.",
         "icon": "pack.png",
         "api_version": 1,
         "extends": "radiante-pt@1",

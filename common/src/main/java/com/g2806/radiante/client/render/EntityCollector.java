@@ -70,6 +70,7 @@ public class EntityCollector implements SubmitNodeCollector {
 
     /** Extra glow the current entity gives off whatever layer it is drawn with, such as a glow item frame. */
     private float entityEmission;
+    private boolean ownColours;
     /** The part of the current entity's model that glows while the rest is lit by the world: an end crystal's core. */
     private @Nullable ModelPart glowingCore;
     private int colorOverride;
@@ -175,6 +176,7 @@ public class EntityCollector implements SubmitNodeCollector {
         this.rigidCount = 0;
         this.rigidInstancing = false;
         this.entityEmission = 0.0f;
+        this.ownColours = false;
         this.glowingCore = null;
         this.colorOverride = 0;
         this.colorTint = 0xFFFFFF;
@@ -321,7 +323,8 @@ public class EntityCollector implements SubmitNodeCollector {
             .glintEnabled(info.isGlint())
             .alphaMode(info.alphaMode())
             .coordinate(NativeGeometry.COORDINATE_CAMERA)
-            .albedoEmission((info.emission() + this.entityEmission) * emissionScale())
+            .albedoEmission(this.ownColours ? Glow.OWN_COLOURS
+                : (info.emission() + this.entityEmission) * emissionScale())
             .overlayEnabled(info.useOverlay())
             .computeQuadNormals(info.needsComputedNormals())
             .colorOverride(this.colorOverride)
@@ -353,6 +356,15 @@ public class EntityCollector implements SubmitNodeCollector {
 
     public void forward(@Nullable SubmitNodeCollector forward) {
         this.forward = forward;
+    }
+
+    /** What is collected from here on is shown in its own colours (Glow.OWN_COLOURS); cleared with the collector. */
+    public void ownColours(boolean ownColours) {
+        this.ownColours = ownColours;
+    }
+
+    public boolean showsOwnColours() {
+        return this.ownColours;
     }
 
     /** Set before an entity is submitted; cleared with the collector. */
@@ -857,8 +869,8 @@ public class EntityCollector implements SubmitNodeCollector {
      */
     private static float withModelGlow(PBRVertexWriter writer, int lightEmission) {
         float plain = writer.albedoEmission();
-        if (lightEmission > 0) {
-            writer.albedoEmission(Math.max(plain, Glow.ofModel(lightEmission) * emissionScale()));
+        if (lightEmission > 0 && plain != Glow.OWN_COLOURS) {
+            writer.albedoEmission(Glow.ofModel(lightEmission));
         }
         return plain;
     }
@@ -875,12 +887,15 @@ public class EntityCollector implements SubmitNodeCollector {
             case GROUND -> this.groundPointLight;
             default -> false;
         };
+        // What the first person hand holds is lit apart from the world, and a held or dropped light has a light already.
+        boolean castsLight = !this.ownColours && !this.held && !heldLight;
+        PBRVertexWriter last = null;
         for (BakedQuad quad : quads.all()) {
             BakedQuad.MaterialInfo material = quad.materialInfo();
             int tintIndex = material.tintIndex();
-            this.quadInstance.setColor(tintIndex >= 0 && tintIndex < tintLayers.length
-                ? ARGB.opaque(tintLayers[tintIndex])
-                : -1);
+            int tint = tintIndex >= 0 && tintIndex < tintLayers.length ? ARGB.opaque(tintLayers[tintIndex]) : -1;
+            this.quadInstance.setColor(this.ownColours ? shadeAsInMenus(tint, quad.direction())
+                : tint);
             // An enchanted item picks one of the material's own glint render types instead of its plain one;
             // RenderTypeInfo reads the "GlintSampler" texture those carry and every writer built from one of them
             // glints. Vanilla's "special" foil (a screen-locked decal, a handful of models) draws with the same
@@ -899,6 +914,7 @@ public class EntityCollector implements SubmitNodeCollector {
             PBRVertexWriter writer = this.writer(renderType);
             writer.heldLight(heldLight);
             float plain = withModelGlow(writer, material.lightEmission());
+            last = writer;
             try {
                 writer.putBakedQuad(poseStack.last(), quad, this.quadInstance);
             } finally {
@@ -906,6 +922,20 @@ public class EntityCollector implements SubmitNodeCollector {
                 writer.albedoEmission(plain);
             }
         }
+        if (castsLight && last != null) {
+            ModelLights.emit(poseStack.last(), quads, tintLayers, last);
+        }
+    }
+
+    /** A solid model's faces told apart where no light does it; the one a menu shows, the front, keeps its colour. */
+    private static int shadeAsInMenus(int color, Direction face) {
+        float shade = switch (face) {
+            case SOUTH, UP -> 1.0f;
+            case NORTH -> 0.8f;
+            case EAST, WEST -> 0.75f;
+            case DOWN -> 0.6f;
+        };
+        return ARGB.scaleRGB(color, shade);
     }
 
     @Override
@@ -1075,9 +1105,9 @@ public class EntityCollector implements SubmitNodeCollector {
         poseStack.scale(0.025f, -0.025f, 0.025f);
         float x = -Minecraft.getInstance().font.width(name) / 2.0f;
 
-        // The backing plate is vanilla's translucent black; the text any-hit shader hits it only that share of the
-        // time, and name tag layers are kept out of shadow rays, so it darkens what is behind it without becoming a
-        // board that throws a shadow. The letters glow so the name still reads at night and in caves.
+        // The backing plate is vanilla's translucent black; the shaders lay it over what the camera sees behind it by
+        // its opacity, and name tag layers are kept out of shadow rays, so it darkens what is behind it without
+        // becoming a board that throws a shadow. The letters glow so the name still reads at night and in caves.
         float backgroundAlpha = Minecraft.getInstance().gameRenderer.gameRenderState().optionsRenderState
             .getBackgroundOpacity(0.25f);
         int backgroundColor = ARGB.color(backgroundAlpha, 0xFF000000);
@@ -1168,8 +1198,8 @@ public class EntityCollector implements SubmitNodeCollector {
 
     /**
      * The plate behind a text display - a leaderboard, a hologram. It is a quad of the font's white glyph, so it
-     * goes through the text layers like the plate of a name tag: the text any-hit shader lets through the share of
-     * rays its opacity says, and it darkens what is behind it without becoming a solid board.
+     * goes through the text layers like the plate of a name tag: it is laid over what is behind by its opacity,
+     * and it darkens what is behind it without becoming a solid board.
      */
     @Override
     public void submitTextBackground(PoseStack poseStack, float x0, float y0, float x1, float y1, int color,
@@ -1220,6 +1250,8 @@ public class EntityCollector implements SubmitNodeCollector {
 
         poseStack.pushPose();
         writer.heldLight(pointLights);
+        float plainGlow = writer.albedoEmission();
+        writer.albedoEmission(Math.max(plainGlow, Glow.ANIMATED));
         try {
             PoseStack.Pose pose = poseStack.last();
             pose.scale(scale, scale, scale);
@@ -1246,6 +1278,7 @@ public class EntityCollector implements SubmitNodeCollector {
                 depth -= 0.03f;
             }
         } finally {
+            writer.albedoEmission(plainGlow);
             writer.heldLight(false);
             poseStack.popPose();
         }

@@ -22,7 +22,8 @@ struct LightInfo {
     float area;
     // How the shaders scale the radiance (block_light.glsl, vptCastLight): 0 a light level's scale, 1 exactly the
     // glow its surface shows (a Bedrock pack's MER emission, for the experimental profile), 2 one of Bedrock RTX's
-    // point lights: a sphere at p0 of radius normal.x whose radiance is its strength, falling off with distance.
+    // point lights: a sphere at p0 of radius normal.x whose radiance is its strength, falling off with distance. One
+    // with normal.z 1 is a lamp that throws a beam towards p1 (vptBeamGain).
     float kind = 0.0f;
 
     uint32_t textureID;

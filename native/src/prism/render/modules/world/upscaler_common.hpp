@@ -115,6 +115,28 @@ bool takeOutputImages(FrameworkType &framework,
     return adoptOrCreateImages(framework, images, formats, displayWidth, displayHeight, usage, kept);
 }
 
+// The table of an upscaler module's helper passes: storage images at bindings 0 to bindingCount - 1 of set 0, and one
+// range of push constants.
+inline std::shared_ptr<gpu::DescriptorTable>
+createPassTable(const std::shared_ptr<gpu::Device> &device, uint32_t bindingCount, uint32_t pushConstantSize) {
+    gpu::DescriptorTableBuilder builder;
+    auto &bindings = builder.beginDescriptorLayoutSet().beginDescriptorLayoutSetBinding();
+    for (uint32_t binding = 0; binding < bindingCount; binding++) {
+        bindings.defineDescriptorLayoutSetBinding({
+            .binding = binding,
+            .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
+            .descriptorCount = 1,
+            .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT,
+        });
+    }
+    bindings.endDescriptorLayoutSetBinding().endDescriptorLayoutSet().definePushConstant({
+        .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT,
+        .offset = 0,
+        .size = pushConstantSize,
+    });
+    return builder.build(device);
+}
+
 // One helper pass of an upscaler module over width x height texels, in 16 x 16 groups. The module's helper passes
 // (the depth conversion, the three guide upscales) share one pipeline layout, so their push constants are one size.
 template <typename PushConstants>

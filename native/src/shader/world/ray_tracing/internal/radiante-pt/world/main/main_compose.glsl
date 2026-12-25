@@ -92,6 +92,10 @@
     } else {
         specHitDepth = isFirstHitSpecular ? (hasSecondHit ? distFirstToSecond : INF_DISTANCE) : 0.0;
     }
+#if VPT_NRD_SIGNALS
+    // How far the light of what the water reflects came (main_guides.glsl).
+    if (useTransparentSplit) { specHitDepth = reflectionSeen.bounce; }
+#endif
     imageStore(fogImage, ivec2(pixel), vec4(composeFogAdditive, composeFogTransmittance));
 #if defined(RADIANTE_DEBUG_VIEW) && RADIANTE_DEBUG_VIEW == 14
     vec3 radianteDebugSharcLight = max(g_radianteDebugSharc, vec3(0.0));

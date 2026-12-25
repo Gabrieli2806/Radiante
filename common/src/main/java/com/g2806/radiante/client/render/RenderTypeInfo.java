@@ -296,7 +296,7 @@ public final class RenderTypeInfo {
         // Minecraft gives an item a translucent layer as soon as its sprite has one texel that is not fully opaque
         // or fully clear, and server packs draw whole signs and logos that way. Traced as a translucent surface
         // such an item is a pane of tinted glass, see-through and mirror-like; as coverage its solid texels are
-        // solid and only the soft ones let rays through, which is what blending shows in vanilla.
+        // solid and only the soft ones show what is behind, by their alpha, which is what blending shows in vanilla.
         if (this.blending && this.name.startsWith("item")) {
             return PBRVertexWriter.ALPHA_MODE_STOCHASTIC;
         }

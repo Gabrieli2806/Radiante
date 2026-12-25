@@ -24,13 +24,14 @@ work the same.
 ## Settings by section
 
 [Quality](settings/quality-and-upscaling.md) · [Image](settings/image.md) · [Lighting](settings/lighting.md) ·
-[Sky & Fog, Water & Weather](settings/sky-fog-water.md) · [Performance](settings/performance.md) ·
+[Sky & Water](settings/sky-fog-water.md) · [Extras](settings/extras.md) · [Performance](settings/performance.md) ·
 [Other and Debug](settings/other-and-debug.md)
 
 ## Making things for Radiante
 
 | Page | What it covers |
 |---|---|
+| [For servers and resource packs](servers.md) | Lights on models, texts and menus, light with no lamp: what a server can do for Radiante with what Minecraft already has |
 | [Making mods for Radiante](api.md) | The public API: ray tracing state, the sun, your own geometry, your options in Radiante's settings |
 | [Making a shader pack](shader-packs.md) | Your own path-traced look on top of Radiante PT |
 | [Contributing](../../CONTRIBUTING.md) | Building Radiante, testing a change, opening a pull request |

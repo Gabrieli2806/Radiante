@@ -83,6 +83,7 @@ vec3 froxelBlockLight(vec3 position, inout uint seed) {
 #ifndef RADIANTE_HOOK_BLOCK_LIGHT_DEFAULT
         hookBlockLight(radiance, uint(clamp(light.radiance.w + 0.5, 0.0, 2.0))); // hooks/block_light.glsl
 #endif
+        if (vptIsBeam(light)) { radiance *= vptBeamGain(light, -dir); }
         vec3 contribution = radiance * (cosLight / max(distance2, 0.5));
         float target = dot(contribution, vec3(0.2126, 0.7152, 0.0722));
         if (target <= 1e-10) { continue; }

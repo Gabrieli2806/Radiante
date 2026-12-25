@@ -177,6 +177,10 @@ class Pipeline : public SharedObject<Pipeline> {
     static std::map<std::string, std::pair<uint32_t, uint32_t>> worldModuleInOutImageNums;
     static std::map<std::string, std::function<void()>> worldModuleStaticPreCloser;
     static void collectWorldModules();
+    // Makes the module of an upscaler that was downloaded while the game runs available, as collectWorldModules would
+    // have with its files there. False when the device lacks something it needs: it can then be used from the next
+    // start on. Called from Java's render thread, with no world pipeline of that module.
+    static bool enableUpscaler(const std::string &name);
 
     // Brackets a rebuild Java asked for, so its progress can be shown while it runs.
     static void beginNativeRebuild();

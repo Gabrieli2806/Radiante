@@ -10,35 +10,34 @@ incluido; DLSS y XeSS se descargan en el juego solo si los quieres, así el jar 
 | Incluido | Sí | Se descarga, ~115 MB | Se descarga, ~73 MB |
 | GPU | Cualquiera | NVIDIA | Intel Arc recomendado; otras si el driver pasa la comprobación de XeSS |
 | Sistema | Windows, Linux | Windows, Linux | Windows |
-| Pipeline | RT-FSR | RT-DLSS | RT-XeSS |
+| Ajuste Escalador | FSR | DLSS | XeSS |
 | Generación de fotogramas | 2x | Hasta 4x en RTX 50 | — |
 
-Los pipelines (y RT-Native, sin escalador) se describen en la
-[sección Calidad](opciones/calidad-y-escalado.md#los-pipelines).
+Las opciones (y Nativo, sin escalador) se describen en la
+[sección Calidad](opciones/calidad-y-escalado.md#los-escaladores).
 
 ## Instalar DLSS o XeSS
 
 **La primera vez**, a las GPUs NVIDIA se les ofrece DLSS y a las Intel XeSS: **Descargar**, **Ahora no** o **No volver
-a preguntar**. La ventana se queda mientras se descarga y después el juego pide reiniciar, porque los escaladores se
-cargan al arrancar. Lo mismo pasa con la actualización de uno ya instalado.
+a preguntar**. La ventana muestra cuánto ha llegado, a qué velocidad y cuánto falta; **Cancelar** la detiene y no deja
+nada. Al terminar, **Usarlo ahora** cambia a él sin reiniciar el juego.
 
 | Oferta | Descarga |
 |---|---|
 | ![Oferta de descargar DLSS al arrancar](../images/ui/download-offer.png) | ![Descarga de DLSS con barra de progreso](../images/ui/download-progress.png) |
 
-**Después, desde los ajustes:** la lista **Pipeline** muestra lo que tu GPU puede usar aunque no esté instalado, como
-`RT-DLSS (Instalar)` o `RT-DLSS (Requiere reinicio)`. Al elegir uno, la barra de abajo ofrece instalar, actualizar,
-reiniciar o borrar.
+**Después, desde los ajustes:** la lista **Escalador** muestra lo que tu GPU puede usar aunque no esté instalado, como
+`DLSS (Instalar)`. Al elegir uno, justo debajo sale **Instalar** o **Actualizar**; **Borrar** está ahí con Avanzado
+activado, y cambia a otro escalador si estabas usando el que borras. Todo funciona también dentro de un mundo.
 
-![Selector de pipeline con (Instalar) y el botón de instalar DLSS](../images/ui/pipeline-install.png)
+![Selector de escalador con (Instalar) y la fila para instalarlo](../images/ui/pipeline-install.png)
 
 > [!NOTE]
-> Los escaladores se cargan al arrancar el juego, así que instalar o borrar uno se hace fuera de un mundo y siempre
-> termina en un reinicio.
+> Algunos controladores gráficos solo inician XeSS junto con el juego. Entonces sale como `(Requiere reinicio)`, y el
+> siguiente inicio pregunta si quieres usarlo.
 
-Tras reiniciar, el primer menú pregunta si cambiar al pipeline nuevo. Si mantienes el actual, elige **RT-DLSS** o
-**RT-XeSS** en la lista de Pipeline más tarde. Cuando una actualización de Radiante trae un DLSS o XeSS más nuevo, la
-misma ventana ofrece actualizar; el instalado sigue funcionando mientras tanto.
+Cuando una actualización de Radiante trae un DLSS o XeSS más nuevo, la misma ventana ofrece actualizar. El que tienes
+está cargado, así que el nuevo entra en el próximo inicio.
 
 Los archivos se guardan en la carpeta `radiante/` del juego y se comprueban con su SHA-256 antes de usarlos. Si una
 descarga falla (casi siempre un firewall, un proxy o no hay conexión), FSR sigue funcionando: reintenta desde los

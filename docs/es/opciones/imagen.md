@@ -22,7 +22,7 @@ Los valores por defecto son los de radiante-pt, el aspecto Bedrock RTX ([bedrock
 | **Tone Mapping Local** | 0% – 100% | 40% | Acerca las partes claras y oscuras de una misma imagen: el cielo o el suelo al sol vistos desde una cueva o por una ventana ya no salen blancos, el sol y su resplandor al atardecer conservan su forma, y un rincón oscuro se aclara un poco. Cada bloque conserva sus píxeles y los tonos medios su contraste. 0% es la imagen como la mapea Bedrock RTX. |
 | **Refuerzo en Poca Luz** | 1% – 200% | 100% | Cuánto puede aclarar la exposición una escena oscura. Más deja ver mejor en cuevas y de noche; menos mantiene oscuro lo oscuro. 100% es el límite de Bedrock RTX. En gris con la medición de Bedrock RTX. |
 | **Límite en Oscuridad de Día** | 50% – 3200% | 250% | Cuánto puede abrirse la exposición de día en un lugar oscuro. Bajo mantiene oscuros los cuartos cerrados; alto aclara cuartos iluminados solo por una ventana. En gris salvo que el modo de medición sea Luz incidente (Bedrock). |
-| **Nitidez de FSR** | 0% – 100% | 70% | Cuánto afila FSR la imagen escalada. Más es más nítido pero puede mostrar halos en los bordes. Solo con RT-FSR. |
+| **Nitidez de FSR** | 0% – 100% | 70% | Cuánto afila FSR la imagen escalada. Más es más nítido pero puede mostrar halos en los bordes. Solo con FSR. |
 | **Salida HDR** | Activado / Desactivado | Desactivado | HDR en una pantalla HDR; los controles de brillo aparecen debajo al activarlo. Ver [HDR](../hdr.md). |
 | **Desenfoque de Movimiento** | Activado / Desactivado | Desactivado | Difumina lo que se mueve en pantalla a lo largo de su movimiento, como una cámara. Cambiarlo recompila los shaders (un breve tirón al aplicar). |
 | **Profundidad de Campo** | Activado / Desactivado | Desactivado | Mantiene nítido lo que miras y desenfoca lo mucho más cerca o más lejos, enfocando el centro de la pantalla. También recompila los shaders al cambiarlo. |
@@ -63,7 +63,7 @@ Algunas filas salen en gris con los valores por defecto, y el panel de la derech
 |---|---|---|
 | ![Natural](../../images/compare/styles-natural.webp) | ![Bedrock](../../images/compare/styles-bedrock.webp) | ![Vívido](../../images/compare/styles-vivid.webp) |
 
-El Estilo de Imagen y la **Atmósfera** (en [Cielo y Niebla](cielo-niebla-agua.md)) son independientes: la Atmósfera
+El Estilo de Imagen y la **Atmósfera** (en [Cielo y Agua](cielo-niebla-agua.md)) son independientes: la Atmósfera
 elige de dónde salen los colores del cielo, el Estilo cómo se procesa la imagen final.
 
 La Salida HDR y sus controles de brillo se explican en [HDR](../hdr.md).

@@ -3,6 +3,12 @@
         "display_name": "Inkwell",
         "version": "1.1.0",
         "author": "G2806",
+        "links": {
+            "homepage": "https://modrinth.com/project/radiante",
+            "discord": "https://discord.gg/DhBbAzugZ9",
+            "source": "https://github.com/Gabrieli2806/Radiante/tree/mc/26.4/examples/shaderpacks/inkwell",
+            "issues": "https://github.com/Gabrieli2806/Radiante/issues"
+        },
         "license": "GPL-3.0",
         "description": "Path-traced comic look: banded sunlight, poster colours, ink outlines, a flat two-tone sky, warm paper.",
         "icon": "pack.png",

@@ -86,16 +86,8 @@ final class SettingsLayout {
      * What the buttons do. {@code advanced} is whether the Advanced options show; the toggle flips it.
      * {@code shaderPacks} opens the shader pack list (null for no button).
      */
-    record Actions(Runnable reset, Runnable optimizeGpu, Runnable undo, Runnable apply, Runnable done, Extra extra,
-                   Runnable share, boolean advanced, Runnable toggleAdvanced, Runnable rebuild, Runnable shaderPacks,
+    record Actions(Runnable reset, Runnable undo, Runnable apply, Runnable done, Runnable share, boolean advanced, Runnable toggleAdvanced, Runnable rebuild, Runnable shaderPacks,
                    Runnable photoMode, Runnable compare, Runnable rebaseline) {
-    }
-
-    /**
-     * A button that belongs to one option, beside Advanced: installing or deleting an upscaler. It shows once the
-     * option with the caption {@code anchorKey} was clicked, or always when that is null. Null for no button.
-     */
-    record Extra(Component label, Component tooltip, Runnable action, boolean enabled, String anchorKey) {
     }
 
     static String focusedKey;
@@ -151,13 +143,14 @@ final class SettingsLayout {
     static final int PANEL = Theme.PANEL;
     static final int PANEL_DARK = Theme.PANEL_DARK;
     static final int ROW_HOVER = Theme.ROW_HOVER;
-    static final int GROUP = 0x60000000;
     /** An option that does nothing as things are set. */
     static final int TEXT_BLOCKED = 0xFF6A716E;
     static final int NOTICE = 0xFFF0B040;
 
     static final int ROW = Theme.ROW;
     static final int HEADER = Theme.HEADER;
+    /** The heading of a group of options: lower than a row, as there is nothing in it to set. */
+    static final int HEADING = 16;
     static final int GAP = Theme.GAP;
     static final int PAD = Theme.PAD;
     /** The side of the square an addon's icon is drawn in, beside its heading. */
@@ -180,6 +173,9 @@ final class SettingsLayout {
     int bottom;
     int panelX;
     int panelW;
+    /** The sidebar's entries: where the first one is and how tall each is, fitted so that all of them show. */
+    int entryTop;
+    int entryH;
     double scroll;
     int contentHeight;
 
@@ -200,7 +196,6 @@ final class SettingsLayout {
     }
 
     final List<Line> lines = new ArrayList<>();
-    private final List<int[]> sectionSpans = new ArrayList<>();
     OptionInstance<?> described;
     private OptionInstance<Integer> dragging;
     private int dragX;
@@ -269,6 +264,11 @@ final class SettingsLayout {
         default OptionImpact impact(OptionInstance<?> option) {
             return null;
         }
+
+        /** Whether an option that does nothing as things are set is left out while Advanced is off. */
+        default boolean hides(String optionKey) {
+            return false;
+        }
     }
 
     Availability availability = new Availability() {
@@ -289,6 +289,78 @@ final class SettingsLayout {
 
     boolean blocked(OptionInstance<?> option) {
         return this.availability.blocked(keyOf(caption(option))) != null;
+    }
+
+    /** What differs from what is applied and from a fresh install, and the way back to the latter. */
+    interface Changes {
+        /** The row is a button: it does something and holds no value. */
+        boolean isAction(OptionInstance<?> option);
+
+        /** Changed here and not applied yet. */
+        boolean pending(OptionInstance<?> option);
+
+        /** How many options are, over every section. */
+        int count();
+
+        /** The option's value on a fresh install as text; null while it has it, or when it is not known. */
+        Component defaultText(OptionInstance<?> option);
+
+        void reset(OptionInstance<?> option);
+    }
+
+    Changes changes = new Changes() {
+        @Override
+        public boolean isAction(OptionInstance<?> option) {
+            return false;
+        }
+
+        @Override
+        public boolean pending(OptionInstance<?> option) {
+            return false;
+        }
+
+        @Override
+        public int count() {
+            return 0;
+        }
+
+        @Override
+        public Component defaultText(OptionInstance<?> option) {
+            return null;
+        }
+
+        @Override
+        public void reset(OptionInstance<?> option) {
+        }
+    };
+    /** The count the Apply button was laid out with. */
+    int shownChanges;
+
+    void changes(Changes info) {
+        this.changes = info;
+    }
+
+    boolean canReset(OptionInstance<?> option) {
+        return !blocked(option) && this.changes.defaultText(option) != null;
+    }
+
+    void reset(OptionInstance<?> option) {
+        if (canReset(option)) {
+            clickSound();
+            this.changes.reset(option);
+            relayoutRows();
+        }
+    }
+
+    /**
+     * After a change: without Advanced the options that do nothing as things are set are not shown, so the list
+     * follows the option they hang on.
+     */
+    void relayoutRows() {
+        if (!this.actions.advanced() && searchEmpty()) {
+            layoutLines();
+            this.scroll = clampScroll(this.scroll);
+        }
     }
 
     SettingsLayout(Font font, int width, int height, List<Section> sections, Actions actions, Consumer<Double> onScroll) {
@@ -317,10 +389,24 @@ final class SettingsLayout {
         this.top = 40;
         this.bottom = this.height - 30;
         this.sidebarX = margin;
-        this.sidebarW = Math.max(90, Math.min(150, this.width / 5));
+        // As wide as the longest section's name wants, up to a quarter of the screen.
+        int names = 90;
+        for (Section section : this.sections) {
+            names = Math.max(names, PAD + 20 + this.font.width(section.name()) + 8);
+        }
+        this.sidebarW = Math.min(names, Math.max(90, Math.min(150, this.width / 4)));
+        int entries = Math.max(1, this.sections.size());
+        this.entryTop = this.top + 38;
+        this.entryH = Math.min(20, (this.bottom - this.entryTop) / entries);
+        if (this.entryH < 16) {
+            // No room for the mod's name over them: the version line at the top says it too.
+            this.entryTop = this.top + 2;
+            this.entryH = Math.max(12, Math.min(20, (this.bottom - this.entryTop) / entries));
+        }
         this.listX = this.sidebarX + this.sidebarW + GAP;
         int remaining = this.width - margin - this.listX;
-        this.panelW = remaining > 460 ? Math.min(200, remaining / 3) : 0;
+        // Never narrower than the text of a description, which vanilla wraps at a width of its own (Tooltip).
+        this.panelW = remaining > 440 ? Math.max(186, Math.min(200, remaining / 3)) : 0;
         this.listW = remaining - (this.panelW > 0 ? this.panelW + GAP : 0);
         this.panelX = this.listX + this.listW + GAP;
 
@@ -355,17 +441,6 @@ final class SettingsLayout {
             this.buttons.add(new FlatButton(COMPARE_ICON, this.actions.compare(), true, tooltip,
                 this.width - margin - topRight - 4 - compareW, 13, compareW));
             topRight += compareW + 4;
-        }
-        if (this.actions.optimizeGpu() != null) {
-            int optW = this.sidebarW - 8;
-            Component optLabel = Component.translatable("options.radiante.optimize_gpu");
-            if (this.font.width(optLabel) > optW - 8) {
-                optLabel = Component.literal(this.font.plainSubstrByWidth(optLabel.getString(),
-                    Math.max(0, optW - 8 - this.font.width("…"))) + "…");
-            }
-            this.buttons.add(new FlatButton(optLabel, this.actions.optimizeGpu(), true,
-                Component.translatable("options.radiante.optimize_gpu.tooltip"),
-                this.sidebarX + 4, this.bottom - 20, optW));
         }
         this.search = new EditBox(this.font, this.sidebarX, 12,
             Math.max(80, this.width - margin * 2 - topRight - 4), 18,
@@ -405,12 +480,6 @@ final class SettingsLayout {
         leftButtons.add(new FlatButton(Component.translatable(this.actions.advanced() ? "options.radiante.advanced.on"
             : "options.radiante.advanced.off"), this.actions.toggleAdvanced(), true,
             Component.translatable("options.radiante.advanced.tooltip"), 0, 0, 0));
-        Extra extra = this.actions.extra();
-        // Installing or deleting an upscaler belongs with the pipeline it serves: shown on the Quality section only.
-        if (extra != null && selected == RadianteOptionsScreen.Category.QUALITY
-            && (extra.anchorKey() == null || extra.anchorKey().equals(focusedKey))) {
-            leftButtons.add(new FlatButton(extra.label(), extra.action(), extra.enabled(), extra.tooltip(), 0, 0, 0));
-        }
         for (FlatButton button : leftButtons) {
             int w = this.font.width(button.label()) + 16;
             if (button.ctrlLabel() != null) {
@@ -431,10 +500,15 @@ final class SettingsLayout {
     private List<FlatButton> rightButtons(int y, boolean glyphs) {
         List<FlatButton> right = new ArrayList<>();
         int x = this.width - this.margin;
+        FlatButton apply = flat("options.radiante.apply", "options.radiante.apply.tooltip", this.actions.apply(), true,
+            glyphs ? SettingsControls.Hint.APPLY : null);
+        if (this.shownChanges > 0) {
+            apply = new FlatButton(Component.empty().append(apply.label()).append(" (" + this.shownChanges + ")"),
+                apply.action(), true, apply.tooltip(), 0, 0, 0);
+        }
         for (FlatButton button : List.of(
             flat("gui.done", null, this.actions.done(), true, glyphs ? SettingsControls.Hint.BACK : null),
-            flat("options.radiante.apply", "options.radiante.apply.tooltip", this.actions.apply(), true,
-                glyphs ? SettingsControls.Hint.APPLY : null),
+            apply,
             flat("options.radiante.undo", "options.radiante.undo.tooltip", this.actions.undo(), true,
                 glyphs ? SettingsControls.Hint.UNDO : null))) {
             int w = this.font.width(button.label()) + 16;
@@ -457,64 +531,74 @@ final class SettingsLayout {
             tooltip == null ? null : Component.translatable(tooltip), 0, 0, 0);
     }
 
-    /** Puts every section and option that matches the search one under the other. */
+    /** Puts the options of the section chosen, or all that a search finds, one under the other. */
     void layoutLines() {
         this.lines.clear();
-        this.sectionSpans.clear();
-        String filter = this.search == null ? "" : this.search.getValue().trim().toLowerCase(Locale.ROOT);
+        String filter = this.search == null ? "" : SettingsSearch.fold(this.search.getValue().trim());
+        // The descriptions are only searched when no name has the words: most words are in dozens of them.
+        int y = layoutSections(filter, false);
+        if (this.lines.isEmpty() && !filter.isEmpty()) {
+            y = layoutSections(filter, true);
+        }
+        if (this.lines.isEmpty() && !this.sections.isEmpty()) {
+            this.lines.add(new Line(this.sections.get(0), null, null,
+                Component.translatable("options.radiante.search.none"), false, y, ROW));
+            y += ROW;
+        }
+        this.contentHeight = y;
+    }
+
+    private int layoutSections(String filter, boolean descriptions) {
         int y = 0;
+        // A search looks through the advanced options too, whether they are shown or not: what is searched for by
+        // name should be found.
+        boolean advanced = this.actions.advanced() || !filter.isEmpty();
         for (Section section : this.sections) {
             // One section at a time, as tabs; a search looks through all of them.
             if (filter.isEmpty() && section.category() != selected) {
                 continue;
             }
-            List<OptionInstance<?>> shown = matching(section.options(), filter);
+            List<OptionInstance<?>> shown = matching(section.options(), filter, descriptions);
             List<Group> groups = new ArrayList<>();
-            int hidden = 0;
             for (Group group : section.groups()) {
-                List<OptionInstance<?>> matches = matching(group.options(), filter);
-                if (matches.isEmpty()) {
-                    continue;
-                }
-                if (this.actions.advanced()) {
+                List<OptionInstance<?>> matches = !advanced ? List.of()
+                    : matching(group.options(), filter, descriptions);
+                if (!matches.isEmpty()) {
                     groups.add(new Group(group.key(), matches, group.title()));
-                } else if (!filter.isEmpty()) {
-                    hidden += matches.size();
                 }
             }
             List<Block> blocks = new ArrayList<>();
             for (Block block : section.blocks()) {
-                boolean named = !filter.isEmpty()
-                    && block.heading().getString().toLowerCase(Locale.ROOT).contains(filter);
-                List<OptionInstance<?>> matches = named ? block.options() : matching(block.options(), filter);
-                List<OptionInstance<?>> advancedMatches = named ? block.advanced() : matching(block.advanced(), filter);
-                if (!this.actions.advanced()) {
-                    if (!filter.isEmpty()) {
-                        hidden += advancedMatches.size();
-                    }
-                    advancedMatches = List.of();
-                    if (block.options().isEmpty() && !block.advanced().isEmpty()) {
-                        continue;
-                    }
+                boolean named = !filter.isEmpty() && SettingsSearch.matches(filter, block.heading().getString());
+                List<OptionInstance<?>> matches = named ? block.options()
+                    : matching(block.options(), filter, descriptions);
+                List<OptionInstance<?>> advancedMatches = !advanced ? List.of() : named ? block.advanced()
+                    : matching(block.advanced(), filter, descriptions);
+                boolean nothingHere = matches.isEmpty() && advancedMatches.isEmpty();
+                // An addon without options keeps its heading and its note; a group whose options are all hidden goes.
+                if (nothingHere && (!filter.isEmpty() ? !named : block.empty() == null)) {
+                    continue;
                 }
-                if (filter.isEmpty() || named || !matches.isEmpty() || !advancedMatches.isEmpty()) {
-                    blocks.add(new Block(block.key(), block.heading(), block.icon(), matches, block.empty(),
-                        advancedMatches, block.openByDefault()));
-                }
+                blocks.add(new Block(block.key(), block.heading(), block.icon(), matches, block.empty(),
+                    advancedMatches, block.openByDefault()));
             }
-            if (shown.isEmpty() && groups.isEmpty() && hidden == 0 && blocks.isEmpty()) {
+            if (shown.isEmpty() && groups.isEmpty() && blocks.isEmpty()) {
                 continue;
             }
-            int start = y;
-            this.lines.add(new Line(section, null, null, null, false, y, HEADER));
-            y += HEADER + 2;
+            // The sidebar marks the section being looked at; only results from several, and a pack's page (whose name
+            // may not fit there), say which one this is.
+            if (!filter.isEmpty() || section.category() == RadianteOptionsScreen.Category.PACK) {
+                this.lines.add(new Line(section, null, null, null, false, y, HEADER));
+                y += HEADER + 2;
+            }
             for (OptionInstance<?> option : shown) {
                 this.lines.add(new Line(section, option, null, null, false, y, ROW));
                 y += ROW;
             }
             for (Block block : blocks) {
-                this.lines.add(new Line(section, null, null, null, false, y, ROW, block));
-                y += ROW;
+                int heading = block.icon() != null ? ROW : HEADING;
+                this.lines.add(new Line(section, null, null, null, false, y, heading, block));
+                y += heading;
                 if (filter.isEmpty() && !blockOpen(section, block)) {
                     continue;
                 }
@@ -532,8 +616,8 @@ final class SettingsLayout {
                 }
             }
             for (Group group : groups) {
-                this.lines.add(new Line(section, null, group, null, false, y, ROW));
-                y += ROW;
+                this.lines.add(new Line(section, null, group, null, false, y, HEADING));
+                y += HEADING;
                 if (!filter.isEmpty() || openGroups.contains(group.key())) {
                     for (OptionInstance<?> option : group.options()) {
                         this.lines.add(new Line(section, option, group, null, true, y, ROW));
@@ -541,25 +625,32 @@ final class SettingsLayout {
                     }
                 }
             }
-            if (hidden > 0) {
-                this.lines.add(new Line(section, null, null,
-                    Component.translatable("options.radiante.advanced.more", hidden), false, y, ROW));
-                y += ROW;
+            if (!filter.isEmpty()) {
+                y += GAP;
             }
-            y += GAP;
-            this.sectionSpans.add(new int[] {section.category().ordinal(), start, y});
         }
-        this.contentHeight = y;
+        return y;
     }
 
-    private static List<OptionInstance<?>> matching(List<OptionInstance<?>> options, String filter) {
+    private List<OptionInstance<?>> matching(List<OptionInstance<?>> options, String filter, boolean descriptions) {
         List<OptionInstance<?>> shown = new ArrayList<>();
         for (OptionInstance<?> option : options) {
-            if (filter.isEmpty() || caption(option).getString().toLowerCase(Locale.ROOT).contains(filter)) {
+            if (filter.isEmpty()) {
+                if (this.actions.advanced() || !this.availability.hides(focusKey(option))) {
+                    shown.add(option);
+                }
+            } else if (SettingsSearch.matches(filter, caption(option).getString())
+                || (descriptions && SettingsSearch.matches(filter, description(option)))) {
                 shown.add(option);
             }
         }
         return shown;
+    }
+
+    private static String description(OptionInstance<?> option) {
+        String key = keyOf(caption(option));
+        Component text = key == null ? null : AdvancedOptions.known(key + ".tooltip");
+        return text == null ? "" : text.getString();
     }
 
     double clampScroll(double value) {
@@ -588,9 +679,9 @@ final class SettingsLayout {
                 return true;
             }
         }
-        int entryY = this.top + 38;
+        int entryY = this.entryTop;
         for (Section section : this.sections) {
-            if (inside(mouseX, mouseY, this.sidebarX, entryY, this.sidebarW, 18)) {
+            if (inside(mouseX, mouseY, this.sidebarX, entryY, this.sidebarW, this.entryH)) {
                 if (selected != section.category()) {
                     clickSound();
                     selected = section.category();
@@ -604,7 +695,7 @@ final class SettingsLayout {
                 }
                 return true;
             }
-            entryY += 20;
+            entryY += this.entryH;
         }
         if (mouseY < this.top || mouseY >= this.bottom || mouseX < this.listX || mouseX >= this.listX + this.listW) {
             return false;
@@ -615,7 +706,7 @@ final class SettingsLayout {
                 continue;
             }
             int y = base + line.y();
-            if (mouseY >= y && mouseY < y + ROW) {
+            if (mouseY >= y && mouseY < y + line.height()) {
                 if (line.heading()) {
                     toggleBlock(line);
                     return true;
@@ -624,11 +715,15 @@ final class SettingsLayout {
                     toggleGroup(line.group());
                     return true;
                 }
+                focusedKey = focusKey(line.option());
+                layoutButtons();
+                if (canReset(line.option()) && onReset(line.option(), mouseX)) {
+                    reset(line.option());
+                    return true;
+                }
                 if (!(line.option().values() instanceof OptionInstance.IntRange) && !blocked(line.option())) {
                     clickSound();
                 }
-                focusedKey = focusKey(line.option());
-                layoutButtons();
                 if (!blocked(line.option())) {
                     activate(line.option(), mouseX, button);
                 }
@@ -646,17 +741,64 @@ final class SettingsLayout {
         } else if (value instanceof Boolean on) {
             ((OptionInstance<Boolean>) option).set(!on);
         } else if (option.values() instanceof OptionInstance.IntRange) {
-            int trackW = Math.min(90, this.listW / 3);
+            int trackW = trackWidth();
+            // Only on the track: a click on the option's name sent the slider to its lowest value.
+            if (mouseX < valueRight() - trackW - 5) {
+                return;
+            }
             this.dragging = (OptionInstance<Integer>) option;
             this.dragWidth = trackW;
-            this.dragX = this.listX + this.listW - PAD - 4 - trackW;
+            this.dragX = valueRight() - trackW;
             dragTo(mouseX);
         } else if (option.values() instanceof OptionInstance.Enum<?> values) {
             List<Object> list = (List<Object>) values.valueListSupplier().getDefaultList();
             int index = list.indexOf(value);
-            int next = Math.floorMod(index + (button == InputConstants.MOUSE_BUTTON_RIGHT ? -1 : 1), list.size());
-            ((OptionInstance<Object>) option).set(list.get(next));
+            boolean back = button == InputConstants.MOUSE_BUTTON_RIGHT || onPrevious(option, mouseX);
+            ((OptionInstance<Object>) option).set(list.get(Math.floorMod(index + (back ? -1 : 1), list.size())));
         }
+        relayoutRows();
+    }
+
+    // ---- where the parts of a row are ----
+
+    /** The width of an arrow beside a value picked from a list, with the space to the value. */
+    static final int ARROW = 9;
+    /** The width kept for the button that puts an option back to its default. */
+    static final int RESET_W = 14;
+
+    int valueRight() {
+        return this.listX + this.listW - PAD - 4;
+    }
+
+    int trackWidth() {
+        return Math.min(90, this.listW / 3);
+    }
+
+    boolean picksFromList(OptionInstance<?> option) {
+        return option.values() instanceof OptionInstance.Enum<?> && !isCheckbox(option)
+            && !this.changes.isAction(option);
+    }
+
+    /** The left edge of an option's value: its box, its track, or its text with the arrows. */
+    int valueLeft(OptionInstance<?> option) {
+        if (isCheckbox(option)) {
+            return valueRight() - 10;
+        }
+        int text = this.font.width(valueText(option));
+        if (option.values() instanceof OptionInstance.IntRange) {
+            return valueRight() - Math.max(trackWidth(), text);
+        }
+        return valueRight() - text - (picksFromList(option) ? ARROW * 2 : 0);
+    }
+
+    private boolean onPrevious(OptionInstance<?> option, double mouseX) {
+        int left = valueLeft(option);
+        return picksFromList(option) && mouseX >= left - 4 && mouseX < left + ARROW;
+    }
+
+    boolean onReset(OptionInstance<?> option, double mouseX) {
+        int left = valueLeft(option);
+        return mouseX >= left - RESET_W - 4 && mouseX < left - 4;
     }
 
     boolean mouseDragged(double mouseX) {
@@ -956,11 +1098,19 @@ final class SettingsLayout {
     static Component caption(OptionInstance<?> option) {
         Component caption = accessor(option).radiante$caption();
         String key = keyOf(caption);
-        return key == null || key.startsWith(BlockEmissionSettings.PREFIX) ? caption : AdvancedOptions.caption(key);
+        // A caption that takes values (Install DLSS (115 MB)) is shown with them, as it was made.
+        boolean takesValues = caption.getContents() instanceof TranslatableContents text && text.getArgs().length > 0;
+        return key == null || takesValues || key.startsWith(BlockEmissionSettings.PREFIX) ? caption
+            : AdvancedOptions.caption(key);
     }
 
     static Component valueText(OptionInstance<?> option) {
-        Component full = accessor(option).radiante$toString().apply(option.get());
+        return valueText(option, option.get());
+    }
+
+    /** What the option's row would show with another value. */
+    static Component valueText(OptionInstance<?> option, Object value) {
+        Component full = accessor(option).radiante$toString().apply(value);
         String name = caption(option).getString();
         String text = full.getString();
         if (text.startsWith(name + ": ")) {

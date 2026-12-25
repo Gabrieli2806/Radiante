@@ -3,6 +3,13 @@
         "display_name": "Pixelated Lighting",
         "version": "1.2.0",
         "author": "G2806",
+        "credits": "After BetterRTX's \"Pixelated Lighting\" preset",
+        "links": {
+            "homepage": "https://modrinth.com/project/radiante",
+            "discord": "https://discord.gg/DhBbAzugZ9",
+            "source": "https://github.com/Gabrieli2806/Radiante/tree/mc/26.4/examples/shaderpacks/pixelated-lighting",
+            "issues": "https://github.com/Gabrieli2806/Radiante/issues"
+        },
         "license": "GPL-3.0",
         "description": "Shadows and reflections on the texture's pixel grid: shadow edges and reflections, water's too, come out in solid squares while the light itself stays smooth. Natural colours; an optional retro palette.",
         "icon": "pack.png",

@@ -78,7 +78,7 @@ class NrdWrapper : public SharedObject<NrdWrapper> {
     void setReblurSettings(nrd::Denoiser denoiser, const nrd::ReblurSettings &settings);
     void setRelaxSettings(nrd::Denoiser denoiser, const nrd::RelaxSettings &settings);
 
-    // Records `denoiser` into the frame being recorded in slot `frameSlot`, once per frame. It reads the IN_* user
+    // Records `denoiser` into the frame being recorded in slot `frameSlot`, once per frame each. It reads the IN_* user
     // textures and writes the OUT_* ones; all of them are left in GENERAL, as compute work that may have written them.
     void denoise(gpu::CommandBuffer &commandBuffer,
                  uint32_t frameSlot,
@@ -108,6 +108,7 @@ class NrdWrapper : public SharedObject<NrdWrapper> {
         VkDescriptorPool pool = VK_NULL_HANDLE;
         VkDescriptorSet set = VK_NULL_HANDLE; // the shared set: samplers and constants
         uint32_t slotsPerFrame = 0;
+        uint32_t usedThisFrame = 0; // by the denoisers recorded since setCommonSettings
     };
 
     void createTextures(uint16_t width, uint16_t height);

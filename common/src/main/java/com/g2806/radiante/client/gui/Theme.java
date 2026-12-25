@@ -15,6 +15,8 @@ final class Theme {
     static final int TEXT = 0xFFFFFFFF;
     /** Descriptions and secondary lines. */
     static final int TEXT_DIM = 0xFFB0B8B4;
+    /** What a list or a field is for, said once at its edge. */
+    static final int HINT = 0xFF8A928E;
     static final int PANEL = 0xC0101212;
     static final int PANEL_DARK = 0xD0060707;
     static final int ROW_HOVER = 0x30FFFFFF;

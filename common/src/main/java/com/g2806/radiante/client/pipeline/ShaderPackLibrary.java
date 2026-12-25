@@ -53,8 +53,13 @@ public final class ShaderPackLibrary {
      */
     public record Entry(String path, String fileName, String displayName, String version, String author,
                         String description, String license, String apiVersion, byte[] icon, String problem,
-                        String problemDetail, boolean builtIn) {
+                        String problemDetail, boolean builtIn, boolean ownDenoiser, ShaderPackInfo info) {
     }
+
+    /** The page a pack may bring about itself, and how large it and a picture on it may be. */
+    private static final String ABOUT = "about";
+    private static final long LARGEST_ABOUT = 64 * 1024;
+    private static final long LARGEST_PICTURE = 4 * 1024 * 1024;
 
     /**
      * The packs besides Radiante PT that come with Radiante, as the pipeline stores them: the native build zips them
@@ -188,10 +193,10 @@ public final class ShaderPackLibrary {
             Entry read = read(zip, stored, true);
             return new Entry(read.path(), read.fileName(), read.displayName(), read.version(), "Radiante",
                 read.description(), read.license() != null ? read.license() : "GPL-3.0", read.apiVersion(),
-                read.icon(), read.problem(), read.problemDetail(), true);
+                read.icon(), read.problem(), read.problemDetail(), true, read.ownDenoiser(), read.info());
         }
         return new Entry(stored, "radiante-pt.zip", "Radiante PT", null, "Radiante", null, "GPL-3.0", null, null,
-            null, null, true);
+            null, null, true, false, ShaderPackInfo.NONE);
     }
 
     /** One of {@link #BUILT_IN_EXTRAS}, read from where the native library installed it; null when it is missing. */
@@ -267,6 +272,38 @@ public final class ShaderPackLibrary {
         return settings;
     }
 
+    /**
+     * The page a pack brings about itself: {@code about.md}, or {@code about.<language>.md} ("about.es_es.md") in the
+     * game's language where there is one. Null without any.
+     */
+    public static String about(String stored, String language) {
+        for (String name : language == null ? List.of(ABOUT + ".md")
+            : List.of(ABOUT + "." + language.toLowerCase(Locale.ROOT) + ".md", ABOUT + ".md")) {
+            byte[] page = file(stored, name, LARGEST_ABOUT);
+            if (page != null) {
+                return new String(page, StandardCharsets.UTF_8);
+            }
+        }
+        return null;
+    }
+
+    /** A picture a pack's page names, by its path in the pack; null when it is not there or too large. */
+    public static byte[] picture(String stored, String path) {
+        return path == null || !path.toLowerCase(Locale.ROOT).endsWith(".png") ? null
+            : file(stored, path.startsWith("./") ? path.substring(2) : path, LARGEST_PICTURE);
+    }
+
+    private static byte[] file(String stored, String name, long largest) {
+        if (stored == null || RadianteClient.radianceDir == null) {
+            return null;
+        }
+        try (PackFiles files = PackFiles.open(resolve(stored))) {
+            return files.read(name, largest);
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
     /** One pack's list entry (name, icon...) by its stored path; null before the mod's folder is known. */
     public static Entry entry(String stored) {
         if (stored == null || RadianteClient.radianceDir == null) {
@@ -335,7 +372,7 @@ public final class ShaderPackLibrary {
                     : files.rasterShaderPack() ? "screen.radiante.shader_packs.problem.iris"
                     : "screen.radiante.shader_packs.problem.no_config";
                 return new Entry(stored, fileName, fallbackName, null, null, null, null, null, null, problem, nested,
-                    builtIn);
+                    builtIn, false, ShaderPackInfo.NONE);
             }
             JsonObject root;
             try {
@@ -346,7 +383,8 @@ public final class ShaderPackLibrary {
                 root = parsed.getAsJsonObject();
             } catch (RuntimeException e) {
                 return new Entry(stored, fileName, fallbackName, null, null, null, null, null, null,
-                    "screen.radiante.shader_packs.problem.bad_config", e.getMessage(), builtIn);
+                    "screen.radiante.shader_packs.problem.bad_config", e.getMessage(), builtIn, false,
+                    ShaderPackInfo.NONE);
             }
             JsonObject manifest = object(root, "radiante");
             if (manifest == null) {
@@ -358,6 +396,7 @@ public final class ShaderPackLibrary {
             if (icon == null && iconPath == null) {
                 icon = files.readSmall("icon.png");
             }
+            ShaderPackInfo info = ShaderPackInfo.parse(manifest);
             // A pack that extends radiante-pt holds only what it changes: the passes may all be the base's.
             String problem = root.has("passes") || (manifest != null && manifest.has("extends")) ? null
                 : "screen.radiante.shader_packs.problem.no_passes";
@@ -369,11 +408,12 @@ public final class ShaderPackLibrary {
                 problemDetail = manifestProblem.detail();
             }
             return new Entry(stored, fileName, displayName != null && !displayName.isBlank() ? displayName : fallbackName,
-                text(manifest, "version"), author(manifest), text(manifest, "description"), text(manifest, "license"),
-                text(manifest, "api_version"), icon, problem, problemDetail, builtIn);
+                text(manifest, "version"), info.authorNames(), text(manifest, "description"), text(manifest, "license"),
+                text(manifest, "api_version"), icon, problem, problemDetail, builtIn,
+                ShaderPackManifest.ownDenoiser(manifest), info);
         } catch (IOException | RuntimeException e) {
             return new Entry(stored, fileName, fallbackName, null, null, null, null, null, null,
-                "screen.radiante.shader_packs.problem.unreadable", e.getMessage(), builtIn);
+                "screen.radiante.shader_packs.problem.unreadable", e.getMessage(), builtIn, false, ShaderPackInfo.NONE);
         }
     }
 
@@ -388,21 +428,6 @@ public final class ShaderPackLibrary {
             return null;
         }
         return value.isJsonPrimitive() ? value.getAsString() : null;
-    }
-
-    /** {@code author} as text, or {@code authors} as a list joined with commas. */
-    private static String author(JsonObject manifest) {
-        String author = text(manifest, "author");
-        if (author != null || manifest == null || !manifest.has("authors") || !manifest.get("authors").isJsonArray()) {
-            return author;
-        }
-        List<String> names = new ArrayList<>();
-        for (JsonElement name : manifest.getAsJsonArray("authors")) {
-            if (name.isJsonPrimitive()) {
-                names.add(name.getAsString());
-            }
-        }
-        return names.isEmpty() ? null : String.join(", ", names);
     }
 
     /** The files of a pack, zipped or in a folder, read without unpacking anything. */

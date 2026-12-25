@@ -5,6 +5,7 @@
 #extension GL_EXT_buffer_reference : require
 #extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
 
+#include "util/alpha_mode.glsl"
 #include "util/random.glsl"
 #include "util/ray_cone.glsl"
 #include "util/ray.glsl"
@@ -34,6 +35,7 @@ layout(std430, buffer_reference, buffer_reference_align = 4) readonly buffer Ind
 indexBuffer;
 
 #include "util/vertex.glsl"
+#include <radiante/v1/surface.glsl>
 
 layout(location = 0) rayPayloadInEXT MainRay mainRay;
 hitAttributeEXT vec2 attribs;
@@ -76,10 +78,15 @@ void main() {
     float alpha = resolveTextCoverage(textureColor, useTexture, colorLayerAlpha, textMode);
     if (alpha < 0.05) { ignoreIntersectionEXT; }
 
-    // Partly transparent text surfaces - a name tag's backing plate is a quarter-opaque black - are hit only that
-    // share of the time, so the plate darkens what is behind it instead of hiding it. Letters are fully opaque and
-    // never take this branch.
-    if (alpha < 0.95) {
+    // Partly transparent text surfaces - a name tag's backing plate is a quarter-opaque black - are laid over what the
+    // camera sees behind them (a veil, util/alpha_mode.glsl). For any other ray they are hit only that share of the
+    // time, so the plate darkens what is behind it instead of hiding it. Letters are fully opaque.
+    if (alpha < VEIL_SOLID) {
+        if (useTexture && !radianteIsHeld(packedData) &&
+            rayBlendsVeils(mainRay, mainRay.pad0 == RAY_VIEW_BOUNCE_MARK,
+                           veilMaxSteps(radianteIsThin(packedData)))) {
+            return;
+        }
         uint seed = xxhash32(uvec3(gl_LaunchIDEXT.xy, ubo.seed ^ uint(gl_PrimitiveID)));
         if (rand(seed) >= alpha) { ignoreIntersectionEXT; }
     }

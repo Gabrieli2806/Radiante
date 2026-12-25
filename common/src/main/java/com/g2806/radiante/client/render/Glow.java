@@ -61,12 +61,28 @@ public final class Glow {
     }
 
     /**
-     * The glow of a model's element with a "light_emission", 0 to 15. Minecraft draws it that bright and lights nothing
-     * with it, so at most it glows like a mob's eyes, not like a block of that level.
+     * The glow of a model's element with a "light_emission", 0 to 15: a mark, less the level from 0 to 1, that the
+     * shaders show as bright as a lamp is on the screen, by day and by night (vptModelGlow). As a fixed glow it was
+     * many times over white in the dark: a hat's crystals lost their colour, and a headlight a few pixels wide jumped
+     * in size from frame to frame, more than an upscaler could steady. Seen only; its light is ModelLights'.
      */
     public static float ofModel(int lightEmission) {
-        return MOB_EYES * lightEmission / 15.0f;
+        return MODEL_MARK - Math.clamp(lightEmission / 15.0f, 0.0f, 1.0f);
     }
+
+    private static final float MODEL_MARK = -100.0f;
+
+    /**
+     * Not a glow to speak of: marks a face whose texture is animated. Where such a face glows (fire), DLSS is to forget
+     * the last pictures of it (default.rchit); a lamp's still texture keeps them, or its edges are never smoothed.
+     */
+    public static final float ANIMATED = 1.0e-5f;
+
+    /**
+     * Not a glow: marks what is shown in its own colours, neither lit nor lighting anything (vptOwnColours,
+     * default.rchit). Written as it is, past every setting that scales a glow.
+     */
+    public static final float OWN_COLOURS = -1000.0f;
 
     private Glow() {
     }

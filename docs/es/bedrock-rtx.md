@@ -18,7 +18,7 @@ añade más detalle y materiales.
 | Qué | Cómo se usa |
 |---|---|
 | Color, MER(S) y mapas de normales o de altura | Se convierten a LabPBR (`_s`, `_n`). Con **Materiales de Packs Bedrock** activado (por defecto), el metal, la rugosidad y el brillo se leen de los mapas MER del pack a todo detalle, como hace Bedrock. |
-| Niebla y agua por bioma | Alimentan el [Ambiente de Bioma](opciones/cielo-niebla-agua.md#ambiente-de-bioma), con la intensidad más suave de Radiante. |
+| Niebla y agua por bioma | Alimentan el [Ambiente de Bioma](opciones/extras.md#ambiente-de-bioma), con la intensidad más suave de Radiante. |
 | Colores de luz de Vibrant Visuals (`local_lighting.json`) | Antorchas, faroles, fogatas y otras luces toman el color del pack. Velas, amatista y otros bloques de la lista reciben una luz puntual de ese color. |
 | Attachables de escudo (p. ej. antorchas de luces dinámicas) | Se dibujan en el escudo en la mano; brilla e ilumina el mundo como una antorcha en la mano. |
 

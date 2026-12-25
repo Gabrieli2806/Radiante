@@ -3,6 +3,12 @@
         "display_name": "Neon Dusk",
         "version": "1.0.0",
         "author": "G2806",
+        "links": {
+            "homepage": "https://modrinth.com/project/radiante",
+            "discord": "https://discord.gg/DhBbAzugZ9",
+            "source": "https://github.com/Gabrieli2806/Radiante/tree/mc/26.4/examples/shaderpacks/neon",
+            "issues": "https://github.com/Gabrieli2806/Radiante/issues"
+        },
         "license": "GPL-3.0",
         "description": "Synthwave on path-traced light: a magenta dusk or purple night sky with a striped retro sun and a horizon grid, neon block light, wet glossy ground, pink and cyan haze, fringed bloom and a teal and magenta grade.",
         "icon": "pack.png",

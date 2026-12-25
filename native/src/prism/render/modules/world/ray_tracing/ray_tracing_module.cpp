@@ -379,13 +379,15 @@ void RayTracingModule::initSharc() {
 void RayTracingModule::initPipelines() {
     StepTimer timer("[RayTracing initPipelines]");
     const ShaderPackLoader::ShaderPack &pack = shaderPack_->shaderPack();
-    const size_t executionBufferSize = pack.rayTracingExecution.variables.size() * sizeof(float);
+    auto framework = framework_.lock();
+    const auto executionBuffer = ShaderPack::createExecutionBuffer(
+        framework->device(), framework->vma(), pack.rayTracingExecution.variables.size() * sizeof(float));
 
     passes_.clear();
     passIndices_.clear();
     sharcUpdatePass_.reset();
     for (const auto &config : pack.passes) {
-        if (config.stage == ShaderPackLoader::Stage::RayTracing) addPass(config, executionBufferSize);
+        if (config.stage == ShaderPackLoader::Stage::RayTracing) addPass(config, executionBuffer);
     }
     if (hasSharcRuntime_) selectSharcUpdatePass();
     timer.step("create all passes");

@@ -3,6 +3,12 @@
         "display_name": "Aquarela",
         "version": "1.0.0",
         "author": "G2806",
+        "links": {
+            "homepage": "https://modrinth.com/project/radiante",
+            "discord": "https://discord.gg/DhBbAzugZ9",
+            "source": "https://github.com/Gabrieli2806/Radiante/tree/mc/26.4/examples/shaderpacks/aquarela",
+            "issues": "https://github.com/Gabrieli2806/Radiante/issues"
+        },
         "license": "GPL-3.0",
         "description": "The world as a watercolour, lit by Radiante's path tracing: flat brushed washes that follow the shapes, darker edges where the paint pooled, colour bleeding wet in wet, cold-press paper with granulation, an airy pastel palette on warm paper, a sky of soft washes and gentle light.",
         "icon": "pack.png",

@@ -31,6 +31,7 @@ public final class SettingsCode {
     /** Longer than any real code by far; keeps a pasted novel from being unpacked. */
     private static final int MAX_CODE_LENGTH = 32 * 1024;
     private static final int MAX_UNPACKED_LENGTH = 256 * 1024;
+    private static final int MAX_PACK_NAME = 60;
 
     /** The modules a code carries, by the short name used inside it. */
     private static final Map<String, String> MODULES = Map.of(
@@ -72,6 +73,12 @@ public final class SettingsCode {
         private final Map<String, String> options = new LinkedHashMap<>();
         private final Map<String, Map<String, String>> modules = new LinkedHashMap<>();
         private int skipped;
+        private String pack;
+
+        /** The name of the shader pack the look was made with; null in a code from before it was written down. */
+        public String pack() {
+            return this.pack;
+        }
 
         /** How many settings the code sets here. */
         public int count() {
@@ -93,6 +100,13 @@ public final class SettingsCode {
     /** The applied settings as a code. */
     public static String export() {
         JsonObject root = new JsonObject();
+        // For the one who gets the code to know, never to act on: a pack's own settings only do something with it.
+        com.g2806.radiante.client.pipeline.ShaderPackLibrary.Entry pack =
+            com.g2806.radiante.client.pipeline.ShaderPackLibrary.entry(
+                com.g2806.radiante.client.pipeline.PipelineShaderPack.shaderPackPath());
+        if (pack != null) {
+            root.addProperty("pack", pack.displayName());
+        }
         JsonObject options = new JsonObject();
         Options.exportValues(OPTIONS.keySet()).forEach(options::addProperty);
         options.addProperty("blockEmissionOverrides", EmissionOverrides.serialize(EmissionOverrides.parse(Options.blockEmissionOverrides)));
@@ -129,6 +143,52 @@ public final class SettingsCode {
         return PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(packed.toByteArray());
     }
 
+    /** The game's values now of everything a code carries, to compare looks with ({@link #differences}). */
+    public static final class Now {
+        private final Map<String, String> options = Options.exportValues(OPTIONS.keySet());
+        private final Map<String, Map<String, String>> modules = new LinkedHashMap<>();
+
+        public Now() {
+            this.options.put("blockEmissionOverrides",
+                EmissionOverrides.serialize(EmissionOverrides.parse(Options.blockEmissionOverrides)));
+            for (String module : MODULES.values()) {
+                this.modules.put(module, PipelineSettings.moduleValues(module));
+            }
+        }
+    }
+
+    /** The settings a look would change, by option or attribute name: none when the game looks like it already. */
+    public static java.util.List<String> differences(Parsed parsed, Now now) {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        parsed.options.forEach((key, value) -> {
+            // The old sun path switch is read into the settings that replaced it.
+            if (!key.equals(Options.OLD_SUN_PATH_KEY) && !same(value, now.options.get(key))) {
+                names.add(key);
+            }
+        });
+        parsed.modules.forEach((module, values) -> values.forEach((name, value) -> {
+            if (!same(value, now.modules.get(module).get(name))) {
+                names.add(name);
+            }
+        }));
+        return names;
+    }
+
+    /** Whether two values are one: as text, or as numbers ("0.5" and "0.50"). */
+    static boolean same(String a, String b) {
+        if (a == null || a.equals(b)) {
+            return true;
+        }
+        if (b == null) {
+            return false;
+        }
+        try {
+            return Double.compare(Double.parseDouble(a), Double.parseDouble(b)) == 0;
+        } catch (NumberFormatException text) {
+            return false;
+        }
+    }
+
     // ---- import ----
 
     /** Reads and checks a code; null when the text is not one. */
@@ -160,6 +220,11 @@ public final class SettingsCode {
             inflater.end();
             JsonObject root = JsonParser.parseString(text.toString(StandardCharsets.UTF_8)).getAsJsonObject();
             Parsed parsed = new Parsed();
+            String pack = text(root.get("pack"));
+            if (pack != null && !pack.isBlank()) {
+                String name = pack.replaceAll("[\\p{Cntrl}§]", "").strip();
+                parsed.pack = name.length() > MAX_PACK_NAME ? name.substring(0, MAX_PACK_NAME) : name;
+            }
             readOptions(root, parsed);
             for (Map.Entry<String, String> module : MODULES.entrySet()) {
                 readModule(root, module.getKey(), module.getValue(), parsed);
