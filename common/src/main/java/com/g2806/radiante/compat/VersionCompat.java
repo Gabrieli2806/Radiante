@@ -423,4 +423,26 @@ public final class VersionCompat {
             ? hands.mainHandSwapScale * (1.0f - Mth.lerp(partialTicks, hands.oldMainHandHeight, hands.mainHandHeight))
             : hands.offHandSwapScale * (1.0f - Mth.lerp(partialTicks, hands.oldOffHandHeight, hands.offHandHeight));
     }
+
+    /** Whether a packet pushes this player: a push is a packet of its own since 26.4, before it came with others. */
+    public static boolean pushes(net.minecraft.network.protocol.Packet<?> packet,
+        net.minecraft.client.player.LocalPlayer player) {
+        return packet instanceof net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket motion
+                && motion.id() == player.getId()
+            || packet instanceof net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket push
+                && push.id() == player.getId();
+    }
+
+    /** Whether a packet is only a gesture (a swung arm, the sparks of a hit); a swing has its own since 26.3. */
+    public static boolean isSwing(net.minecraft.network.protocol.Packet<?> packet) {
+        // Waking up changes how the player stands.
+        return packet instanceof net.minecraft.network.protocol.game.ClientboundSwingAnimationPacket
+            || packet instanceof net.minecraft.network.protocol.game.ClientboundAnimatePacket gesture
+                && gesture.getAction() != net.minecraft.network.protocol.game.ClientboundAnimatePacket.WAKE_UP;
+    }
+
+    /** Tells the server where the player is, as after its tick; before 26.3 the tick itself does. */
+    public static void sendChanges(net.minecraft.client.player.LocalPlayer player) {
+        player.sendChanges();
+    }
 }

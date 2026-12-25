@@ -50,7 +50,7 @@ public final class PackWeather {
         if (world == null) {
             return new Vector4f(0.0f, NEVER, 0.0f, 0.0f);
         }
-        if (minecraft.isPaused()) {
+        if (com.g2806.radiante.client.photo.PhotoMode.isSkyHeld(minecraft)) {
             seconds = 0.0f;
         }
         float rain = world.getRainLevel(partialTicks);

@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Photo Mode freezes the whole world, on a server too, where mobs, players and particles used to move on and smear the picture; water, lava and fire stand still as well. Press F to let the world go on while you frame and again to stop it at the right moment. On a server only you see it stop: your character stays there, Photo Mode says so as it opens, and taking damage closes it.
+
 ## [1.3.0] - 2026-12-25
 
 - The settings are simpler. Without Advanced only what does something is shown: a setting that needs another one appears once that one is on. What most players look for is at the top, and the fine tuning (Exposure, Local Tone Mapping, Chunk Building) moved to Advanced.
