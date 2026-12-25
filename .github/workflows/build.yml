@@ -229,7 +229,18 @@ jobs:
           name: Radiante ${{ needs.version.outputs.tag }}
           body_path: notes.md
           prerelease: ${{ contains(needs.version.outputs.mod, '-') }}
+          # The next step says which release is the latest, not the order the branches finish in.
+          make_latest: 'false'
           files: dist/*.jar
+      # "Latest" is always the release for the newest Minecraft, and of those the newest Radiante.
+      - name: Mark the latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          latest=$(gh release list --limit 200 --exclude-drafts --exclude-pre-releases --json tagName -q '.[].tagName' \
+            | awk -F+ 'NF == 2 { print $2, $1, $0 }' | sort -k1,1V -k2,2V | tail -n 1 | cut -d' ' -f3)
+          if [ -n "$latest" ]; then gh release edit "$latest" --latest; fi
 
   # Modrinth and CurseForge, one upload per loader. Set up once in the repository settings:
   #   Secrets:   MODRINTH_TOKEN, CURSEFORGE_TOKEN
