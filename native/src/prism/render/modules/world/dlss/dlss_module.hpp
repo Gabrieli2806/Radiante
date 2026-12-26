@@ -11,7 +11,9 @@
 
 #include <array>
 #include <cstdint>
+#include <future>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -59,12 +61,11 @@ class DLSSModule : public WorldModule, public SharedObject<DLSSModule> {
     // pipeline closes.
     static bool initNGXContext();
     static void deinitNGXContext();
-    static std::shared_ptr<NgxContext> ngxContext() {
-        return ngxContext_;
-    }
+    // Waits for it while it is still starting.
+    static std::shared_ptr<NgxContext> ngxContext();
     // Whether NGX offers Ray Reconstruction here, as initNGXContext found; NGX may offer super resolution alone.
     static bool rayReconstructionAvailable() {
-        return ngxContext_ != nullptr && rayReconstructionAvailable_;
+        return rayReconstructionAvailable_;
     }
 
     DLSSModule() = default;
@@ -108,7 +109,13 @@ class DLSSModule : public WorldModule, public SharedObject<DLSSModule> {
     // Picks the mode DLSS runs and the size the world is rendered at, for the current output size.
     void chooseRenderSize();
 
+    // Starts NGX and asks what it offers.
+    static bool startNgx();
+    static void waitForNgx();
+
     static std::shared_ptr<NgxContext> ngxContext_;
+    static std::mutex ngxStartMutex_;
+    static std::future<void> ngxStart_; // NGX starting beside the game
     static bool rayReconstructionAvailable_;
 
     bool rayReconstruction_ = true;

@@ -1,4 +1,5 @@
 #include "prism/gpu/instance.hpp"
+#include "prism/util/start_timer.hpp"
 
 #include "prism/render/modules/world/dlss/dlss_wrapper.hpp"
 #include "prism/render/modules/world/xess_upscaler/xess_wrapper.hpp"
@@ -72,6 +73,7 @@ VkResult Instance::createMerged(const VkInstanceCreateInfo *baseInfo,
                                 const VkAllocationCallbacks *allocator,
                                 VkInstance *outInstance) {
     if (baseInfo == nullptr || outInstance == nullptr) return VK_ERROR_INITIALIZATION_FAILED;
+    const prism::StartTimer timer("instance, all of it");
 
     // volk finds the Vulkan loader once; the instance functions are loaded for each instance made.
     if (volkGetLoadedInstance() == VK_NULL_HANDLE && volkInitialize() != VK_SUCCESS) {

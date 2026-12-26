@@ -1,4 +1,5 @@
 #include "prism/render/render_framework.hpp"
+#include "prism/util/start_timer.hpp"
 
 #include "prism/render/buffers.hpp"
 #include "prism/render/chunks.hpp"
@@ -247,6 +248,7 @@ Framework::Framework() = default;
 Framework::~Framework() = default;
 
 void Framework::init(const SharedDeviceHandles &handles) {
+    const prism::StartTimer timer("framework, all of it");
     instance_ = gpu::Instance::create(handles.instance);
     physicalDevice_ = gpu::PhysicalDevice::create(instance_, handles.physicalDevice, handles.mainQueueFamily,
                                                  handles.secondaryQueueFamily);
@@ -259,6 +261,7 @@ void Framework::init(const SharedDeviceHandles &handles) {
     frameResourceRetainer_ = FrameResourceRetainer::create();
 
     createContexts();
+    const prism::StartTimer pipelineTimer("pipeline object");
     pipeline_ = Pipeline::create(shared_from_this());
 }
 

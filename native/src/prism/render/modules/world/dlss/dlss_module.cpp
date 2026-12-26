@@ -1,4 +1,5 @@
 #include "prism/render/modules/world/dlss/dlss_module.hpp"
+#include "prism/render/modules/world/dlss/ngx_answers.hpp"
 
 #include "prism/render/buffers.hpp"
 #include "prism/render/pipeline.hpp"
@@ -14,6 +15,8 @@
 #include <system_error>
 
 std::shared_ptr<NgxContext> DLSSModule::ngxContext_ = nullptr;
+std::mutex DLSSModule::ngxStartMutex_;
+std::future<void> DLSSModule::ngxStart_;
 bool DLSSModule::rayReconstructionAvailable_ = false;
 
 namespace {
@@ -102,7 +105,50 @@ NVSDK_NGX_PerfQuality_Value modeForScale(float scale) {
 
 } // namespace
 
+namespace {
+// What NGX offers here, as an earlier start found it (ngx_answers.hpp).
+constexpr std::string_view kNgxQuestion = "dlss";
+constexpr std::string_view kRayReconstruction = "ray_reconstruction";
+constexpr std::string_view kSuperResolution = "super_resolution";
+constexpr std::string_view kNothing = "nothing";
+} // namespace
+
 bool DLSSModule::initNGXContext() {
+    waitForNgx();
+    const auto kept = ngx_answers::get(kNgxQuestion);
+    if (kept == kNothing) return false;
+    if (!kept.has_value()) {
+        if (startNgx()) return true;
+        // Without its libraries there is nothing to find until they are downloaded. With them it is asked every time:
+        // whatever was wrong may not be at the next start.
+        if (!ngx_answers::librariesPresent()) ngx_answers::put(kNgxQuestion, kNothing);
+        return false;
+    }
+
+    // Known from before: NGX starts beside the game, which goes on to its window, and whoever needs it waits for it
+    // (ngxContext()). By the time a world opens it has long been ready.
+    rayReconstructionAvailable_ = *kept == kRayReconstruction;
+    ngxStart_ = std::async(std::launch::async, [expected = *kept] {
+        const bool started = startNgx();
+        if (started && ngx_answers::get(kNgxQuestion) == expected) return;
+        radiante::err() << "[DLSS] NGX does not offer what it did at the last start; restart the game if DLSS is missing"
+                        << std::endl;
+        ngx_answers::forget();
+    });
+    return true;
+}
+
+void DLSSModule::waitForNgx() {
+    std::scoped_lock lock(ngxStartMutex_);
+    if (ngxStart_.valid()) ngxStart_.get();
+}
+
+std::shared_ptr<NgxContext> DLSSModule::ngxContext() {
+    waitForNgx();
+    return ngxContext_;
+}
+
+bool DLSSModule::startNgx() {
     const std::filesystem::path dlssPath = Renderer::folderPath / "dlss";
     std::error_code ec;
     std::filesystem::create_directories(dlssPath, ec);
@@ -130,21 +176,27 @@ bool DLSSModule::initNGXContext() {
     const bool rayReconstruction = ngxContext_->queryDlssRRAvailable() == NVSDK_NGX_Result_Success;
     const bool superResolution = ngxContext_->queryDlssSRAvailable() == NVSDK_NGX_Result_Success;
     if (!rayReconstruction && !superResolution) {
-        deinitNGXContext();
+        ngxContext_->deinit();
+        ngxContext_ = nullptr;
         return false;
     }
     rayReconstructionAvailable_ = rayReconstruction;
+    ngx_answers::put(kNgxQuestion, rayReconstruction ? kRayReconstruction : kSuperResolution);
     return true;
 }
 
 void DLSSModule::deinitNGXContext() {
+    waitForNgx();
     if (ngxContext_ == nullptr) return;
     ngxContext_->deinit();
     ngxContext_ = nullptr;
+    rayReconstructionAvailable_ = false;
 }
 
 void DLSSModule::init(std::shared_ptr<Framework> framework, std::shared_ptr<WorldPipeline> worldPipeline) {
     WorldModule::init(framework, worldPipeline);
+    // Everything the module does from here on is NGX's.
+    waitForNgx();
     frames_.resize(framework->swapchain()->imageCount());
     dlss_ = DlssRR::create();
     dlssSR_ = DlssSR::create();

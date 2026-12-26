@@ -187,11 +187,23 @@ public final class RadianteRenderer {
         }
     }
 
+    private static long startNs;
+
+    /** Logs how long the start took since the last step, with RADIANTE_START_TIMES set (as the native StartTimer). */
+    private static void startStep(String what) {
+        long now = System.nanoTime();
+        if (System.getenv("RADIANTE_START_TIMES") != null) {
+            LOGGER.info("[Start] {}: {} ms", what, (now - startNs) / 1_000_000L);
+        }
+        startNs = now;
+    }
+
     public static void onDeviceCreated(VulkanDevice device) {
         // Without the native renderer the device stays Minecraft's alone; the failure is RadianteClient's.
         if (!RadianteClient.isNativeAvailable()) {
             return;
         }
+        startNs = System.nanoTime();
         vkDevice = device.vkDevice();
         try (org.lwjgl.system.MemoryStack stack = org.lwjgl.system.MemoryStack.stackPush()) {
             org.lwjgl.vulkan.VkPhysicalDeviceProperties properties = org.lwjgl.vulkan.VkPhysicalDeviceProperties.calloc(stack);
@@ -242,6 +254,7 @@ public final class RadianteRenderer {
             return;
         }
 
+        startStep("native renderer and its modules");
         active = true;
         GpuCrashGuard.start(com.g2806.radiante.client.RadianteClient.radianceDir);
         // Safe mode generates no frames either; the option itself is left as saved.
@@ -252,6 +265,7 @@ public final class RadianteRenderer {
         // This runs inside the constructor of Minecraft's Vulkan device: anything thrown here ends the game before
         // its first frame. A stored pipeline that cannot be applied is a settings problem, not a reason for that, so
         // the default pipeline takes its place (build() below deals with its own failures the same way).
+        startStep("frame generation, fallback texture");
         try {
             Pipeline.migrateStoredDefaults();
             Pipeline.loadPipeline();
@@ -263,7 +277,9 @@ public final class RadianteRenderer {
                 LOGGER.error("Radiante: the default pipeline could not be assembled either", second);
             }
         }
+        startStep("stored pipeline");
         PipelineBuild.build();
+        startStep("pipeline handed to the renderer");
         LOGGER.info("Radiante renderer initialised on {} with the {} pipeline", gpuName,
             Pipeline.INSTANCE.getActivePresetName());
     }
