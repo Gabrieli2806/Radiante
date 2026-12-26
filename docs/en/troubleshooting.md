@@ -34,6 +34,8 @@ ran short. Close the other instances and restart. If it repeats, the log says wh
 [requirements](getting-started.md#gpu) and update the driver. On Linux it also happens when the game runs on software
 Vulkan (`llvmpipe`): see [Linux](#linux). You can keep playing on Minecraft's renderer.
 
+A phone needs `VK_KHR_ray_query` instead: see [Android](getting-started.md#android-experimental).
+
 ### "Radiante: safe mode"
 
 When the GPU crashes (the driver resets, the game closes with a lost device) in two sessions in a row, the next one

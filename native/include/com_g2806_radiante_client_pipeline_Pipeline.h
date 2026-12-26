@@ -29,6 +29,30 @@ JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isRa
 
 /*
  * Class:     com_g2806_radiante_client_pipeline_Pipeline
+ * Method:    isDlssSuperResolutionAvailable
+ * Signature: ()Z
+ */
+JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isDlssSuperResolutionAvailable
+  (JNIEnv *, jclass);
+
+/*
+ * Class:     com_g2806_radiante_client_pipeline_Pipeline
+ * Method:    useDriverDlss
+ * Signature: (Z)V
+ */
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_useDriverDlss
+  (JNIEnv *, jclass, jboolean);
+
+/*
+ * Class:     com_g2806_radiante_client_pipeline_Pipeline
+ * Method:    driverDlssVersion
+ * Signature: ()Ljava/lang/String;
+ */
+JNIEXPORT jstring JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_driverDlssVersion
+  (JNIEnv *, jclass);
+
+/*
+ * Class:     com_g2806_radiante_client_pipeline_Pipeline
  * Method:    buildNative
  * Signature: (J)V
  */

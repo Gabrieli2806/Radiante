@@ -1,6 +1,8 @@
 #include "prism/render/gpu_profiler.hpp"
 
+#include "prism/gpu/device.hpp"
 #include "prism/gpu/diagnostics.hpp"
+#include "prism/gpu/physical_device.hpp"
 
 #include <algorithm>
 #include <array>
@@ -50,6 +52,8 @@ struct State {
     double totalMs = 0.0;
     uint32_t frames = 0;
     uint32_t reports = 0;
+    uint32_t reportFrames = REPORT_FRAMES;
+    bool restarting = false;
     // The last summary, for the F3 screen. Written and read on the render thread, like everything here.
     std::string summary;
     static constexpr size_t PROBE_CAPACITY = 64;
@@ -82,6 +86,17 @@ std::string_view shortName(std::string_view name) {
     return name;
 }
 
+// Starts the next summary's sums.
+void forget(State &s) {
+    for (uint32_t id : s.order) {
+        s.sums[id] = 0.0;
+        s.listed[id] = false;
+    }
+    s.order.clear();
+    s.totalMs = 0.0;
+    s.frames = 0;
+}
+
 void report(State &s) {
     std::ostringstream brief;
     brief << std::fixed << std::setprecision(2) << s.totalMs / s.frames << " ms";
@@ -99,14 +114,7 @@ void report(State &s) {
     if (!first) brief << ")";
     s.summary = brief.str();
     if (verbose() && ++s.reports % LOG_EVERY == 0) std::cout << line.str() << std::endl;
-
-    for (uint32_t id : s.order) {
-        s.sums[id] = 0.0;
-        s.listed[id] = false;
-    }
-    s.order.clear();
-    s.totalMs = 0.0;
-    s.frames = 0;
+    forget(s);
 }
 
 // Adds what the slot measured the last time it was used. Results that are not available yet are skipped.
@@ -135,7 +143,7 @@ void collect(State &s, uint32_t slot) {
         s.probeWrite = (s.probeWrite + 1) % State::PROBE_CAPACITY;
         if (s.probeCount < State::PROBE_CAPACITY) s.probeCount++;
     }
-    if (++s.frames >= REPORT_FRAMES) report(s);
+    if (++s.frames >= s.reportFrames) report(s);
 }
 
 bool createPool(State &s, VkDevice device, VkPhysicalDevice physicalDevice) {
@@ -155,6 +163,13 @@ bool createPool(State &s, VkDevice device, VkPhysicalDevice physicalDevice) {
 
 } // namespace
 
+// RADIANTE_GPU_EXACT: every mark waits for all that was recorded before it. The passes then no longer overlap, and the
+// frame takes a little longer than without.
+static bool exact() {
+    static const bool requested = std::getenv("RADIANTE_GPU_EXACT") != nullptr;
+    return requested;
+}
+
 bool verbose() {
     static const bool requested = std::getenv("RADIANTE_GPU_PROFILE") != nullptr;
     return requested;
@@ -166,6 +181,15 @@ bool enabled() {
 
 std::string summary() {
     return state().summary;
+}
+
+void setReportFrames(uint32_t frames) {
+    state().reportFrames = std::max(frames, 1u);
+}
+
+void restart() {
+    // At the next frame: the one under way has its marks half written.
+    state().restarting = true;
 }
 
 void resetProbe() {
@@ -201,6 +225,12 @@ void beginFrame(VkDevice device, VkPhysicalDevice physicalDevice, VkCommandBuffe
         return;
     }
 
+    if (s.restarting) {
+        s.restarting = false;
+        forget(s);
+        s.summary.clear();
+        for (auto &marks : s.marks) marks.clear();
+    }
     const uint32_t slot = frameIndex % SLOTS;
     collect(s, slot);
     vkCmdResetQueryPool(commandBuffer, s.pool, slot * PER_SLOT, PER_SLOT);
@@ -212,13 +242,43 @@ void beginFrame(VkDevice device, VkPhysicalDevice physicalDevice, VkCommandBuffe
 
 void mark(VkCommandBuffer commandBuffer, std::string_view name) {
     gpu::diagnostics::checkpoint(commandBuffer, name);
+    gpu::diagnostics::noteFirstFrames(name);
     if (!enabled()) return;
     State &s = state();
     std::vector<uint32_t> &marks = s.marks[s.slot];
     if (!s.active || marks.size() >= PER_SLOT) return;
+    if (exact()) {
+        // A phone's GPU writes a time before the work ahead of it is done, and the next mark is charged with it.
+        VkMemoryBarrier2 everything{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
+        everything.srcStageMask = everything.dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+        everything.srcAccessMask = VK_ACCESS_2_MEMORY_WRITE_BIT;
+        everything.dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
+        VkDependencyInfo dependency{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+        dependency.memoryBarrierCount = 1;
+        dependency.pMemoryBarriers = &everything;
+        vkCmdPipelineBarrier2(commandBuffer, &dependency);
+    }
     vkCmdWriteTimestamp2(commandBuffer, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, s.pool,
                          s.slot * PER_SLOT + static_cast<uint32_t>(marks.size()));
     marks.push_back(nameId(s, name));
+}
+
+bool everyPass() {
+    static const bool asked = verbose() || exact();
+    return asked || gpu::Device::tracing() != gpu::TracingSupport::RayQuery;
+}
+
+void pass(VkCommandBuffer commandBuffer, std::string_view name) {
+    if (everyPass()) {
+        mark(commandBuffer, name);
+        return;
+    }
+    gpu::diagnostics::checkpoint(commandBuffer, name);
+    gpu::diagnostics::noteFirstFrames(name);
+}
+
+void detail(VkCommandBuffer commandBuffer, std::string_view name) {
+    if (exact()) mark(commandBuffer, name);
 }
 
 void release() {

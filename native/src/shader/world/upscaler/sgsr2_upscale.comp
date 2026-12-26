@@ -1,0 +1,245 @@
+#version 460
+#extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
+
+//============================================================================================================
+//
+//
+//                  Copyright (c) 2024, Qualcomm Innovation Center, Inc. All rights reserved.
+//                              SPDX-License-Identifier: BSD-3-Clause
+//
+//============================================================================================================
+
+// Snapdragon Game Super Resolution 2, two compute passes: the second. From Qualcomm's repository at d926f074
+// (extern/snapdragon-gsr), changed here for Radiante: Vulkan GLSL, the constants pushed, the exposure measured on
+// the picture (sgsr2_meter.comp) and the history taken over from the exposure before; the nine samples in one loop's
+// worth of code (TAKE), in 16 bit numbers, of which an Adreno does two in the time of one. Colours are between -0.5 and 1
+// here. How far they spread is worked out from the one in the middle: from nothing, their squares are too coarse.
+
+float16_t FastLanczos(float16_t base)
+{
+    float16_t y = base - 1.0hf;
+    float16_t y2 = y * y;
+    return (0.75hf * y + y2) * y2;
+}
+
+f16vec3 DecodeColor(uint sample32)
+{
+    return f16vec3(vec3(float(sample32 >> 21u) * (1.0 / 2047.5), float(sample32 & (2047u << 10u)) * 4.76953602e-7 - 0.5,
+                        float(sample32 & 1023u) * (1.0 / 1023.5) - 0.5));
+}
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+layout(set = 0, binding = 0) uniform sampler2D PrevHistoryOutput;
+layout(set = 0, binding = 1) uniform sampler2D MotionDepthClipAlphaBuffer;
+layout(set = 0, binding = 2) uniform usampler2D YCoCgColor;
+layout(set = 0, binding = 3, rgba16f) uniform writeonly image2D SceneColorOutput;
+layout(set = 0, binding = 4, rgba16f) uniform writeonly image2D HistoryOutput;
+
+// sgsr2_meter.comp
+layout(std430, set = 0, binding = 5) readonly buffer Level {
+    float level;
+    float before; // last frame's, which the history is packed around
+} levels;
+
+// SnapdragonGsr::Constants (fsr_upscaler/snapdragon_gsr.cpp).
+layout(push_constant) uniform Params
+{
+    uvec2                renderSize;
+    uvec2                displaySize;
+    vec2                 renderSizeRcp;
+    vec2                 displaySizeRcp;
+    vec2                 jitterOffset;
+    float                cameraFovAngleHor;
+    float                MinLerpContribution;
+    uint                 sameCameraFrmNum;
+    uint                 reset;
+} params;
+
+void main()
+{
+    if (any(greaterThanEqual(gl_GlobalInvocationID.xy, params.displaySize))) { return; }
+    float Biasmax_viewportXScale = min(float(params.displaySize.x) / float(params.renderSize.x), 1.99);  //Biasmax_viewportXScale
+    float scalefactor = min(20.0, pow((float(params.displaySize.x) / float(params.renderSize.x)) * (float(params.displaySize.y) / float(params.renderSize.y)), 3.0));
+    vec2 HistoryInfoViewportSizeInverse = params.displaySizeRcp;
+    vec2 HistoryInfoViewportSize = vec2(params.displaySize);
+    vec2 InputJitter = params.jitterOffset;
+    vec2 InputInfoViewportSize = vec2(params.renderSize);
+    vec2 Hruv = (vec2(gl_GlobalInvocationID.xy) + vec2(0.5)) * HistoryInfoViewportSizeInverse;
+    vec2 Jitteruv;
+    Jitteruv.x = clamp(Hruv.x + (InputJitter.x * params.renderSizeRcp.x), 0.0, 1.0);
+    Jitteruv.y = clamp(Hruv.y + (InputJitter.y * params.renderSizeRcp.y), 0.0, 1.0);
+
+    ivec2 InputPos = ivec2(Jitteruv * InputInfoViewportSize);
+    vec4 mda = textureLod(MotionDepthClipAlphaBuffer, Jitteruv, 0.0).xyzw;
+    vec2 Motion = mda.xy;
+
+    ///ScreenPosToViewportScale&Bias
+    vec2 PrevUV;
+    PrevUV.x = clamp(-0.5 * Motion.x + Hruv.x, 0.0, 1.0);
+#ifdef REQUEST_NDC_Y_UP
+    PrevUV.y = clamp(0.5 * Motion.y + Hruv.y, 0.0, 1.0);
+#else
+    PrevUV.y = clamp(-0.5 * Motion.y + Hruv.y, 0.0, 1.0);
+#endif
+
+    bool calm = mda.z < -0.5; // sgsr2_convert.comp
+    float depthfactor = max(mda.z, 0.0);
+    float ColorMax = mda.w;
+
+    vec4 History = textureLod(PrevHistoryOutput, PrevUV, 0.0);
+    // A new history holds whatever was in its memory, and what is not a number would stay in the picture for good.
+    if (params.reset != 0u || any(isnan(History)) || any(isinf(History))) { History = vec4(0.0); }
+    // Its alpha is how much of the picture was gathered here, in the weights of the samples below, 1 at the most. Qualcomm's
+    // two passes count every history as full: what the first frame showed of a new place then took dozens to go, and the
+    // sparks of its light stayed as a grid of dots. Something that changes by itself, smoke or a flame, never gathers much,
+    // and a place is not taken for calm before it has: it kept the colour of the smoke that had just left it.
+    float gathered = History.w * (1.0 - depthfactor);
+    if (!calm && mda.z < -0.1) { gathered = min(gathered, 0.25); }
+    calm = calm && gathered > 0.5;
+    History.xyz = clamp(History.xyz, vec3(0.0, -0.5, -0.5), vec3(1.0, 0.5, 0.5));
+    vec3 HistoryColor = History.xyz;
+    {
+        // Packed around last frame's level: around this one's now. A channel is c / (brightest + level).
+        float x_z = HistoryColor.x - HistoryColor.z;
+        float brightest = clamp(max(max(x_z + HistoryColor.y, HistoryColor.x + HistoryColor.z), x_z - HistoryColor.y), 0.0, 1.0);
+        HistoryColor *= levels.before / max(levels.before * brightest + levels.level * (1.0 - brightest), 1.0e-12);
+    }
+
+    /////upsample and compute box
+    float kernelfactor = clamp(float(params.reset), 0.0, 1.0);
+    float biasmax = Biasmax_viewportXScale - Biasmax_viewportXScale * kernelfactor;
+    float biasmin = max(1.0f, 0.3 + 0.3 * biasmax);
+    float biasfactor = max(0.25f * depthfactor, kernelfactor);
+    float kernelbias = mix(biasmax, biasmin, biasfactor);
+    float motion_viewport_len = length(Motion * HistoryInfoViewportSize);
+    float16_t curvebias = float16_t(mix(-2.0, -3.0, clamp(motion_viewport_len * 0.02, 0.0, 1.0)));
+
+    vec2 srcpos = vec2(InputPos) + vec2(0.5) - InputJitter;
+    vec2 srcOutputPos = Hruv * InputInfoViewportSize;
+
+    kernelbias *= 0.5f;
+    float16_t kernelbias2 = float16_t(kernelbias * kernelbias);
+    f16vec2 srcpos_srcOutputPos = f16vec2(srcpos - srcOutputPos);
+
+    ivec2 InputPosBtmRight = ivec2(1) + InputPos;
+    vec2 gatherCoord = vec2(InputPos) * params.renderSizeRcp;
+    uint btmRight = texelFetch(YCoCgColor, InputPosBtmRight, 0).x;
+    uvec4 topleft = textureGather(YCoCgColor, gatherCoord);
+    uvec2 topRight;
+    uvec2 bottomLeft;
+
+    uint sameCameraFrmNum = params.sameCameraFrmNum;
+
+	if (sameCameraFrmNum!=0u)
+	{
+		topRight = textureGather(YCoCgColor, gatherCoord + vec2(params.renderSizeRcp.x, 0.0)).yz;
+		bottomLeft = textureGather(YCoCgColor, gatherCoord + vec2(0.0, params.renderSizeRcp.y)).xy;
+	}
+	else
+	{
+		uvec2 btmRight = textureGather(YCoCgColor, gatherCoord + vec2(params.renderSizeRcp.x, params.renderSizeRcp.y)).xz;
+		bottomLeft.y = btmRight.x;
+		topRight.x = btmRight.y;
+	}
+
+    f16vec3 middle = DecodeColor(topleft.y);
+    f16vec4 upsampled = f16vec4(0.0hf);
+    f16vec3 least = middle;
+    f16vec3 most = middle;
+    f16vec3 spreadmean = f16vec3(0.0hf);
+    f16vec3 spread = f16vec3(0.0hf);
+    float16_t boxweights = 0.0hf;
+#define TAKE(packed_, way) \
+    { \
+        f16vec3 samplecolor = DecodeColor(packed_); \
+        f16vec2 baseoffset = srcpos_srcOutputPos + way; \
+        float16_t baseoffset_dot = dot(baseoffset, baseoffset); \
+        float16_t weight = FastLanczos(min(baseoffset_dot * kernelbias2, 1.0hf)); \
+        upsampled += f16vec4(samplecolor * weight, weight); \
+        least = min(least, samplecolor); \
+        most = max(most, samplecolor); \
+        float16_t boxweight = exp(baseoffset_dot * curvebias); \
+        f16vec3 off = samplecolor - middle; \
+        spreadmean += off * boxweight; \
+        spread += off * off * boxweight; \
+        boxweights += boxweight; \
+    }
+    TAKE(bottomLeft.y, f16vec2(0.0hf, 1.0hf))
+    TAKE(topRight.x, f16vec2(1.0hf, 0.0hf))
+    TAKE(topleft.x, f16vec2(-1.0hf, 0.0hf))
+    TAKE(topleft.y, f16vec2(0.0hf, 0.0hf))
+    TAKE(topleft.z, f16vec2(0.0hf, -1.0hf))
+    if (sameCameraFrmNum != 0u)
+    {
+        TAKE(btmRight, f16vec2(1.0hf, 1.0hf))
+        TAKE(bottomLeft.x, f16vec2(-1.0hf, 1.0hf))
+        TAKE(topRight.y, f16vec2(1.0hf, -1.0hf))
+        TAKE(topleft.w, f16vec2(-1.0hf, -1.0hf))
+    }
+
+    float16_t oneweight = 1.0hf / boxweights;
+    spreadmean *= oneweight;
+    vec3 rectboxvar = vec3(sqrt(max(spread * oneweight - spreadmean * spreadmean, f16vec3(0.0hf))));
+    vec3 rectboxcenter = vec3(middle + spreadmean);
+    vec3 rectboxmin = vec3(least);
+    vec3 rectboxmax = vec3(most);
+
+    vec4 Upsampledcw = vec4(upsampled);
+    Upsampledcw.xyz = Upsampledcw.w > 1.0e-3 ?
+                          clamp(Upsampledcw.xyz / Upsampledcw.w, rectboxmin - vec3(0.05), rectboxmax + vec3(0.05)) :
+                          rectboxcenter;
+    Upsampledcw.w = Upsampledcw.w * (1.0f / 3.0f);
+    // Between the samples the kernel's weights come to about nothing. Where there is a history that leaves it as it is; what
+    // has just come into view has none, and showed grass as a grid of dots for some frames: it starts from the middle of the
+    // nine instead.
+    float fresh = max(depthfactor, float(params.reset));
+    Upsampledcw.xyz = mix(Upsampledcw.xyz, rectboxcenter, fresh * (1.0 - smoothstep(0.005, 0.03, Upsampledcw.w)));
+    Upsampledcw.w = max(Upsampledcw.w, 0.03 * fresh);
+
+    float baseupdate = gathered;
+    baseupdate = min(baseupdate, mix(baseupdate, Upsampledcw.w *10.0f, clamp(10.0f* motion_viewport_len, 0.0, 1.0)));
+    baseupdate = min(baseupdate, mix(baseupdate, Upsampledcw.w, clamp(motion_viewport_len *0.05f, 0.0, 1.0)));
+    float basealpha = baseupdate;
+
+    const float EPSILON = 1.192e-07f;
+    float boxscale = max(depthfactor, clamp(motion_viewport_len * 0.05f, 0.0, 1.0));
+    float boxsize = mix(scalefactor, 1.0f, boxscale);
+    vec3 sboxvar = rectboxvar * boxsize;
+    vec3 boxmin = rectboxcenter - sboxvar;
+    vec3 boxmax = rectboxcenter + sboxvar;
+    rectboxmax = min(rectboxmax, boxmax);
+    rectboxmin = max(rectboxmin, boxmin);
+
+    vec3 clampedcolor = clamp(HistoryColor, rectboxmin, rectboxmax);
+    float startLerpValue = params.MinLerpContribution; //params.MinLerpContribution; //MinLerpContribution;
+    if ((abs(mda.x) + abs(mda.y)) > 0.000001) startLerpValue = 0.0;
+    if (calm) startLerpValue = 0.95;
+	float lerpcontribution = (any(greaterThan(rectboxmin, HistoryColor)) || any(greaterThan(HistoryColor, rectboxmax))) ? startLerpValue : 1.0f;
+
+	HistoryColor = mix(clampedcolor, HistoryColor, clamp(lerpcontribution, 0.0, 1.0));
+    float basemin = min(basealpha, 0.1f);
+    basealpha = mix(basemin, basealpha, clamp(lerpcontribution, 0.0, 1.0));
+
+    ////blend color
+    float alphasum = max(EPSILON, basealpha + Upsampledcw.w);
+    float alpha = clamp(Upsampledcw.w / alphasum + float(params.reset), 0.0, 1.0);
+    Upsampledcw.xyz = mix(HistoryColor, Upsampledcw.xyz, alpha);
+    
+    imageStore(HistoryOutput, ivec2(gl_GlobalInvocationID.xy), vec4(Upsampledcw.xyz, clamp(gathered + Upsampledcw.w, 0.0, 1.0)));
+
+    ////ycocg to rgb
+    float x_z = Upsampledcw.x - Upsampledcw.z;
+    Upsampledcw.xyz = vec3(
+        clamp(x_z + Upsampledcw.y, 0.0, 1.0),
+        clamp(Upsampledcw.x + Upsampledcw.z, 0.0, 1.0),
+        clamp(x_z - Upsampledcw.y, 0.0, 1.0));
+
+    float compMax = max(Upsampledcw.x, Upsampledcw.y);
+    compMax = clamp(max(compMax, Upsampledcw.z), 0.0f, 1.0f);
+    float scale = levels.level /  ((1.0f + 600.0f / 65504.0f) - compMax);
+
+    if (ColorMax > 4000.0f) scale = ColorMax;
+    Upsampledcw.xyz = Upsampledcw.xyz * scale;
+    imageStore(SceneColorOutput, ivec2(gl_GlobalInvocationID.xy), Upsampledcw);
+
+}

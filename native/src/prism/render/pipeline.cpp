@@ -1,4 +1,7 @@
 #include "prism/render/pipeline.hpp"
+#include "prism/util/start_timer.hpp"
+
+#include "prism/gpu/diagnostics.hpp"
 
 #include "prism/gpu/device.hpp"
 #include "prism/render/buffers.hpp"
@@ -9,6 +12,7 @@
 #include "prism/render/renderer.hpp"
 
 #include "prism/render/modules/world/dlss/dlss_module.hpp"
+#include "prism/render/modules/world/dlss/ngx_answers.hpp"
 #include "prism/render/modules/world/fsr_upscaler/fsr_upscaler_module.hpp"
 #ifdef PRISM_ENABLE_NRD
 #include "prism/render/modules/world/nrd/nrd_module.hpp"
@@ -509,9 +513,14 @@ void WorldPipelineContext::render() {
         }
     }
 
+    gpu::diagnostics::noteFirstFrames("end");
+    if (pipelineOwner != nullptr) {
+        pipelineOwner->imageProbe().record(*framework, commandBuffer, *pipelineOwner, context->frameIndex);
+    }
+
     // Whatever layout the last pass left the picture in, it rests in OUTPUT_LAYOUT until the framework blits it.
     transition(commandBuffer, outputImage, queueFamily, outputImage->imageLayout(), WorldPipeline::OUTPUT_LAYOUT,
-               {FRAGMENT_OR_TRANSFER | VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR, ANY_ACCESS},
+               {FRAGMENT_OR_TRANSFER | gpu::Device::tracingStages(), ANY_ACCESS},
                {FRAGMENT_OR_TRANSFER, ANY_ACCESS});
 }
 
@@ -606,6 +615,8 @@ bool Pipeline::enableUpscaler(const std::string &name) {
             worldModuleInOutImageNums.erase(name);
             worldModuleStaticPreCloser.erase(name);
         }
+        // The libraries just changed, and with them what NGX has to say.
+        ngx_answers::open(framework->physicalDevice()->vkPhysicalDevice());
         return registerDlss(*device);
     }
 #ifdef PRISM_ENABLE_XESS
@@ -631,6 +642,7 @@ void Pipeline::collectWorldModules() {
     registerWorldModule<TemporalAccumulationModule>();
     registerWorldModule<FSRUpscalerModule>();
 
+    const prism::StartTimer timer("modules, all of them");
     if (device == nullptr || !registerXess(*device)) {
         radiante::out() << "[Pipeline] xess module skipped: incompatible instance/device extension requirements."
                         << std::endl;
@@ -707,6 +719,14 @@ void Pipeline::recreate(std::shared_ptr<Framework> framework) {
             // one (a profile changing several settings) destroyed a DLSS buffer in use and lost the device.
             framework->waitDeviceIdle();
             for (auto &module : worldPipeline_->worldModules()) module->preClose();
+            if (gpu::Device::tracing() == gpu::TracingSupport::RayQuery) {
+                // Both at once take a third of a gigabyte more for a moment, and Android ends a game that asks for it when
+                // there is little left. Nothing runs that could still read the old one, and a phone has no view that is
+                // recorded and not submitted yet, as VR's.
+                worldPipeline_ = nullptr;
+                contexts_ = nullptr;
+                gpu::retire::drain();
+            }
         }
         retainer.retain(std::exchange(worldPipeline_, nullptr));
         if (worldPipelineBlueprint_ != nullptr) worldPipeline_ = WorldPipeline::create(framework, shared_from_this());
@@ -728,6 +748,7 @@ void Pipeline::close() {
         for (auto &module : worldPipeline_->worldModules()) module->preClose();
     }
     for (auto &[name, release] : worldModuleStaticPreCloser) release();
+    keptBuffers_.clear();
 }
 
 std::shared_ptr<PipelineContext> Pipeline::acquirePipelineContext(std::shared_ptr<FrameworkContext> context) {
@@ -750,6 +771,17 @@ std::shared_ptr<WorldPipeline> Pipeline::worldPipeline() {
 
 std::shared_ptr<WorldPipelineBlueprint> Pipeline::worldPipelineBlueprint() {
     return worldPipelineBlueprint_;
+}
+
+std::shared_ptr<gpu::DeviceLocalBuffer>
+Pipeline::keptBuffer(Framework &framework, const std::string &name, VkDeviceSize size, bool &isNew) {
+    std::shared_ptr<gpu::DeviceLocalBuffer> &kept = keptBuffers_[name];
+    isNew = kept == nullptr || kept->size() != size;
+    if (isNew) {
+        kept = gpu::DeviceLocalBuffer::create(framework.vma(), framework.device(), false, size,
+                                              VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+    }
+    return kept;
 }
 
 // ---- PipelineContext

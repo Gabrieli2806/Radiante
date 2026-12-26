@@ -30,13 +30,15 @@ el resource pack Vanilla RTX.
   packs LabPBR.
 - **Cielo y clima:** cielo físico, niebla y nubes volumétricas, lluvia con suelo mojado y charcos, un ambiente propio
   para cada bioma.
-- **Escaladores:** FSR incluido; DLSS (con Reconstrucción de Rayos) y XeSS se descargan en el juego. Generación de
+- **Escaladores:** FSR incluido; DLSS (con Reconstrucción de Rayos) de tu controlador NVIDIA o descargado en el juego, y
+  XeSS descargado en el juego. Generación de
   fotogramas hasta 4x y NVIDIA Reflex.
 - **Salida HDR**, desenfoque de movimiento y profundidad de campo.
 - **Paquetes de shaders** para crear tu propio aspecto con path tracing, y **presets** para guardar y compartir el
   tuyo.
 - **Distant Horizons:** su terreno lejano también se traza (experimental).
-- **Ligero:** unos 15 MB por loader. Funciona sobre el dispositivo Vulkan que Minecraft ya crea.
+- **Teléfonos Android** que trazan rayos por hardware ([experimental](#android-experimental)).
+- **Ligero:** unos 20 MB por loader. Funciona sobre el dispositivo Vulkan que Minecraft ya crea.
 
 ## Requisitos
 
@@ -45,6 +47,19 @@ el resource pack Vanilla RTX.
 - Java 25, y Fabric (con Fabric API), NeoForge o Forge.
 
 Versiones exactas: [Primeros pasos](docs/es/primeros-pasos.md).
+
+## Android (experimental)
+
+El mismo jar funciona en teléfonos cuya GPU traza rayos, con un launcher que ejecute este Minecraft sobre el driver de Vulkan
+del propio teléfono. **Por ahora solo se ha probado en un teléfono**, un Galaxy Z Fold 7 (Snapdragon 8 Elite); en otro puede
+ir o no.
+
+- Los teléfonos tienen un trazador propio, hecho para sus GPUs. Los ordenadores no lo usan, ni los teléfonos el de ellos.
+- Busca 30 FPS o más y el aspecto del ordenador con menos rayos: habrá más ruido y una imagen más suave.
+- No tiene parallax, nubes volumétricas, huellas, escarcha en el cristal ni dibujos de luz bajo el agua. Los paquetes de
+  shaders funcionan en parte.
+
+Qué hace falta y qué esperar: [Android](docs/es/primeros-pasos.md#android-experimental).
 
 ## Instalar
 

@@ -75,6 +75,28 @@ JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isRa
     }));
 }
 
+// Whether DLSS can only upscale here, with NRD denoising: the driver may bring Ray Reconstruction alone. False without
+// DLSS.
+JNIEXPORT jboolean JNICALL
+Java_com_g2806_radiante_client_pipeline_Pipeline_isDlssSuperResolutionAvailable(JNIEnv *, jclass) {
+    return jni::boolean(jni::guard("[Radiante] isDlssSuperResolutionAvailable", false, [] {
+        return Pipeline::worldModuleConstructors.contains(std::string(DLSSModule::NAME)) &&
+               DLSSModule::superResolutionAvailable();
+    }));
+}
+
+// Which DLSS to start, the graphics driver's or the downloaded one; for the next time it starts.
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_useDriverDlss(JNIEnv *, jclass, jboolean use) {
+    DLSSModule::useDriver(use == JNI_TRUE);
+}
+
+// The version of the DLSS that came with the graphics driver; empty without one.
+JNIEXPORT jstring JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_driverDlssVersion(JNIEnv *env, jclass) {
+    const std::string version =
+        jni::guard("[Radiante] driverDlssVersion", std::string(), [] { return DLSSModule::driverVersion(); });
+    return env->NewStringUTF(version.c_str());
+}
+
 // The attributes a module offers and their translations, as JSON for the settings screen; "{}" for a module without
 // any. Only the ray tracing module has some: those of the shader pack the attributes point at.
 JNIEXPORT jstring JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_getAttributes(

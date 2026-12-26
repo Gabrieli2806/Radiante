@@ -8,6 +8,9 @@ public enum Presets {
     // DLSS with Ray Reconstruction turned off: NRD denoises and DLSS only upscales. Not a pipeline of its own in the
     // settings, where it is the DLSS pipeline with the Ray Reconstruction option off.
     RT_NRD_DLSS("RT_NRD_DLSS", "render_pipeline.preset.rt_nrd_dlss"),
+    // A phone's, and its only one: the shader pack's passes trace with ray queries and clean their own light, and
+    // Snapdragon GSR 2 upscales in FSR's place.
+    RT_GSR("RT_GSR", "render_pipeline.preset.rt_gsr"),
     ;
 
     public final String name;
@@ -21,6 +24,11 @@ public enum Presets {
     /** Whether DLSS upscales this pipeline, with or without Ray Reconstruction. */
     public boolean usesDlss() {
         return this == RT_DLSSRR || this == RT_NRD_DLSS;
+    }
+
+    /** Whether the FSR module upscales this pipeline, with FSR or with GSR 2. */
+    public boolean usesFsr() {
+        return this == RT_NRD_FSR || this == RT_GSR;
     }
 
     /** The preset with this translation key, or null for an unknown one. */

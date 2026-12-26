@@ -1,0 +1,37 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// The camera's ray through each pixel: the first face it meets, glass and water included.
+#include "world/phone/phone_pass.glsl"
+#include "world/phone/phone_trace.glsl"
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(outputImage);
+    if (any(greaterThanEqual(pixel, size))) { return; }
+    vec2 resolution = vec2(size);
+    vec2 center = vec2(pixel) + 0.5 + worldUBO.cameraJitter;
+
+    bool submerged = skyUBO.cameraSubmersionType == 1;
+    PhoneView view = PhoneView(vec3(1.0), 0.0, 0.0, packUnorm4x8(vec4(0.0, 0.0, 0.0, submerged ? skyUBO.waterAlbedo.a : 1.0)),
+                               submerged ? PHONE_IN_WATER : 0u);
+    imageStore(phoneLightImage, ivec3(pixel, PHONE_SHOWN), vec4(0.0));
+
+    // The hand is looked for only where it is.
+    vec2 ndc = center / resolution * 2.0 - 1.0;
+    vec2 padding = 4.0 / resolution;
+    bool hand = (worldUBO.isFirstPerson & 2u) != 0u && all(greaterThanEqual(ndc, worldUBO.handPrimaryBounds.xy - padding)) &&
+                all(lessThanEqual(ndc, worldUBO.handPrimaryBounds.zw + padding));
+    uint world = WORLD_MASK | PARTICLE_MASK | CLOUD_MASK | BOAT_WATER_MASK;
+    if (worldUBO.isFirstPerson == 0u) { world |= PLAYER_MASK; }
+
+    uvec4 record = uvec4(0u);
+    [[dont_unroll]] for (int turn = hand ? 0 : 1; turn < 2 && record.x == 0u; turn++) {
+        vec3 passed;
+        record = phoneTrace(PHONE_FOR_VIEW, turn == 0 ? HAND_MASK : world, phoneEye(),
+                            phoneCameraRay(center, resolution, turn == 0), turn == 0 ? 10.0 : PHONE_FAR, passed);
+        if (turn == 0 && record.x != 0u) { view.flags |= PHONE_ON_HAND; }
+    }
+    imageStore(phoneStateImage, ivec3(pixel, PHONE_HIT), record);
+    phoneStoreView(pixel, view);
+}

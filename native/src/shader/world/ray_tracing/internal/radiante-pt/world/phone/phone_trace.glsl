@@ -1,0 +1,220 @@
+#ifndef VPT_PHONE_TRACE_GLSL
+#define VPT_PHONE_TRACE_GLSL
+
+// Tracing a ray on phones: which surfaces stop it, and what is written down of the one that did.
+
+// What the view went through so far (PHONE_IN_BOAT, PHONE_PAST_GLASS).
+uint g_viewFlags = 0u;
+// Where the water a ray starts in ends: at the nearest of the faces of water it does not stop at.
+float g_waterEnds = INF_DISTANCE;
+
+// What is left of a lamp's or the sun's light at a place under water, after a ray to it that climbs `rise` a block. The
+// sun's is taken all along its way through the water; of a lamp's, the first blocks of water over the place count in full
+// and those above them half (waterSurfaceLight in world/shadow.rahit).
+vec3 phoneThroughWater(float rise, uint water, bool sun) {
+    if (g_waterEnds >= INF_DISTANCE) { return vec3(1.0); }
+    float depth = sun ? g_waterEnds : g_waterEnds * max(rise, 0.01);
+    if (skyUBO.waterExtinction.w > 0.5) {
+        if (!sun) { depth = min(depth, 3.0) + max(depth - 3.0, 0.0) * 0.5; }
+        return exp(-max(skyUBO.waterExtinction.rgb, vec3(0.0)) * depth);
+    }
+    return exp(-(vec3(1.0) - unpackUnorm4x8(water).rgb) * (depth * 0.22));
+}
+
+// The part of a triangle the question below needs: a third of what the shading reads, asked for every leaf and blade
+// of grass a ray comes near.
+void phoneCoverage(uint geometry, uint primitive, vec3 bary, out uint flags, out uint textureID, out vec2 uv,
+                   out vec4 colour) {
+    uint i0, i1, i2;
+    loadTriangleIndices(geometry, primitive, i0, i1, i2);
+    uint64_t address = materialBufferAddrs.addrs[geometry];
+    uvec3 colours;
+    vec2 uv0, uv1, uv2;
+    if (isCompactAddress(address)) {
+        // As loadTriangleMaterial reads it (util/vertex.glsl).
+        CompactWords words = CompactWords(untagAddress(address));
+        textureID = words.w[0] & 0xFFFFu;
+        flags = words.w[4];
+        uvec3 at = 5u + uvec3(i0, i1, i2) * 5u;
+        colours = uvec3(words.w[at.x + 1u], words.w[at.y + 1u], words.w[at.z + 1u]);
+        uv0 = uintBitsToFloat(uvec2(words.w[at.x + 2u], words.w[at.x + 3u]));
+        uv1 = uintBitsToFloat(uvec2(words.w[at.y + 2u], words.w[at.y + 3u]));
+        uv2 = uintBitsToFloat(uvec2(words.w[at.z + 2u], words.w[at.z + 3u]));
+    } else {
+        MaterialBuffer material = MaterialBuffer(address);
+        textureID = material.vertices[i0].textures & 0xFFFFu;
+        flags = material.vertices[i0].packedData;
+        colours = uvec3(material.vertices[i0].color, material.vertices[i1].color, material.vertices[i2].color);
+        uv0 = vec2(material.vertices[i0].u, material.vertices[i0].v);
+        uv1 = vec2(material.vertices[i1].u, material.vertices[i1].v);
+        uv2 = vec2(material.vertices[i2].u, material.vertices[i2].v);
+    }
+    uv = bary.x * uv0 + bary.y * uv1 + bary.z * uv2;
+    // The clear middle of a block of glass, all over it (common/seamless_glass.glsl).
+    if (radianteIsGlass(flags) && !radianteIsHeld(flags) && seamlessGlassUniform(flags)) { uv = seamlessGlassUniformUV(uv0, uv1, uv2); }
+    colour = hasColorLayer(flags) ? bary.x * unpackUnorm4x8(colours.x) + bary.y * unpackUnorm4x8(colours.y) +
+                                        bary.z * unpackUnorm4x8(colours.z) :
+                                    vec4(1.0);
+}
+
+// The two nearest streaks of rain or flakes of snow on a ray's way: how far off, how much of the pixel they cover, and how
+// bright a flake is (0: rain).
+vec3 g_fallNear = vec3(PHONE_FAR, 0.0, 0.0);
+vec3 g_fallNext = vec3(PHONE_FAR, 0.0, 0.0);
+float g_fallSpread = 0.0;
+
+// Keeps one of them (weatherViewHit in world/shadow.rahit). A streak is thinner than a pixel and read over its width; its
+// sheet is a block wide and as wide as its picture.
+void phoneFall(uint flags, uint textureID, vec2 uv, vec4 colour, float t) {
+    bool snow = radianteIsSnowfall(flags);
+    if (!(snow || radianteIsRain(flags)) || t >= g_fallNext.x || abs(t - g_fallNear.x) < 1e-5) { return; }
+    vec2 size = vec2(textureSize(textures[nonuniformEXT(textureID)], 0));
+    vec2 apart = 0.35 * clamp(t * g_fallSpread * size.x, 1.0, 16.0) / size;
+    vec4 texel = 0.25 * (textureLod(textures[nonuniformEXT(textureID)], uv - apart, 0.0) +
+                         textureLod(textures[nonuniformEXT(textureID)], uv + apart, 0.0) +
+                         textureLod(textures[nonuniformEXT(textureID)], uv + vec2(apart.x, -apart.y), 0.0) +
+                         textureLod(textures[nonuniformEXT(textureID)], uv + vec2(-apart.x, apart.y), 0.0));
+    float coverage = clamp(texel.a * colour.a, 0.0, 1.0);
+    if (coverage < 0.02) { return; }
+    vec3 found = vec3(t, coverage, snow ? max(dot(texel.rgb * colour.rgb, vec3(1.0 / 3.0)), 1e-3) : 0.0);
+    if (t < g_fallNear.x) {
+        g_fallNext = g_fallNear;
+        g_fallNear = found;
+    } else {
+        g_fallNext = found;
+    }
+}
+
+// Whether a triangle, as it is wound, is turned to the ray (`along`, in the triangle's own space).
+bool phoneTowards(uint geometry, uint primitive, vec3 along) {
+    uint i0, i1, i2;
+    PositionVertex p0, p1, p2;
+    loadTriangleIndices(geometry, primitive, i0, i1, i2);
+    loadTrianglePositions(geometry, i0, i1, i2, p0, p1, p2);
+    return dot(cross(p1.pos - p0.pos, p2.pos - p0.pos), along) < 0.0;
+}
+
+// Whether a surface stops a ray. What a light's ray goes through takes its share of the light (passed).
+bool phoneStops(uint kind, uint geometry, uint primitive, vec3 bary, float t, vec3 along, inout vec3 passed) {
+    uint flags, textureID;
+    vec2 uv;
+    vec4 colour;
+    phoneCoverage(geometry, primitive, bary, flags, textureID, uv, colour);
+    if (kind == PHONE_FOR_FALL) {
+        phoneFall(flags, textureID, uv, colour, t);
+        return false;
+    }
+    bool view = kind == PHONE_FOR_VIEW;
+    bool end = kind == PHONE_FOR_VIEW_END;
+    if (radianteIsWater(flags)) {
+        if (view) { return (g_viewFlags & PHONE_IN_BOAT) == 0u; }
+        // Light on its way to a surface goes through water's faces as if they were not there; the water the surface lies in
+        // takes its share of it.
+        g_waterEnds = min(g_waterEnds, t);
+        return false;
+    }
+    uint group = hitGroups.groups[geometry];
+    if (group == PHONE_GROUP_CLOUDS || group == PHONE_GROUP_WATER_MASK || group == PHONE_GROUP_TRANSPARENT_ONLY) { return view; }
+    uint mode = getAlphaMode(flags);
+    bool glass = radianteIsGlass(flags) || radianteIsBlend(flags);
+    if (mode == ALPHA_MODE_OPAQUE && !glass) { return true; }
+    if (glass && end) { return false; }
+    // What the camera sees goes into glass by a face turned to it; the one it comes out by is taken along there
+    // (through.comp), so that a pane costs the view one of its few steps. Nor is the inner cube of a slime or honey block
+    // there for it, and of an item's half-clear layer it sees the front (world/default.rahit).
+    if (view && !radianteIsHeld(flags) && (glass || (mode == ALPHA_MODE_STOCHASTIC && !radianteIsThin(flags)))) {
+        if (!phoneTowards(geometry, primitive, along)) {
+            // But the frame of a pane is solid from within as well, and seen through the clear of the near one.
+            return radianteIsGlass(flags) && !radianteIsBlend(flags) && !seamlessGlassUniform(flags) &&
+                   textureLod(textures[nonuniformEXT(textureID)], uv, 0.0).a * colour.a > 0.99;
+        }
+        if (glass) { return !radianteIsBlend(flags) || t > 1.75 || (g_viewFlags & PHONE_PAST_GLASS) == 0u; }
+    }
+    if (!view && (mode == ALPHA_MODE_ADDITIVE || radianteIsRain(flags) || radianteIsSnowfall(flags) ||
+                  radianteIsSplash(flags))) {
+        return false;
+    }
+    bool textured = hasTexture(flags);
+    vec4 texel = textured ? textureLod(textures[nonuniformEXT(textureID)], uv, 0.0) : vec4(1.0);
+    float alpha = texel.a * colour.a;
+    if (group == PHONE_GROUP_TEXT) {
+        alpha = resolveTextCoverage(texel, textured, colour.a, mode);
+    } else if (mode == ALPHA_MODE_ADDITIVE) {
+        if (max(texel.r, max(texel.g, texel.b)) < 0.1) { return false; }
+    } else if (glass) {
+        // The camera sees every texel of glass: the clear ones colour the view and reflect.
+        if (view) { return true; }
+        if (kind == PHONE_FOR_SHADOW) {
+            passed *= clamp(viewGlassTintBedrock(texel.rgb * colour.rgb, alpha), vec3(0.0), vec3(1.0));
+        }
+        return alpha > 0.9;
+    } else if (mode == ALPHA_MODE_CUTOUT) {
+        return alpha >= CUTOUT_ALPHA_THRESHOLD;
+    } else if (mode == ALPHA_MODE_GLASS_FROST) {
+        return false;
+    } else if (mode == ALPHA_MODE_DECAL) {
+        alpha = decalAlpha(alpha, texel.rgb);
+    }
+    return alpha >= (view ? VEIL_CLEAR : 0.5);
+}
+
+// The marks of a triangle's surface (util/vertex.glsl).
+uint phoneFlags(uint geometry, uint primitive) {
+    uint i0, i1, i2;
+    loadTriangleIndices(geometry, primitive, i0, i1, i2);
+    uint64_t address = materialBufferAddrs.addrs[geometry];
+    return isCompactAddress(address) ? CompactWords(untagAddress(address)).w[4] :
+                                       MaterialBuffer(address).vertices[i0].packedData;
+}
+
+// Whether the view may go on through a face it met: world/phone/through.comp then has a closer look.
+bool phoneMayPass(uint geometry, uint primitive) {
+    uint group = hitGroups.groups[geometry];
+    if (group == PHONE_GROUP_CLOUDS || group == PHONE_GROUP_WATER_MASK || group == PHONE_GROUP_TRANSPARENT_ONLY) { return true; }
+    uint flags = phoneFlags(geometry, primitive);
+    uint mode = getAlphaMode(flags);
+    return radianteIsWater(flags) || radianteIsGlass(flags) || radianteIsBlend(flags) ||
+           (mode != ALPHA_MODE_OPAQUE && mode != ALPHA_MODE_CUTOUT);
+}
+
+// How many holes of leaves, grass and the like a ray that gathers light goes through before one stops it. Each is a turn of
+// the loop below with a texture read, and in a wood a few rays took dozens, which their whole group waits for.
+#ifndef PHONE_MOST_HOLES
+#    define PHONE_MOST_HOLES 6
+#endif
+
+// The nearest surface along a ray, written down for phoneHitOf, or 0 when there is none. For a light's ray something in its
+// way, not the nearest, and of that only how far off it is; in `passed`, what of the light gets by.
+uvec4 phoneTrace(const uint kind, uint mask, vec3 origin, vec3 direction, float reach, out vec3 passed) {
+    passed = vec3(1.0);
+    rayQueryEXT query;
+    rayQueryInitializeEXT(query, topLevelAS, kind == PHONE_FOR_SHADOW ? gl_RayFlagsTerminateOnFirstHitEXT :
+                                               kind == PHONE_FOR_FALL   ? gl_RayFlagsNoOpaqueEXT :
+                                                                          gl_RayFlagsNoneEXT,
+                          mask, origin, 0.0002, direction, reach);
+    int holes = 0;
+    while (rayQueryProceedEXT(query)) {
+        uint geometry = getGeometryBufferIndex(uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, false)),
+                                               uint(rayQueryGetIntersectionGeometryIndexEXT(query, false)));
+        vec2 at = rayQueryGetIntersectionBarycentricsEXT(query, false);
+        vec3 along = kind == PHONE_FOR_VIEW ? rayQueryGetIntersectionObjectRayDirectionEXT(query, false) : direction;
+        if (phoneStops(kind, geometry, uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, false)),
+                       vec3(1.0 - at.x - at.y, at), rayQueryGetIntersectionTEXT(query, false), along, passed) ||
+            (kind == PHONE_FOR_LIGHT && ++holes > PHONE_MOST_HOLES)) {
+            rayQueryConfirmIntersectionEXT(query);
+        }
+    }
+    if (rayQueryGetIntersectionTypeEXT(query, true) == gl_RayQueryCommittedIntersectionNoneEXT) { return uvec4(0u); }
+    if (kind == PHONE_FOR_SHADOW) { return uvec4(floatBitsToUint(max(rayQueryGetIntersectionTEXT(query, true), 1e-6)), 0u, 0u, 0u); }
+    uint instance = uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, true));
+    uint geometry = uint(rayQueryGetIntersectionGeometryIndexEXT(query, true));
+    uint primitive = uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, true));
+    uvec4 record = uvec4(floatBitsToUint(max(rayQueryGetIntersectionTEXT(query, true), 1e-6)), (instance << 10u) | geometry,
+                         primitive, packUnorm2x16(rayQueryGetIntersectionBarycentricsEXT(query, true)));
+    if (kind == PHONE_FOR_VIEW && phoneMayPass(getGeometryBufferIndex(instance, geometry), primitive)) {
+        record.z |= PHONE_THROUGH;
+    }
+    return record;
+}
+
+#endif // VPT_PHONE_TRACE_GLSL

@@ -1,4 +1,5 @@
 #include "prism/render/chunks_internal.hpp"
+#include "prism/gpu/device.hpp"
 
 // The wind pass: moves the positions of the sections whose foliage sways and refits their structures.
 
@@ -143,7 +144,7 @@ void Chunks::recordWind(const std::shared_ptr<gpu::CommandBuffer> &commandBuffer
     // The frames before this one traced these positions and structures, and the last pass refit them with the same
     // scratch memory: all of that is done before they are written again.
     commandBuffer->memoryBarrier(
-        VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR | VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR |
+        gpu::Device::tracingStages() | VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR |
             VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
         VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT | VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR |
             VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR,
@@ -166,7 +167,7 @@ void Chunks::recordWind(const std::shared_ptr<gpu::CommandBuffer> &commandBuffer
     // The moved positions are what the refits read, and what the hit shaders rebuild their hits from.
     commandBuffer->memoryBarrier(VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_WRITE_BIT,
                                  VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR |
-                                     VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR,
+                                     gpu::Device::tracingStages(),
                                  VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR);
     gpu::recordBlasUpdates(commandBuffer, refits, windScratch_, framework->physicalDevice(), device,
                            framework->vma());

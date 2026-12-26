@@ -161,6 +161,54 @@ public final class UpscalerDownloads {
         return false;
     }
 
+    /**
+     * True when DLSS works without having been downloaded: newer NVIDIA drivers bring Ray Reconstruction and frame
+     * generation themselves, and NGX finds them there. The download is then only a newer version of them, and plain
+     * upscaling, which the driver does not bring.
+     */
+    public static boolean isFromDriver(Component component) {
+        return component == Component.DLSS && !isInstalled(component)
+            && com.g2806.radiante.client.pipeline.Pipeline.isPresetAvailable(
+                com.g2806.radiante.client.pipeline.Presets.RT_DLSSRR.key);
+    }
+
+    private static @Nullable String driverVersion;
+
+    /** The version of the DLSS that came with the graphics driver, or an empty text without one. */
+    public static String driverVersion() {
+        // Not kept while there is none: the library that tells is loaded as DLSS starts.
+        if (driverVersion == null || driverVersion.isEmpty()) {
+            driverVersion = com.g2806.radiante.client.render.RadianteRenderer.isNvidiaGpu()
+                ? com.g2806.radiante.client.pipeline.Pipeline.driverDlssVersion() : "";
+        }
+        return driverVersion;
+    }
+
+    /** Whether there is a DLSS of the driver's to choose, whichever is in use now. */
+    public static boolean driverHasDlss() {
+        return !driverVersion().isEmpty() || isFromDriver(Component.DLSS);
+    }
+
+    /**
+     * Whether the player wants the driver's DLSS rather than the downloaded one. Without a choice the downloaded one is
+     * used once it is there: whoever downloaded it, before there was a choice too, wanted it.
+     */
+    public static boolean prefersDriver() {
+        String source = state().getProperty("dlss.source");
+        return source == null ? !isInstalled(Component.DLSS) : source.equals("driver");
+    }
+
+    /** From the next start on. */
+    public static void setPrefersDriver(boolean driver) {
+        state().setProperty("dlss.source", driver ? "driver" : "downloaded");
+        saveState();
+    }
+
+    /** Whether the downloaded files of a component are those in use, or will be from the next start on. */
+    public static boolean usesDownload(Component component) {
+        return isInstalled(component) && !(component == Component.DLSS && prefersDriver() && driverHasDlss());
+    }
+
     private static boolean offered;
 
     /**
@@ -173,7 +221,7 @@ public final class UpscalerDownloads {
 
     /**
      * The upscaler to offer on the first menu of this session, if any: DLSS on NVIDIA GPUs, XeSS on Intel ones,
-     * unless it is there already or the player said not to ask. Other GPUs have FSR, which is built in.
+     * unless it is there already, the driver brings it or the player said not to ask. Other GPUs have FSR, which is built in.
      */
     public static @Nullable Component offerOnStartup(boolean nvidia, boolean intel) {
         if (offered) {
@@ -182,6 +230,10 @@ public final class UpscalerDownloads {
         offered = true;
         Component wanted = nvidia ? Component.DLSS : intel ? Component.XESS : null;
         if (wanted == null || !wanted.offeredHere() || isInstalled(wanted) || isDeclined(wanted)) {
+            return null;
+        }
+        if (isFromDriver(wanted)) {
+            RadianteClient.LOGGER.info("DLSS comes with the graphics driver; nothing to download");
             return null;
         }
         return wanted;
@@ -199,7 +251,7 @@ public final class UpscalerDownloads {
         }
         updateOffered = true;
         for (Component component : Component.values()) {
-            if (isOutdated(component) && !component.version.equals(state().getProperty(component.id + ".update_skipped"))) {
+            if (isOutdated(component) && usesDownload(component) && !component.version.equals(state().getProperty(component.id + ".update_skipped"))) {
                 return component;
             }
         }
@@ -279,6 +331,9 @@ public final class UpscalerDownloads {
 
     // ---- deleting ----
 
+    /** Deleted since the game started. */
+    private static final java.util.Set<Component> deletedNow = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     /**
      * Removes a component. The running game may hold its libraries open (always on Windows once they are loaded),
      * so what cannot go now is deleted at the next start, before anything loads it.
@@ -294,6 +349,12 @@ public final class UpscalerDownloads {
         }
         state().setProperty(component.id + ".delete", Boolean.toString(!all));
         state().setProperty(component.id + ".removed", "true");
+        if (component == Component.DLSS) {
+            state().remove("dlss.source");
+        }
+        if (component != Component.DLSS || !driverHasDlss()) {
+            deletedNow.add(component);
+        }
         state().setProperty(component.id + ".declined", "true");
         saveState();
     }
@@ -479,7 +540,11 @@ public final class UpscalerDownloads {
         synchronized (UpscalerDownloads.class) {
             state().setProperty(component.id + ".delete", "false");
             state().setProperty(component.id + ".removed", "false");
+            deletedNow.remove(component);
             state().remove(component.id + ".update_skipped");
+            if (component == Component.DLSS) {
+                state().setProperty("dlss.source", "downloaded");
+            }
             saveState();
         }
     }
@@ -535,12 +600,12 @@ public final class UpscalerDownloads {
 
     /**
      * Whether a render module is one of an upscaler the player deleted: its library stays loaded until the game ends,
-     * so the renderer still has it.
+     * so the renderer still has it. From the next start on the renderer knows best: the driver may bring its own.
      */
     public static boolean isModuleRemoved(String module) {
         for (Component component : Component.values()) {
             if (moduleOf(component).equals(module)) {
-                return isRemovedByPlayer(component);
+                return deletedNow.contains(component);
             }
         }
         return false;
@@ -559,6 +624,7 @@ public final class UpscalerDownloads {
                     // The renderer's library binds to it by name, so it has to be loaded first.
                     System.load(dir().resolve("libxess.dll").toAbsolutePath().toString());
                 }
+                com.g2806.radiante.client.pipeline.Pipeline.useDriverDlss(prefersDriver());
                 ready[0] = com.g2806.radiante.client.pipeline.Pipeline.enableUpscalerNative(moduleOf(component));
             } catch (LinkageError e) {
                 RadianteClient.LOGGER.warn("Could not start {} in the running game", component.id, e);

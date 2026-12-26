@@ -1,6 +1,7 @@
 #include "prism/render/modules/world/shader_pack/shader_pack_internal.hpp"
 #include <stdexcept>
 #include <charconv>
+#include <clocale>
 
 #include <cctype>
 #include <cmath>
@@ -70,9 +71,22 @@ std::optional<double> parseLocaleFree(std::string_view text, size_t *parsed = nu
     while (start < text.size() && std::isspace(static_cast<unsigned char>(text[start]))) start++;
     if (start < text.size() && text[start] == '+') start++;
     double value = 0.0;
+#ifdef __ANDROID__
+    // The NDK's C++ library reads no floating point with from_chars; strtod_l takes the C locale as an argument.
+    static const locale_t cLocale = newlocale(LC_ALL_MASK, "C", nullptr);
+    const std::string number(text.substr(start));
+    if (number.empty() || (!std::isdigit(static_cast<unsigned char>(number[0])) && number[0] != '-' && number[0] != '.')) {
+        return std::nullopt;
+    }
+    char *end = nullptr;
+    value = strtod_l(number.c_str(), &end, cLocale);
+    if (end == number.c_str()) return std::nullopt;
+    if (parsed != nullptr) *parsed = start + static_cast<size_t>(end - number.c_str());
+#else
     auto [end, error] = std::from_chars(text.data() + start, text.data() + text.size(), value);
     if (error != std::errc()) return std::nullopt;
     if (parsed != nullptr) *parsed = static_cast<size_t>(end - text.data());
+#endif
     return value;
 }
 

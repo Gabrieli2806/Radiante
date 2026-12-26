@@ -61,6 +61,9 @@ native/build-windows.bat      # el renderizador (Linux: native/build-linux.sh)
 ./gradlew :fabric:runClient   # un cliente de desarrollo (también :neoforge:, :forge:)
 ```
 
+El renderizador para Android (experimental) se compila aparte, con `native/build-android.sh`: ver
+[Android](docs/dev/android.md) (en inglés).
+
 > [!IMPORTANT]
 > Gradle no recompila el renderizador, y lo que genera no está en git. Repite la compilación nativa tras cualquier
 > cambio en `native/` y tras cada cambio de rama, o el juego usará el renderizador y los shaders viejos.

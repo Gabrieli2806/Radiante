@@ -10,8 +10,10 @@
 #include <fstream>
 #include <functional>
 #include <initializer_list>
+#include <mutex>
 #include <sstream>
 #include <stdexcept>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -303,7 +305,26 @@ fs::path packRoot(const fs::path &path, std::string &error, const std::string &t
         return {};
     }
     const fs::path destination = tempRoot(tempFolder) / extractionFolderName(path);
+
+    // Once while the game runs, for as long as the zip stays the same: its settings alone are asked for several times at
+    // a start, half a second each when it was unpacked every time.
+    struct Extracted {
+        std::string zip;
+        uintmax_t size = 0;
+        fs::file_time_type written;
+        bool operator==(const Extracted &) const = default;
+    };
+    static std::mutex mutex;
+    static std::unordered_map<std::string, Extracted> extracted;
+    std::scoped_lock lock(mutex);
+    const Extracted now{path.string(), fs::file_size(path, fileError), fs::last_write_time(path, fileError)};
+    const auto known = extracted.find(destination.string());
+    if (known != extracted.end() && known->second == now && fs::exists(destination / "configs.json", fileError)) {
+        return destination;
+    }
+    extracted.erase(destination.string());
     if (!shader_pack::extractPackZip(path, destination, error)) return {};
+    extracted.emplace(destination.string(), now);
     return destination;
 }
 
@@ -599,6 +620,63 @@ std::vector<Config> parseList(const json &config, std::string_view key, Parse &&
     return list;
 }
 
+// The names of the passes a script runs, whatever it asks before it does.
+void passesRun(const json &commands, std::unordered_set<std::string> &names) {
+    if (commands.is_object()) {
+        for (auto entry = commands.begin(); entry != commands.end(); ++entry) {
+            if (entry.key() == Loader::KEY_PASS && entry.value().is_string()) {
+                names.insert(entry.value().get<std::string>());
+            } else {
+                passesRun(entry.value(), names);
+            }
+        }
+    } else if (commands.is_array()) {
+        for (const json &command : commands) passesRun(command, names);
+    }
+}
+
+// What a pack lists under "ray_query" is the frame of a device that traces with ray queries only (a phone): the passes it
+// has there, their textures, and the script that runs them in place of the one for ray tracing pipelines. Of the other
+// passes those the script names stay, and those drawn after the upscaler. Anywhere else it is left out unread.
+void takeRayQueryFrame(json &config) {
+    const auto found = config.find(Loader::KEY_RAY_QUERY);
+    const bool here = gpu::Device::tracing() == gpu::TracingSupport::RayQuery;
+    if (found == config.end()) {
+        if (here) fail("the shader pack has no ray_query passes, and this GPU has no ray tracing pipelines");
+        return;
+    }
+    const json frame = std::move(*found);
+    config.erase(found);
+    if (!here) return;
+    if (!frame.is_object()) fail("root.ray_query must be an object");
+
+    std::unordered_set<std::string> run;
+    const json &script = requireObject(frame, Loader::KEY_EXECUTION, "root.ray_query");
+    passesRun(script, run);
+    json passes = json::array();
+    for (const json &pass : config.value(Loader::KEY_PASSES, json::array())) {
+        const std::string name = pass.value(Loader::KEY_NAME, std::string());
+        const bool later = pass.value(Loader::KEY_STAGE, std::string()) == Loader::KEY_POST_RENDER;
+        if (later || run.contains(name)) passes.push_back(pass);
+    }
+    for (const json &pass : requireArray(frame, Loader::KEY_PASSES, "root.ray_query")) passes.push_back(pass);
+    config[Loader::KEY_PASSES] = std::move(passes);
+    config[Loader::KEY_EXECUTION] = script;
+    config.erase(Loader::KEY_SHARC);
+
+    json &textures = config[Loader::KEY_TEXTURES];
+    for (const json &texture : frame.value(Loader::KEY_TEXTURES, json::array())) {
+        const auto same = std::find_if(textures.begin(), textures.end(), [&](const json &other) {
+            return other.value(Loader::KEY_NAME, std::string()) == texture.value(Loader::KEY_NAME, std::string());
+        });
+        if (same != textures.end()) {
+            *same = texture;
+        } else {
+            textures.push_back(texture);
+        }
+    }
+}
+
 PackConfig parseConfigFile(const fs::path &root, const std::string &language) {
     const fs::path configPath = root / "configs.json";
     if (!fs::exists(configPath)) fail("missing shader config: " + configPath.string());
@@ -607,6 +685,7 @@ PackConfig parseConfigFile(const fs::path &root, const std::string &language) {
     json config;
     stream >> config;
     if (!config.is_object()) fail("shader config root must be an object");
+    takeRayQueryFrame(config);
 
     PackConfig pack;
     pack.rootPath = root;
@@ -836,6 +915,8 @@ void ShaderPackLoader::addResourceDefinitions(const std::vector<TextureConfig> &
     };
     definitions.try_emplace("RADIANTE_PACK_SET_RAY_TRACING", "5");
     definitions.try_emplace("RADIANTE_PACK_SET_POST", "4");
+    // A phone's GPU has no 64 bit floats in shaders: the pack's take what they need of the world's uniforms in 32.
+    if (gpu::Device::tracing() == gpu::TracingSupport::RayQuery) definitions.try_emplace("RADIANTE_NO_FLOAT64", "1");
     // What this Radiante offers, for a pack that uses a feature only where it is there ("glass_frost?").
     for (const std::string_view feature : kShaderPackFeatures) {
         definitions.try_emplace(macro("RADIANTE_FEATURE_", std::string(feature)), "1");

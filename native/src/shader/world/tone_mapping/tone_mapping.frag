@@ -1,6 +1,8 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
 
+// It reads no 64 bit float; declaring them would ask for a GPU that has them (common/mapping.hpp).
+#define RADIANTE_NO_FLOAT64 1
 #include "classic_tone_curves.glsl"
 #include "common/shared.hpp"
 

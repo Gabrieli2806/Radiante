@@ -21,12 +21,24 @@
 #    define T_IVEC2 glm::ivec2
 #    define T_IVEC4 glm::ivec4
 #    define T_DVEC4 glm::dvec4
+#    define T_DVEC4_NAME(name) name
 #    define T_MAT4 glm::mat4
 
 #else
 
-// WorldUBO carries the camera position as a dvec4 so far-from-origin worlds keep their precision.
-#    extension GL_EXT_shader_explicit_arithmetic_types_float64 : require
+// WorldUBO carries the camera position as a dvec4 so far-from-origin worlds keep their precision. A shader for GPUs
+// without 64 bit floats (phones) defines RADIANTE_NO_FLOAT64: declaring one, read or not, already asks the GPU for them.
+// There cameraPos is WorldUBO's 32 bit copy of it (cameraPosFloat), and the types and conversions of 64 bit floats are
+// the 32 bit ones, so the same source compiles: a thousandth of a block off 16 000 blocks from the origin.
+#    ifndef RADIANTE_NO_FLOAT64
+#        extension GL_EXT_shader_explicit_arithmetic_types_float64 : require
+#    else
+#        define double float
+#        define dvec2 vec2
+#        define dvec3 vec3
+#        define dvec4 vec4
+#        define cameraPos cameraPosFloat
+#    endif
 
 #    define T_FLOAT float
 #    define T_INT int
@@ -37,7 +49,13 @@
 #    define T_VEC4 vec4
 #    define T_IVEC2 ivec2
 #    define T_IVEC4 ivec4
-#    define T_DVEC4 dvec4
+#    ifdef RADIANTE_NO_FLOAT64
+#        define T_DVEC4 uvec4[2]
+#        define T_DVEC4_NAME(name) name##Bits
+#    else
+#        define T_DVEC4 dvec4
+#        define T_DVEC4_NAME(name) name
+#    endif
 #    define T_MAT4 mat4
 
 // Instance mask bits of the top-level acceleration structure: rays pick which kinds of geometry they can hit. They

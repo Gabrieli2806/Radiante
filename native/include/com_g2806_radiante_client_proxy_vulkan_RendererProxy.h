@@ -41,6 +41,22 @@ JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererP
 
 /*
  * Class:     com_g2806_radiante_client_proxy_vulkan_RendererProxy
+ * Method:    tracingSupport
+ * Signature: (J)I
+ */
+JNIEXPORT jint JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy_tracingSupport
+  (JNIEnv *, jclass, jlong);
+
+/*
+ * Class:     com_g2806_radiante_client_proxy_vulkan_RendererProxy
+ * Method:    deviceServesRenderer
+ * Signature: (J)Z
+ */
+JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy_deviceServesRenderer
+  (JNIEnv *, jclass, jlong);
+
+/*
+ * Class:     com_g2806_radiante_client_proxy_vulkan_RendererProxy
  * Method:    initRenderer
  * Signature: (JJJJIJIII)Z
  */

@@ -6,9 +6,14 @@
 #include "prism/gpu/physical_device.hpp"
 #include "prism/util/logging.hpp"
 
+#include <algorithm>
+#include <cstdlib>
 #include <stdexcept>
 
 namespace gpu {
+namespace {
+constexpr VkDeviceSize kPhoneBlock = 32ull << 20;
+}
 
 VMA::VMA(std::shared_ptr<Instance> instance,
          std::shared_ptr<PhysicalDevice> physicalDevice,
@@ -20,6 +25,13 @@ VMA::VMA(std::shared_ptr<Instance> instance,
     info.device = device->vkDevice();
     info.instance = instance->vkInstance();
     info.vulkanApiVersion = instance->apiVersion();
+
+    // Its own 256 MB a block are for graphics cards. A phone's GPU shares the memory everything else is in, and Android ends
+    // the game when that runs out: of the last block of each kind most was reserved for nothing.
+    if (Device::tracing() == TracingSupport::RayQuery) info.preferredLargeHeapBlockSize = kPhoneBlock;
+    if (const char *megabytes = std::getenv("RADIANTE_MEMORY_BLOCK"); megabytes != nullptr) {
+        info.preferredLargeHeapBlockSize = static_cast<VkDeviceSize>(std::max(1, std::atoi(megabytes))) << 20;
+    }
 
     // VMA calls Vulkan through volk's function pointers, like the rest of the renderer; it keeps its own copy.
     VmaVulkanFunctions functions{};
@@ -39,6 +51,20 @@ VMA::VMA(std::shared_ptr<Instance> instance,
 
 VMA::~VMA() {
     vmaDestroyAllocator(allocator_);
+}
+
+void VMA::logUse(const char *when) const {
+    VmaBudget budgets[VK_MAX_MEMORY_HEAPS]{};
+    vmaGetHeapBudgets(allocator_, budgets);
+    VkDeviceSize used = 0, reserved = 0;
+    uint32_t blocks = 0;
+    for (const VmaBudget &heap : budgets) {
+        used += heap.statistics.allocationBytes;
+        reserved += heap.statistics.blockBytes;
+        blocks += heap.statistics.blockCount;
+    }
+    radiante::err() << "[Memory] " << when << ": " << (used >> 20) << " MB used of " << (reserved >> 20)
+                    << " MB reserved in " << blocks << " blocks" << std::endl;
 }
 
 VmaAllocator &VMA::allocator() {

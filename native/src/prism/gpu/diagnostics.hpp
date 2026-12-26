@@ -2,7 +2,9 @@
 
 #include "prism/all_extern.hpp"
 
+#include <chrono>
 #include <filesystem>
+#include <string>
 #include <string_view>
 
 // GPU hang diagnostics. With RADIANTE_GPU_CHECKPOINTS set (and an NVIDIA driver), every GPU profiler mark also
@@ -28,5 +30,33 @@ void setLostDeviceMarker(const std::filesystem::path &file);
 // information in RADIANTE_AFTERMATH_DIR, or aftermath/ under the game folder. Called before the device is created.
 bool enableAftermath();
 bool aftermathEnabled();
+
+// On a device that traces with ray queries only (a phone), a line before the driver compiles something and one after, with
+// the memory left: such a driver may end the process over it, and then the last line of the log says over what.
+class BuildNote {
+  public:
+    explicit BuildNote(std::string what);
+    ~BuildNote();
+    BuildNote(const BuildNote &) = delete;
+    BuildNote &operator=(const BuildNote &) = delete;
+
+  private:
+    std::string what_;
+    std::chrono::steady_clock::time_point start_;
+};
+
+// RADIANTE_PIPELINE_STATS: what the driver made of each compute shader, in the log (its instructions, its registers and the
+// memory it spilled them to), on a device made with VK_KHR_pipeline_executable_properties.
+bool pipelineStatsRequested();
+void setPipelineStatsEnabled(bool enabled);
+bool pipelineStatsEnabled();
+void logPipelineStats(VkDevice device, VkPipeline pipeline, std::string_view what);
+
+// There too, each kind of image the renderer makes, once, and what the GPU cannot do with it.
+void noteImage(VkPhysicalDevice physicalDevice, VkFormat format, VkImageUsageFlags usage);
+
+// There too, each pass as the first frames of a pipeline are recorded, for the same reason.
+void noteFirstFrames(std::string_view pass);
+void restartFirstFrames();
 
 } // namespace gpu::diagnostics

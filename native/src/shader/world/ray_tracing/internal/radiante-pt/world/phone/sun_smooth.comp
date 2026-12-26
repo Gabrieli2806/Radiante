@@ -1,0 +1,57 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// The sun's share of every four by four pixels (sun_edge.comp), smoothed over those beside it on the same face: the further,
+// the wider the shadow's edge is. The pixels take it from here (phoneSunlight in phone_lit.glsl).
+#include "world/phone/phone_pass.glsl"
+#include "world/phone/phone_surface.glsl"
+#include "world/phone/phone_light.glsl"
+#include "world/phone/phone_soft.glsl"
+
+void main() {
+    ivec2 tile = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(outputImage);
+    ivec2 tiles = (size + 3) / 4;
+    if (any(greaterThanEqual(tile, tiles))) { return; }
+    int turn = phoneShadeTurn(worldUBO.frameCounter);
+    vec4 own = imageLoad(phoneShadeImage, ivec3(tile, turn));
+    // Mostly there is no edge near: all of the sun, or none.
+    float least = 1.0;
+    float most = 0.0;
+    float stands = 0.0;
+    [[dont_unroll]] for (int i = 0; i < 9; i++) {
+        vec4 other = imageLoad(phoneShadeImage, ivec3(clamp(tile + ivec2(i % 3, i / 3) - 1, ivec2(0), tiles - 1), turn));
+        if (other.a < 0.0) { continue; }
+        least = min(least, min(other.r, min(other.g, other.b)));
+        most = max(most, max(other.r, max(other.g, other.b)));
+        stands = max(stands, phoneShadeOff(other.a));
+    }
+    if (own.a >= 0.0 && most > 0.0 && least < 1.0) {
+        phoneLoadFrame();
+        uvec4 place = imageLoad(phoneStateImage, ivec3(phoneShadePixel(tile, size), PHONE_SURFACE));
+        vec3 position = uintBitsToFloat(place.xyz);
+        vec3 face = phoneUnpackNormal(place.w);
+        // How many tiles the edge is wide (phoneSunlight), and a third of that.
+        float reach = phoneShadeReach(stands, length(position), size) / 4.0;
+        float wide = clamp(reach * 0.35, 0.0, 2.5);
+        if (wide > 0.5) {
+            vec4 sum = vec4(0.0);
+            float off = 2.0 * phoneReachOff(position);
+            [[dont_unroll]] for (int i = 0; i < 25; i++) {
+                ivec2 way = ivec2(i % 5, i / 5) - 2;
+                ivec2 tap = tile + way;
+                vec2 near = max(1.0 - abs(vec2(way)) / (wide + 0.5), 0.0);
+                if (near.x * near.y <= 0.0 || any(lessThan(tap, ivec2(0))) || any(greaterThanEqual(tap, tiles))) { continue; }
+                vec4 other = imageLoad(phoneShadeImage, ivec3(tap, turn));
+                uvec4 at = imageLoad(phoneStateImage, ivec3(phoneShadePixel(tap, size), PHONE_SURFACE));
+                if (other.a < 0.0 || dot(phoneUnpackNormal(at.w), face) < 0.95 ||
+                    abs(dot(uintBitsToFloat(at.xyz) - position, face)) > off) { continue; }
+                sum += near.x * near.y * vec4(other.rgb, 1.0);
+            }
+            own.rgb = sum.rgb / sum.a;
+        }
+        // How far off what throws the edge is, for the pixels beside it as well: they choose by it how to take the light.
+        own.a = phonePackShade(1.0, stands);
+    }
+    imageStore(phoneShadeImage, ivec3(tile, PHONE_SHADE_SMOOTH), own);
+}

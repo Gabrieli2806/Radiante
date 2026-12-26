@@ -108,8 +108,9 @@ struct ToneMappingBedrockCurvePushConstant {
     float manualExposure;
     float exposureBias;
     float dt; // seconds since the last frame
+    int32_t sampleStep; // the histogram counts one pixel in this many, across and down
 };
-static_assert(sizeof(ToneMappingBedrockCurvePushConstant) == 11 * 4, "the layout the curve passes read");
+static_assert(sizeof(ToneMappingBedrockCurvePushConstant) == 12 * 4, "the layout the curve passes read");
 static_assert(sizeof(ToneMappingBedrockCurvePushConstant) <= sizeof(ToneMappingModulePushConstant),
               "the curve passes push within the tone mapping range");
 
@@ -122,9 +123,10 @@ struct ToneMappingLocalPushConstant {
     float shadows;
     float dt;
     int32_t reset;
-    float padding0;
+    int32_t sampleStep; // as in the curve's: of the pixels of a block
+    int32_t block;      // the pixels across a block
 };
-static_assert(sizeof(ToneMappingLocalPushConstant) == 8 * 4, "the layout local_tone.comp reads");
+static_assert(sizeof(ToneMappingLocalPushConstant) == 9 * 4, "the layout local_tone.comp reads");
 
 // The push constants of one bloom pass (bloom_down.frag, bloom_up.frag).
 struct ToneMappingBloomPushConstant {
@@ -273,10 +275,11 @@ class ToneMappingModule : public WorldModule, public SharedObject<ToneMappingMod
         std::shared_ptr<gpu::Framebuffer> framebuffer;
         // In the order they run: the downscales, then the upscales from the coarsest level.
         std::array<BloomPass, BLOOM_PASSES> bloomPasses;
-        // Local tone mapping's images, an eighth of the picture's size (local_tone.comp): the block means, the
-        // guided filter's coefficients and those smoothed, which the tone mapping pass samples.
-        std::shared_ptr<gpu::DeviceLocalImage> localReduced;
-        std::shared_ptr<gpu::DeviceLocalImage> localCoefficients;
+        // Local tone mapping's images, an eighth of the picture's size (local_tone.comp): the block means and then the
+        // guided filter's coefficients; either of them averaged along rows; and the coefficients smoothed, which the
+        // tone mapping pass samples.
+        std::shared_ptr<gpu::DeviceLocalImage> localBlocks;
+        std::shared_ptr<gpu::DeviceLocalImage> localRows;
         std::shared_ptr<gpu::DeviceLocalImage> localSmoothed;
         std::shared_ptr<gpu::DescriptorTable> localDescriptors;
     };

@@ -4,6 +4,7 @@
 #include "prism/gpu/buffer.hpp"
 #include "prism/gpu/command.hpp"
 #include "prism/gpu/device.hpp"
+#include "prism/gpu/diagnostics.hpp"
 #include "prism/gpu/retire.hpp"
 #include "prism/gpu/vma.hpp"
 #include "prism/util/logging.hpp"
@@ -125,6 +126,9 @@ DeviceLocalImage::DeviceLocalImage(std::shared_ptr<Device> device, std::shared_p
     VmaAllocationCreateInfo allocInfo{};
     allocInfo.flags = desc_.allocationFlags;
     allocInfo.usage = desc_.memoryUsage;
+    VmaAllocatorInfo allocator{};
+    vmaGetAllocatorInfo(vma_->allocator(), &allocator);
+    diagnostics::noteImage(allocator.physicalDevice, info.format, info.usage);
     if (vmaCreateImage(vma_->allocator(), &info, &allocInfo, &image_, &allocation_, nullptr) != VK_SUCCESS) {
         radiante::err() << "[gpu] image " << desc_.width << "x" << desc_.height << "x" << desc_.depth << " of format "
                         << desc_.format << " could not be allocated" << std::endl;

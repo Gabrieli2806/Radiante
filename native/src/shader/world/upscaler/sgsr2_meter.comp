@@ -1,0 +1,56 @@
+#version 460
+
+// The level the two passes of Snapdragon GSR 2 pack a frame's colours around (sgsr2_convert.comp). They keep a colour in 32
+// bits as c / (brightest channel + level), which holds what is about as bright as the level and loses what is far darker:
+// with a level of one, everything in shade at dusk came out in the same two purples. So it follows the picture, a tenth of
+// the way a frame. An average over 1024 points of it, by its stops.
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(set = 0, binding = 0) uniform sampler2D InputColor;
+layout(std430, set = 0, binding = 1) buffer Level {
+    float level;
+    float before; // last frame's, which the history is packed around
+} levels;
+
+// SnapdragonGsr::Constants (fsr_upscaler/snapdragon_gsr.cpp).
+layout(push_constant) uniform Params
+{
+    uvec2                renderSize;
+    uvec2                displaySize;
+    vec2                 renderSizeRcp;
+    vec2                 displaySizeRcp;
+    vec2                 jitterOffset;
+    float                cameraFovAngleHor;
+    float                MinLerpContribution;
+    uint                 sameCameraFrmNum;
+    uint                 reset;
+} params;
+
+// Above the average, so that the bright parts, which run out at a hundred times the level, keep their own colours too.
+const float ABOVE_AVERAGE = 4.0;
+
+shared float sums[64];
+
+void main()
+{
+    uint index = gl_LocalInvocationIndex;
+    float sum = 0.0;
+    for (int i = 0; i < 16; i++) {
+        ivec2 cell = ivec2(gl_LocalInvocationID.xy) * 4 + ivec2(i & 3, i >> 2);
+        vec3 color = texelFetch(InputColor, (cell * 2 + 1) * ivec2(params.renderSize) / 64, 0).rgb;
+        float brightest = max(color.r, max(color.g, color.b));
+        sum += log2(brightest > 1.0e-6 ? min(brightest, 1.0e4) : 1.0e-6);
+    }
+    sums[index] = sum;
+    barrier();
+    if (index != 0u) { return; }
+
+    float total = 0.0;
+    for (int i = 0; i < 64; i++) { total += sums[i]; }
+    float target = ABOVE_AVERAGE * exp2(total / 1024.0);
+    float last = levels.level;
+    if (params.reset != 0u || !(last > 0.0) || isinf(last)) { last = target; }
+    levels.before = last;
+    levels.level = last * pow(target / last, 0.1);
+}

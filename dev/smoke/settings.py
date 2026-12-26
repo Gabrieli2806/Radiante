@@ -48,6 +48,7 @@ REPO = HERE.parents[1]
 RT = "render_pipeline.module.ray_tracing.attribute."
 PACK = REPO / "native/src/shader/world/ray_tracing/internal/radiante-pt/configs.json"
 MODULES = REPO / "common/src/main/resources/modules"
+OPTIONS = REPO / "common/src/main/java/com/g2806/radiante/client/option/Options.java"
 TRUE, FALSE = "render_pipeline.true", "render_pipeline.false"
 
 
@@ -90,7 +91,9 @@ class Settings:
         folders = [REPO / f"run-{loader}", REPO / "run-shared"]
         self.pack = {a["name"]: a for a in json.loads(PACK.read_text(encoding="utf-8"))["attributes"]}
         self.pack_values = {a["name"]: a["default_value"] for a in self.pack.values()}
-        self.options = {}
+        # The file keeps only what was changed; the rest is as the class starts it.
+        self.options = {name: value.strip().strip('"').rstrip("fL") for name, value in re.findall(
+            r"public static volatile \w+ (\w+) = ([^;]+);", OPTIONS.read_text(encoding="utf-8"))}
         self.modules = {}
         for path in sorted(MODULES.glob("*.yaml")):
             self.modules.update(read_triplets(path.read_text(encoding="utf-8")))

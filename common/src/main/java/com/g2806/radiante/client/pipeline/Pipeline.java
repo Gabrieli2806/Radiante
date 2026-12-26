@@ -45,6 +45,11 @@ public class Pipeline {
 
         boolean rayReconstruction();
 
+        boolean dlssSuperResolution();
+
+        /** Whether the GPU traces with ray queries only, as phones do. */
+        boolean rayQueriesOnly();
+
         String language();
     }
 
@@ -63,6 +68,16 @@ public class Pipeline {
         @Override
         public boolean rayReconstruction() {
             return isRayReconstructionAvailable();
+        }
+
+        @Override
+        public boolean dlssSuperResolution() {
+            return isDlssSuperResolutionAvailable();
+        }
+
+        @Override
+        public boolean rayQueriesOnly() {
+            return com.g2806.radiante.client.render.RadianteRenderer.tracesWithRayQueriesOnly();
         }
 
         @Override
@@ -162,6 +177,18 @@ public class Pipeline {
     }
 
     public static boolean isPresetAvailable(String presetName) {
+        // A phone's frame is made of passes of its own, which leave NRD and DLSS nothing to work on; no other GPU runs them.
+        if (host.rayQueriesOnly() != Objects.equals(presetName, Presets.RT_GSR.key)) {
+            return false;
+        }
+        if (Objects.equals(presetName, Presets.RT_GSR.key)) {
+            return areModulesAvailable(
+                    RAY_TRACING_MODULE_NAME,
+                    FSR_MODULE_NAME,
+                    TONE_MAPPING_MODULE_NAME,
+                    POST_RENDER_MODULE_NAME);
+        }
+
         if (Objects.equals(presetName, Presets.RT_DLSSRR.key)) {
             return areModulesAvailable(
                     RAY_TRACING_MODULE_NAME,
@@ -204,7 +231,8 @@ public class Pipeline {
                     NRD_MODULE_NAME,
                     DLSS_MODULE_NAME,
                     TONE_MAPPING_MODULE_NAME,
-                    POST_RENDER_MODULE_NAME);
+                    POST_RENDER_MODULE_NAME)
+                    && host.dlssSuperResolution();
         }
 
         return false;
@@ -230,14 +258,30 @@ public class Pipeline {
 
     public static native boolean isRayReconstructionAvailable();
 
+    /** Whether DLSS can upscale without Ray Reconstruction: a graphics driver may bring Ray Reconstruction alone. */
+    public static native boolean isDlssSuperResolutionAvailable();
+
+    /** Which DLSS the renderer starts: the graphics driver's own, where it has one, or the downloaded one. */
+    public static native void useDriverDlss(boolean use);
+
+    /** The version of the DLSS that came with the graphics driver, or an empty text without one. */
+    public static native String driverDlssVersion();
+
     /**
      * The pipeline for a GPU without Ray Reconstruction (RT_DLSSRR is the default where it runs): NRD with the best
      * upscaler there is. DLSS super resolution where NGX offers it without Ray Reconstruction; XeSS before FSR on an
      * Intel GPU, which runs it on its matrix units; FSR before XeSS everywhere else; NRD alone without any of them.
      */
     static String getBestAvailablePresetName() {
+        if (isPresetAvailable(Presets.RT_GSR.key)) {
+            return Presets.RT_GSR.key;
+        }
         if (isPresetAvailable(Presets.RT_NRD_DLSS.key)) {
             return Presets.RT_NRD_DLSS.key;
+        }
+        if (isPresetAvailable(Presets.RT_DLSSRR.key)) {
+            // The driver's DLSS: Ray Reconstruction is all it has.
+            return Presets.RT_DLSSRR.key;
         }
         if (com.g2806.radiante.client.render.RadianteRenderer.isIntelGpu()
                 && isPresetAvailable(Presets.RT_NRD_XESS.key)) {
@@ -251,9 +295,6 @@ public class Pipeline {
         }
         if (isPresetAvailable(Presets.RT_NRD.key)) {
             return Presets.RT_NRD.key;
-        }
-        if (isPresetAvailable(Presets.RT_DLSSRR.key)) {
-            return Presets.RT_DLSSRR.key;
         }
         return null;
     }

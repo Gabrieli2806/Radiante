@@ -1,4 +1,5 @@
 #include "prism/all_extern.hpp"
+#include "prism/util/start_timer.hpp"
 #include "prism/gpu/device.hpp"
 #include "prism/gpu/diagnostics.hpp"
 #include "prism/gpu/instance.hpp"
@@ -96,6 +97,18 @@ Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy_isRayTracingCapable(JN
     return jni::boolean(jni::guard("[Radiante] isRayTracingCapable", false, [physicalDevice] {
         return gpu::PhysicalDevice::isRayTracingCapable(jni::as<VkPhysicalDevice>(physicalDevice));
     }));
+}
+
+JNIEXPORT jint JNICALL
+Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy_tracingSupport(JNIEnv *, jclass, jlong physicalDevice) {
+    return jni::guard("[Radiante] tracingSupport", 0, [physicalDevice] {
+        return static_cast<jint>(gpu::PhysicalDevice::tracingSupport(jni::as<VkPhysicalDevice>(physicalDevice)));
+    });
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy_deviceServesRenderer(JNIEnv *, jclass, jlong device) {
+    return jni::boolean(gpu::Device::servesRenderer(jni::as<VkDevice>(device)));
 }
 
 JNIEXPORT jboolean JNICALL

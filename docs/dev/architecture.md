@@ -108,7 +108,7 @@ EASU then RCAS, compiled from the FidelityFX SDK's own headers (`shader/display/
 then copied into Minecraft's target, which draws its HUD over it at full resolution. Frame generation and HDR output
 take that upscaled picture as the world fused into Minecraft's image; the traced depth for Minecraft's overlays is
 point sampled to the target's size by `mc_depth.comp` as before. At the native size none of this runs. F3 shows the
-pass as `output_fsr1` and the upscaler line names both sizes.
+pass as `output_upscale` and the upscaler line names both sizes.
 
 Every frame and every rebuild holds `Framework::recreateMtx()`. Anything that changes what a frame reads (a live
 setting, a rebuild) takes the same lock, so changes always fall between two frames.

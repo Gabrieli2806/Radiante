@@ -144,6 +144,11 @@ el manifiesto, Radiante pone Radiante PT debajo del paquete al cargarlo:
 Las reglas exactas están en el [diseño, sección 5](../dev/shader-packs.md#5-inheritance-and-hook-points) (en
 inglés).
 
+En un teléfono Android (experimental), Radiante PT dibuja con otros pases más pequeños, la sección `"ray_query"` de su
+`configs.json`. Un paquete que lo extiende los recibe también, y sus hooks cuentan donde el teléfono tiene lo que cambian: no la
+escarcha del cristal, las huellas, las nubes volumétricas ni los rayos bajo el agua. Un paquete que no extiende Radiante PT
+necesita allí su propia sección `"ray_query"`; sin ella se rechaza.
+
 ## Hooks
 
 Radiante PT llama a una pequeña función en los sitios que un paquete suele querer cambiar. Cada una es un archivo en

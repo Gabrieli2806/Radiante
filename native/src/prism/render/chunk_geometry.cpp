@@ -19,6 +19,9 @@ namespace {
 // instead, untagged: x, y, z and the wind code, read as PositionVertex. The wind pass moves them every frame by a
 // small, smoothly changing amount, which halves would round into visible steps. The same positions at rest follow
 // the materials, for the pass to move them from.
+// So does a geometry halves would press a layer flat in: one lifted a hair off the face it lies on (PBRVertexWriter's
+// layerOffset), or just past the section's far edge, where halves are coarsest: the grass block's tinted sides stand
+// 0.005 off its own (models/block/grass_block.json), and at that edge the two came out as a scatter of both.
 // One buffer holds every geometry's indices, then every geometry's positions, then every geometry's materials, then
 // the rest positions of the geometries that sway.
 
@@ -34,6 +37,13 @@ size_t alignTo16(size_t value) {
 float windCodeOf(const PBRVertex &vertex) {
     const float code = vertex.postBase.x;
     return std::isfinite(code) && code > 0.0f ? code : 0.0f;
+}
+
+// Whether halves keep a position off the section's far edge, if it is past it.
+bool heldByHalves(const glm::vec3 &position) {
+    constexpr float kEdge = 16.0f;
+    const auto held = [](float value) { return value <= kEdge || glm::unpackHalf1x16(glm::packHalf1x16(value)) > kEdge; };
+    return held(position.x) && held(position.y) && held(position.z);
 }
 
 // Whether every vertex shares the fields the compact material header holds once for all of them.
@@ -76,8 +86,8 @@ class PackedWriter {
     size_t at_ = 0;
 };
 
-// One vertex of a swaying geometry: its position and its wind code.
-void putWindyPosition(PackedWriter &writer, const PBRVertex &vertex) {
+// One vertex of a geometry with whole positions: where it is and its wind code.
+void putWidePosition(PackedWriter &writer, const PBRVertex &vertex) {
     writer.put(vertex.pos.x);
     writer.put(vertex.pos.y);
     writer.put(vertex.pos.z);
@@ -108,11 +118,11 @@ void putPackedGeometry(const std::vector<std::vector<PBRVertex>> &vertices,
         writer.align();
     }
     for (size_t g = 0; g < regions.size(); g++) {
-        if (regions[g].windy) writer.padTo(regions[g].positionOffset);
+        if (regions[g].wide) writer.padTo(regions[g].positionOffset);
         assert(writer.at() == regions[g].positionOffset);
         for (const PBRVertex &vertex : vertices[g]) {
-            if (regions[g].windy) {
-                putWindyPosition(writer, vertex);
+            if (regions[g].wide) {
+                putWidePosition(writer, vertex);
                 continue;
             }
             writer.put(glm::packHalf2x16(glm::vec2(vertex.pos.x, vertex.pos.y)));
@@ -146,7 +156,7 @@ void putPackedGeometry(const std::vector<std::vector<PBRVertex>> &vertices,
     for (size_t g = 0; g < regions.size(); g++) {
         if (!regions[g].windy) continue;
         writer.padTo(regions[g].restOffset);
-        for (const PBRVertex &vertex : vertices[g]) putWindyPosition(writer, vertex);
+        for (const PBRVertex &vertex : vertices[g]) putWidePosition(writer, vertex);
     }
     writer.padTo(size);
 }
@@ -279,15 +289,25 @@ void ChunkBuildData::packGeometry(const std::shared_ptr<gpu::VMA> &vma, const st
         region.indexOffset = size;
         size = alignTo8(size + size_t{region.indexCount} * (region.shortIndices ? 2 : 4));
     }
+    size_t first = 0;
     for (size_t g = 0; g < regions.size(); g++) {
         PackedRegions &region = regions[g];
         region.windy = std::any_of(vertices[g].begin(), vertices[g].end(),
                                    [](const PBRVertex &vertex) { return windCodeOf(vertex) > 0.0f; });
-        if (region.windy) size = alignTo16(size);
+        const auto own = std::span(materials).subspan(first, region.vertexCount);
+        region.wide = region.windy ||
+                      std::any_of(own.begin(), own.end(),
+                                  [](const MaterialVertex &vertex) {
+                                      return (vertex.packedData & gpu::Vertex::layerSurfaceBit) != 0;
+                                  }) ||
+                      !std::all_of(vertices[g].begin(), vertices[g].end(),
+                                   [](const PBRVertex &vertex) { return heldByHalves(vertex.pos); });
+        first += region.vertexCount;
+        if (region.wide) size = alignTo16(size);
         region.positionOffset = size;
-        size = alignTo8(size + size_t{region.vertexCount} * (region.windy ? 16 : 8));
+        size = alignTo8(size + size_t{region.vertexCount} * (region.wide ? 16 : 8));
     }
-    size_t first = 0;
+    first = 0;
     for (PackedRegions &region : regions) {
         region.compactMaterial = sharesMaterial({materials.data() + first, region.vertexCount});
         region.materialOffset = size;
@@ -358,7 +378,7 @@ void ChunkBuildData::packGeometry(const std::shared_ptr<gpu::VMA> &vma, const st
     windRegions.clear();
     for (const PackedRegions &region : regions) {
         indexAddresses.push_back((base + region.indexOffset) | (region.shortIndices ? kCompactTag : 0));
-        positionAddresses.push_back((base + region.positionOffset) | (region.windy ? 0 : kCompactTag));
+        positionAddresses.push_back((base + region.positionOffset) | (region.wide ? 0 : kCompactTag));
         materialAddresses.push_back((base + region.materialOffset) | (region.compactMaterial ? kCompactTag : 0));
         if (region.windy) {
             windRegions.push_back({base + region.positionOffset, base + region.restOffset, region.vertexCount});
@@ -388,8 +408,8 @@ void ChunkBuildData::defineTriangles(gpu::BlasBuild &build,
             micromap = &attachment;
         }
         build.triangles(base + region.positionOffset,
-                        region.windy ? VK_FORMAT_R32G32B32_SFLOAT : VK_FORMAT_R16G16B16A16_SFLOAT,
-                        region.windy ? 16 : 8, region.vertexCount,
+                        region.wide ? VK_FORMAT_R32G32B32_SFLOAT : VK_FORMAT_R16G16B16A16_SFLOAT,
+                        region.wide ? 16 : 8, region.vertexCount,
                         base + region.indexOffset, region.shortIndices ? VK_INDEX_TYPE_UINT16 : VK_INDEX_TYPE_UINT32,
                         region.indexCount, geometryTypes[g] == World::WORLD_SOLID, micromap);
     }

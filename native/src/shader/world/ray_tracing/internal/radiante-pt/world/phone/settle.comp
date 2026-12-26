@@ -1,0 +1,57 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// The soft light over time: this frame's laid onto what the same surface had in the frames before.
+#include "world/phone/phone_pass.glsl"
+#include "world/phone/phone_soft.glsl"
+
+#ifndef PHONE_SOFT_FRAMES
+#    define PHONE_SOFT_FRAMES 32.0
+#endif
+
+void main() {
+    ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 cells = phoneSoftSize();
+    if (any(greaterThanEqual(cell, cells))) { return; }
+    vec4 now = imageLoad(phoneSoftImage, ivec3(cell, PHONE_SOFT_NEW));
+    if (now.a == 0.0) {
+        imageStore(phoneSoftImage, ivec3(cell, PHONE_SOFT_A), vec4(0.0));
+        return;
+    }
+    vec4 place = imageLoad(phoneSoftImage, ivec3(cell, PHONE_SOFT_PLACE));
+    vec3 normal = phonePlaceNormal(place);
+    ivec2 pixel = min(phoneSoftPixel(cell), imageSize(outputImage) - 1);
+    vec2 was = vec2(pixel) + 0.5 + worldUBO.cameraJitter + imageLoad(motionVectorImage, pixel).xy;
+    vec2 at = was * 0.5 - 0.5;
+    ivec2 corner = ivec2(floor(at));
+    vec2 part = at - vec2(corner);
+    // Last frame's places are written from where the camera stood then.
+    vec3 moved = vec3(lastWorldUBO.cameraPos.xyz - worldUBO.cameraPos.xyz);
+    float off = 2.0 * phoneReachOff(place.xyz);
+
+    vec4 known = vec4(0.0);
+    float weights = 0.0;
+    [[dont_unroll]] for (int i = 0; i < 4; i++) {
+        ivec2 step_ = ivec2(i & 1, i >> 1);
+        ivec2 tap = corner + step_;
+        if (any(lessThan(tap, ivec2(0))) || any(greaterThanEqual(tap, cells))) { continue; }
+        vec4 other = imageLoad(phoneSoftImage, ivec3(tap, PHONE_SOFT_BEFORE_AT));
+        other.xyz += moved;
+        vec2 share = mix(1.0 - part, part, vec2(step_));
+        float weight = share.x * share.y * phoneSameSurface(place.xyz, normal, off, other);
+        known += weight * imageLoad(phoneSoftImage, ivec3(tap, PHONE_SOFT_BEFORE));
+        weights += weight;
+    }
+    float frames = 1.0;
+    vec3 light = now.rgb;
+    if (weights > 0.02) {
+        known /= weights;
+        frames = min(known.a + 1.0, PHONE_SOFT_FRAMES);
+        // One bright find among dim ones shows as a spark for a second: it counts for no more than so many times them. Not
+        // fewer: close to lava and lamps the light is a few bright finds, and at six times the ground there lost half of it.
+        float most = 24.0 * luminance709(known.rgb) + 0.1;
+        light *= min(1.0, most / max(luminance709(light), 1e-6));
+        light = mix(known.rgb, light, 1.0 / frames);
+    }
+    imageStore(phoneSoftImage, ivec3(cell, PHONE_SOFT_A), vec4(light, frames));
+}

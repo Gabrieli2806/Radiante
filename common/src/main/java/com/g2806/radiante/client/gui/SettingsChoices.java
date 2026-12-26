@@ -282,8 +282,8 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
 
     /** The FSR or XeSS modes when the chosen pipeline has one of those upscalers; null otherwise. */
     List<String> upscalerModes() {
-        if (this.pendingPreset == Presets.RT_NRD_FSR) {
-            return PipelineSettings.FSR_MODES;
+        if (this.pendingPreset != null && this.pendingPreset.usesFsr()) {
+            return PipelineSettings.offeredFsrModes();
         }
         if (this.pendingPreset == Presets.RT_NRD_XESS) {
             return PipelineSettings.XESS_MODES;
@@ -292,11 +292,11 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
     }
 
     String upscalerModule() {
-        return this.pendingPreset == Presets.RT_NRD_FSR ? PipelineSettings.FSR_MODULE_NAME : PipelineSettings.XESS_MODULE_NAME;
+        return this.pendingPreset != null && this.pendingPreset.usesFsr() ? PipelineSettings.FSR_MODULE_NAME : PipelineSettings.XESS_MODULE_NAME;
     }
 
     String upscalerAttribute() {
-        return this.pendingPreset == Presets.RT_NRD_FSR ? PipelineSettings.FSR_MODE_ATTRIBUTE : PipelineSettings.XESS_MODE_ATTRIBUTE;
+        return this.pendingPreset != null && this.pendingPreset.usesFsr() ? PipelineSettings.FSR_MODE_ATTRIBUTE : PipelineSettings.XESS_MODE_ATTRIBUTE;
     }
 
     /** The module and attribute holding the custom render resolution of the chosen pipeline's upscaler. */
@@ -304,7 +304,7 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         if (usingDlss()) {
             return new String[] {Pipeline.DLSS_MODULE_NAME, PipelineSettings.DLSS_RENDER_SCALE_ATTRIBUTE};
         }
-        if (this.pendingPreset == Presets.RT_NRD_FSR) {
+        if (this.pendingPreset != null && this.pendingPreset.usesFsr()) {
             return new String[] {PipelineSettings.FSR_MODULE_NAME, PipelineSettings.FSR_RENDER_SCALE_ATTRIBUTE};
         }
         if (this.pendingPreset == Presets.RT_NRD_XESS) {
@@ -348,14 +348,19 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         } catch (NumberFormatException ignored) {
             // Left to the mode.
         }
-        this.pendingCustomScale = stored > 0;
+        this.pendingCustomScale = stored > 0 && PipelineSettings.offersRenderScale();
         this.pendingRenderScale = Math.max(renderScaleMin(), Math.min(100, stored > 0 ? stored : 50));
     }
 
     /** The FSR / XeSS mode a quality level uses: the same step as its DLSS mode. */
     private String upscalerModeFor(QualityPreset quality) {
         List<String> modes = upscalerModes();
-        return modes == null ? null : modes.get(Math.min(quality.dlssMode, modes.size() - 1));
+        int mode = quality.upscalerStep(onPhone());
+        return modes == null ? null : modes.get(Math.min(mode, modes.size() - 1));
+    }
+
+    private boolean onPhone() {
+        return this.pendingPreset == Presets.RT_GSR;
     }
 
     /** The quality level the current choices match, or Custom. */
@@ -368,15 +373,15 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
                 PipelineSettings.DLSS_MODES.get(quality.dlssMode)));
             dlssMatches &= upscalerModes() == null || this.pendingUpscalerMode == null
                 || Objects.equals(this.pendingUpscalerMode, upscalerModeFor(quality));
-            boolean fogMatches = this.pendingVolumetricFog == null || this.pendingVolumetricFog == quality.volumetricFog;
+            boolean fogMatches = this.pendingVolumetricFog == null || this.pendingVolumetricFog == quality.fog(onPhone());
             boolean cloudsMatch = this.pendingCloudMode == null
-                || Objects.equals(this.pendingCloudMode, PipelineSettings.CLOUD_MODES.get(quality.cloudMode));
-            boolean shaderMatches = (this.pendingBounces == null || this.pendingBounces == quality.bounces)
+                || Objects.equals(this.pendingCloudMode, PipelineSettings.shownCloudMode(PipelineSettings.CLOUD_MODES.get(quality.clouds(onPhone()))));
+            boolean shaderMatches = onPhone() || (this.pendingBounces == null || this.pendingBounces == quality.bounces)
                 && (this.pendingParallax == null || this.pendingParallax == quality.parallax)
                 && (this.pendingFogSamples == null || this.pendingFogSamples == quality.fogSamples);
             if (dlssMatches && fogMatches && cloudsMatch && shaderMatches
                 && staged("blockLightSampling", Options.blockLightSampling) == quality.blockLights
-                && staged("renderDistance", this.options.renderDistance().get()) == quality.renderDistance) {
+                && staged("renderDistance", this.options.renderDistance().get()) == quality.chunks(onPhone())) {
                 return quality;
             }
         }
@@ -396,13 +401,13 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         // A quality level picks the upscaler's mode; the Custom mode would hide that.
         this.pendingCustomScale = false;
         if (PipelineSettings.supportsVolumetricFog()) {
-            this.pendingVolumetricFog = quality.volumetricFog;
+            this.pendingVolumetricFog = quality.fog(onPhone());
         }
         if (PipelineSettings.supportsClouds()) {
-            this.pendingCloudMode = PipelineSettings.CLOUD_MODES.get(quality.cloudMode);
+            this.pendingCloudMode = PipelineSettings.shownCloudMode(PipelineSettings.CLOUD_MODES.get(quality.clouds(onPhone())));
         }
         stage("blockLightSampling", quality.blockLights);
-        stage("renderDistance", quality.renderDistance);
+        stage("renderDistance", quality.chunks(onPhone()));
         if (this.pendingBounces != null) {
             this.pendingBounces = quality.bounces;
         }
@@ -431,7 +436,7 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         applyQuality(result.quality());
         stage("renderDistance", result.renderDistance());
         stage("tracedTextureDetail", result.tracedTextureDetail());
-        stage("outputResolution", OutputResolution.NATIVE.name());
+        stage("outputResolution", OutputResolution.DEFAULT.name());
         this.pendingCollectEmission = true;
         this.pendingChunkAuto = true;
         syncChunkAuto();
@@ -464,6 +469,8 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         stage("rainWetness", true);
         stage("snowAccumulation", true);
         stage("blockOutline", false);
+        stage("phoneStaysCool", true);
+        stage("touchMenu", com.g2806.radiante.client.AndroidSupport.isAndroid());
         stage("modOverlays", true);
         stage("textBackgrounds", true);
         stage("glowingPixelLight", false);
@@ -486,12 +493,13 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         stage("moonPathAzimuth", 0);
         stage("moonSpriteRotation", 0);
         stage("vanillaCelestialOrientation", true);
-        stage("outputResolution", OutputResolution.NATIVE.name());
+        stage("outputResolution", OutputResolution.DEFAULT.name());
         stage("outputResolutionPercent", OutputResolution.DEFAULT_PERCENT);
         this.forgetStoredSettings = true;
         // DLSS where the GPU has it, otherwise FSR, which every GPU runs: never back to no upscaler at all.
         this.pendingPreset = entryAvailable(Presets.RT_DLSSRR) ? Presets.RT_DLSSRR
-            : Pipeline.isPresetAvailable(Presets.RT_NRD_FSR.key) ? Presets.RT_NRD_FSR : null;
+            : Pipeline.isPresetAvailable(Presets.RT_NRD_FSR.key) ? Presets.RT_NRD_FSR
+            : Pipeline.isPresetAvailable(Presets.RT_GSR.key) ? Presets.RT_GSR : null;
         this.pendingDlssMode = "render_pipeline.module.dlss.attribute.mode.ultra_performance";
         this.pendingRayReconstruction = Boolean.TRUE;
         this.pendingGeneratedFrames = 0;

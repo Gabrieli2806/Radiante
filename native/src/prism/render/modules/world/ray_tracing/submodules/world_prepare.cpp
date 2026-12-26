@@ -1,4 +1,6 @@
 #include "prism/render/modules/world/ray_tracing/submodules/world_prepare.hpp"
+#include "prism/gpu/device.hpp"
+#include "prism/render/gpu_profiler.hpp"
 #include "prism/render/scene_stats.hpp"
 
 #include "prism/render/buffers.hpp"
@@ -19,6 +21,7 @@
 #include <iostream>
 #include <mutex>
 #include <stdexcept>
+#include <string_view>
 #include <type_traits>
 
 namespace {
@@ -29,6 +32,20 @@ using Clock = std::chrono::steady_clock;
 // a name. Compared by address.
 const std::string kShadowGroup = "shadow";
 const std::string kDefaultGroup = "default";
+
+// The hit groups as the phone's shaders number them (PHONE_GROUP_, world/phone/), which pick a geometry's group
+// themselves. A name it does not know is shaded as the default group, as the hit records do.
+constexpr std::string_view kRayQueryGroups[] = {"default",    "clouds",           "end_gateway", "end_portal",
+                                                "water_mask", "world_no_reflect", "text",        "transparent_only"};
+
+uint32_t rayQueryGroup(std::string_view name) {
+    const auto found = std::find(std::begin(kRayQueryGroups), std::end(kRayQueryGroups), name);
+    return found == std::end(kRayQueryGroups) ? 0u : static_cast<uint32_t>(found - std::begin(kRayQueryGroups));
+}
+
+bool rayQueriesOnly() {
+    return gpu::Device::tracing() == gpu::TracingSupport::RayQuery;
+}
 
 // Development timings (RADIANTE_DEV_PROFILE): where preparing the scene spends its time, averaged over 300 frames.
 struct PrepareProfile {
@@ -175,6 +192,7 @@ const WorldPrepare::ChunkCache &WorldPrepare::refreshChunkCache(Chunks &chunks) 
     cache.indexAddresses.clear();
     cache.positionAddresses.clear();
     cache.materialAddresses.clear();
+    cache.rayQueryGroups.clear();
 
     // The flat occupancy array lets the walk skip the empty slots (most of them, far out) without touching them.
     const auto &occupied = chunks.occupied();
@@ -199,6 +217,7 @@ const WorldPrepare::ChunkCache &WorldPrepare::refreshChunkCache(Chunks &chunks) 
         for (uint32_t j = 0; j < chunk->geometryCount; j++) {
             cache.hitGroupNames.push_back(groupNames != nullptr && j < groupNames->size() ? &(*groupNames)[j]
                                                                                         : &kDefaultGroup);
+            if (rayQueriesOnly()) cache.rayQueryGroups.push_back(rayQueryGroup(*cache.hitGroupNames.back()));
             cache.indexAddresses.push_back((*chunk->indexBufferAddresses)[j]);
             cache.positionAddresses.push_back((*chunk->positionBufferAddresses)[j]);
             cache.materialAddresses.push_back((*chunk->materialBufferAddresses)[j]);
@@ -231,12 +250,12 @@ WorldPrepare::LodWindow WorldPrepare::refreshLodCoverage(Chunks &chunks,
         lodCoverage_[3] = static_cast<uint32_t>(chunkCache_.lodStart);
         lodCoverage_[4] = static_cast<uint32_t>(lodEnd);
         auto buffer = chunks.lodCoverageBuffer();
-        commandBuffer->memoryBarrier(VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR, VK_ACCESS_2_SHADER_READ_BIT,
+        commandBuffer->memoryBarrier(gpu::Device::tracingStages(), VK_ACCESS_2_SHADER_READ_BIT,
                                      VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
         vkCmdUpdateBuffer(commandBuffer->vkCommandBuffer(), buffer->vkBuffer(), 0,
                           lodCoverage_.size() * sizeof(uint32_t), lodCoverage_.data());
         commandBuffer->memoryBarrier(VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
-                                     VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR, VK_ACCESS_2_SHADER_READ_BIT);
+                                     gpu::Device::tracingStages(), VK_ACCESS_2_SHADER_READ_BIT);
     }
 
     const int32_t originX = static_cast<int32_t>(lodCoverage_[0]);
@@ -410,6 +429,7 @@ void WorldPrepareContext::render() {
     tlasBuilder_->clear();
     tlasBuilder_->reserve(instanceCount);
     SceneStats::tlasInstances.store(static_cast<uint32_t>(instanceCount), std::memory_order_relaxed);
+    SceneStats::tlasChunks.store(static_cast<uint32_t>(chunkInstances), std::memory_order_relaxed);
     entityHitGroupNames_.clear();
     entityBlasOffsets_.clear();
     entityIndexAddresses_.clear();
@@ -417,6 +437,8 @@ void WorldPrepareContext::render() {
     entityMaterialAddresses_.clear();
     entityLastIndexAddresses_.clear();
     entityLastPositionAddresses_.clear();
+    entityRayQueryGroups_.clear();
+    entityTransforms_.clear();
 
     // Every instance's transform of last frame is written straight into the table's staging memory.
     glm::mat4 *lastTransforms = nullptr;
@@ -446,11 +468,13 @@ void WorldPrepareContext::render() {
     }
 
     gpu::diagnostics::checkpoint(commandBuffer->vkCommandBuffer(), "prepare:blas-built");
+    GpuProfiler::detail(commandBuffer->vkCommandBuffer(), "rt:structures");
     tlas = tlasBuilder_->record(commandBuffer);
     gpu::diagnostics::checkpoint(commandBuffer->vkCommandBuffer(), "prepare:tlas-built");
+    GpuProfiler::detail(commandBuffer->vkCommandBuffer(), "rt:instances");
     commandBuffer->memoryBarrier(VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
                                  VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR,
-                                 VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR,
+                                 gpu::Device::tracingStages(),
                                  VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR);
     if (g_profile.enabled) {
         const double stepMs = lap(profileClock);
@@ -563,10 +587,12 @@ void WorldPrepareContext::addEntityInstances(WorldPrepare &prepare,
 
         const uint32_t geometryCount = entity->geometryCount;
         const auto *groupNames = entity->geometryGroupNames.get();
+        if (rayQueriesOnly()) entityTransforms_.push_back(toMatrix(transform));
         entityHitGroupNames_.push_back(&kShadowGroup);
         for (uint32_t j = 0; j < geometryCount; j++) {
             entityHitGroupNames_.push_back(groupNames != nullptr && j < groupNames->size() ? &(*groupNames)[j]
                                                                                          : &kDefaultGroup);
+            if (rayQueriesOnly()) entityRayQueryGroups_.push_back(rayQueryGroup(*entityHitGroupNames_.back()));
             entityIndexAddresses_.push_back((*entity->indexBufferAddresses)[j]);
             entityPositionAddresses_.push_back((*entity->positionBufferAddresses)[j]);
             entityMaterialAddresses_.push_back((*entity->materialBufferAddresses)[j]);
@@ -623,6 +649,14 @@ void WorldPrepareContext::stageTables(const WorldPrepare::ChunkCache &cache,
     stage(Table::MaterialAddresses, cache.materialAddresses.data(), chunkGeometries, entityMaterialAddresses_);
     stage(Table::LastIndexAddresses, noData, chunkGeometries, entityLastIndexAddresses_);
     stage(Table::LastPositionAddresses, noData, chunkGeometries, entityLastPositionAddresses_);
+    if (rayQueriesOnly()) {
+        stage(Table::RayQueryGroups, cache.rayQueryGroups.data(), chunkGeometries, entityRayQueryGroups_);
+        // A hit's record says which instance it is of, not how that one is turned. Sections never are.
+        glm::mat4 first(0.0f);
+        const auto firstEntity = static_cast<uint32_t>(cache.instances.size());
+        std::memcpy(&first, &firstEntity, sizeof(firstEntity));
+        stage(Table::EntityObjectToWorld, &first, 1, entityTransforms_);
+    }
     frameTable(Table::LastObjectToWorld).flush();
 }
 
@@ -630,6 +664,7 @@ void WorldPrepareContext::recordUploads(const std::shared_ptr<gpu::CommandBuffer
                                         uint32_t queueIndex) {
     uploadBarriers_.clear();
     for (const auto &table : tables_) {
+        if (table.buffer() == nullptr) continue;
         uploadBarriers_.push_back({
             .srcStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT,
             .srcAccessMask = VK_ACCESS_2_MEMORY_READ_BIT,
@@ -648,7 +683,7 @@ void WorldPrepareContext::recordUploads(const std::shared_ptr<gpu::CommandBuffer
         barrier.srcAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
         barrier.dstStageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT |
                                VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR |
-                               VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR;
+                               gpu::Device::tracingStages();
         barrier.dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
     }
     commandBuffer->barriersBufferImage(uploadBarriers_, {});

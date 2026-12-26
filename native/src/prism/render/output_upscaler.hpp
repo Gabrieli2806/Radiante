@@ -11,8 +11,8 @@ class Framework;
 
 // The final upscale of a lower output resolution: the world pipeline renders, denoises, upscales and post processes
 // at the output size Java picked, and this brings its picture to the window's size with AMD FidelityFX Super
-// Resolution 1 (EASU, then RCAS sharpening), before it is fused into Minecraft's target. Minecraft then draws its HUD
-// and menus over it at the window's resolution.
+// Resolution 1 (EASU, then RCAS sharpening), on a phone with Snapdragon Game Super Resolution 1, before it is fused into
+// Minecraft's target. Minecraft then draws its HUD and menus over it at the window's resolution.
 //
 // At the native output size nothing here runs: the framework blits the picture into Minecraft's target as it always
 // did.
@@ -39,11 +39,11 @@ class OutputUpscaler {
     bool prepare(Framework &framework, uint32_t width, uint32_t height, uint32_t frameCount);
 
     bool failed_ = false;
-    std::shared_ptr<gpu::ComputePipeline> easu_;
-    std::shared_ptr<gpu::ComputePipeline> rcas_;
+    std::shared_ptr<gpu::ComputePipeline> upscale_; // EASU, or on a phone GSR 1
+    std::shared_ptr<gpu::ComputePipeline> rcas_; // null on a phone, as its table and its input
     std::shared_ptr<gpu::Sampler> linear_;
     // One pair per frame slot: a slot's tables are rewritten when it records, after the frame it held last has ended.
-    std::vector<std::shared_ptr<gpu::DescriptorTable>> easuTables_;
+    std::vector<std::shared_ptr<gpu::DescriptorTable>> upscaleTables_;
     std::vector<std::shared_ptr<gpu::DescriptorTable>> rcasTables_;
     // EASU's result, in half floats so RCAS sharpens it without another rounding to 8 bits; then the sharpened picture.
     std::shared_ptr<gpu::DeviceLocalImage> upscaled_;

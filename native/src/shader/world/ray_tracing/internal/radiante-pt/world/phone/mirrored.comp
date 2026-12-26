@@ -1,0 +1,33 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// What the mirror ray met, in the light it stands in; the sky is left to sky.comp.
+#include "world/phone/phone_pass.glsl"
+#include "world/phone/phone_surface.glsl"
+#include "world/phone/phone_light.glsl"
+#include "world/phone/phone_soft.glsl"
+#include "world/phone/phone_memory.glsl"
+#include "world/phone/phone_known.glsl"
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(outputImage);
+    if (any(greaterThanEqual(pixel, size))) { return; }
+    uvec4 view = imageLoad(phoneStateImage, ivec3(pixel, PHONE_VIEW));
+    if ((view.w & PHONE_MIRRORS) == 0u) { return; }
+    uvec4 record = imageLoad(phoneStateImage, ivec3(pixel, PHONE_HIT));
+    if (record.x == 0u) {
+        view.w |= PHONE_MIRROR_SKY;
+        imageStore(phoneStateImage, ivec3(pixel, PHONE_VIEW), view);
+        return;
+    }
+    phoneLoadFrame();
+    vec3 direction = phoneUnpackNormal(imageLoad(phoneStateImage, ivec3(pixel, PHONE_MIRROR)).w);
+    PhoneHit hit = phoneHitOf(record);
+    PhoneSurface s = phoneSurface(hit, direction, (uintBitsToFloat(view.y) + hit.t) * phoneConeSpread(vec2(size)));
+    vec3 weight = imageLoad(phoneLightImage, ivec3(pixel, PHONE_WEIGHT)).rgb;
+    vec4 shown = imageLoad(phoneLightImage, ivec3(pixel, PHONE_SHOWN));
+    vec3 from = uintBitsToFloat(imageLoad(phoneStateImage, ivec3(pixel, PHONE_SURFACE)).xyz);
+    shown.rgb += weight * (phoneSentBackKnown(s, from) + phoneGlow(s, true));
+    imageStore(phoneLightImage, ivec3(pixel, PHONE_SHOWN), shown);
+}

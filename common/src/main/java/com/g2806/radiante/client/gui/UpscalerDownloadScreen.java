@@ -121,7 +121,7 @@ public class UpscalerDownloadScreen extends DialogScreen {
         String key = "screen.radiante.download." + this.component.id;
         switch (this.mode) {
             case OFFER, CONFIRM -> {
-                say(text(key + ".message", megabytes));
+                say(text(UpscalerDownloads.isFromDriver(this.component) ? key + ".newest" : key + ".message", megabytes));
                 choice(text("screen.radiante.download.start", megabytes), this::start);
                 if (this.mode == Mode.CONFIRM) {
                     choice(text("gui.cancel"), this::onClose);
@@ -143,7 +143,8 @@ public class UpscalerDownloadScreen extends DialogScreen {
                 });
             }
             case DELETE -> {
-                say(text("screen.radiante.download.delete.message"));
+                say(text(this.component == Component.DLSS && UpscalerDownloads.driverHasDlss()
+                    ? "screen.radiante.download.delete.driver" : "screen.radiante.download.delete.message"));
                 choice(text("screen.radiante.download.delete"), this::delete);
                 choice(text("gui.cancel"), this::onClose);
             }
@@ -191,7 +192,9 @@ public class UpscalerDownloadScreen extends DialogScreen {
     }
 
     private void delete() {
-        boolean inUse = isInUse(this.component);
+        // With a DLSS of the driver's the picture stays as it is, and comes from that one from the next start on.
+        boolean inUse = isInUse(this.component)
+            && !(this.component == Component.DLSS && UpscalerDownloads.driverHasDlss());
         UpscalerDownloads.delete(this.component);
         if (inUse) {
             // The pipeline of an upscaler that is gone becomes the best one there is without it.
@@ -210,7 +213,8 @@ public class UpscalerDownloadScreen extends DialogScreen {
         if (this.progress != null && this.progress.error == null) {
             boolean staged = this.progress.staged;
             this.progress = null;
-            this.mode = staged ? Mode.UPDATED : UpscalerDownloads.enableNow(this.component) ? Mode.SWITCH : Mode.RESTART;
+            // The driver's DLSS is drawing the picture: it cannot be swapped under it, so the new one waits as an update.
+            this.mode = staged || isInUse(this.component) ? Mode.UPDATED : UpscalerDownloads.enableNow(this.component) ? Mode.SWITCH : Mode.RESTART;
         }
         this.rebuildWidgets();
     }

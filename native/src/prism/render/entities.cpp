@@ -135,7 +135,10 @@ void attachGeometry(Entity &entity,
                     std::vector<Entity *> &awaitingStructure) {
     std::shared_ptr<gpu::BlasBuild> build;
     if (entity.prebuiltBLAS < 0) {
-        build = batch.add(VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR);
+        // Built every frame it moves in: on a phone that takes longer than a better structure saves its rays.
+        build = batch.add(gpu::Device::tracing() == gpu::TracingSupport::RayQuery ?
+                              VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR :
+                              VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR);
         awaitingStructure.push_back(&entity);
     }
 
@@ -712,6 +715,7 @@ void Entities::build() {
     s.newStaticBuilds.clear();
     // Cached entities come after the ones built this frame.
     s.entityBatch->entities.insert(s.entityBatch->entities.end(), s.reused.begin(), s.reused.end());
+    SceneStats::cachedEntities.store(static_cast<uint32_t>(s.reused.size()), std::memory_order_relaxed);
     buildLightBuffer();
     if (g_queueProfile.enabled) {
         const auto finalizeEnd = std::chrono::steady_clock::now();
