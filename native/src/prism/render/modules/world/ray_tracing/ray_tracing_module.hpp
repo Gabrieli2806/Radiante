@@ -8,6 +8,7 @@
 #include "prism/render/shader_prewarm.hpp"
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -226,6 +227,7 @@ class RayTracingModule : public WorldModule, public SharedObject<RayTracingModul
     void uploadStaticSbts();
 
     void render(RayTracingModuleContext &context);
+    void logRayQueryFrames();
     const std::vector<ExpressionEvaluator::Variable> &updateExpressionVariables();
     void bindScene(RayTracingModuleContext &context);
     ExecutionVariables frameVariables() const;
@@ -264,6 +266,10 @@ class RayTracingModule : public WorldModule, public SharedObject<RayTracingModul
     std::unordered_map<std::string, std::string> globalVariables_;
     // The values the pack's expressions may name besides its variables, as of the frame being recorded.
     std::vector<ExpressionEvaluator::Variable> expressionVariables_;
+
+    // Since logRayQueryFrames last wrote.
+    uint32_t rayQueryFrames_ = 0;
+    std::chrono::steady_clock::time_point rayQueryLogged_ = std::chrono::steady_clock::now();
 
     std::vector<Pass> passes_;
     std::unordered_map<std::string, size_t> passIndices_;

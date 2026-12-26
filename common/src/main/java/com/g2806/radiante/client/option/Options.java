@@ -122,6 +122,12 @@ public class Options {
      */
     public static volatile int backgroundFrameRate = 15;
     public static final int MAX_BACKGROUND_FRAME_RATE = 60;
+    /** Larger rows and arrows in Radiante's screens, for a finger (TouchMenu). */
+    public static volatile boolean touchMenu = com.g2806.radiante.client.AndroidSupport.isAndroid();
+    /** On a phone, fewer frames a second once it is hot, so that it does not get hotter (PhoneHeat). */
+    public static volatile boolean phoneStaysCool = true;
+    /** Whether a phone's own starting values were set, which is done once (PhoneStart). */
+    public static volatile boolean phoneStarted = false;
     /**
      * Lets Minecraft's level render run over the traced world, with nothing of its own to draw, so that what other
      * mods draw into the world shows: schematics, selection boxes, waypoint beams, guides.
@@ -185,11 +191,11 @@ public class Options {
     /** The key Reflex was saved under while it was only on or off; on then was on with Boost. */
     private static final String OLD_REFLEX_KEY = "reflex";
     /**
-     * The size the world is rendered and upscaled to before a final FSR 1 upscale to the window, by
+     * The size the world is rendered and upscaled to before a final spatial upscale to the window, by
      * com.g2806.radiante.client.render.OutputResolution name. NATIVE renders at the window's size; CUSTOM at
      * outputResolutionPercent of it.
      */
-    public static volatile String outputResolution = "NATIVE";
+    public static volatile String outputResolution = com.g2806.radiante.client.render.OutputResolution.DEFAULT.name();
     /** The share of the window, in percent, the Custom output resolution renders at. */
     public static volatile int outputResolutionPercent = com.g2806.radiante.client.render.OutputResolution.DEFAULT_PERCENT;
 
@@ -313,6 +319,9 @@ public class Options {
         bool("blockOutline", () -> blockOutline, v -> blockOutline = v),
         number("backgroundFrameRate", () -> backgroundFrameRate,
             v -> backgroundFrameRate = Math.max(0, Math.min(MAX_BACKGROUND_FRAME_RATE, v))),
+        bool("phoneStaysCool", () -> phoneStaysCool, v -> phoneStaysCool = v),
+        bool("touchMenu", () -> touchMenu, v -> touchMenu = v),
+        bool("phoneStarted", () -> phoneStarted, v -> phoneStarted = v),
         bool("modOverlays", () -> modOverlays, v -> modOverlays = v),
         bool("textBackgrounds", () -> textBackgrounds, v -> textBackgrounds = v),
         bool("parallaxTransparentEdges", () -> parallaxTransparentEdges, v -> parallaxTransparentEdges = v),
@@ -379,7 +388,9 @@ public class Options {
         if (percent > 0) {
             outputResolutionPercent = percent;
         }
-        outputResolution = value.name();
+        boolean elsewhere = value == com.g2806.radiante.client.render.OutputResolution.AUTO
+            && !com.g2806.radiante.client.AndroidSupport.isAndroid();
+        outputResolution = elsewhere ? com.g2806.radiante.client.render.OutputResolution.DEFAULT.name() : value.name();
     }
 
     private static int clamp(int value, int limit) {

@@ -1,0 +1,76 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// How much of the sun gets to every four by four pixels, kept from frame to frame. A pixel's one ray says all or nothing,
+// and in a dark room even one lit pixel of sixteen outshines all that is around it: the soft edge of a far shadow came out
+// as dots, and those of one frame alone in steps. Over sixteen frames they are few and small, and sun_smooth.comp takes out
+// what is left.
+#include "world/phone/phone_pass.glsl"
+#include "world/phone/phone_surface.glsl"
+#include "world/phone/phone_soft.glsl"
+
+const float SHADE_LOOKS = 16.0;
+
+void main() {
+    ivec2 tile = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(outputImage);
+    if (any(greaterThanEqual(tile * 4, size))) { return; }
+    int turn = phoneShadeTurn(worldUBO.frameCounter);
+    vec3 share = vec3(0.0);
+    float seen = 0.0;
+    float shut = 0.0;
+    [[dont_unroll]] for (int i = 0; i < 16; i++) {
+        float kept = imageLoad(phoneLightImage, ivec3(min(tile * 4 + ivec2(i & 3, i >> 2), size - 1), PHONE_SUN)).a;
+        if (kept == PHONE_NO_SUN) { continue; }
+        share += phoneSunShare(kept);
+        shut = max(shut, kept);
+        seen += 1.0;
+    }
+    if (seen == 0.0) {
+        imageStore(phoneShadeImage, ivec3(tile, turn), vec4(0.0, 0.0, 0.0, -1.0));
+        return;
+    }
+    // The tile speaks for the surface at its middle.
+    ivec2 middle = phoneShadePixel(tile, size);
+    uvec4 place = imageLoad(phoneStateImage, ivec3(middle, PHONE_SURFACE));
+    vec3 position = uintBitsToFloat(place.xyz);
+    vec3 face = phoneUnpackNormal(place.w);
+    float off = phoneReachOff(position);
+    if (shut > 0.0 && share.r + share.g + share.b > 0.0) {
+        vec4 same = vec4(0.0);
+        [[dont_unroll]] for (int i = 0; i < 16; i++) {
+            ivec2 pixel = min(tile * 4 + ivec2(i & 3, i >> 2), size - 1);
+            float kept = imageLoad(phoneLightImage, ivec3(pixel, PHONE_SUN)).a;
+            uvec4 other = imageLoad(phoneStateImage, ivec3(pixel, PHONE_SURFACE));
+            if (kept == PHONE_NO_SUN || other.w != place.w ||
+                abs(dot(uintBitsToFloat(other.xyz) - position, face)) > off) { continue; }
+            same += vec4(phoneSunShare(kept), 1.0);
+        }
+        if (same.a > 0.0) {
+            share = same.rgb;
+            seen = same.a;
+        }
+    }
+    share /= seen;
+
+    // What it had where the surface was last frame: one of the four tiles there, picked as often as it is near.
+    float looks = 1.0;
+    vec2 was = vec2(middle) + worldUBO.cameraJitter + imageLoad(motionVectorImage, middle).xy;
+    ivec2 from = ivec2(floor(was * 0.25 - 0.5 + phoneNoise(tile, 128u)));
+    if (all(greaterThanEqual(from, ivec2(0))) && all(lessThan(from * 4 + 2, size))) {
+        // The surface that tile spoke for.
+        vec4 before = imageLoad(phoneSoftImage, ivec3(from * 2 + 1, PHONE_SOFT_BEFORE_AT));
+        before.xyz += vec3(lastWorldUBO.cameraPos.xyz - worldUBO.cameraPos.xyz);
+        vec4 known = imageLoad(phoneShadeImage, ivec3(from, 1 - turn));
+        if (known.a >= 0.0 && known.a <= 2047.0 && finiteVec3(known.rgb) &&
+            phoneSameSurface(position, face, 2.0 * off, before) > 0.2) {
+            // Sixteen rays spread evenly are not far off: where they say something else than it had, the shadow has moved.
+            vec3 differs = abs(share - known.rgb);
+            float moved = smoothstep(0.15, 0.4, max(differs.r, max(differs.g, differs.b)));
+            looks = min(phoneShadeLooks(known.a) + 1.0, mix(SHADE_LOOKS, 1.0, moved));
+            share = mix(known.rgb, share, 1.0 / looks);
+            shut = shut > 0.0 ? mix(phoneShadeOff(known.a), shut, 0.25) : phoneShadeOff(known.a);
+        }
+    }
+    imageStore(phoneShadeImage, ivec3(tile, turn), vec4(share, phonePackShade(looks, shut)));
+}

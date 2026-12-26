@@ -47,8 +47,15 @@ public final class AutoTune {
         long vramBudgetMb,
         long vramTotalMb,
         float measuredGpuMs,
-        double currentLoadFactor
+        double currentLoadFactor,
+        boolean phone
     ) {
+        Probe(String gpuName, boolean nvidia, boolean intel, boolean dlssRrAvailable, boolean dlssSrAvailable,
+            boolean xessAvailable, boolean fsrAvailable, boolean reflexSupported, int windowWidth, int windowHeight,
+            long vramUsedMb, long vramBudgetMb, long vramTotalMb, float measuredGpuMs, double currentLoadFactor) {
+            this(gpuName, nvidia, intel, dlssRrAvailable, dlssSrAvailable, xessAvailable, fsrAvailable, reflexSupported,
+                windowWidth, windowHeight, vramUsedMb, vramBudgetMb, vramTotalMb, measuredGpuMs, currentLoadFactor, false);
+        }
     }
 
     /** Chosen settings produced by {@link #recommend(Probe)}. */
@@ -68,6 +75,9 @@ public final class AutoTune {
 
     /** Recommends optimal settings from a hardware and timing probe. Pure and deterministic for unit testing. */
     public static Result recommend(Probe probe) {
+        if (probe.phone()) {
+            return recommendForPhone(probe);
+        }
         Presets preset;
         boolean rayReconstruction = false;
         if (probe.dlssRrAvailable()) {
@@ -136,6 +146,19 @@ public final class AutoTune {
             effectiveVram,
             live
         );
+    }
+
+    /**
+     * A phone has one pipeline, and traces a third of the picture's width and height whatever its GPU: the next step up
+     * is more than twice the pixels. What is left to choose is how far it sees, aiming at 30 frames a second with the GPU
+     * slowed by heat, which takes about a third of its speed.
+     */
+    private static Result recommendForPhone(Probe probe) {
+        boolean live = probe.measuredGpuMs() > 0.05f;
+        float ms = probe.measuredGpuMs();
+        int renderDistance = !live ? 6 : ms <= 12.0f ? 8 : ms <= 24.0f ? 6 : 4;
+        return new Result(Presets.RT_GSR, false, QualityPreset.MEDIUM, renderDistance, TracedTextureDetail.AUTO,
+            probe.reflexSupported(), live ? ms : 0.0f, ms, effectiveVramMb(probe), live);
     }
 
     private static long effectiveVramMb(Probe probe) {
@@ -219,7 +242,8 @@ public final class AutoTune {
             budgetMb,
             totalMb,
             gpuMs,
-            computeActiveLoadFactor(winW, winH)
+            computeActiveLoadFactor(winW, winH),
+            RadianteRenderer.tracesWithRayQueriesOnly()
         );
     }
 
@@ -279,8 +303,7 @@ public final class AutoTune {
             scaleFactor = 2.35;
         }
 
-        int[] outSize = OutputResolution.byName(Options.outputResolution)
-            .outputSize(Math.max(1, winW), Math.max(1, winH), Options.outputResolutionPercent);
+        int[] outSize = OutputResolution.chosen(Math.max(1, winW), Math.max(1, winH));
         double outRatio = ((double) outSize[0] * outSize[1]) / ((double) Math.max(1, winW) * Math.max(1, winH));
         scaleFactor *= Math.pow(Math.clamp(outRatio, 0.25, 1.0), 0.85);
 

@@ -2,7 +2,6 @@ package com.g2806.radiante.client.gui;
 
 import com.g2806.radiante.client.RadianteClient;
 import com.g2806.radiante.client.compat.vivecraft.VivecraftCompat;
-import com.g2806.radiante.client.option.Options;
 import com.g2806.radiante.client.pipeline.Pipeline;
 import com.g2806.radiante.client.pipeline.PipelineBuild;
 import com.g2806.radiante.platform.RadiantePlatform;
@@ -178,8 +177,7 @@ public final class PipelineWarmUp {
     static int[] traceSize(Minecraft minecraft) {
         int width = minecraft.gameRenderer.mainRenderTarget().width;
         int height = minecraft.gameRenderer.mainRenderTarget().height;
-        return OutputResolution.byName(Options.outputResolution).outputSize(width, height,
-            Options.outputResolutionPercent);
+        return OutputResolution.now(width, height);
     }
 
     private static void start(Minecraft minecraft) {

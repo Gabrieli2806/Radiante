@@ -59,6 +59,8 @@ native/build-windows.bat      # the renderer (Linux: native/build-linux.sh)
 ./gradlew :fabric:runClient   # a development client (also :neoforge:, :forge:)
 ```
 
+The renderer for Android (experimental) is a build of its own, `native/build-android.sh`: see [Android](docs/dev/android.md).
+
 > [!IMPORTANT]
 > Gradle does not rebuild the renderer, and its output is not in git. Run the native build again after any change
 > under `native/` and after every branch switch, or the game runs the old renderer and shaders.

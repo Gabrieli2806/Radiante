@@ -62,6 +62,8 @@ class WorldPrepare : public SharedObject<WorldPrepare> {
         std::vector<uint64_t> indexAddresses;
         std::vector<uint64_t> positionAddresses;
         std::vector<uint64_t> materialAddresses;
+        // Per geometry its hit group's number (rayQueryGroup), where a device traces with ray queries only.
+        std::vector<uint32_t> rayQueryGroups;
     };
 
     // A ray tracing pass's hit group table and every hit record's group as resolved against it: the chunks' part,
@@ -133,6 +135,8 @@ struct WorldPrepareContext : public SharedObject<WorldPrepareContext> {
         LastIndexAddresses, // per geometry, last frame's, or 0 where there was none
         LastPositionAddresses,
         LastObjectToWorld, // per instance: the transform it had last frame
+        RayQueryGroups,    // per geometry: its hit group, in place of the hit records (ray queries only)
+        EntityObjectToWorld, // the first entity's instance, then each entity's transform (ray queries only)
         Count,
     };
 
@@ -219,6 +223,8 @@ struct WorldPrepareContext : public SharedObject<WorldPrepareContext> {
     std::vector<uint64_t> entityMaterialAddresses_;
     std::vector<uint64_t> entityLastIndexAddresses_;
     std::vector<uint64_t> entityLastPositionAddresses_;
+    std::vector<uint32_t> entityRayQueryGroups_;
+    std::vector<glm::mat4> entityTransforms_;
 
     std::vector<std::pair<const std::string *, uint32_t>> resolvedNames_;
     std::vector<gpu::CommandBuffer::BufferMemoryBarrier> uploadBarriers_;

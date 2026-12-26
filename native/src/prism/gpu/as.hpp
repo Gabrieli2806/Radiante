@@ -223,13 +223,19 @@ class TlasBuilder : public SharedObject<TlasBuilder> {
 
     // Writes the instances and records the build. The returned structure is the same object frame after frame
     // until it has to grow. Follow with a barrier before tracing.
+    // On a phone, where a build is a tenth of the frame, the last frame's structure is fitted to the instances instead as
+    // long as they are the same ones in the same order: all of them only move with the camera, and a few mobs by themselves.
     std::shared_ptr<TLAS> record(const std::shared_ptr<CommandBuffer> &commandBuffer);
 
   private:
+    bool fitsLastFrame() const;
+
     std::shared_ptr<PhysicalDevice> physicalDevice_;
     std::shared_ptr<Device> device_;
     std::shared_ptr<VMA> vma_;
     std::vector<VkAccelerationStructureInstanceKHR> instances_;
+    std::vector<VkAccelerationStructureInstanceKHR> lastInstances_; // kept on phones only
+    uint32_t fittedFrames_ = 0;
     std::shared_ptr<HostVisibleBuffer> instanceBuffer_;
     std::shared_ptr<DeviceLocalBuffer> scratch_;
     std::shared_ptr<TLAS> tlas_;

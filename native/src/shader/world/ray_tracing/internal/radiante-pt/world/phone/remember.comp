@@ -1,0 +1,35 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// Keeps the light on what the picture shows where that is in the world (phone_memory.glsl): one in four of the cells the
+// soft light is worked out in, a frame.
+#include "world/phone/phone_pass.glsl"
+#include "world/phone/phone_surface.glsl"
+#include "world/phone/phone_light.glsl"
+#include "world/phone/phone_memory.glsl"
+
+#ifndef PHONE_LAST
+#    define PHONE_LAST PHONE_SOFT_B
+#endif
+
+void main() {
+    uint turn = worldUBO.frameCounter >> 2u;
+    ivec2 cell = ivec2(gl_GlobalInvocationID.xy) * 2 + ivec2(turn & 1u, (turn >> 1u) & 1u);
+    if (any(greaterThanEqual(cell, phoneSoftSize()))) { return; }
+    vec4 soft = imageLoad(phoneSoftImage, ivec3(cell, PHONE_LAST));
+    // Not from the first few rays, nor what the player holds, what is under water or what moves about.
+    if (soft.a < 4.0) { return; }
+    ivec2 pixel = min(phoneSoftPixel(cell), imageSize(outputImage) - 1);
+    uint flags = imageLoad(phoneStateImage, ivec3(pixel, PHONE_VIEW)).w;
+    if ((flags & PHONE_SEEN) == 0u || (flags & (PHONE_IN_WATER | PHONE_ON_HAND | PHONE_OWN_COLOURS)) != 0u) { return; }
+    PhoneSurface s = phoneLoadSurface(pixel);
+    if (hasOverlay(s.flags)) { return; }
+    phoneLoadFrame();
+    vec3 sun = g_sunLight * (INV_PI * max(dot(s.face, g_sunDirection), 0.0)) *
+               phoneSunShare(imageLoad(phoneLightImage, ivec3(pixel, PHONE_SUN)).a);
+    vec3 share = min((soft.rgb + sun) / phoneMemoryScale(phoneAmbient(s) + phoneSunGuess(s)), vec3(1000.0));
+    if (!finiteVec3(share)) { return; }
+    phoneMemoryAdd(phoneMemoryOf(s.position, s.face, PHONE_MEMORY_BLOCKS, false), share);
+    phoneMemoryAdd(phoneMemoryOf(s.position, s.face, PHONE_MEMORY_ROOMS, false), share);
+    phoneMemoryAdd(phoneMemoryOf(s.position, vec3(0.0), PHONE_MEMORY_ROOMS, true), share);
+}

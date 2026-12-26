@@ -2,6 +2,7 @@
 
 #include "prism/gpu/descriptor.hpp"
 #include "prism/gpu/device.hpp"
+#include "prism/gpu/diagnostics.hpp"
 #include "prism/gpu/micromap.hpp"
 #include "prism/gpu/render_pass.hpp"
 #include "prism/gpu/retire.hpp"
@@ -278,6 +279,7 @@ std::shared_ptr<GraphicsPipeline> GraphicsPipelineBuilder::build(std::shared_ptr
     info.basePipelineIndex = -1;
 
     VkPipeline pipeline = VK_NULL_HANDLE;
+    const diagnostics::BuildNote note("a graphics pipeline");
     const VkResult result =
         vkCreateGraphicsPipelines(device->vkDevice(), device->pipelineCache(), 1, &info, nullptr, &pipeline);
     if (result != VK_SUCCESS) throwBuildFailure("graphics pipeline", result);
@@ -395,13 +397,16 @@ ComputePipelineBuilder &ComputePipelineBuilder::definePipelineLayout(std::shared
 
 std::shared_ptr<ComputePipeline> ComputePipelineBuilder::build(std::shared_ptr<Device> device) const {
     VkComputePipelineCreateInfo info{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
+    if (diagnostics::pipelineStatsEnabled()) info.flags |= VK_PIPELINE_CREATE_CAPTURE_STATISTICS_BIT_KHR;
     info.stage = shaderStageInfo(shaderModule_, VK_SHADER_STAGE_COMPUTE_BIT);
     info.layout = pipelineLayout_;
 
     VkPipeline pipeline = VK_NULL_HANDLE;
+    const diagnostics::BuildNote note(shader_->label());
     const VkResult result =
         vkCreateComputePipelines(device->vkDevice(), device->pipelineCache(), 1, &info, nullptr, &pipeline);
     if (result != VK_SUCCESS) throwBuildFailure("compute pipeline", result);
+    if (diagnostics::pipelineStatsEnabled()) diagnostics::logPipelineStats(device->vkDevice(), pipeline, shader_->label());
     return ComputePipeline::create(std::move(device), pipeline);
 }
 

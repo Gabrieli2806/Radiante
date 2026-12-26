@@ -1,0 +1,35 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// The view goes on past a face it went through (through.comp). The last time (PHONE_LAST_TURN) it goes to what it ends on.
+#include "world/phone/phone_pass.glsl"
+#include "world/phone/phone_trace.glsl"
+
+#ifndef PHONE_LAST_TURN
+#    define PHONE_LAST_TURN 0
+#endif
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(pixel, imageSize(outputImage)))) { return; }
+    uvec4 view = imageLoad(phoneStateImage, ivec3(pixel, PHONE_VIEW));
+    if ((view.w & PHONE_RAY_WAITS) == 0u) { return; }
+    view.w &= ~PHONE_RAY_WAITS;
+#if PHONE_LAST_TURN
+    if ((view.w & PHONE_IN_WATER) != 0u) { view.w |= PHONE_WATER_ENDS; }
+#endif
+    imageStore(phoneStateImage, ivec3(pixel, PHONE_VIEW), view);
+    g_viewFlags = view.w;
+
+    uvec4 ray = imageLoad(phoneStateImage, ivec3(pixel, PHONE_RAY));
+    uint world = WORLD_MASK | PARTICLE_MASK | CLOUD_MASK | BOAT_WATER_MASK;
+    if (worldUBO.isFirstPerson == 0u) { world |= PLAYER_MASK; }
+    vec3 passed;
+    uvec4 record = phoneTrace(PHONE_LAST_TURN != 0 ? PHONE_FOR_VIEW_END : PHONE_FOR_VIEW, world, uintBitsToFloat(ray.xyz),
+                              phoneUnpackNormal(ray.w), PHONE_FAR, passed);
+    imageStore(phoneStateImage, ivec3(pixel, PHONE_HIT), record);
+#if PHONE_LAST_TURN
+    // The faces of water it did not stop at: the nearest is where the water it was in ends.
+    imageStore(phoneStateImage, ivec3(pixel, PHONE_SURFACE), uvec4(floatBitsToUint(g_waterEnds), 0u, 0u, 0u));
+#endif
+}

@@ -1,0 +1,32 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// The sun or the moon on the surface seen, and the ray that finds what stands in its light.
+#include "world/phone/phone_pass.glsl"
+#include "world/phone/phone_trace.glsl"
+#include "world/phone/phone_surface.glsl"
+#include "world/phone/phone_light.glsl"
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(pixel, imageSize(outputImage)))) { return; }
+    uvec4 view = imageLoad(phoneStateImage, ivec3(pixel, PHONE_VIEW));
+    uint flags = view.w;
+    if ((flags & (PHONE_SEEN | PHONE_OWN_COLOURS)) != PHONE_SEEN) {
+        imageStore(phoneLightImage, ivec3(pixel, PHONE_SUN), vec4(0.0, 0.0, 0.0, PHONE_NO_SUN));
+        return;
+    }
+    phoneLoadFrame();
+    PhoneSurface s = phoneLoadSurface(pixel);
+    PhoneRequest request;
+    vec4 light = vec4(0.0);
+    if (phoneSun(s, normalize(phoneEye() - s.position), phoneEvenNoise(pixel, 0u), request)) {
+        // The player's own model stops the sun, but not the light on what the player holds.
+        vec3 passed;
+        uint mask = (flags & PHONE_ON_HAND) != 0u ? WORLD_MASK : WORLD_MASK | PLAYER_MASK;
+        uint blocked = phoneTrace(PHONE_FOR_SHADOW, mask, request.origin, request.direction, request.reach, passed).x;
+        light = vec4(request.light, blocked == 0u ? phonePackSunTint(passed) : uintBitsToFloat(blocked));
+        if ((flags & PHONE_IN_WATER) != 0u) { light.rgb *= phoneThroughWater(request.direction.y, view.z, true); }
+    }
+    imageStore(phoneLightImage, ivec3(pixel, PHONE_SUN), light);
+}

@@ -18,6 +18,16 @@ bool verbose();
 
 // The last averages, "13.14 ms (world 11.35, sharc_paths 0.32, DLSS 0.56)", or empty before the first.
 std::string summary();
+// A step within a module, timed only when the marks are exact (RADIANTE_GPU_EXACT).
+void detail(VkCommandBuffer commandBuffer, std::string_view name);
+
+// The end of one of the ray tracing module's passes: a mark too, but on a phone, whose frame has some thirty, only when
+// asked (RADIANTE_GPU_PROFILE, RADIANTE_GPU_EXACT). There the module as a whole is timed.
+void pass(VkCommandBuffer commandBuffer, std::string_view name);
+bool everyPass();
+// Frames averaged into a summary, 60 unless set; and what was measured so far forgotten, where something else starts.
+void setReportFrames(uint32_t frames);
+void restart();
 
 // Short-window GPU timing probe for "Optimize for my GPU": clears recorded probe samples, reports how many completed
 // frames were timed since resetProbe(), and computes their outlier-trimmed mean in milliseconds.

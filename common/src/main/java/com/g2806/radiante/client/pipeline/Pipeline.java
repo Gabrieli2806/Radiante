@@ -45,6 +45,9 @@ public class Pipeline {
 
         boolean rayReconstruction();
 
+        /** Whether the GPU traces with ray queries only, as phones do. */
+        boolean rayQueriesOnly();
+
         String language();
     }
 
@@ -63,6 +66,11 @@ public class Pipeline {
         @Override
         public boolean rayReconstruction() {
             return isRayReconstructionAvailable();
+        }
+
+        @Override
+        public boolean rayQueriesOnly() {
+            return com.g2806.radiante.client.render.RadianteRenderer.tracesWithRayQueriesOnly();
         }
 
         @Override
@@ -162,6 +170,18 @@ public class Pipeline {
     }
 
     public static boolean isPresetAvailable(String presetName) {
+        // A phone's frame is made of passes of its own, which leave NRD and DLSS nothing to work on; no other GPU runs them.
+        if (host.rayQueriesOnly() != Objects.equals(presetName, Presets.RT_GSR.key)) {
+            return false;
+        }
+        if (Objects.equals(presetName, Presets.RT_GSR.key)) {
+            return areModulesAvailable(
+                    RAY_TRACING_MODULE_NAME,
+                    FSR_MODULE_NAME,
+                    TONE_MAPPING_MODULE_NAME,
+                    POST_RENDER_MODULE_NAME);
+        }
+
         if (Objects.equals(presetName, Presets.RT_DLSSRR.key)) {
             return areModulesAvailable(
                     RAY_TRACING_MODULE_NAME,
@@ -236,6 +256,9 @@ public class Pipeline {
      * Intel GPU, which runs it on its matrix units; FSR before XeSS everywhere else; NRD alone without any of them.
      */
     static String getBestAvailablePresetName() {
+        if (isPresetAvailable(Presets.RT_GSR.key)) {
+            return Presets.RT_GSR.key;
+        }
         if (isPresetAvailable(Presets.RT_NRD_DLSS.key)) {
             return Presets.RT_NRD_DLSS.key;
         }

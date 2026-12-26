@@ -1,0 +1,17 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// What water, glass and metal show reflected: the ray to it.
+#include "world/phone/phone_pass.glsl"
+#include "world/phone/phone_trace.glsl"
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(pixel, imageSize(outputImage)))) { return; }
+    if ((imageLoad(phoneStateImage, ivec3(pixel, PHONE_VIEW)).w & PHONE_MIRRORS) == 0u) { return; }
+    uvec4 ray = imageLoad(phoneStateImage, ivec3(pixel, PHONE_MIRROR));
+    vec3 passed;
+    uvec4 record = phoneTrace(PHONE_FOR_LIGHT, WORLD_MASK | (worldUBO.isFirstPerson == 0u ? PLAYER_MASK : 0u),
+                              uintBitsToFloat(ray.xyz), phoneUnpackNormal(ray.w), 512.0, passed);
+    imageStore(phoneStateImage, ivec3(pixel, PHONE_HIT), record);
+}

@@ -34,7 +34,8 @@ resource pack.
 - **HDR output**, motion blur and depth of field.
 - **Shader packs** to make your own path-traced look, and **presets** to save and share yours.
 - **Distant Horizons** far terrain, traced too (experimental).
-- **Light:** about 15 MB per loader. It runs on the Vulkan device Minecraft already creates.
+- **Android phones** that trace rays in hardware ([experimental](#android-experimental)).
+- **Light:** about 20 MB per loader. It runs on the Vulkan device Minecraft already creates.
 
 ## Requirements
 
@@ -43,6 +44,17 @@ resource pack.
 - Java 25, and Fabric (with Fabric API), NeoForge or Forge.
 
 Exact versions: [Getting started](docs/en/getting-started.md).
+
+## Android (experimental)
+
+The same jar runs on phones whose GPU traces rays, through a launcher that plays this Minecraft on the phone's own Vulkan
+driver. **So far it has been tried on one phone**, a Galaxy Z Fold 7 (Snapdragon 8 Elite); any other may work or not.
+
+- Phones have a ray tracer of their own, made for their GPUs. Computers do not use it, and phones do not use theirs.
+- It aims at 30 FPS or more and the look of the computer's, with fewer rays: expect more noise and a softer picture.
+- Not there: parallax, volumetric clouds, footprints, frost on glass and light patterns under water. Shader packs work in part.
+
+What it needs, and what to expect: [Android](docs/en/getting-started.md#android-experimental).
 
 ## Install
 

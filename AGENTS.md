@@ -39,6 +39,7 @@ in `native/src/shader/world/ray_tracing/internal/radiante-pt/`.
 | `native/src/tools/` | Offline checks: `check_shaders.py`, `check_example_packs.py`, `check_v1_layout.py`, `compile_pack.py`, `shader_pack_stage` and the small C++ tests (`native_tests` target, `ctest`) |
 | `native/src/shader/include/radiante/v1/` | The public headers shader packs include (`#include <radiante/v1/surface.glsl>`; `uniforms.glsl`, the per-frame uniforms under names of their own), the same for every pack on this Radiante. Written from scratch, nothing copied, so packs on them can keep their own licence (`LICENSE-EXCEPTION.md`); within v1 functions are only added, never renamed, removed or changed |
 | `examples/shaderpacks/` | Example packs built on radiante-pt (`./gradlew shaderPackExamples`); the design is `docs/dev/shader-packs.md`, the author guide `docs/en/shader-packs.md`, the roadmap issue #55 |
+| `native/src/shader/world/ray_tracing/internal/radiante-pt/world/phone/` | The frame of Android phones (experimental), in small compute passes with ray queries: the `"ray_query"` section of `configs.json`. Java's side is `AndroidSupport`, `PhoneStart` (a phone's first settings), `client/render/PhoneHeat` (frames and size by its heat), `client/pipeline/PhoneSettings` (what it leaves out); the upscalers are `snapdragon_gsr.cpp` and `display/sgsr1.comp`. [docs/dev/android.md](docs/dev/android.md) |
 | `docs/en`, `docs/es` | Player documentation (same pages in both languages), one page per settings section in `settings/` (`opciones/`) |
 | `docs/dev` | Developer documentation, English only: building, testing, architecture, shader pack design |
 | `dev/smoke/` | The visual smoke test (`smoke.py`, `scenes.json`), the measurement of what settings cost on the GPU (`bench.py`, `bench.json`) and the settings sweep, which finds settings that change nothing in the picture (`settings.py`, `settings.json`), and a first start without caches, watched for "Not Responding" (`cold_start.py`) |
@@ -62,6 +63,8 @@ in `native/src/shader/world/ray_tracing/internal/radiante-pt/`.
 - `./gradlew build` regenerates the headers in `native/include/`, which the middleware includes. A change to a
   `native` method changes its header: commit the header with it and change the C++ function to match, or the native
   build stops. Revert a header that changed without such a change.
+- Android (experimental): `native/build-android.sh` builds `libprismrt.so` for arm64 (`docs/dev/android.md`). A change to the
+  native code has to compile there too, without DLSS, NRD, XeSS and FidelityFX.
 - `-DPRISM_ENABLE_NRD=OFF` builds the renderer without the NRD module (its pipelines are then not offered). DLSS is
   not optional: NGX is part of the device set-up and of frame generation. Its libraries are not in the repository;
   the setup scripts and the CI fetch the pinned version, and CMake fetches them itself when `native/extern/DLSS/lib`
@@ -71,7 +74,8 @@ in `native/src/shader/world/ray_tracing/internal/radiante-pt/`.
 
 - After any change under `native/src/shader`, run `python native/src/tools/check_shaders.py`: it compiles Radiante PT
   under every compiled-in setting and debug view without the game (under a minute; the CI runs it too). A shader that
-  compiles at the defaults can still fail with one setting off.
+  compiles at the defaults can still fail with one setting off. After a change in radiante-pt, run it with `--ray-query` as well:
+  the same for the phones' passes, whose size it holds down.
 - After a change to a hook, to a file in radiante-pt's `common/` or to an example pack, run
   `python native/src/tools/check_example_packs.py --stage <build dir>/src/tools/Release/shader_pack_stage.exe`
   (the `shader_pack_stage` target of the native build; no `Release/` on Linux): it stages every pack in
@@ -166,6 +170,11 @@ in `native/src/shader/world/ray_tracing/internal/radiante-pt/`.
   the world allows commands.
 - `PBRVertex` (`common/shared.hpp`) is written by Java at fixed offsets (`PBRVertexWriter.OFF_*`): move a member in
   both, and in the `static_assert`s under the struct.
+- There are two ray tracers: `world.rgen`'s for computers, `world/phone/`'s for Android, and no setting swaps them. How something
+  looks (sun, lights, water, lava, sky, fog, glow) goes in radiante-pt's `common/` and `pt/`, which both use; only how rays are
+  shared out is each one's own. New work is for the computer first, and goes to phones where it fits. A third tracer is not
+  wanted.
+- A phone's defaults are tried as a new player has them, on battery, folded and open, cool and after half an hour of play, never with settings of one's own.
 - radiante-pt's defaults are the Bedrock RTX look: a change to one of them goes in `configs.json` (or
   `tone_mapping.yaml`) and in `BedrockRtxValues`. Other looks are shader packs, not settings.
 - The hook files and `common/pack_*.glsl` in radiante-pt are the shader pack interface (`radiante-pt@1`): keep their

@@ -1,0 +1,90 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// The surface the view ends on, in full: what it glows with, what the passes that light it need of it, and what the
+// upscaler is told of the pixel.
+#define PHONE_IN_FULL 1
+#include "world/phone/phone_pass.glsl"
+#include "world/phone/phone_surface.glsl"
+#include "world/phone/phone_light.glsl"
+#include "world/phone/phone_view.glsl"
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(outputImage);
+    if (any(greaterThanEqual(pixel, size))) { return; }
+    vec2 resolution = vec2(size);
+    vec2 center = vec2(pixel) + 0.5 + worldUBO.cameraJitter;
+    mat4 before = lastWorldUBO.cameraProjMat * lastWorldUBO.cameraEffectedViewMat;
+    uvec4 record = imageLoad(phoneStateImage, ivec3(pixel, PHONE_HIT));
+    PhoneView view = phoneLoadView(pixel);
+
+    if (record.x == 0u) {
+        // The sky (sky.comp).
+        imageStore(normalRoughnessImage, pixel, vec4(0.0));
+        imageStore(linearDepthImage, pixel, vec4(INF_DISTANCE));
+        imageStore(firstHitDepthImage, pixel, vec4(INF_DISTANCE));
+        imageStore(motionVectorImage, pixel,
+                   vec4(computeCameraMotionVector(before, center, vec4(phoneCameraRay(center, resolution, false), 0.0)), 0.0, 0.0));
+        return;
+    }
+
+    phoneLoadFrame();
+    vec3 origin, direction;
+    phoneViewRay(pixel, resolution, view.flags, origin, direction);
+    PhoneHit hit = phoneHitOf(record);
+    PhoneSurface s = phoneSurface(hit, direction, (view.travelled + hit.t) * phoneConeSpread(resolution));
+    bool hand = (view.flags & PHONE_ON_HAND) != 0u;
+    bool direct = (view.flags >> PHONE_PASSES_SHIFT) == 0u;
+    // Lava, and textures that are animated (Glow.ANIMATED, a trace of vertex glow): flames, a portal.
+    if (radianteIsLava(s.flags) || radianteIsThin(s.flags) || (s.vertexGlow > 0.0 && s.vertexGlow < 1e-4)) {
+        view.flags |= PHONE_CHANGES;
+    }
+
+    vec3 shown = imageLoad(phoneLightImage, ivec3(pixel, PHONE_SHOWN)).rgb;
+    if ((view.flags & PHONE_IN_WATER) != 0u) {
+        phoneWaterStretch(view, origin, direction, phoneWaterReach(pixel, view.flags, hit.t), shown);
+    }
+    view.travelled += hit.t;
+    view.flags |= PHONE_SEEN;
+    if (s.vertexGlow < VPT_OWN_COLOURS_MARK) {
+        shown += view.through * s.tint * vptOwnColours();
+        view.flags |= PHONE_OWN_COLOURS;
+        // Drawn by sky.comp, from where it is.
+        if (phoneIsPortal(s.group)) { view.flags |= PHONE_PORTAL | PHONE_CHANGES; }
+    } else {
+        shown += view.through * phoneGlow(s, true);
+    }
+    if (s.mat.metallic > 0.5 && (view.flags & PHONE_MIRRORS) == 0u) {
+        // Metal has no light of its own to gather: its ray goes to what it reflects, the more astray the rougher it is.
+        vec3 leaning = normalize(s.normal + s.mat.roughness * s.mat.roughness * phoneScatter(s, phoneNoise(pixel, 3u)));
+        vec3 mirrored = reflect(direction, leaning);
+        if (dot(mirrored, s.face) <= 0.0) { mirrored = reflect(direction, s.face); }
+        view.flags |= PHONE_MIRRORS;
+        imageStore(phoneStateImage, ivec3(pixel, PHONE_MIRROR),
+                   uvec4(floatBitsToUint(s.position + s.face * 0.002), phonePackNormal(mirrored)));
+        imageStore(phoneLightImage, ivec3(pixel, PHONE_WEIGHT),
+                   vec4(view.through * reflectionAlbedoGuide(s.mat.f0, s.mat.roughness, abs(dot(direction, s.normal))), 0.0));
+    }
+    imageStore(phoneLightImage, ivec3(pixel, PHONE_SHOWN), vec4(shown, 0.0));
+    phoneStoreView(pixel, view);
+    phoneStoreSurface(pixel, s);
+
+    // ---- What the upscaler and the passes after it are told
+    vec3 at = direct ? s.position : phoneEye() + phoneCameraRay(center, resolution, false) * view.travelled;
+    imageStore(normalRoughnessImage, pixel, vec4(s.normal, s.mat.roughness));
+    imageStore(linearDepthImage, pixel, vec4((worldUBO.cameraEffectedViewMat * vec4(at, 1.0)).z));
+    imageStore(firstHitDepthImage, pixel, vec4((mat3(worldUBO.cameraEffectedViewMat) * (at - worldUBO.cameraViewMatInv[3].xyz)).z));
+    vec3 was = at + vec3(worldUBO.cameraPos.xyz - lastWorldUBO.cameraPos.xyz);
+    if (hand) {
+        // Fixed to the camera, not to the world, and drawn with its own field of view (main_paths.glsl).
+        was = transpose(mat3(lastWorldUBO.cameraViewMat)) * (mat3(worldUBO.cameraViewMat) * at);
+    } else if (direct) {
+        vec3 previous;
+        if (phonePrevious(hit, previous)) { was = previous; }
+    }
+    vec4 clip = before * vec4(was, 1.0);
+    clip.xy /= clip.w;
+    if (hand && lastWorldUBO.handFovScale > 0.0) { clip.xy /= lastWorldUBO.handFovScale; }
+    imageStore(motionVectorImage, pixel, vec4((clip.xy * 0.5 + 0.5) * resolution - center, 0.0, 0.0));
+}

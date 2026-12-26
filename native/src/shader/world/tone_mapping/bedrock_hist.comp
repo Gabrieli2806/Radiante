@@ -38,6 +38,7 @@ layout(push_constant) uniform PushConstant {
     float manualExposure;
     float exposureBias;
     float dt;
+    int sampleStep;
 }
 pc;
 
@@ -59,15 +60,17 @@ void main() {
     barrier();
 
     ivec2 size = textureSize(hdrImage, 0);
-    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    // Each pixel counts for those left out around it, so that the total is the same.
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy) * pc.sampleStep + pc.sampleStep / 2;
+    uint share = uint(pc.sampleStep * pc.sampleStep);
     if (all(lessThan(pixel, size))) {
         float luminance = dot(texelFetch(hdrImage, pixel, 0).rgb, LUMA) * currentExposure();
         if (luminance > 0.0 && luminance < exp2(LOG2_MIN + LOG2_RANGE)) {
             float position = (max(log2(luminance), LOG2_MIN) - LOG2_MIN) * (float(BIN_COUNT - 1) / LOG2_RANGE);
             uint lower = uint(position);
             float upperShare = fract(position);
-            atomicAdd(groupBins[lower], uint((1.0 - upperShare) * WEIGHT_STEPS));
-            if (lower + 1u < BIN_COUNT) { atomicAdd(groupBins[lower + 1u], uint(upperShare * WEIGHT_STEPS)); }
+            atomicAdd(groupBins[lower], uint((1.0 - upperShare) * WEIGHT_STEPS) * share);
+            if (lower + 1u < BIN_COUNT) { atomicAdd(groupBins[lower + 1u], uint(upperShare * WEIGHT_STEPS) * share); }
         }
     }
     barrier();

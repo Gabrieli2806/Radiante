@@ -1,0 +1,54 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// What the light in the air comes to on the way out from the camera, a column of the grid at a time (phone_air.glsl).
+#include "world/phone/phone_pass.glsl"
+#include "world/phone/phone_surface.glsl"
+#include "world/phone/phone_light.glsl"
+#include "world/phone/phone_air.glsl"
+
+layout(set = 5, binding = 61, rgba16f) uniform writeonly image3D phoneAirImage;
+
+// The sun in a cell and in those beside it, each for as much as it was looked at: a cell that has just come into view knows
+// one ray, all or nothing, and takes after its neighbours.
+vec3 sunIn(ivec3 cell, ivec2 cells) {
+    vec4 sum = vec4(0.0);
+    int turn = phoneAirTurn(worldUBO.frameCounter);
+    [[dont_unroll]] for (int i = 0; i < 9; i++) {
+        ivec2 way = ivec2(i % 3, i / 3) - 1;
+        ivec2 at = clamp(cell.xy + way, ivec2(0), cells - 1);
+        float weight = (way.x == 0 ? 3.0 : 1.0) * (way.y == 0 ? 3.0 : 1.0);
+        vec4 light = imageLoad(phoneAirLightImage, ivec3(at, cell.z + turn));
+        sum += weight * light.a * vec4(light.rgb, 1.0);
+    }
+    return sum.rgb / max(sum.a, 1e-4);
+}
+
+void main() {
+    ivec2 column = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 cells = phoneAirCells();
+    if (any(greaterThanEqual(column, cells)) || !phoneAirLit()) { return; }
+    phoneLoadFrame();
+    vec2 size = vec2(imageSize(outputImage));
+    vec3 direction = phoneCameraRay(min((vec2(column) + 0.5) * float(PHONE_AIR_CELL), size), size, false);
+    FogMedium medium = fogMedium(direction);
+    float reach = fogVolumeReach();
+    float veil = fogVeilExtinction();
+    vec4 sun = vec4(0.0);
+    vec3 sky = vec3(0.0);
+    float near = 0.0;
+    [[dont_unroll]] for (int slice = 0; slice < PHONE_AIR_SLICES; slice++) {
+        float far = phoneAirDistance(float(slice + 1) / float(PHONE_AIR_SLICES), reach);
+        float stretch = far - near;
+        float at = 0.5 * (near + far);
+        float fog = phoneAirThickness(direction.y * at) * stretch;
+        vec3 left = exp(-(phoneAirHue() * (sun.a + 0.5 * fog) + veil * phoneShaftLength(at))) * stretch;
+        vec3 position = direction * at;
+        sun.rgb += left * max(fogMediumSource(medium, position, at, vec4(g_airLight * sunIn(ivec3(column, slice), cells), 0.0), vec3(0.0)), vec3(0.0));
+        sky += left * max(fogMediumSource(medium, position, at, vec4(0.0, 0.0, 0.0, 1.0), vec3(0.0)), vec3(0.0));
+        sun.a += fog;
+        near = far;
+        imageStore(phoneAirImage, ivec3(column, slice), sun);
+        imageStore(phoneAirImage, ivec3(column, slice + PHONE_AIR_SLICES), vec4(sky, 0.0));
+    }
+}

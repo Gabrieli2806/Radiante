@@ -13,11 +13,13 @@ class FSRUpscalerModuleContext;
 
 namespace prism {
 class FSR3Upscaler;
+class SnapdragonGsr;
 }
 
 // AMD FSR 3: the world image goes from the render resolution to the display resolution. The first-hit depth, the
 // motion vectors and the normals with roughness are scaled up alongside it, for the display-resolution passes after.
-// With FSR turned off the image is only stretched (a linear blit).
+// With FSR turned off the image is only stretched (a linear blit). In a build without FidelityFX (Android), Snapdragon GSR 2
+// does FSR's part (snapdragon_gsr.hpp).
 class FSRUpscalerModule : public WorldModule, public SharedObject<FSRUpscalerModule> {
     friend FSRUpscalerModuleContext;
 
@@ -105,6 +107,8 @@ class FSRUpscalerModule : public WorldModule, public SharedObject<FSRUpscalerMod
 
     // Made by build() when FSR is on and its context could be created; dropped by preClose().
     std::unique_ptr<prism::FSR3Upscaler> fsr3_;
+    // In its place where FidelityFX is not built in.
+    std::unique_ptr<prism::SnapdragonGsr> gsr_;
 
     std::shared_ptr<gpu::ComputePipeline> depthConversionPipeline_;
     std::shared_ptr<gpu::ComputePipeline> firstHitDepthUpscalePipeline_;
@@ -130,6 +134,10 @@ class FSRUpscalerModuleContext : public WorldModuleContext {
     void recordBlit(gpu::CommandBuffer &commandBuffer);
     void recordDepthConversion(FSRUpscalerModule &module, gpu::CommandBuffer &commandBuffer, glm::vec2 jitter);
     void recordFsr(FSRUpscalerModule &module, gpu::CommandBuffer &commandBuffer, const gpu::Data::WorldUBO &world);
+    void recordGsr(FSRUpscalerModule &module,
+                   gpu::CommandBuffer &commandBuffer,
+                   const gpu::Data::WorldUBO &world,
+                   uint32_t frameIndex);
     void recordAuxiliaryUpscales(FSRUpscalerModule &module, gpu::CommandBuffer &commandBuffer);
     // The time since this frame slot last ran, averaged over its last few runs (milliseconds).
     float smoothedFrameTime();

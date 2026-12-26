@@ -254,22 +254,64 @@ abstract class PanelScreen extends VersionCompat.DrawnScreen {
             return true;
         }
         for (Placed at : this.placed) {
-            if (at.button().enabled() && inside(event.x(), event.y(), at.x(), at.y(), at.w(), BUTTON)) {
+            if (at.button().enabled() && inside(event.x(), event.y(), at.x(), at.y() - TouchMenu.reach() / 2, at.w(),
+                BUTTON + TouchMenu.reach())) {
                 click();
                 at.button().run().run();
                 return true;
             }
         }
-        URI link = linkAt(event.x(), event.y());
+        // The list and the text beside it may be dragged: what is pressed there acts once it is let go.
+        boolean list = inside(event.x(), event.y(), this.listX, this.top, this.listW, this.listBottom - this.top);
+        if (!list && !inside(event.x(), event.y(), this.panelX, this.textTop, this.panelW, this.textBottom - this.textTop)) {
+            return false;
+        }
+        this.pressOnList = list;
+        this.press.begin(event.x(), event.y(), list ? this.scroll : this.panelScroll, TouchMenu.nowMs());
+        this.press.twice = doubleClick;
+        return true;
+    }
+
+    private final TouchMenu.Press press = new TouchMenu.Press();
+    private boolean pressOnList;
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (!this.press.down()) {
+            return super.mouseDragged(event, dragX, dragY);
+        }
+        if (this.press.scrolls(event.y())) {
+            if (this.pressOnList) {
+                this.scroll = clampScroll(this.press.scrollAt(event.y()));
+            } else {
+                this.panelScroll = clampPanel(this.press.scrollAt(event.y()));
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (!this.press.down()) {
+            return super.mouseReleased(event);
+        }
+        if (this.press.end()) {
+            clickAt(this.press.x(), this.press.y(), this.press.twice);
+        }
+        return true;
+    }
+
+    private void clickAt(double x, double y, boolean doubleClick) {
+        URI link = linkAt(x, y);
         if (link != null) {
             click();
             // Minecraft's own question, with the whole address in it: a pack is a stranger's.
             ConfirmLinkScreen.confirmLinkNow(this, link, false);
-            return true;
+            return;
         }
-        int card = cardAt(event.x(), event.y());
+        int card = cardAt(x, y);
         if (card < 0) {
-            return false;
+            return;
         }
         click();
         this.setFocused(null);
@@ -279,7 +321,6 @@ abstract class PanelScreen extends VersionCompat.DrawnScreen {
         } else {
             pick(card);
         }
-        return true;
     }
 
     @Override

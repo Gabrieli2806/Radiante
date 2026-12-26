@@ -147,7 +147,6 @@ final class SettingsLayout {
     static final int TEXT_BLOCKED = 0xFF6A716E;
     static final int NOTICE = 0xFFF0B040;
 
-    static final int ROW = Theme.ROW;
     static final int HEADER = Theme.HEADER;
     /** The heading of a group of options: lower than a row, as there is nothing in it to set. */
     static final int HEADING = 16;
@@ -205,6 +204,10 @@ final class SettingsLayout {
                       int w, Component ctrlLabel, Runnable ctrlAction, Component ctrlTooltip) {
         FlatButton(Component label, Runnable action, boolean enabled, Component tooltip, int x, int y, int w) {
             this(label, action, enabled, tooltip, x, y, w, null, null, null);
+        }
+
+        boolean over(double mouseX, double mouseY) {
+            return inside(mouseX, mouseY, this.x, this.y - TouchMenu.reach(), this.w, 16 + 2 * TouchMenu.reach());
         }
 
         /** Held Ctrl turns a button with a second action (Reset to Defaults: Rebuild Shaders) into that one. */
@@ -397,11 +400,11 @@ final class SettingsLayout {
         this.sidebarW = Math.min(names, Math.max(90, Math.min(150, this.width / 4)));
         int entries = Math.max(1, this.sections.size());
         this.entryTop = this.top + 38;
-        this.entryH = Math.min(20, (this.bottom - this.entryTop) / entries);
+        this.entryH = Math.min(row(), (this.bottom - this.entryTop) / entries);
         if (this.entryH < 16) {
             // No room for the mod's name over them: the version line at the top says it too.
             this.entryTop = this.top + 2;
-            this.entryH = Math.max(12, Math.min(20, (this.bottom - this.entryTop) / entries));
+            this.entryH = Math.max(12, Math.min(row(), (this.bottom - this.entryTop) / entries));
         }
         this.listX = this.sidebarX + this.sidebarW + GAP;
         int remaining = this.width - margin - this.listX;
@@ -542,8 +545,8 @@ final class SettingsLayout {
         }
         if (this.lines.isEmpty() && !this.sections.isEmpty()) {
             this.lines.add(new Line(this.sections.get(0), null, null,
-                Component.translatable("options.radiante.search.none"), false, y, ROW));
-            y += ROW;
+                Component.translatable("options.radiante.search.none"), false, y, row()));
+            y += row();
         }
         this.contentHeight = y;
     }
@@ -592,27 +595,27 @@ final class SettingsLayout {
                 y += HEADER + 2;
             }
             for (OptionInstance<?> option : shown) {
-                this.lines.add(new Line(section, option, null, null, false, y, ROW));
-                y += ROW;
+                this.lines.add(new Line(section, option, null, null, false, y, row()));
+                y += row();
             }
             for (Block block : blocks) {
-                int heading = block.icon() != null ? ROW : HEADING;
+                int heading = block.icon() != null ? row() : HEADING;
                 this.lines.add(new Line(section, null, null, null, false, y, heading, block));
                 y += heading;
                 if (filter.isEmpty() && !blockOpen(section, block)) {
                     continue;
                 }
                 for (OptionInstance<?> option : block.options()) {
-                    this.lines.add(new Line(section, option, null, null, false, y, ROW));
-                    y += ROW;
+                    this.lines.add(new Line(section, option, null, null, false, y, row()));
+                    y += row();
                 }
                 for (OptionInstance<?> option : block.advanced()) {
-                    this.lines.add(new Line(section, option, null, null, true, y, ROW));
-                    y += ROW;
+                    this.lines.add(new Line(section, option, null, null, true, y, row()));
+                    y += row();
                 }
                 if (block.options().isEmpty() && block.advanced().isEmpty() && block.empty() != null) {
-                    this.lines.add(new Line(section, null, null, block.empty(), false, y, ROW));
-                    y += ROW;
+                    this.lines.add(new Line(section, null, null, block.empty(), false, y, row()));
+                    y += row();
                 }
             }
             for (Group group : groups) {
@@ -620,8 +623,8 @@ final class SettingsLayout {
                 y += HEADING;
                 if (!filter.isEmpty() || openGroups.contains(group.key())) {
                     for (OptionInstance<?> option : group.options()) {
-                        this.lines.add(new Line(section, option, group, null, true, y, ROW));
-                        y += ROW;
+                        this.lines.add(new Line(section, option, group, null, true, y, row()));
+                        y += row();
                     }
                 }
             }
@@ -673,7 +676,7 @@ final class SettingsLayout {
         keysLead = false;
         focusedButton = -1;
         for (FlatButton flat : this.buttons) {
-            if (flat.enabled() && inside(mouseX, mouseY, flat.x(), flat.y(), flat.w(), 16)) {
+            if (flat.enabled() && flat.over(mouseX, mouseY)) {
                 clickSound();
                 flat.shownAction().run();
                 return true;
@@ -700,6 +703,14 @@ final class SettingsLayout {
         if (mouseY < this.top || mouseY >= this.bottom || mouseX < this.listX || mouseX >= this.listX + this.listW) {
             return false;
         }
+        // It may be the start of a drag: the row acts once it is let go.
+        this.press.begin(mouseX, mouseY, this.scroll, TouchMenu.nowMs());
+        this.press.button = button;
+        return true;
+    }
+
+    /** What the row at this point does when it is pressed. */
+    private boolean clickRow(double mouseX, double mouseY, int button) {
         int base = this.top - (int) this.scroll;
         for (Line line : this.lines) {
             if (line.sectionHeading() || line.note() != null) {
@@ -746,9 +757,7 @@ final class SettingsLayout {
             if (mouseX < valueRight() - trackW - 5) {
                 return;
             }
-            this.dragging = (OptionInstance<Integer>) option;
-            this.dragWidth = trackW;
-            this.dragX = valueRight() - trackW;
+            grab(option);
             dragTo(mouseX);
         } else if (option.values() instanceof OptionInstance.Enum<?> values) {
             List<Object> list = (List<Object>) values.valueListSupplier().getDefaultList();
@@ -759,19 +768,50 @@ final class SettingsLayout {
         relayoutRows();
     }
 
+    @SuppressWarnings("unchecked")
+    private void grab(OptionInstance<?> option) {
+        this.dragging = (OptionInstance<Integer>) option;
+        this.dragWidth = trackWidth();
+        this.dragX = valueRight() - this.dragWidth;
+    }
+
+    /** The slider whose track is at this point, when it can be moved. */
+    private OptionInstance<?> sliderAt(double mouseX, double mouseY) {
+        if (mouseX < valueRight() - trackWidth() - 5) {
+            return null;
+        }
+        int base = this.top - (int) this.scroll;
+        for (Line line : this.lines) {
+            if (line.option() != null && mouseY >= base + line.y() && mouseY < base + line.y() + line.height()) {
+                return line.option().values() instanceof OptionInstance.IntRange && !blocked(line.option())
+                    ? line.option() : null;
+            }
+        }
+        return null;
+    }
+
     // ---- where the parts of a row are ----
 
+    static int row() {
+        return TouchMenu.row();
+    }
+
     /** The width of an arrow beside a value picked from a list, with the space to the value. */
-    static final int ARROW = 9;
+    static int arrow() {
+        return TouchMenu.on() ? 18 : 9;
+    }
+
     /** The width kept for the button that puts an option back to its default. */
-    static final int RESET_W = 14;
+    static int resetW() {
+        return TouchMenu.on() ? 24 : 14;
+    }
 
     int valueRight() {
         return this.listX + this.listW - PAD - 4;
     }
 
     int trackWidth() {
-        return Math.min(90, this.listW / 3);
+        return Math.min(TouchMenu.on() ? 130 : 90, this.listW / 3);
     }
 
     boolean picksFromList(OptionInstance<?> option) {
@@ -788,30 +828,56 @@ final class SettingsLayout {
         if (option.values() instanceof OptionInstance.IntRange) {
             return valueRight() - Math.max(trackWidth(), text);
         }
-        return valueRight() - text - (picksFromList(option) ? ARROW * 2 : 0);
+        return valueRight() - text - (picksFromList(option) ? arrow() * 2 : 0);
     }
 
     private boolean onPrevious(OptionInstance<?> option, double mouseX) {
         int left = valueLeft(option);
-        return picksFromList(option) && mouseX >= left - 4 && mouseX < left + ARROW;
+        return picksFromList(option) && mouseX >= left - 4 && mouseX < left + arrow();
     }
 
     boolean onReset(OptionInstance<?> option, double mouseX) {
         int left = valueLeft(option);
-        return mouseX >= left - RESET_W - 4 && mouseX < left - 4;
+        return mouseX >= left - resetW() - 4 && mouseX < left - 4;
     }
 
-    boolean mouseDragged(double mouseX) {
-        if (this.dragging == null) {
-            return false;
+    boolean mouseDragged(double mouseX, double mouseY) {
+        if (this.dragging == null && this.press.sideways(mouseX, mouseY)) {
+            OptionInstance<?> slider = sliderAt(this.press.x(), this.press.y());
+            if (slider != null) {
+                this.press.drop();
+                focusedKey = focusKey(slider);
+                grab(slider);
+            }
         }
-        dragTo(mouseX);
-        return true;
+        if (this.dragging != null) {
+            dragTo(mouseX);
+            return true;
+        }
+        if (this.press.down()) {
+            if (this.press.scrolls(mouseY)) {
+                this.scroll = clampScroll(this.press.scrollAt(mouseY));
+                this.onScroll.accept(this.scroll);
+            }
+            return true;
+        }
+        return false;
     }
 
     void mouseReleased() {
-        this.dragging = null;
+        if (this.dragging != null) {
+            this.dragging = null;
+            relayoutRows();
+        }
+        boolean read = TouchMenu.on() && this.press.held(TouchMenu.nowMs());
+        if (this.press.end() && !read) {
+            clickRow(this.press.x(), this.press.y(), this.press.button);
+            // A press on a track moved the slider there, and no more.
+            this.dragging = null;
+        }
     }
+
+    final TouchMenu.Press press = new TouchMenu.Press();
 
     private void dragTo(double mouseX) {
         OptionInstance.IntRange range = (OptionInstance.IntRange) this.dragging.values();
@@ -904,8 +970,8 @@ final class SettingsLayout {
         int view = this.bottom - this.top;
         if (line.y() < this.scroll + HEADER) {
             this.scroll = clampScroll(line.y() - HEADER);
-        } else if (line.y() + ROW > this.scroll + view) {
-            this.scroll = clampScroll(line.y() + ROW - view);
+        } else if (line.y() + row() > this.scroll + view) {
+            this.scroll = clampScroll(line.y() + row() - view);
         }
         this.onScroll.accept(this.scroll);
         layoutButtons();
@@ -994,7 +1060,7 @@ final class SettingsLayout {
         if (mouseX < this.listX || mouseX > this.listX + this.listW || mouseY < this.top || mouseY > this.bottom) {
             return false;
         }
-        this.scroll = clampScroll(this.scroll - amount * ROW * 2);
+        this.scroll = clampScroll(this.scroll - amount * row() * 2);
         this.onScroll.accept(this.scroll);
         return true;
     }

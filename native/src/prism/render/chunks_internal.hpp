@@ -95,6 +95,7 @@ struct PackedRegions {
     bool shortIndices = false;
     bool compactMaterial = false;
     bool windy = false;
+    bool wide = false; // whole positions, not halves
 };
 
 inline int32_t floorModInt(int32_t value, int32_t divisor) {

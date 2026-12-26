@@ -1,0 +1,314 @@
+#ifndef VPT_PHONE_LIGHT_GLSL
+#define VPT_PHONE_LIGHT_GLSL
+
+// The light on a surface, on phones: the sun or moon, one block light or held light, and what stands in for the light
+// bounced further than the one ray traced for it.
+
+// The sun, the moon, the End's flash or a lightning flash: where it is and the light it gives, nothing where there is
+// none. The same for the whole picture: world/phone/frame.comp works it out, phoneLoadFrame takes it over.
+vec3 g_sunDirection = vec3(0.0, 1.0, 0.0);
+vec3 g_sunLight = vec3(0.0);
+float g_sunSpread = 3000.0;
+// The light of the open sky on a surface facing up, as the radiance a white one shows.
+vec3 g_skyLight = vec3(0.0);
+// The sun's light as the air shows it, partly in the sky's colour around it (applySampledLightChroma in
+// pt/pt_volumetric.glsl): without that the night sky lacked nearly half of its blue.
+vec3 g_airLight = vec3(0.0);
+
+// How many pixels a shadow's soft edge is wide, thrown by something `off` blocks from the surface, seen `travelled` away: a
+// sun of g_sunSpread throws nearly all of its light within twice this angle of its middle.
+float phoneShadeReach(float off, float travelled, ivec2 size) {
+    return 1.5 * inversesqrt(g_sunSpread) * off / (2.0 * phoneConeSpread(vec2(size)) * max(travelled, 0.1));
+}
+
+// What the light gathered by a ray that left for the sky is, along its way.
+vec3 phoneSky(vec3 direction) {
+    if (worldUBO.skyType == 2) { return dot(max(worldUBO.fogColor.rgb, vec3(0.0)), vec3(0.2126, 0.7152, 0.0722)) * vec3(0.6, 0.4, 0.9); }
+    if (worldUBO.skyType != 1) { return vec3(0.0); }
+    return mix(texture(skyFull, direction).rgb, celestialOvercastSky(direction, false), skyUBO.rainGradient);
+}
+
+void phoneLoadFrame() {
+    vec4 sun = imageLoad(phoneFrameImage, ivec2(0, 0));
+    g_sunDirection = sun.xyz;
+    g_sunSpread = sun.w;
+    g_sunLight = imageLoad(phoneFrameImage, ivec2(1, 0)).rgb;
+    g_skyLight = imageLoad(phoneFrameImage, ivec2(2, 0)).rgb;
+    g_airLight = imageLoad(phoneFrameImage, ivec2(3, 0)).rgb;
+}
+
+void phoneFindSun() {
+    g_skyLight = 0.4 * phoneSky(vec3(0.0, 1.0, 0.0)) + 0.2 * phoneSky(vec3(0.8, 0.6, 0.0)) +
+                 0.2 * phoneSky(vec3(-0.4, 0.6, 0.69282)) + 0.2 * phoneSky(vec3(-0.4, 0.6, -0.69282));
+    bool flash = worldUBO.skyType == 2 && endFlashIntensity() > 1e-3;
+    if (worldUBO.skyType != 1 && !flash) { return; }
+    bool lightning = lightningFlash() > 1e-3;
+    g_sunDirection = lightning ? lightningDirection() : flash ? celestialSunDirection() : celestialLightDirection();
+    g_sunSpread = lightning ? 400.0 : celestialSunDirection().y < 0.0 ? 1200.0 : 3000.0;
+    shadowRay.radiance = vec3(0.0);
+    shadowRay.throughput = vec3(1.0);
+    shadowRay.insideBoat = 0u;
+    shadowRay.pad0 = 0u;
+    vptShadowMiss(shadowRay, vec3(0.0));
+    g_sunLight = shadowRay.radiance * (lightning ? 1.0 : 1.0 - skyUBO.rainGradient);
+    g_airLight = g_sunLight;
+    vec3 around = max(texture(skyFull, g_sunDirection).rgb, vec3(0.0));
+    float level = luminance709(around);
+    if (!bedrockAtmosphereActive() && level > 1e-6) { g_airLight *= mix(vec3(1.0), around / level, 0.65); }
+}
+
+// A light a surface would get were nothing in between: the ray that finds out, and the light.
+struct PhoneRequest {
+    vec3 origin;
+    vec3 direction;
+    float reach;
+    vec3 light;
+};
+
+// How much of the light on a leaf's far side comes out at the near one (pt/pt_direct.glsl).
+const float PHONE_LEAF_LIGHT = 0.45;
+
+bool phoneSun(PhoneSurface s, vec3 view, vec2 xi, out PhoneRequest request) {
+    if (g_sunLight.r + g_sunLight.g + g_sunLight.b <= 0.0) { return false; }
+    float facing = dot(s.face, g_sunDirection);
+    bool leaves = radianteIsLeaves(s.flags);
+    vec3 response;
+    if (facing > 0.0) {
+        response = bedrockSolarBrdf(s.mat, view, s.normal, g_sunDirection);
+    } else {
+        // Through leaves and grass from behind, tinted by them.
+        if (!leaves && !radianteIsPlant(s.flags)) { return false; }
+        response = s.mat.albedo * (INV_PI * PHONE_LEAF_LIGHT * -facing * max(VPT_TRANSLUCENCY, 0.0));
+    }
+    request.light = response * g_sunLight;
+    if (max(request.light.r, max(request.light.g, request.light.b)) <= 1e-6) { return false; }
+    request.direction = SampleVMFXi(xi, g_sunDirection, g_sunSpread);
+    request.origin = s.position + (facing >= 0.0 ? s.face : -s.face) * 0.0004;
+    if (radianteIsPlant(s.flags)) {
+        // A blade stands in the light of the sun behind it. Left to the ray, that came out in stripes with the sun along the
+        // blade, where half of the rays met it: so it is worked out, from how much of the sun is on this side of it, and the
+        // ray leaves the way it goes. The face kept is the blade's own, lifted half way up (phone_surface.glsl).
+        vec2 blade = s.face.xz * inversesqrt(max(dot(s.face.xz, s.face.xz), 1e-6));
+        float wide = 2.0 * inversesqrt(g_sunSpread);
+        request.light *= dot(s.face.xz, s.face.xz) > 0.01 ? smoothstep(-wide, wide, dot(blade, g_sunDirection.xz)) : 1.0;
+        if (max(request.light.r, max(request.light.g, request.light.b)) <= 1e-6) { return false; }
+        request.origin = s.position + request.direction * 0.002;
+    } else if (facing > 0.0) {
+        // Nor does a wall the sun passes along stand in its own light.
+        request.direction -= min(2.0 * dot(request.direction, s.face), 0.0) * s.face;
+    }
+    // Past the leaf block's own far faces, which are the leaves the light comes through.
+    if (facing <= 0.0 && leaves) { request.origin += request.direction * 0.9; }
+    request.reach = 512.0;
+    return true;
+}
+
+// What is remembered of the block light picked, for the light grid (common/light_grid.glsl).
+int g_gridCell = -1;
+int g_gridSlot = -1;
+uint g_gridIndex = 0u;
+uint g_gridId = 0u;
+float g_gridIncident = 0.0;
+
+// One of what the player holds; as sampleOneHeldLight (common/block_light.glsl), without the ray.
+bool phoneHeldLight(PhoneSurface s, vec4 heldPos, vec4 heldColor, vec3 diffuse, out PhoneRequest request) {
+    if (heldColor.w <= 0.0) { return false; }
+    vec3 toLight = heldPos.xyz - s.position;
+    float distance2 = max(dot(toLight, toLight), 0.04);
+    float lightDistance = sqrt(distance2);
+    vec3 direction = toLight / lightDistance;
+    float cosine = dot(direction, s.normal);
+    if (lightDistance >= heldPos.w || cosine <= 0.0 || dot(direction, s.face) <= 0.0) { return false; }
+    float fade = 1.0 - pow(lightDistance / heldPos.w, 4.0);
+    float falloff = heldColor.w > 1.5 ? 1.0 / max(distance2, 0.25) : vptFlameFalloff(distance2);
+    request.light = heldColor.rgb * diffuse * (cosine * fade * fade * vptDayLift() * falloff *
+                                               VPT_INDIRECT_LIGHT_STRENGTH * worldUBO.heldLightBrightness);
+    request.origin = s.position + s.face * 0.0004;
+    request.direction = direction;
+    request.reach = max(lightDistance - 0.02, 0.0002);
+    return request.light.r + request.light.g + request.light.b > 1e-7;
+}
+
+#ifndef PHONE_LIGHT_CANDIDATES
+#    define PHONE_LIGHT_CANDIDATES 8
+#endif
+
+// One light for the surface's one ray, without the surface's own colour: a block light of the sections around, picked among a few by what each would
+// give (sampleBlockLight in common/block_light.glsl), or what the player holds.
+bool phoneBlockLight(PhoneSurface s, vec3 view, inout uint seed, out PhoneRequest request) {
+    g_gridSlot = -1;
+    float weight = (1.0 - s.mat.metallic) * max(1.0 - s.mat.emission, 0.0);
+    if (weight <= 1e-3) { return false; }
+    vec3 diffuse = vec3(weight / PI);
+    bool found = phoneHeldLight(s, worldUBO.heldLightPos, worldUBO.heldLightColor, diffuse, request);
+    PhoneRequest other;
+    if (!found) { found = phoneHeldLight(s, worldUBO.offHandLightPos, worldUBO.offHandLightColor, diffuse, request); }
+    if (worldUBO.blockLightSampling == 0u) { return found; }
+
+    int slots[28];
+    int slotCount = vptGatherNearLightSlots(s.position, slots);
+    if (slotCount == 0) { return found; }
+    VptLightGridCell cell = vptLoadLightGridCell(s.position, s.face);
+    VPT_FILTER_LIGHT_GRID_CELL(cell, slots, slotCount)
+
+    g_vptLitNormal = s.normal;
+    float weightSum = 0.0;
+    float chosenTarget = 0.0;
+    vec3 chosenLight = vec3(0.0);
+    vec3 chosenDirection = vec3(0.0);
+    float chosenReach = 0.0;
+    float chosenIncident = 0.0;
+    bool chosenPoint = false;
+    int chosenSlot = -1;
+    uint chosenIndex = 0u;
+    uint chosenId = 0u;
+    [[dont_unroll]] for (int i = 0; i < PHONE_LIGHT_CANDIDATES; i++) {
+        int slot;
+        uint index;
+        float chance;
+        bool picked;
+        VPT_PICK_ADAPTIVE_LIGHT(cell, slots, slotCount, seed, slot, index, chance, picked)
+        if (!picked || chance <= 0.0) { continue; }
+        VptPackedLight light = VptPackedLightBuffer(vptSlotLightAddress(slot)).lights[index];
+        float area = light.p0Area.w;
+        if (area <= 1e-8) { continue; }
+        bool pointLight = vptIsPointLight(light);
+        vec2 xi = vec2(rand(seed), rand(seed));
+        vec3 point = pointLight ? vptPointLightSample(light, xi, s.position) :
+                                  vptSampleTrianglePoint(light.p0Area.xyz, light.p1.xyz, light.p2.xyz, xi) -
+                                      vec3(worldUBO.cameraPos.xyz);
+        vec3 toLight = point - s.position;
+        float distance2 = dot(toLight, toLight);
+        if (distance2 <= 1e-6) { continue; }
+        float lightDistance = sqrt(distance2);
+        vec3 direction = toLight / lightDistance;
+        float cosine = dot(direction, s.normal);
+        float leaving = pointLight ? 1.0 : dot(light.normal.xyz, -direction);
+        if (cosine <= 0.0 || leaving <= 0.0 || dot(direction, s.face) <= 0.0) { continue; }
+        float falloff = pointLight ? vptPointLightFalloff(light, s.position) :
+                                     leaving / distance2 * vptLightRangeFade(lightDistance);
+        vec3 thrown = vptCastLight(light.radiance, area);
+        vec3 arriving = thrown * (cosine * falloff);
+        vec3 returned = arriving * diffuse;
+        float target = dot(returned, vec3(0.2126, 0.7152, 0.0722));
+        if (target <= 1e-10) { continue; }
+        float share = target * area / chance;
+        weightSum += share;
+        if (rand(seed) * weightSum < share) {
+            chosenTarget = target;
+            chosenLight = returned;
+            chosenDirection = direction;
+            // Short of the light, so that its own block does not shade it (common/block_light.glsl).
+            chosenReach = max(lightDistance - 0.02 - (pointLight ? 0.7 * light.normal.x : 0.0), 0.0002);
+            chosenPoint = pointLight;
+            chosenSlot = slot;
+            chosenIndex = index;
+            chosenId = floatBitsToUint(light.sourceIDData.x);
+            chosenIncident = dot(arriving, vec3(0.2126, 0.7152, 0.0722)) * area;
+        }
+    }
+    if (chosenTarget <= 0.0) { return found; }
+    vec3 light = chosenLight / chosenTarget * (weightSum / float(PHONE_LIGHT_CANDIDATES)) *
+                 (VPT_INDIRECT_LIGHT_STRENGTH * worldUBO.emissionBrightness);
+    if (chosenPoint) {
+        // A surface shines under a lamp, too (vptPointLightBrdf in common/block_light.glsl); here in its own colour, which is
+        // laid on only when the light is smoothed. Without it the ground round a torch had a fifth less light than it should.
+        LabPBRMat wide = s.mat;
+        float rough = clamp(wide.roughness, 0.0, 1.0);
+        wide.roughness = max(rough + (1.0 - rough) * 0.5 * sqrt(1.5 * rough), 0.01);
+        wide.albedo = max(wide.albedo, vec3(0.02));
+        float plain = luminance709(wide.albedo) * weight * INV_PI * max(dot(s.normal, chosenDirection), 1e-3);
+        light *= clamp(luminance709(bedrockSolarBrdf(wide, view, s.normal, chosenDirection)) / plain, 0.0, 4.0);
+    }
+    if (found) {
+        // One ray for the two, drawn by how much each has to give and carrying the light of both.
+        float held = max(request.light.r, max(request.light.g, request.light.b));
+        float block = max(light.r, max(light.g, light.b));
+        if (rand(seed) * (held + block) < held) {
+            request.light *= (held + block) / held;
+            return true;
+        }
+        light *= (held + block) / max(block, 1e-9);
+    }
+    request.light = light;
+    request.origin = s.position + s.face * 0.0004;
+    request.direction = chosenDirection;
+    request.reach = chosenReach;
+    if (cell.cellIndex >= 0 && vptShouldRecordLightGrid(gl_LaunchIDEXT.xy)) {
+        g_gridCell = cell.cellIndex;
+        g_gridSlot = chosenSlot;
+        g_gridIndex = chosenIndex;
+        g_gridId = chosenId;
+        g_gridIncident = chosenIncident;
+    }
+    return true;
+}
+
+// The light round a surface no ray was traced for, from the light Minecraft works out for every block: its sky light
+// tells how much of the sky's light gets there, its block light how near a lamp is.
+#ifndef PHONE_LAMP_LIGHT
+#    define PHONE_LAMP_LIGHT vec3(0.30, 0.17, 0.08)
+#endif
+vec3 phoneLampLight(PhoneSurface s) {
+    return PHONE_LAMP_LIGHT * (s.light.x * s.light.x * s.light.x * worldUBO.emissionBrightness * vptDayLift());
+}
+// How much of the light on the ground it sends back, taken for all ground alike.
+const float PHONE_GROUND = 0.35;
+// Under water it is the glow of the water, from all around (gather.comp); negative elsewhere.
+vec3 g_waterAround = vec3(-1.0);
+
+vec3 phoneAmbient(PhoneSurface s) {
+    if (g_waterAround.b >= 0.0) { return g_waterAround; }
+    float open = s.light.y * s.light.y;
+    float up = 0.5 + 0.5 * s.normal.y;
+    // A wall sees half the sky, and half the ground in the sun: by day the brighter half.
+    vec3 ground = PHONE_GROUND * (g_skyLight + g_sunLight * (INV_PI * max(g_sunDirection.y, 0.0)));
+    return (g_skyLight * up + ground * (1.0 - up)) * open + phoneLampLight(s);
+}
+
+// The sun on a surface no shadow ray was traced for: where Minecraft's sky light is at its fullest there is nothing over it.
+vec3 phoneSunGuess(PhoneSurface s) {
+    return g_sunLight * (INV_PI * max(dot(s.face, g_sunDirection), 0.0) * smoothstep(0.86, 1.0, s.light.y));
+}
+
+// A direction out of a surface, as often as light arriving that way counts.
+vec3 phoneScatter(PhoneSurface s, vec2 xi) {
+    float z = 1.0 - 2.0 * xi.x;
+    float angle = TWO_PI * xi.y;
+    vec3 direction = s.normal * 1.0001 + vec3(sqrt(max(1.0 - z * z, 0.0)) * vec2(cos(angle), sin(angle)), z);
+    direction *= inversesqrt(max(dot(direction, direction), 1e-12));
+    float out_ = dot(direction, s.face);
+    return out_ > 0.0 ? direction : direction - s.face * (2.0 * out_ - 1e-3);
+}
+
+// What a surface glows with: as the camera sees it, or as light on something else (pt/pt_shade_default.glsl).
+vec3 phoneGlow(PhoneSurface s, bool seen) {
+    bool lava = radianteIsLava(s.flags);
+    float emission = s.mat.emission;
+    vec3 colour;
+    if (seen) {
+        colour = lava ? vptLavaGlowColour(s.tint) : vptSeenGlowColour(s.tint);
+        if (!lava && emission > 0.0) {
+            float shown = vptSeenGlow(emission, s.tint);
+            if (s.mode == ALPHA_MODE_CUTOUT && emission >= VPT_FLAME_MIN_EMISSION) {
+                shown = max(shown, vptSeenGlowFloor(emission * VPT_FLAME_GLOW_BOOST));
+            }
+            emission = shown;
+        }
+    } else {
+        colour = lava ? vptLavaGlowColour(s.tint) : vptEmissiveColour(s.tint);
+        emission *= vptDayLift();
+    }
+    float strength = max(s.emissionTint.r, max(s.emissionTint.g, s.emissionTint.b));
+    vec3 tint = s.emissionTint;
+    if (seen) {
+        tint = strength > 0.0 && abs(strength - 1.0) > 0.01 ? vec3(clamp(sqrt(strength), 0.4, 1.8)) : vec3(1.0);
+    }
+    float vertexGlow = s.vertexGlow;
+    if (vertexGlow < 0.0) {
+        vertexGlow = !seen ? 0.0 : vptIsModelGlow(vertexGlow) ? vptModelGlow(vertexGlow) : -vertexGlow;
+    }
+    return (colour * (emission * VPT_BEDROCK_SEEN_EMISSION * worldUBO.emissionBrightness) + s.tint * vertexGlow) * tint;
+}
+
+#endif // VPT_PHONE_LIGHT_GLSL

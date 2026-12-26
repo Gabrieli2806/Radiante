@@ -4,6 +4,7 @@
 #include "prism/util/logging.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <unordered_set>
 #include <utility>
 
@@ -38,8 +39,12 @@ bool ShaderPack::initialize(const BuildConfig &config,
                             std::string &error,
                             const ShaderPackLoader::LoadOptions &options) {
     const fs::path builtIn = builtInShaderPackPath();
+    // RADIANTE_PACK_FOLDER: a pack's folder, beside the settings, in place of the chosen one. On a phone a shader is tried
+    // out by copying its file there, without a new jar.
+    const char *folder = std::getenv("RADIANTE_PACK_FOLDER");
     ShaderPackLoader::LoadResult loaded =
-        ShaderPackLoader::load(config.shaderPackPath, builtIn, config.language, options);
+        ShaderPackLoader::load(folder != nullptr ? Renderer::folderPath / folder : fs::path(config.shaderPackPath),
+                               builtIn, config.language, options);
     if (options.fallBack && loaded.success && loaded.shaderPack.requiresEmission &&
         !Renderer::options.collectChunkEmission) {
         loaded = ShaderPackLoader::load(builtIn, builtIn, config.language, options);

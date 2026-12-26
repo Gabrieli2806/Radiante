@@ -134,6 +134,9 @@ jobs:
       - name: Shaders under every setting
         # The path tracer is compiled in game with the player's settings: this compiles it under each of them.
         run: python3 native/src/tools/check_shaders.py
+      - name: Shaders of phones
+        # The passes a phone traces with instead, and that the settings screen leaves out what they do not read.
+        run: python3 native/src/tools/check_shaders.py --ray-query
       - name: Offline checks of the renderer
         # The checks in native/src/tools that need no game and no GPU (pack merge rules, hand bounds, emission).
         run: |
@@ -154,8 +157,51 @@ jobs:
           path: common/src/main/resources/radiante-native/linux-x64
           if-no-files-found: error
 
+  # The experimental renderer for phones (docs/dev/android.md).
+  native-android:
+    runs-on: ubuntu-24.04
+    env:
+      NDK_VERSION: 28.0.12674087
+    steps:
+      - uses: actions/checkout@v7
+      - name: NDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" "cmake;3.22.1" >/dev/null
+      - name: Vulkan SDK
+        run: |
+          curl -sL "https://sdk.lunarg.com/sdk/download/$VULKAN_SDK_VERSION/linux/vulkansdk-linux-x86_64-$VULKAN_SDK_VERSION.tar.xz" -o vulkan-sdk.tar.xz
+          mkdir -p "$HOME/vulkan" && tar -xJf vulkan-sdk.tar.xz -C "$HOME/vulkan"
+          echo "VULKAN_SDK=$HOME/vulkan/$VULKAN_SDK_VERSION/x86_64" >> "$GITHUB_ENV"
+          echo "$HOME/vulkan/$VULKAN_SDK_VERSION/x86_64/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v6
+        id: shaderc
+        with:
+          path: ~/shaderc-android
+          key: shaderc-android-${{ env.NDK_VERSION }}-${{ env.VULKAN_SDK_VERSION }}
+      - name: shaderc for Android
+        # The NDK ships it as source.
+        if: steps.shaderc.outputs.cache-hit != 'true'
+        run: |
+          ndk="$ANDROID_HOME/ndk/$NDK_VERSION"
+          cp -r "$ndk/sources/third_party/shaderc" /tmp/shaderc && cd /tmp/shaderc
+          "$ndk/ndk-build" NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=Android.mk APP_STL:=c++_static APP_ABI=arm64-v8a \
+            APP_PLATFORM=android-29 libshaderc_combined -j "$(nproc)"
+          mkdir -p ~/shaderc-android/lib ~/shaderc-android/include
+          cp "$(find . -name libshaderc_combined.a | head -1)" ~/shaderc-android/lib/
+          cp -r libshaderc/include/shaderc ~/shaderc-android/include/
+          cp -r third_party/spirv-tools/include/spirv-tools ~/shaderc-android/include/
+          cp -r "$VULKAN_SDK/include/vulkan" "$VULKAN_SDK/include/vk_video" ~/shaderc-android/include/
+      - name: Build
+        run: |
+          chmod +x native/build-android.sh
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" SHADERC_ANDROID="$HOME/shaderc-android" native/build-android.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: native-android
+          path: common/src/main/resources/radiante-native/android-arm64
+          if-no-files-found: error
+
   jars:
-    needs: [version, native-windows, native-linux]
+    needs: [version, native-windows, native-linux, native-android]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -172,9 +218,13 @@ jobs:
         with:
           name: native-linux
           path: common/src/main/resources/radiante-native/linux-x64
-      - name: Both renderers present
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-android
+          path: common/src/main/resources/radiante-native/android-arm64
+      - name: All renderers present
         run: |
-          for f in prismrt.dll linux-x64/libprismrt.so; do
+          for f in prismrt.dll linux-x64/libprismrt.so android-arm64/libprismrt.so; do
             test -s "common/src/main/resources/radiante-native/$f" || { echo "missing $f"; exit 1; }
           done
       - name: Build jars

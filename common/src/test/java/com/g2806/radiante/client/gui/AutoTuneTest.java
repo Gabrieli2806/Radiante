@@ -71,6 +71,18 @@ class AutoTuneTest {
     }
 
     @Test
+    void aPhoneGetsItsOnePipelineAndADistanceItsGpuHolds() {
+        for (float ms : new float[] {0.0f, 10.0f, 22.0f, 31.0f}) {
+            AutoTune.Result phone = AutoTune.recommend(new AutoTune.Probe(
+                "Adreno (TM) 830", false, false, false, false, false, false, false,
+                2520, 1080, 900, 7000, 11000, ms, 1.0, true));
+            assertEquals(Presets.RT_GSR, phone.preset());
+            assertFalse(phone.rayReconstruction());
+            assertEquals(ms == 10.0f ? 8 : ms == 31.0f ? 4 : 6, phone.renderDistance());
+        }
+    }
+
+    @Test
     void highEndGpuWithAmpleVramPicksUltra() {
         AutoTune.Result ultra = AutoTune.recommend(new AutoTune.Probe(
             "NVIDIA GeForce RTX 4090", true, false, true, true, false, true, true,

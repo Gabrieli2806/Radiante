@@ -163,6 +163,7 @@ DescriptorTableBuilder::DescriptorLayoutSetBindingBuilder::DescriptorLayoutSetBi
 DescriptorTableBuilder::DescriptorLayoutSetBindingBuilder &
 DescriptorTableBuilder::DescriptorLayoutSetBindingBuilder::defineDescriptorLayoutSetBinding(
     VkDescriptorSetLayoutBinding binding) {
+    binding.stageFlags = Device::shaderStagesHere(binding.stageFlags);
     bindings.push_back(binding);
     types.push_back(binding.descriptorType);
     return *this;

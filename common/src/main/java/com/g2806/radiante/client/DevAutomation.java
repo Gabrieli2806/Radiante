@@ -932,6 +932,26 @@ public final class DevAutomation {
                 RadianteClient.LOGGER.info("[dev] click {} on {}", action.substring(6),
                     minecraft.gui.screen().getClass().getSimpleName());
             }
+        } else if (action.startsWith("drag=")) {
+            // drag=x1,y1,x2,y2: pressed at one point of the open screen, moved to the other in ten steps and let go, as a
+            // finger does.
+            String[] at = action.substring(5).split(",");
+            var screen = minecraft.gui.screen();
+            if (screen != null) {
+                double x = Double.parseDouble(at[0]);
+                double y = Double.parseDouble(at[1]);
+                double stepX = (Double.parseDouble(at[2]) - x) / 10.0;
+                double stepY = (Double.parseDouble(at[3]) - y) / 10.0;
+                var info = new net.minecraft.client.input.MouseButtonInfo(
+                    com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0);
+                screen.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(x, y, info), false);
+                for (int i = 1; i <= 10; i++) {
+                    screen.mouseDragged(new net.minecraft.client.input.MouseButtonEvent(x + stepX * i, y + stepY * i, info),
+                        stepX, stepY);
+                }
+                screen.mouseReleased(new net.minecraft.client.input.MouseButtonEvent(x + stepX * 10, y + stepY * 10, info));
+                RadianteClient.LOGGER.info("[dev] drag {} on {}", action.substring(5), screen.getClass().getSimpleName());
+            }
         } else if (action.startsWith("vopt=")) {
             // vopt=accessor=value: a vanilla video option by its accessor on Options (ambientOcclusion, mipmapLevels,
             // entityShadows...), set as its own button sets it, so its reload runs. Not saved.

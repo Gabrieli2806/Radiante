@@ -1,5 +1,9 @@
 #include "prism/util/logging.hpp"
 
+#ifdef __ANDROID__
+#include <android/log.h>
+#endif
+
 #include <algorithm>
 #include <atomic>
 #include <deque>
@@ -26,6 +30,16 @@ class LineLog {
     // Takes text made of whole lines, each ending in '\n'.
     void add(std::string_view text) {
         std::scoped_lock lock(mutex_);
+#ifdef __ANDROID__
+        // Straight to Android's own log as well: what Java drains, or the console holds back, is lost when the driver
+        // takes the process down.
+        for (std::string_view rest = text; !rest.empty();) {
+            const size_t end = std::min(rest.find('\n'), rest.size());
+            const std::string line(rest.substr(0, end));
+            __android_log_write(ANDROID_LOG_INFO, "Radiante", line.c_str());
+            rest.remove_prefix(std::min(end + 1, rest.size()));
+        }
+#endif
         // Under the lock, so the console shows the lines in the order they are kept.
         if (g_enabled.load(std::memory_order_relaxed)) {
             console_.write(text.data(), static_cast<std::streamsize>(text.size()));

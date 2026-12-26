@@ -191,7 +191,7 @@ final class SettingsLayoutDraw {
                 continue;
             }
             if (hover) {
-                g.fill(layout.listX + 4, y, layout.listX + layout.listW - 4, y + ROW, ROW_HOVER);
+                g.fill(layout.listX + 4, y, layout.listX + layout.listW - 4, y + row(), ROW_HOVER);
                 hovered = line.option();
                 hoveredY = y;
             }
@@ -212,7 +212,7 @@ final class SettingsLayoutDraw {
 
         FlatButton keyed = layout.focusedFooterButton();
         for (FlatButton button : layout.buttons) {
-            boolean hover = button.enabled() && (inside(mouseX, mouseY, button.x(), button.y(), button.w(), 16)
+            boolean hover = button.enabled() && (button.over(mouseX, mouseY)
                 || button == keyed);
             g.fill(button.x(), button.y(), button.x() + button.w(), button.y() + 16, hover ? PANEL_DARK : PANEL);
             if (button == keyed) {
@@ -279,42 +279,44 @@ final class SettingsLayoutDraw {
 
     private static void drawRow(SettingsLayout layout, GuiGraphicsExtractor g, OptionInstance<?> option, int y,
         boolean hover, boolean advanced, int mouseX) {
+        // The text's line, and what else is centred in a row of any height.
+        int textY = y + (row() - 8) / 2;
         int right = layout.valueRight();
         if (keyboardFocus && focusedButton < 0 && focusedKey != null && focusedKey.equals(focusKey(option))) {
             // The row the arrow keys work on.
-            g.outline(layout.listX + 4, y, layout.listW - 8, ROW, ACCENT);
+            g.outline(layout.listX + 4, y, layout.listW - 8, row(), ACCENT);
         }
         // Grey all over while another setting keeps it from doing anything; its description says which.
         boolean blocked = layout.blocked(option);
         if (layout.changes.pending(option)) {
             // Changed and not applied yet.
-            g.fill(layout.listX + 4, y + 2, layout.listX + 6, y + ROW - 2, NOTICE);
+            g.fill(layout.listX + 4, y + 2, layout.listX + 6, y + row() - 2, NOTICE);
         }
         // Advanced options sit a step in and a shade dimmer than the everyday ones above them.
         int captionX = layout.listX + PAD + (advanced ? 14 : 4);
         // A light block's row shows its texture before its name (BlockEmissionSettings).
         java.util.List<String> sprites = BlockEmissionSettings.ROW_SPRITES.get(option);
         if (sprites != null && !sprites.isEmpty() && BlockEmissionSettings.iconsShown()) {
-            BlockEmissionSettings.drawIcon(g, BlockEmissionSettings.ROW_ITEMS.get(option), sprites, captionX, y + 2, 16);
+            BlockEmissionSettings.drawIcon(g, BlockEmissionSettings.ROW_ITEMS.get(option), sprites, captionX, textY - 4, 16);
             captionX += 20;
         }
         int valueLeft = layout.valueLeft(option);
         Component name = caption(option);
-        int room = valueLeft - RESET_W - 4 - captionX
+        int room = valueLeft - resetW() - 4 - captionX
             - (ShaderCompileRows.compiles(focusKey(option)) ? 14 : 0);
         if (layout.font.width(name) > room) {
             name = Component.literal(layout.font.plainSubstrByWidth(name.getString(),
                 Math.max(0, room - layout.font.width("…"))) + "…");
         }
-        g.text(layout.font, name, captionX, y + 6, blocked ? TEXT_BLOCKED : advanced ? TEXT_DIM : TEXT);
+        g.text(layout.font, name, captionX, textY, blocked ? TEXT_BLOCKED : advanced ? TEXT_DIM : TEXT);
         int tagX = captionX + layout.font.width(name) + 6;
         boolean focused = keyboardFocus && focusedButton < 0 && focusKey(option).equals(focusedKey);
-        if ((hover || focused) && layout.canReset(option)) {
-            drawResetIcon(g, valueLeft - RESET_W, y + 6, hover && layout.onReset(option, mouseX) ? ACCENT : TEXT_DIM);
+        if ((hover || focused || TouchMenu.on()) && layout.canReset(option)) {
+            drawResetIcon(g, valueLeft - resetW() + (resetW() - 14) / 2, textY, hover && layout.onReset(option, mouseX) ? ACCENT : TEXT_DIM);
         }
         if (ShaderCompileRows.compiles(focusKey(option))) {
             // Changing it compiles the shaders that use it: the description says so.
-            drawCompileIcon(g, tagX, y + 6, blocked ? TEXT_BLOCKED : COMPILE_ICON);
+            drawCompileIcon(g, tagX, textY, blocked ? TEXT_BLOCKED : COMPILE_ICON);
             tagX += 10;
         }
         if (layout.restart.needsRestart(option)) {
@@ -322,7 +324,7 @@ final class SettingsLayoutDraw {
             boolean pending = layout.restart.pending(option);
             Component tag = Component.translatable(pending ? "options.radiante.restart.tag_pending"
                 : "options.radiante.restart.tag");
-            g.text(layout.font, tag, tagX + 2, y + 6, pending ? 0xFFF0B040 : 0xFF808080);
+            g.text(layout.font, tag, tagX + 2, textY, pending ? 0xFFF0B040 : 0xFF808080);
         }
         Object value = option.get();
         if (value instanceof com.g2806.radiante.client.option.EmissionColor colour
@@ -330,13 +332,13 @@ final class SettingsLayoutDraw {
             // A swatch only once the light is tinted: untouched, the light keeps the pack's own colour, and a white
             // swatch read as "this block casts white light".
             int boxX = right - layout.font.width(valueText(option)) - 18;
-            g.fill(boxX, y + 4, boxX + 12, y + 16, colour.preview());
-            g.outline(boxX, y + 4, 12, 12, TEXT_DIM);
+            g.fill(boxX, textY - 2, boxX + 12, textY + 10, colour.preview());
+            g.outline(boxX, textY - 2, 12, 12, TEXT_DIM);
         }
         if (isCheckbox(option) && value instanceof Boolean on) {
             int box = 10;
             int bx = right - box;
-            int by = y + 5;
+            int by = y + (row() - box) / 2;
             g.outline(bx, by, box, box, blocked ? TEXT_BLOCKED : hover ? ACCENT : 0xFFD0D0D0);
             if (on) {
                 g.fill(bx + 2, by + 2, bx + box - 2, by + box - 2, blocked ? TEXT_BLOCKED : ACCENT);
@@ -347,9 +349,9 @@ final class SettingsLayoutDraw {
         int textWidth = layout.font.width(text);
         if (option.values() instanceof OptionInstance.IntRange range) {
             // A thin track under the value, filled to where it stands.
-            int trackW = Math.min(90, layout.listW / 3);
+            int trackW = layout.trackWidth();
             int tx = right - trackW;
-            int ty = y + ROW - 4;
+            int ty = y + row() - 4;
             int span = Math.max(1, range.maxInclusive() - range.minInclusive());
             int filled = (int) ((long) trackW * ((Integer) value - range.minInclusive()) / span);
             g.fill(tx, ty, tx + trackW, ty + 2, blocked ? 0x30FFFFFF : 0x60FFFFFF);
@@ -358,18 +360,18 @@ final class SettingsLayoutDraw {
         }
         int textX = right - textWidth;
         if (layout.changes.isAction(option)) {
-            g.fill(textX - 6, y + 2, right + 4, y + ROW - 3, blocked ? 0x20FFFFFF : hover ? PANEL_DARK : 0x40FFFFFF);
+            g.fill(textX - 6, y + 2, right + 4, y + row() - 3, blocked ? 0x20FFFFFF : hover ? PANEL_DARK : 0x40FFFFFF);
         }
         if (layout.picksFromList(option)) {
             // An arrow on each side: the value is one of a list, and a click on either goes that way.
-            textX -= ARROW;
-            boolean previous = hover && mouseX >= valueLeft - 4 && mouseX < valueLeft + ARROW;
+            textX -= arrow();
+            boolean previous = hover && mouseX >= valueLeft - 4 && mouseX < valueLeft + arrow();
             boolean next = hover && !previous && mouseX >= valueLeft - 4;
-            g.text(layout.font, "‹", valueLeft, y + 6, blocked ? TEXT_BLOCKED : previous ? ACCENT : TEXT_DIM);
-            g.text(layout.font, "›", right - layout.font.width("›"), y + 6,
+            g.text(layout.font, "‹", valueLeft, textY, blocked ? TEXT_BLOCKED : previous ? ACCENT : TEXT_DIM);
+            g.text(layout.font, "›", right - layout.font.width("›"), textY,
                 blocked ? TEXT_BLOCKED : next ? ACCENT : TEXT_DIM);
         }
-        g.text(layout.font, text, textX, y + 6, blocked ? TEXT_BLOCKED : hover ? ACCENT : TEXT);
+        g.text(layout.font, text, textX, textY, blocked ? TEXT_BLOCKED : hover ? ACCENT : TEXT);
     }
 
     /** The button that puts an option back to its default: an arrow turning back, in whole pixels, 8 by 8. */
@@ -393,10 +395,14 @@ final class SettingsLayoutDraw {
         OptionInstance<?> option = layout.panelW > 0 ? layout.described : hovered;
         // Without the panel the description goes under its row, clear of the value being changed.
         int tipX = layout.listX;
-        int tipY = hoveredY + ROW + 14;
+        int tipY = hoveredY + row() + 14;
         int keyedRowY = hoveredY;
         String resting = hovered == null ? null : focusKey(hovered);
         long now = System.nanoTime() / 1_000_000L;
+        if (layout.panelW <= 0 && TouchMenu.on() && !keysLead && !layout.press.held(TouchMenu.nowMs())) {
+            // The pointer stays where a finger was last: only one that rests there asks what the setting does.
+            return;
+        }
         if (!java.util.Objects.equals(resting, restingOn)) {
             restingOn = resting;
             restingSince = now;
@@ -413,9 +419,9 @@ final class SettingsLayoutDraw {
             if (index >= 0 && rows.get(index).option() != null) {
                 Line line = rows.get(index);
                 int y = layout.top - (int) layout.scroll + line.y();
-                if (y >= layout.top && y + ROW <= layout.bottom) {
+                if (y >= layout.top && y + row() <= layout.bottom) {
                     option = line.option();
-                    tipY = y + ROW + 14;
+                    tipY = y + row() + 14;
                     keyedRowY = y;
                 }
             }
@@ -482,7 +488,7 @@ final class SettingsLayoutDraw {
                 // Under the focused row, or above it when it does not fit below (vanilla's tooltip starts 12 above
                 // the point it is given and is pushed up off the bottom edge, over the row).
                 int tall = all.size() * 10 + 8;
-                if (keyedRowY >= 0 && keyedRowY + ROW + 2 + tall > layout.height) {
+                if (keyedRowY >= 0 && keyedRowY + row() + 2 + tall > layout.height) {
                     tipY = Math.max(12, keyedRowY - tall + 10);
                 }
                 g.setTooltipForNextFrame(all, tipX, tipY);

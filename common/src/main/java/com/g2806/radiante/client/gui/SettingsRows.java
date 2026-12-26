@@ -762,7 +762,10 @@ abstract class SettingsRows extends SettingsUpscalerRows {
                 Component.translatable("options.off")) : Component.translatable("options.generic_value", caption, value),
             new OptionInstance.IntRange(0, Options.MAX_BACKGROUND_FRAME_RATE, false),
             staged("backgroundFrameRate", Options.backgroundFrameRate), value -> stage("backgroundFrameRate", value));
-        addRows(parallax, textureDetailOption(), backgroundFrameRate);
+        OptionInstance<Boolean> phoneStaysCool = !RadianteRenderer.tracesWithRayQueriesOnly() ? null
+            : OptionInstance.createBoolean("options.radiante.phone_stays_cool", tooltip("options.radiante.phone_stays_cool"),
+                staged("phoneStaysCool", Options.phoneStaysCool), value -> stage("phoneStaysCool", value));
+        addRows(phoneStaysCool, parallax, textureDetailOption(), backgroundFrameRate);
         group("materials");
         addAdvanced(tunable(Tunable.PARALLAX_DEPTH, false),
             OptionInstance.createBoolean("options.radiante.parallax_transparent_edges",
@@ -813,7 +816,10 @@ abstract class SettingsRows extends SettingsUpscalerRows {
                 value -> stage("modOverlays", value)),
             OptionInstance.createBoolean("options.radiante.text_backgrounds",
                 tooltip("options.radiante.text_backgrounds"), staged("textBackgrounds", Options.textBackgrounds),
-                value -> stage("textBackgrounds", value)));
+                value -> stage("textBackgrounds", value)),
+            OptionInstance.createBoolean("options.radiante.touch_menu",
+                tooltip("options.radiante.touch_menu"), staged("touchMenu", Options.touchMenu),
+                value -> stage("touchMenu", value)));
     }
 
     /**

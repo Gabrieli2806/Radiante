@@ -237,6 +237,37 @@ def execution_source(config, post, execution_set):
     return "\n".join(lines)
 
 
+def passes_run(commands):
+    """The names of the passes a script runs, whatever it asks before it does."""
+    if isinstance(commands, list):
+        return set().union(*(passes_run(command) for command in commands)) if commands else set()
+    if not isinstance(commands, dict):
+        return set()
+    names = set()
+    for key, value in commands.items():
+        names |= {value} if key == "pass" and isinstance(value, str) else passes_run(value)
+    return names
+
+
+def frame_of(config, ray_query):
+    """The pack as a device loads it: with the frame under "ray_query" where it traces with ray queries only (a phone),
+    without it anywhere else (takeRayQueryFrame in shader_pack_loader.cpp)."""
+    config = dict(config)
+    frame = config.pop("ray_query", None)
+    if not ray_query:
+        return config
+    if frame is None:
+        raise SystemExit("the pack has no ray_query passes")
+    run = passes_run(frame["execution"])
+    config["passes"] = [p for p in config.get("passes", []) if p.get("stage") == "post_render" or p.get("name") in run]
+    config["passes"] += frame["passes"]
+    config["execution"] = frame["execution"]
+    config.pop("sharc", None)
+    replaced = {texture["name"] for texture in frame.get("textures", [])}
+    config["textures"] = [t for t in config.get("textures", []) if t["name"] not in replaced] + frame.get("textures", [])
+    return config
+
+
 def collect(root, config):
     """(shader path, defines, post render?) for every shader the renderer would compile."""
     requests = []
@@ -296,6 +327,73 @@ def collect(root, config):
     return unique
 
 
+# What the phones Radiante is tried on do not have (Adreno 830).
+PHONE_LACKS = {"Float64", "RayTracingKHR", "RayTracingOpacityMicromapEXT", "StoragePushConstant16",
+               "StoragePushConstant8", "StorageInputOutput16", "ShaderInvocationReorderNV"}
+
+
+# How large a phone's shader may be once every call in it is written out in place, as drivers do. Size is not the harm in
+# itself: a large shader keeps more at hand than the GPU has registers for and spills the rest to memory, which is what a
+# phone is slow at (world/phone/phone_pass.glsl). The largest of radiante-pt's is 8000; what the driver makes of one is read
+# on the phone (RADIANTE_PIPELINE_STATS, docs/dev/android.md).
+PHONE_MAX_EXPANDED = 12_000
+
+
+def expanded_size(text):
+    """Instructions a disassembled module comes to with every call in place."""
+    own, calls, current, entry = {}, {}, None, None
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("OpEntryPoint"):
+            entry = line.split()[2]
+        elif " = OpFunction " in line:
+            current = line.split()[0]
+            own[current], calls[current] = 0, []
+        elif line.startswith("OpFunctionEnd"):
+            current = None
+        elif current is not None:
+            own[current] += 1
+            call = re.search(r"OpFunctionCall %\S+ (%\S+)", line)
+            if call:
+                calls[current].append(call.group(1))
+    sizes = {}
+
+    def size(function):
+        if function not in sizes:
+            sizes[function] = own.get(function, 0) + sum(size(callee) for callee in calls.get(function, ()))
+        return sizes[function]
+
+    return size(entry)
+
+
+def phone_problem(spv):
+    """What keeps a compiled shader from a phone: not valid for Vulkan 1.3, or asking for something it lacks."""
+    validate, disassemble = shutil.which("spirv-val"), shutil.which("spirv-dis")
+    if validate:
+        check = subprocess.run([validate, "--target-env", "vulkan1.3", "--scalar-block-layout", str(spv)],
+                               capture_output=True, text=True)
+        if check.returncode != 0:
+            return (check.stdout + check.stderr).strip()
+    if disassemble:
+        text = subprocess.run([disassemble, "--no-color", str(spv)], capture_output=True, text=True).stdout
+        lacks = PHONE_LACKS & set(re.findall(r"OpCapability (\w+)", text))
+        if lacks:
+            return "asks the GPU for " + ", ".join(sorted(lacks))
+    optimizer = shutil.which("spirv-opt")
+    if optimizer and disassemble:
+        # Without what never runs.
+        trimmed = Path(str(spv) + ".trimmed")
+        subprocess.run([optimizer, "--eliminate-dead-branches", "--eliminate-dead-functions",
+                        "--eliminate-dead-code-aggressive", "--target-env=vulkan1.3", str(spv), "-o", str(trimmed)],
+                       check=True)
+        size = expanded_size(subprocess.run([disassemble, "--no-color", str(trimmed)], capture_output=True,
+                                            text=True).stdout)
+        trimmed.unlink()
+        if size > PHONE_MAX_EXPANDED:
+            return f"{size} instructions with its calls in place, {PHONE_MAX_EXPANDED} at most"
+    return None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("pack")
@@ -304,11 +402,13 @@ def main():
     parser.add_argument("--opt", action="store_true")
     parser.add_argument("--debug-view")
     parser.add_argument("--set", action="append", default=[], metavar="ATTRIBUTE=VALUE")
+    parser.add_argument("--ray-query", action="store_true",
+                        help="compile what a device with ray queries only runs (a phone), and check what it asks of the GPU")
     parser.add_argument("--quiet", action="store_true", help="print only what fails and the count")
     args = parser.parse_args()
 
     root = Path(args.pack).resolve()
-    config = json.loads((root / "configs.json").read_text(encoding="utf-8"))
+    config = frame_of(json.loads((root / "configs.json").read_text(encoding="utf-8")), args.ray_query)
     for override in args.set:
         name, _, value = override.partition("=")
         matches = [a for a in config.get("attributes", []) if a.get("name", "").rsplit(".", 1)[-1] == name]
@@ -331,6 +431,9 @@ def main():
 
     failures = 0
     requests = collect(root, config)
+    vulkan = "vulkan1.3" if args.ray_query else "vulkan1.4"
+    if args.ray_query:
+        attributes["RADIANTE_NO_FLOAT64"] = "1"
     for path, own, post in requests:
         if not path.exists():
             print(f"MISSING {path.relative_to(root)}")
@@ -351,9 +454,11 @@ def main():
         tag = "_".join(f"{k}" for k in ("USE_SHARC", "SHARC_QUERY", "SHARC_UPDATE") if own.get(k) == "1")
         if own.get("VPT_RAY_QUERY_SUPPORTED") == "0":
             tag = "_".join(t for t in (tag, "NO_RAY_QUERY") if t)
+        # A phone's pass can be one shader compiled twice (world/phone/weather.comp for rain and for snow).
+        tag = "_".join([t for t in (tag,) if t] + sorted(k for k in own if k.startswith("PHONE_")))
         name = str(path.relative_to(root)).replace(os.sep, "_").replace("/", "_") + (f".{tag}" if tag else "") + ".spv"
         spv = (out / name) if out else Path(temp + ".spv")
-        command = [args.glslang, "-V", "--target-env", "vulkan1.4", f"-I{PUBLIC_INCLUDE}", f"-I{root}", "-o", str(spv),
+        command = [args.glslang, "-V", "--target-env", vulkan, f"-I{PUBLIC_INCLUDE}", f"-I{root}", "-o", str(spv),
                    temp]
         command[1:1] = [f"-D{key}={value}" for key, value in sorted(defines.items())]
         result = subprocess.run(command, capture_output=True, text=True)
@@ -363,9 +468,12 @@ def main():
             failures += 1
             print(f"FAIL {label}")
             print((result.stdout + result.stderr).replace(temp, str(path)).strip())
+        elif args.ray_query and (problem := phone_problem(spv)):
+            failures += 1
+            print(f"FAIL {label}\n{problem}")
         else:
             if args.opt and spirv_opt:
-                opt = subprocess.run([spirv_opt, "-O", "--strip-debug", "--target-env=vulkan1.4", str(spv), "-o",
+                opt = subprocess.run([spirv_opt, "-O", "--strip-debug", f"--target-env={vulkan}", str(spv), "-o",
                                       str(spv)], capture_output=True, text=True)
                 if opt.returncode != 0:
                     print(f"spirv-opt failed on {label}: {opt.stderr.strip()}")
