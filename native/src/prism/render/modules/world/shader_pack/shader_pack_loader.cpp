@@ -10,8 +10,10 @@
 #include <fstream>
 #include <functional>
 #include <initializer_list>
+#include <mutex>
 #include <sstream>
 #include <stdexcept>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -303,7 +305,26 @@ fs::path packRoot(const fs::path &path, std::string &error, const std::string &t
         return {};
     }
     const fs::path destination = tempRoot(tempFolder) / extractionFolderName(path);
+
+    // Once while the game runs, for as long as the zip stays the same: its settings alone are asked for several times at
+    // a start, half a second each when it was unpacked every time.
+    struct Extracted {
+        std::string zip;
+        uintmax_t size = 0;
+        fs::file_time_type written;
+        bool operator==(const Extracted &) const = default;
+    };
+    static std::mutex mutex;
+    static std::unordered_map<std::string, Extracted> extracted;
+    std::scoped_lock lock(mutex);
+    const Extracted now{path.string(), fs::file_size(path, fileError), fs::last_write_time(path, fileError)};
+    const auto known = extracted.find(destination.string());
+    if (known != extracted.end() && known->second == now && fs::exists(destination / "configs.json", fileError)) {
+        return destination;
+    }
+    extracted.erase(destination.string());
     if (!shader_pack::extractPackZip(path, destination, error)) return {};
+    extracted.emplace(destination.string(), now);
     return destination;
 }
 

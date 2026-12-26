@@ -1,4 +1,5 @@
 #include "prism/render/pipeline.hpp"
+#include "prism/util/start_timer.hpp"
 
 #include "prism/gpu/diagnostics.hpp"
 
@@ -11,6 +12,7 @@
 #include "prism/render/renderer.hpp"
 
 #include "prism/render/modules/world/dlss/dlss_module.hpp"
+#include "prism/render/modules/world/dlss/ngx_answers.hpp"
 #include "prism/render/modules/world/fsr_upscaler/fsr_upscaler_module.hpp"
 #ifdef PRISM_ENABLE_NRD
 #include "prism/render/modules/world/nrd/nrd_module.hpp"
@@ -613,6 +615,8 @@ bool Pipeline::enableUpscaler(const std::string &name) {
             worldModuleInOutImageNums.erase(name);
             worldModuleStaticPreCloser.erase(name);
         }
+        // The libraries just changed, and with them what NGX has to say.
+        ngx_answers::open(framework->physicalDevice()->vkPhysicalDevice());
         return registerDlss(*device);
     }
 #ifdef PRISM_ENABLE_XESS
@@ -638,6 +642,7 @@ void Pipeline::collectWorldModules() {
     registerWorldModule<TemporalAccumulationModule>();
     registerWorldModule<FSRUpscalerModule>();
 
+    const prism::StartTimer timer("modules, all of them");
     if (device == nullptr || !registerXess(*device)) {
         radiante::out() << "[Pipeline] xess module skipped: incompatible instance/device extension requirements."
                         << std::endl;

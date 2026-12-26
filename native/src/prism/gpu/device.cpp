@@ -1,4 +1,6 @@
 #include "prism/gpu/device.hpp"
+#include "prism/render/modules/world/dlss/ngx_answers.hpp"
+#include "prism/util/start_timer.hpp"
 
 #include "prism/gpu/diagnostics.hpp"
 #include "prism/gpu/instance.hpp"
@@ -92,8 +94,10 @@ struct Requirement {
     std::vector<std::string> extensions;
 };
 
+// `question` names it among the answers kept from an earlier start (ngx_answers.hpp). A failure is asked again each time.
 template <typename Query>
-Requirement ngxRequirement(Query &&query) {
+Requirement ngxRequirement(std::string_view question, Query &&query) {
+    if (const auto kept = ngx_answers::get(question)) return {.known = true, .extensions = ngx_answers::split(*kept)};
     std::vector<VkExtensionProperties> extensions;
     Requirement requirement;
     requirement.known = NVSDK_NGX_SUCCEED(query(extensions));
@@ -101,6 +105,7 @@ Requirement ngxRequirement(Query &&query) {
         for (const VkExtensionProperties &extension : extensions) {
             requirement.extensions.emplace_back(extension.extensionName);
         }
+        ngx_answers::put(question, ngx_answers::join(requirement.extensions));
     }
     return requirement;
 }
@@ -597,11 +602,15 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
                               VkDevice *outDevice) {
     if (baseInfo == nullptr || outDevice == nullptr) return VK_ERROR_INITIALIZATION_FAILED;
 
+    const prism::StartTimer timer("device, all of it");
     // The upscaler SDKs are asked through the renderer's wrappers.
     auto instance = Instance::create(Instance::lastCreatedInstance());
     auto physicalDevice = PhysicalDevice::create(instance, physicalDeviceHandle, 0, 0);
 
-    const TracingSupport tracing = PhysicalDevice::tracingSupport(physicalDeviceHandle);
+    const TracingSupport tracing = [&] {
+        const prism::StartTimer capableTimer("ray tracing capable");
+        return PhysicalDevice::tracingSupport(physicalDeviceHandle);
+    }();
     if (tracing != TracingSupport::Pipeline) PhysicalDevice::logSupport(physicalDeviceHandle);
     if (tracing == TracingSupport::None) {
         deviceError() << "selected GPU does not support hardware ray tracing" << std::endl;
@@ -612,6 +621,7 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
 #endif
     }
 
+    ngx_answers::open(physicalDeviceHandle);
     DeviceExtensions extensions(physicalDeviceHandle);
     for (uint32_t i = 0; i < baseInfo->enabledExtensionCount; i++) {
         extensions.request(baseInfo->ppEnabledExtensionNames[i]);
@@ -625,7 +635,11 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
     }
 
     // NVIDIA Reflex (VK_NV_low_latency2; the present ids tie its markers to presented frames).
-    if (tracing != TracingSupport::RayQuery && framegen::Reflex::deviceSupports(physicalDeviceHandle)) {
+    const bool reflexSupported = [&] {
+        const prism::StartTimer reflexTimer("Reflex support");
+        return tracing != TracingSupport::RayQuery && framegen::Reflex::deviceSupports(physicalDeviceHandle);
+    }();
+    if (reflexSupported) {
         extensions.request(VK_NV_LOW_LATENCY_2_EXTENSION_NAME);
         extensions.request(VK_KHR_PRESENT_ID_EXTENSION_NAME);
     }
@@ -636,7 +650,8 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
     // Left unasked, the requirement stays unknown and frame generation is reported as unavailable.
     Requirement dlssFrameGeneration;
     if (mayRunDlssFrameGeneration(physicalDeviceHandle)) {
-        dlssFrameGeneration = ngxRequirement([&](std::vector<VkExtensionProperties> &list) {
+        const prism::StartTimer frameGenerationTimer("DLSS frame generation's device extensions");
+        dlssFrameGeneration = ngxRequirement("frame_generation_extensions", [&](std::vector<VkExtensionProperties> &list) {
             return NgxContext::getDlssFrameGenerationRequiredDeviceExtensions(instance, physicalDevice, list);
         });
         extensions.requestNgx(dlssFrameGeneration);
@@ -647,7 +662,7 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
     // The one extension FSR frame generation needs that the renderer does not request anyway.
     extensions.request(VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME);
 
-    const Requirement dlss = ngxRequirement([&](std::vector<VkExtensionProperties> &list) {
+    const Requirement dlss = ngxRequirement("dlss_extensions", [&](std::vector<VkExtensionProperties> &list) {
         return NgxContext::getDlssRRRequiredDeviceExtensions(instance, physicalDevice, list);
     });
     if (!dlss.known) deviceLog() << "dlss device extensions unavailable; skipping." << std::endl;
@@ -657,7 +672,11 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
     Requirement xess;
 #ifdef PRISM_ENABLE_XESS
     std::vector<const char *> xessExtensions;
-    if (prism::XeSSWrapper::getRequiredDeviceExtensions(instance->vkInstance(), physicalDeviceHandle, xessExtensions)) {
+    const bool xessAsked = [&] {
+        const prism::StartTimer xessTimer("XeSS device extensions");
+        return prism::XeSSWrapper::getRequiredDeviceExtensions(instance->vkInstance(), physicalDeviceHandle, xessExtensions);
+    }();
+    if (xessAsked) {
         xess.known = true;
         xess.extensions.assign(xessExtensions.begin(), xessExtensions.end());
     } else {
@@ -812,7 +831,10 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
     createInfo.enabledExtensionCount = static_cast<uint32_t>(enabledExtensions.size());
     createInfo.ppEnabledExtensionNames = enabledExtensions.data();
 
-    const VkResult result = vkCreateDevice(physicalDeviceHandle, &createInfo, allocator, outDevice);
+    const VkResult result = [&] {
+        const prism::StartTimer timer("vkCreateDevice");
+        return vkCreateDevice(physicalDeviceHandle, &createInfo, allocator, outDevice);
+    }();
     if (result != VK_SUCCESS) {
         deviceError() << "vkCreateDevice failed: " << result << std::endl;
 #ifdef __ANDROID__

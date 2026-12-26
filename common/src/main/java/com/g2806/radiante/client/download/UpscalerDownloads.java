@@ -176,7 +176,8 @@ public final class UpscalerDownloads {
 
     /** The version of the DLSS that came with the graphics driver, or an empty text without one. */
     public static String driverVersion() {
-        if (driverVersion == null) {
+        // Not kept while there is none: the library that tells is loaded as DLSS starts.
+        if (driverVersion == null || driverVersion.isEmpty()) {
             driverVersion = com.g2806.radiante.client.render.RadianteRenderer.isNvidiaGpu()
                 ? com.g2806.radiante.client.pipeline.Pipeline.driverDlssVersion() : "";
         }
@@ -250,7 +251,7 @@ public final class UpscalerDownloads {
         }
         updateOffered = true;
         for (Component component : Component.values()) {
-            if (usesDownload(component) && isOutdated(component) && !component.version.equals(state().getProperty(component.id + ".update_skipped"))) {
+            if (isOutdated(component) && usesDownload(component) && !component.version.equals(state().getProperty(component.id + ".update_skipped"))) {
                 return component;
             }
         }

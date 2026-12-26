@@ -38,6 +38,7 @@
  */
 
 #include "prism/render/modules/world/dlss/dlss_wrapper.hpp"
+#include "prism/util/start_timer.hpp"
 
 // Since SDK 310.9 the API-neutral helpers of ray reconstruction (NGX_DLSSD_GET_OPTIMAL_SETTINGS) are in the file
 // named for D3D, and its Vulkan helpers build on nvsdk_ngx_helpers_vk.h without including it.
@@ -188,6 +189,7 @@ NVSDK_NGX_FeatureDiscoveryInfo discoveryInfo(NVSDK_NGX_Feature feature,
 }
 
 NVSDK_NGX_Result appendInstanceExtensions(NVSDK_NGX_Feature feature, std::vector<VkExtensionProperties> &extensions) {
+    const prism::StartTimer timer("NGX instance extensions of a feature");
     const NVSDK_NGX_FeatureCommonInfo commonInfo = {};
     const NVSDK_NGX_FeatureDiscoveryInfo info = discoveryInfo(feature, commonInfo, nullptr);
 
@@ -208,6 +210,7 @@ NVSDK_NGX_Result appendDeviceExtensions(NVSDK_NGX_Feature feature,
                                         const std::shared_ptr<gpu::PhysicalDevice> &physicalDevice,
                                         std::vector<VkExtensionProperties> &extensions,
                                         const char *failureNote) {
+    const prism::StartTimer timer("NGX device extensions of a feature");
     if (instance == nullptr || physicalDevice == nullptr) return NVSDK_NGX_Result_FAIL_InvalidParameter;
 
     const NVSDK_NGX_FeatureCommonInfo commonInfo = {};
@@ -262,6 +265,7 @@ NgxContext::~NgxContext() {
 }
 
 NVSDK_NGX_Result NgxContext::init(const NgxInitInfo &initInfo) {
+    const prism::StartTimer timer("NGX init and capabilities");
     if (!initInfo.instance || !initInfo.physicalDevice || !initInfo.device) {
         return NVSDK_NGX_Result_FAIL_InvalidParameter;
     }

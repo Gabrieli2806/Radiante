@@ -1,4 +1,5 @@
 #include "prism/all_extern.hpp"
+#include "prism/util/start_timer.hpp"
 #include "prism/gpu/device.hpp"
 #include "prism/gpu/diagnostics.hpp"
 #include "prism/gpu/instance.hpp"

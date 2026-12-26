@@ -12,7 +12,9 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <future>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -63,19 +65,21 @@ class DLSSModule : public WorldModule, public SharedObject<DLSSModule> {
     static void useDriver(bool use) {
         useDriver_ = use;
     }
+    static bool usesDriver() {
+        return useDriver_;
+    }
     // The version of the Ray Reconstruction library that came with the graphics driver ("310.9.0"); empty without one.
     static std::string driverVersion();
     static void deinitNGXContext();
-    static std::shared_ptr<NgxContext> ngxContext() {
-        return ngxContext_;
-    }
+    // Waits for it while it is still starting.
+    static std::shared_ptr<NgxContext> ngxContext();
     // Whether NGX offers Ray Reconstruction here, as initNGXContext found; NGX may offer super resolution alone.
     static bool rayReconstructionAvailable() {
-        return ngxContext_ != nullptr && rayReconstructionAvailable_;
+        return rayReconstructionAvailable_;
     }
     // The same for plain super resolution: NVIDIA's driver may bring Ray Reconstruction's library and not this one's.
     static bool superResolutionAvailable() {
-        return ngxContext_ != nullptr && superResolutionAvailable_;
+        return superResolutionAvailable_;
     }
 
     DLSSModule() = default;
@@ -119,12 +123,19 @@ class DLSSModule : public WorldModule, public SharedObject<DLSSModule> {
     // Picks the mode DLSS runs and the size the world is rendered at, for the current output size.
     void chooseRenderSize();
 
+    // Starts NGX with the DLSS that was chosen and asks what it offers.
+    static bool startNgx();
+    // The same with the libraries of one folder; those of the driver where that has none.
+    static bool startNgx(const std::filesystem::path &libraries, bool &rayReconstruction, bool &superResolution);
+    static void closeNgx();
+    static void waitForNgx();
+
     static std::shared_ptr<NgxContext> ngxContext_;
+    static std::mutex ngxStartMutex_;
+    static std::future<void> ngxStart_; // NGX starting beside the game
     static bool rayReconstructionAvailable_;
     static bool superResolutionAvailable_;
     static bool useDriver_;
-
-    static bool startNgx(const std::filesystem::path &libraries);
 
     bool rayReconstruction_ = true;
     // Share of the output size to render at (0-1); 0 leaves it to the mode.
