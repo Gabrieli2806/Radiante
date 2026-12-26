@@ -336,6 +336,7 @@ public final class RadianteClient {
         Options.readOptions();
         // On by default; a missing entry in an older config leaves the renderer's copy of the flag unset otherwise.
         Options.setDebugLogging(Options.debugLogging, false);
+        Pipeline.useDriverDlss(com.g2806.radiante.client.download.UpscalerDownloads.prefersDriver());
         Pipeline.reloadAllModuleEntries();
         // Only now: a failure above leaves the renderer out entirely rather than half set up.
         nativeLoaded = true;

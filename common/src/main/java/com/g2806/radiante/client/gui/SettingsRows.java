@@ -357,7 +357,11 @@ abstract class SettingsRows extends SettingsUpscalerRows {
         Manage manage = manageUpscaler();
         OptionInstance<Boolean> manageRow = manage == null ? null
             : actionRow(manage.label(), manage.tooltip(), manage.word(), manage.action());
-        addRows(preset, manage != null && manage.everyday() ? manageRow : null, dlssMode, upscalerModeOption(),
+        OptionInstance<String> dlssVersion = dlssVersionOption();
+        if (dlssVersion != null) {
+            this.instantRows.add(dlssVersion);
+        }
+        addRows(preset, manage != null && manage.everyday() ? manageRow : null, dlssVersion, dlssMode, upscalerModeOption(),
             renderScaleOption());
         addAdvanced(manage != null && !manage.everyday() ? manageRow : null, rayReconstructionOption(), outputResolutionOption(), outputScaleOption(),
             tunable(Tunable.FSR_SHARPNESS, false));

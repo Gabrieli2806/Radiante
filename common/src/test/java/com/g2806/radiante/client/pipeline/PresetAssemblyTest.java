@@ -33,6 +33,7 @@ class PresetAssemblyTest {
     static Path folder;
 
     private static Path folderBefore;
+    private static boolean superResolution = true;
 
     @BeforeAll
     static void aRendererWithEveryModule() throws IOException {
@@ -62,6 +63,11 @@ class PresetAssemblyTest {
             }
 
             @Override
+            public boolean dlssSuperResolution() {
+                return superResolution;
+            }
+
+            @Override
             public String language() {
                 return "en_us";
             }
@@ -80,6 +86,18 @@ class PresetAssemblyTest {
     void everyPresetIsOfferedWhenTheRendererHasItsModules() {
         for (Presets preset : Presets.values()) {
             assertTrue(Pipeline.isPresetAvailable(preset.key), preset.name + " is not offered");
+        }
+    }
+
+    @Test
+    void theDriversDlssIsRayReconstructionAlone() {
+        superResolution = false;
+        try {
+            assertTrue(Pipeline.isPresetAvailable(Presets.RT_DLSSRR.key));
+            assertFalse(Pipeline.isPresetAvailable(Presets.RT_NRD_DLSS.key));
+            assertEquals(Presets.RT_DLSSRR.key, Pipeline.getBestAvailablePresetName());
+        } finally {
+            superResolution = true;
         }
     }
 

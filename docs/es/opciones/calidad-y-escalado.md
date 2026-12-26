@@ -10,6 +10,7 @@
 | **Nivel de calidad** | Baja · Media · Alta · Ultra · Personalizado | — | Ajusta de una vez lo que más cuesta. Ver [Calidad y rendimiento](../calidad-y-rendimiento.md). |
 | **Ajuste automático** | Iniciar | | Mide tu tarjeta gráfica (en los menús se guía por el modelo) y elige para ella el escalador, el nivel de calidad, la distancia de renderizado y el detalle de texturas. Nada cambia hasta que pulsas Aplicar. |
 | **Escalador** | DLSS · Nativo · FSR · XeSS. Los no instalados salen como `(Instalar)` o `(Requiere reinicio)` | DLSS si está instalado y la GPU lo soporta; si no, XeSS si está instalado, y si no FSR | Lo que amplía la imagen, y el denoiser que va con él. Ver abajo y [Escaladores](../escaladores.md). |
+| **Versión de DLSS** | Controlador · Más nueva | Controlador; Más nueva si DLSS se había descargado | Solo con DLSS, y solo si el controlador gráfico trae el suyo. La más nueva se descarga de NVIDIA. Se usa desde el próximo inicio. Ver [Instalar DLSS](../escaladores.md#instalar-dlss-o-xess). |
 | **Modo DLSS** | Rendimiento Ultra · Rendimiento · Equilibrado · Calidad · DLAA · Personalizado | Rendimiento Ultra | Solo con DLSS. La resolución a la que DLSS renderiza antes de escalar. Personalizado muestra Resolución de Render. |
 | **Reconstrucción de Rayos** | Activado / Desactivado | Activado | Avanzado. Solo con DLSS. El denoiser propio de DLSS; desactivado, NRD hace el denoising y DLSS solo escala, lo que puede ayudar contra el ghosting. Solo aparece donde la GPU puede usar ambos. |
 | **Modo de Escalado** | FSR: Rendimiento Ultra · Rendimiento · Equilibrado · Calidad · AA Nativo. XeSS añade Ultra Calidad y Ultra Calidad Plus. Los dos terminan con Personalizado | Rendimiento Ultra | Lo mismo que Modo DLSS, para FSR y XeSS. El nivel de Calidad también lo ajusta. |
@@ -23,8 +24,8 @@
 ## Los escaladores
 
 - **DLSS**: con Reconstrucción de Rayos activada, DLSS hace denoising y escalado a la vez, el de
-  menos ruido; desactivada, NRD hace el denoising y DLSS escala. Solo NVIDIA, se descarga en el
-  juego.
+  menos ruido; desactivada, NRD hace el denoising y DLSS escala. Solo NVIDIA, del controlador gráfico
+  o descargado en el juego.
 - **FSR**: denoiser NRD (RELAX) y FSR 3. Cualquier GPU, viene incluido. Es el valor por
   defecto si DLSS no está instalado.
 - **XeSS**: NRD y XeSS. Windows, se descarga en el juego. Recomendado en Intel Arc.

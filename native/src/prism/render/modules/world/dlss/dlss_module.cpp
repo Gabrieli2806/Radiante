@@ -13,8 +13,18 @@
 #include <span>
 #include <system_error>
 
+#ifdef _WIN32
+#    ifndef NOMINMAX
+#        define NOMINMAX
+#    endif
+#    include <windows.h>
+#    pragma comment(lib, "version.lib")
+#endif
+
 std::shared_ptr<NgxContext> DLSSModule::ngxContext_ = nullptr;
 bool DLSSModule::rayReconstructionAvailable_ = false;
+bool DLSSModule::superResolutionAvailable_ = false;
+bool DLSSModule::useDriver_ = false;
 
 namespace {
 
@@ -103,7 +113,44 @@ NVSDK_NGX_PerfQuality_Value modeForScale(float scale) {
 } // namespace
 
 bool DLSSModule::initNGXContext() {
-    const std::filesystem::path dlssPath = Renderer::folderPath / "dlss";
+    const std::filesystem::path downloaded = Renderer::folderPath / "dlss";
+    // NGX prefers a library in the folder it is given over the driver's: to have the driver's it is given one without.
+    if (useDriver_ && startNgx(Renderer::folderPath / "cache" / "ngx")) {
+        if (rayReconstructionAvailable_) return true;
+        // Another driver than the one it was chosen with: the downloaded one, if there is any, still works.
+        deinitNGXContext();
+    }
+    return startNgx(downloaded);
+}
+
+std::string DLSSModule::driverVersion() {
+#ifdef _WIN32
+    // NGX itself is a library of the driver, in the driver's folder, with what comes with it in a folder beside it.
+    const HMODULE ngx = GetModuleHandleW(L"_nvngx.dll");
+    std::array<wchar_t, 1024> path{};
+    if (ngx == nullptr) return {};
+    const DWORD length = GetModuleFileNameW(ngx, path.data(), static_cast<DWORD>(path.size()));
+    if (length == 0 || length >= path.size()) return {};
+    const std::filesystem::path library =
+        std::filesystem::path(path.data()).parent_path() / "ngx-builtins" / "nvngx_dlssd.dll";
+
+    const DWORD size = GetFileVersionInfoSizeW(library.c_str(), nullptr);
+    if (size == 0) return {};
+    std::vector<std::byte> data(size);
+    VS_FIXEDFILEINFO *info = nullptr;
+    UINT infoSize = 0;
+    if (!GetFileVersionInfoW(library.c_str(), 0, size, data.data()) ||
+        !VerQueryValueW(data.data(), L"\\", reinterpret_cast<void **>(&info), &infoSize) || info == nullptr) {
+        return {};
+    }
+    return std::to_string(HIWORD(info->dwFileVersionMS)) + "." + std::to_string(LOWORD(info->dwFileVersionMS)) + "." +
+           std::to_string(HIWORD(info->dwFileVersionLS));
+#else
+    return {};
+#endif
+}
+
+bool DLSSModule::startNgx(const std::filesystem::path &dlssPath) {
     std::error_code ec;
     std::filesystem::create_directories(dlssPath, ec);
     if (ec) {
@@ -134,6 +181,7 @@ bool DLSSModule::initNGXContext() {
         return false;
     }
     rayReconstructionAvailable_ = rayReconstruction;
+    superResolutionAvailable_ = superResolution;
     return true;
 }
 

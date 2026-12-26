@@ -30,7 +30,8 @@ el resource pack Vanilla RTX.
   packs LabPBR.
 - **Cielo y clima:** cielo físico, niebla y nubes volumétricas, lluvia con suelo mojado y charcos, un ambiente propio
   para cada bioma.
-- **Escaladores:** FSR incluido; DLSS (con Reconstrucción de Rayos) y XeSS se descargan en el juego. Generación de
+- **Escaladores:** FSR incluido; DLSS (con Reconstrucción de Rayos) de tu controlador NVIDIA o descargado en el juego, y
+  XeSS descargado en el juego. Generación de
   fotogramas hasta 4x y NVIDIA Reflex.
 - **Salida HDR**, desenfoque de movimiento y profundidad de campo.
 - **Paquetes de shaders** para crear tu propio aspecto con path tracing, y **presets** para guardar y compartir el

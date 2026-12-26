@@ -45,6 +45,8 @@ public class Pipeline {
 
         boolean rayReconstruction();
 
+        boolean dlssSuperResolution();
+
         String language();
     }
 
@@ -63,6 +65,11 @@ public class Pipeline {
         @Override
         public boolean rayReconstruction() {
             return isRayReconstructionAvailable();
+        }
+
+        @Override
+        public boolean dlssSuperResolution() {
+            return isDlssSuperResolutionAvailable();
         }
 
         @Override
@@ -204,7 +211,8 @@ public class Pipeline {
                     NRD_MODULE_NAME,
                     DLSS_MODULE_NAME,
                     TONE_MAPPING_MODULE_NAME,
-                    POST_RENDER_MODULE_NAME);
+                    POST_RENDER_MODULE_NAME)
+                    && host.dlssSuperResolution();
         }
 
         return false;
@@ -230,6 +238,15 @@ public class Pipeline {
 
     public static native boolean isRayReconstructionAvailable();
 
+    /** Whether DLSS can upscale without Ray Reconstruction: a graphics driver may bring Ray Reconstruction alone. */
+    public static native boolean isDlssSuperResolutionAvailable();
+
+    /** Which DLSS the renderer starts: the graphics driver's own, where it has one, or the downloaded one. */
+    public static native void useDriverDlss(boolean use);
+
+    /** The version of the DLSS that came with the graphics driver, or an empty text without one. */
+    public static native String driverDlssVersion();
+
     /**
      * The pipeline for a GPU without Ray Reconstruction (RT_DLSSRR is the default where it runs): NRD with the best
      * upscaler there is. DLSS super resolution where NGX offers it without Ray Reconstruction; XeSS before FSR on an
@@ -238,6 +255,10 @@ public class Pipeline {
     static String getBestAvailablePresetName() {
         if (isPresetAvailable(Presets.RT_NRD_DLSS.key)) {
             return Presets.RT_NRD_DLSS.key;
+        }
+        if (isPresetAvailable(Presets.RT_DLSSRR.key)) {
+            // The driver's DLSS: Ray Reconstruction is all it has.
+            return Presets.RT_DLSSRR.key;
         }
         if (com.g2806.radiante.client.render.RadianteRenderer.isIntelGpu()
                 && isPresetAvailable(Presets.RT_NRD_XESS.key)) {
@@ -251,9 +272,6 @@ public class Pipeline {
         }
         if (isPresetAvailable(Presets.RT_NRD.key)) {
             return Presets.RT_NRD.key;
-        }
-        if (isPresetAvailable(Presets.RT_DLSSRR.key)) {
-            return Presets.RT_DLSSRR.key;
         }
         return null;
     }

@@ -928,9 +928,13 @@ public final class DevAutomation {
                     Double.parseDouble(xy[1]), new net.minecraft.client.input.MouseButtonInfo(
                     com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0));
                 minecraft.gui.screen().mouseClicked(event, false);
-                minecraft.gui.screen().mouseReleased(event);
+                // The press may have closed it.
+                var after = minecraft.gui.screen();
+                if (after != null) {
+                    after.mouseReleased(event);
+                }
                 RadianteClient.LOGGER.info("[dev] click {} on {}", action.substring(6),
-                    minecraft.gui.screen().getClass().getSimpleName());
+                    after == null ? "no screen" : after.getClass().getSimpleName());
             }
         } else if (action.startsWith("vopt=")) {
             // vopt=accessor=value: a vanilla video option by its accessor on Options (ambientOcclusion, mipmapLevels,

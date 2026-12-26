@@ -230,6 +230,39 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
             value -> this.pendingRayReconstruction = value);
     }
 
+    /** Goes over to the graphics driver's DLSS or to the downloaded one, downloading it first when it is not here. */
+    abstract void chooseDlssVersion(boolean driver);
+
+    /**
+     * Where DLSS comes from: the graphics driver, with nothing to download, or NVIDIA's newest, downloaded. Only where the
+     * driver has one: elsewhere there is nothing to choose, and Install is under the selector.
+     */
+    OptionInstance<String> dlssVersionOption() {
+        if (!usingDlss() || !RadianteRenderer.isNvidiaGpu() || !UpscalerDownloads.driverHasDlss()) {
+            return null;
+        }
+        String key = "options.radiante.dlss_version";
+        String driverVersion = UpscalerDownloads.driverVersion();
+        return new OptionInstance<>(key, tooltip(key), (caption, value) -> {
+            // The files in use may be of an older Radiante: Update is then under this row, and no number is claimed here.
+            String version = value.equals(DLSS_OF_DRIVER) ? driverVersion
+                : UpscalerDownloads.isOutdated(UpscalerDownloads.Component.DLSS) ? ""
+                : UpscalerDownloads.Component.DLSS.version;
+            Component name = Component.translatable(key + "." + value);
+            return version.isEmpty() ? name : Component.empty().append(name).append(" (" + version + ")");
+        }, new OptionInstance.Enum<>(List.of(DLSS_OF_DRIVER, DLSS_DOWNLOADED), Codec.STRING),
+            UpscalerDownloads.usesDownload(UpscalerDownloads.Component.DLSS) ? DLSS_DOWNLOADED : DLSS_OF_DRIVER,
+            value -> {
+                // Another screen opens, which cannot happen under the list that is handling this very click.
+                if (this.minecraft != null) {
+                    this.minecraft.execute(() -> chooseDlssVersion(value.equals(DLSS_OF_DRIVER)));
+                }
+            });
+    }
+
+    private static final String DLSS_OF_DRIVER = "driver";
+    private static final String DLSS_DOWNLOADED = "newest";
+
     OptionInstance<String> dlssModeOption() {
         if (!usingDlss()) {
             return null;

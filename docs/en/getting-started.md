@@ -24,7 +24,7 @@ software fallback.
 |---|---|---|---|
 | Cards | RTX 20 or newer | RX 6000 or newer | Arc |
 | FSR (upscaling, frame generation) | Built in | Built in | Built in |
-| DLSS (upscaling, Ray Reconstruction, frame generation) | Downloaded in game | — | — |
+| DLSS (upscaling, Ray Reconstruction, frame generation) | In newer NVIDIA drivers, or downloaded in game | — | — |
 | XeSS (Windows only) | If the driver passes XeSS's check | Same | Recommended |
 | NVIDIA Reflex | With a recent driver | — | — |
 

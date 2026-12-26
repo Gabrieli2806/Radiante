@@ -2,12 +2,13 @@
 
 # Upscalers, frame generation and Reflex
 
-Radiante traces the world below screen resolution and an upscaler brings it to full size. FSR is built in; DLSS and
-XeSS are downloaded in game only if you want them, so the jar stays small.
+Radiante traces the world below screen resolution and an upscaler brings it to full size. FSR is built in. Newer
+NVIDIA drivers bring DLSS; otherwise DLSS and XeSS are downloaded in game only if you want them, so the jar stays
+small.
 
 | | FSR | DLSS | XeSS |
 |---|---|---|---|
-| Included | Built in | Downloaded, ~115 MB | Downloaded, ~73 MB |
+| Included | Built in | In newer NVIDIA drivers; otherwise downloaded, ~115 MB | Downloaded, ~73 MB |
 | GPU | Any | NVIDIA | Intel Arc recommended; others if the driver passes XeSS's check |
 | System | Windows, Linux | Windows, Linux | Windows |
 | Upscaler setting | FSR | DLSS | XeSS |
@@ -18,7 +19,18 @@ The choices themselves (and Native, without an upscaler) are described in the
 
 ## Installing DLSS or XeSS
 
-**On first start**, NVIDIA GPUs are offered DLSS and Intel GPUs XeSS: **Download**, **Not now** or **Don't ask
+**With a recent NVIDIA driver there is nothing to install:** DLSS with Ray Reconstruction works from the first start with
+the driver's own files. **DLSS Version**, under the Upscaler, chooses where it comes from:
+
+| DLSS Version | | |
+|---|---|---|
+| **Driver** (default) | Nothing to download | Ray Reconstruction, and frame generation as far as the driver's own goes (2x with driver 621.47) |
+| **Newest** | Downloaded once, ~115 MB | NVIDIA's latest: more frame generation on RTX 50, and DLSS without Ray Reconstruction |
+
+A change is used from the next start, and going back to Driver keeps the downloaded files. Whoever had already
+downloaded DLSS stays on that one.
+
+**On first start**, NVIDIA GPUs whose driver does not bring it are offered DLSS and Intel GPUs XeSS: **Download**, **Not now** or **Don't ask
 again**. The window shows how much has come, how fast and how long is left; **Cancel** stops it and leaves nothing
 behind. When it is done, **Use it now** switches to it, without starting the game again.
 
@@ -59,7 +71,7 @@ latency. It is in the Quality section and applies without a restart.
 
 | Type | GPU | Up to |
 |---|---|---|
-| **DLSS** | NVIDIA, with DLSS installed | 4x on RTX 50, less on older cards |
+| **DLSS** | NVIDIA, with DLSS from the driver or installed | 4x on RTX 50, less on older cards |
 | **FSR** | Any, with any upscaler | 2x |
 | **Auto** (default) | DLSS when the GPU supports it, FSR otherwise | |
 

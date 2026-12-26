@@ -24,7 +24,7 @@ por software.
 |---|---|---|---|
 | Tarjetas | RTX 20 o más nueva | RX 6000 o más nueva | Arc |
 | FSR (escalado, generación de fotogramas) | Incluido | Incluido | Incluido |
-| DLSS (escalado, Reconstrucción de Rayos, generación de fotogramas) | Se descarga en el juego | — | — |
+| DLSS (escalado, Reconstrucción de Rayos, generación de fotogramas) | En los controladores NVIDIA recientes, o se descarga en el juego | — | — |
 | XeSS (solo Windows) | Si el driver pasa la comprobación de XeSS | Igual | Recomendado |
 | NVIDIA Reflex | Con un driver reciente | — | — |
 

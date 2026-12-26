@@ -29,7 +29,8 @@ resource pack.
 - **The Bedrock RTX look** by default, and Bedrock RTX `.mcpack` resource packs read directly. LabPBR packs too.
 - **Sky and weather:** physical sky, volumetric fog and clouds, rain with wet ground and puddles, a look of its own
   for every biome.
-- **Upscalers:** FSR built in; DLSS (with Ray Reconstruction) and XeSS downloaded in game. Frame generation up to 4x
+- **Upscalers:** FSR built in; DLSS (with Ray Reconstruction) from your NVIDIA driver or downloaded in game, and XeSS
+  downloaded in game. Frame generation up to 4x
   and NVIDIA Reflex.
 - **HDR output**, motion blur and depth of field.
 - **Shader packs** to make your own path-traced look, and **presets** to save and share yours.

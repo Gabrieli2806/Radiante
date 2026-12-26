@@ -137,6 +137,10 @@ public class RadianteOptionsScreen extends SettingsRows {
         Component open = Component.translatable("options.radiante.download.action");
         Runnable manage = () -> openUpscalerScreen(component);
         int megabytes = Math.round(component.downloadBytes / 1_000_000.0f);
+        if (UpscalerDownloads.isFromDriver(component)) {
+            // It works as it is; DLSS Version has the download of a newer one.
+            return null;
+        }
         if (!UpscalerDownloads.isInstalled(component)) {
             return new Manage(Component.translatable("options.radiante.download.button.install", name, megabytes),
                 tooltip, open, manage, true);
@@ -149,13 +153,28 @@ public class RadianteOptionsScreen extends SettingsRows {
                         List.of(Component.literal(name))));
                 }, true);
         }
-        if (UpscalerDownloads.isOutdated(component)) {
+        if (UpscalerDownloads.usesDownload(component) && UpscalerDownloads.isOutdated(component)) {
             // Skipping the start-up offer only hides that prompt: the way to update stays here.
             return new Manage(Component.translatable("options.radiante.download.button.update", name, megabytes),
                 tooltip, open, manage, true);
         }
         return new Manage(Component.translatable("options.radiante.download.button.delete", name), tooltip, open,
             manage, false);
+    }
+
+    @Override
+    void chooseDlssVersion(boolean driver) {
+        if (driver == UpscalerDownloads.prefersDriver() || this.minecraft == null) {
+            return;
+        }
+        if (!driver && !UpscalerDownloads.isInstalled(UpscalerDownloads.Component.DLSS)) {
+            openUpscalerScreen(UpscalerDownloads.Component.DLSS);
+            return;
+        }
+        UpscalerDownloads.setPrefersDriver(driver);
+        this.applied = true;
+        this.minecraft.gui.setScreen(new RestartRequiredScreen(new RadianteOptionsScreen(this),
+            List.of(Component.translatable("options.radiante.dlss_version"))));
     }
 
     /**
@@ -212,7 +231,7 @@ public class RadianteOptionsScreen extends SettingsRows {
     private final SettingsLayout.Changes changes = new SettingsLayout.Changes() {
         @Override
         public boolean isAction(OptionInstance<?> option) {
-            return instantRows.contains(option) && !SettingsLayout.isCheckbox(option);
+            return instantRows.contains(option) && option.get() instanceof Boolean && !SettingsLayout.isCheckbox(option);
         }
 
         @Override

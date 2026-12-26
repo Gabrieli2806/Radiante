@@ -3,11 +3,12 @@
 # Escaladores, generación de fotogramas y Reflex
 
 Radiante traza el mundo por debajo de la resolución de pantalla y un escalador lo lleva al tamaño final. FSR viene
-incluido; DLSS y XeSS se descargan en el juego solo si los quieres, así el jar sigue siendo pequeño.
+incluido. Los controladores NVIDIA recientes traen DLSS; si no, DLSS y XeSS se descargan en el juego solo si los
+quieres, así el jar sigue siendo pequeño.
 
 | | FSR | DLSS | XeSS |
 |---|---|---|---|
-| Incluido | Sí | Se descarga, ~115 MB | Se descarga, ~73 MB |
+| Incluido | Sí | En los controladores NVIDIA recientes; si no, se descarga, ~115 MB | Se descarga, ~73 MB |
 | GPU | Cualquiera | NVIDIA | Intel Arc recomendado; otras si el driver pasa la comprobación de XeSS |
 | Sistema | Windows, Linux | Windows, Linux | Windows |
 | Ajuste Escalador | FSR | DLSS | XeSS |
@@ -18,7 +19,18 @@ Las opciones (y Nativo, sin escalador) se describen en la
 
 ## Instalar DLSS o XeSS
 
-**La primera vez**, a las GPUs NVIDIA se les ofrece DLSS y a las Intel XeSS: **Descargar**, **Ahora no** o **No volver
+**Con un controlador NVIDIA reciente no hay nada que instalar:** DLSS con Reconstrucción de Rayos funciona desde el primer
+inicio con los archivos del propio controlador. **Versión de DLSS**, debajo de Escalador, elige de dónde sale:
+
+| Versión de DLSS | | |
+|---|---|---|
+| **Controlador** (por defecto) | Sin descargar nada | Reconstrucción de Rayos, y la generación de fotogramas que admita la del controlador (2x con el 621.47) |
+| **Más nueva** | Se descarga una vez, ~115 MB | La última de NVIDIA: más generación de fotogramas en RTX 50, y DLSS sin Reconstrucción de Rayos |
+
+El cambio se usa desde el próximo inicio, y volver a Controlador conserva lo descargado. Quien ya había descargado DLSS
+sigue con ese.
+
+**La primera vez**, a las GPUs NVIDIA cuyo controlador no lo trae se les ofrece DLSS y a las Intel XeSS: **Descargar**, **Ahora no** o **No volver
 a preguntar**. La ventana muestra cuánto ha llegado, a qué velocidad y cuánto falta; **Cancelar** la detiene y no deja
 nada. Al terminar, **Usarlo ahora** cambia a él sin reiniciar el juego.
 
@@ -60,7 +72,7 @@ algo de latencia. Está en la sección Calidad y se aplica sin reiniciar.
 
 | Tipo | GPU | Hasta |
 |---|---|---|
-| **DLSS** | NVIDIA, con DLSS instalado | 4x en RTX 50, menos en tarjetas anteriores |
+| **DLSS** | NVIDIA, con DLSS del controlador o instalado | 4x en RTX 50, menos en tarjetas anteriores |
 | **FSR** | Cualquiera, con cualquier escalador | 2x |
 | **Auto** (por defecto) | DLSS si la GPU lo soporta, si no FSR | |
 

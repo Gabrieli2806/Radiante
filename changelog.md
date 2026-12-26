@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- DLSS works without downloading anything on NVIDIA drivers that bring it: Ray Reconstruction is there from the first start, and the download is only offered where the driver has none. DLSS Version, under the Upscaler, goes over to NVIDIA's newest, which is downloaded and adds more frame generation and DLSS without Ray Reconstruction; whoever had downloaded DLSS stays on that one.
+- DLSS without Ray Reconstruction is only offered where it can run. With the driver's DLSS alone it could be chosen, although the driver does not bring it.
 - Photo Mode freezes the whole world, on a server too, where mobs, players and particles used to move on and smear the picture; water, lava and fire stand still as well. Press F to let the world go on while you frame and again to stop it at the right moment. On a server only you see it stop: your character stays there, Photo Mode says so as it opens, and taking damage closes it.
 
 ## [1.3.0] - 2026-12-25
