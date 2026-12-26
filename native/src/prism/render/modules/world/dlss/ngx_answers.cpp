@@ -40,7 +40,7 @@ std::string keyFor(VkPhysicalDevice physicalDevice) {
         if (!name.starts_with("nvngx") && !name.starts_with("libnvidia-ngx")) continue;
         std::error_code ignored;
         const auto written = entry.last_write_time(ignored).time_since_epoch().count();
-        libraries.push_back(name + ":" + std::to_string(entry.file_size(ignored)) + ":" + std::to_string(written));
+        libraries.push_back(name + ":" + std::to_string(entry.file_size(ignored)) + ":" + std::to_string(static_cast<long long>(written)));
     }
     g_libraries = !libraries.empty();
     std::ranges::sort(libraries);
