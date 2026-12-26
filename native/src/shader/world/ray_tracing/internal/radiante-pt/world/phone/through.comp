@@ -1,0 +1,152 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// A face the view may go on through: a cloud, water, glass, smoke. What it leaves of the view, what it shows itself, and
+// the ray on from it, which trace.comp follows. The two take turns; whatever is still in the way after that is the surface
+// seen (surface.comp).
+#include "world/phone/phone_pass.glsl"
+#include "world/phone/phone_surface.glsl"
+#include "world/phone/phone_light.glsl"
+#include "world/phone/phone_view.glsl"
+#include "common/rain_wetness.glsl"
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(outputImage);
+    if (any(greaterThanEqual(pixel, size))) { return; }
+    uvec4 record = imageLoad(phoneStateImage, ivec3(pixel, PHONE_HIT));
+    if ((record.z & PHONE_THROUGH) == 0u) { return; }
+
+    phoneLoadFrame();
+    PhoneView view = phoneLoadView(pixel);
+    vec3 origin, direction;
+    phoneViewRay(pixel, vec2(size), view.flags, origin, direction);
+    PhoneHit hit = phoneHitOf(record);
+    float width = (view.travelled + hit.t) * phoneConeSpread(vec2(size));
+    PhoneSurface s = phoneSurface(hit, direction, width);
+
+    bool boat = s.group == PHONE_GROUP_WATER_MASK;
+    bool beam = s.group == PHONE_GROUP_TRANSPARENT_ONLY;
+    bool cloud = s.group == PHONE_GROUP_CLOUDS;
+    bool water = radianteIsWater(s.flags);
+    bool glass = (radianteIsGlass(s.flags) || radianteIsBlend(s.flags)) && s.alpha < 0.999;
+    bool veil = s.mode != ALPHA_MODE_OPAQUE && s.mode != ALPHA_MODE_CUTOUT &&
+                (s.alpha < VEIL_SOLID || s.mode == ALPHA_MODE_ADDITIVE || radianteIsSplash(s.flags));
+    if (!boat && !beam && !cloud && !water && !glass && !veil) {
+        record.z &= ~PHONE_THROUGH;
+        imageStore(phoneStateImage, ivec3(pixel, PHONE_HIT), record);
+        return;
+    }
+
+    bool inWater = (view.flags & PHONE_IN_WATER) != 0u;
+    vec3 shown = imageLoad(phoneLightImage, ivec3(pixel, PHONE_SHOWN)).rgb;
+    if (inWater) { phoneWaterStretch(view, origin, direction, min(hit.t, 50.0), shown); }
+    view.travelled += hit.t;
+    // A portal is a sheet of coloured glass rather than smoke (pt/pt_material.glsl), as clear as Portal Transparency says.
+    bool sheet = veil && s.mode == ALPHA_MODE_TRANSPARENT && s.mat.metallic > 0.0;
+    if (sheet) { s.alpha = 1.0 - clamp(VPT_PORTAL_TRANSPARENCY, 0.0, 1.0) * (1.0 - s.alpha); }
+    if ((water || sheet) && view.first <= 0.0) { view.first = view.travelled; }
+    if (glass && view.first == 0.0) { view.first = -view.travelled; }
+
+    uint passes = (view.flags >> PHONE_PASSES_SHIFT) + 1u;
+    view.flags = (view.flags & ((1u << PHONE_PASSES_SHIFT) - 1u)) | (passes << PHONE_PASSES_SHIFT);
+    float share = 0.0;
+    vec3 colour = vec3(0.0);
+    vec3 normal = s.face;
+    float eta = 1.0 / 1.5;
+    bool reflects = false;
+    bool straight = false;
+    bool pastGlass = (view.flags & PHONE_PAST_GLASS) != 0u;
+    vec3 layer = vec3(0.0);
+    if (boat) {
+        view.flags |= PHONE_IN_BOAT;
+    } else if (beam) {
+        // Light itself, laid over what is behind it (world/transparent_only.rchit).
+        shown += view.through * clamp(s.stored, vec3(0.0), vec3(1.0)) * s.emissionTint * (s.alpha * abs(s.vertexGlow));
+        view.flags |= PHONE_CHANGES;
+    } else if (cloud) {
+        share = !s.behind ? 0.6 : passes == 1u ? 0.85 * (1.0 - exp(-hit.t * 0.18)) : 0.0;
+        colour = phoneCloud(s, direction);
+        if (!s.behind) { view.flags |= PHONE_CROSSED_CLOUD; }
+    } else if (water) {
+        // As pt/pt_shade_default.glsl has it. Water's sides are thin sheets that bend nothing, and from below its surface is
+        // let through everywhere; only a view that comes in through the top takes that block's own colour of water.
+        bool side = abs(s.face.y) < 0.5;
+        straight = side || direction.y > 0.0;
+        if (!side) {
+            normal = phoneWaterNormal(s, direction, width);
+            if (skyUBO.rainGradient > 0.01 && s.face.y > 0.5) {
+                // Rings of the rain, where Minecraft's sky light says it is open.
+                normal = vptApplyRainRipples(normal, vptRainRippleSlope(vptRainSurfacePosition(s.position)),
+                                             smoothstep(0.86, 1.0, s.light.y));
+            }
+        }
+        eta = 1.0 / 1.33;
+        reflects = !inWater;
+        if (!inWater) {
+            view.water = packUnorm4x8(vec4(side ? vec3(0.0) : clamp(s.colour, vec3(0.05), vec3(1.0)), s.light.y));
+            // The water's texture shows faintly where the view goes in, and takes nothing away from what is behind it.
+            // Not on water that stands against glass. The sun behind a sheet of falling water shines through its streaks.
+            if (!pastGlass) {
+                vec3 light = phoneVeilLight(s);
+                if (side) { light += g_sunLight * (INV_PI * max(-dot(s.face, g_sunDirection), 0.0) * s.light.y); }
+                vec3 texel = vptSurfaceColour(s.stored / max(s.colour, vec3(0.05)));
+                layer = texel * light * (clamp(s.alpha * 2.0 - 1.0, 0.0, 1.0) * clamp(VPT_WATER_TEXTURE_LAYER, 0.0, 1.0));
+                // Falling water is told by the bright streaks of its texture, as the PC shows them.
+                if (side) { layer += light * (0.3 * smoothstep(0.45, 0.85, luminance709(texel))); }
+            }
+        }
+    } else if (glass) {
+        // Lit where the view first comes to glass; what is behind that only colours it.
+        reflects = !s.behind;
+        share = reflects && !pastGlass ? clamp(s.alpha * 2.0 - 1.0, 0.0, 1.0) : 0.0;
+        colour = s.tint * phoneVeilLight(s);
+        view.flags |= PHONE_PAST_GLASS;
+    } else {
+        share = s.alpha;
+        if (radianteIsThin(s.flags) || radianteIsRain(s.flags) || radianteIsSnowfall(s.flags) || radianteIsSplash(s.flags)) {
+            view.flags |= PHONE_CHANGES;
+        }
+        colour = s.vertexGlow < VPT_OWN_COLOURS_MARK ? s.tint * vptOwnColours() :
+                                                       s.tint * phoneVeilLight(s) + phoneGlow(s, true);
+        if (radianteIsSplash(s.flags)) {
+            // A drop of water: clear, with the light around it on it, not the dark blue of its picture.
+            colour = phoneVeilLight(s);
+            share *= 0.3;
+        }
+    }
+    shown += view.through * colour * share;
+    if (!glass && s.mode != ALPHA_MODE_ADDITIVE) { view.through *= 1.0 - share; }
+    if (reflects) {
+        float fresnel = clamp(vptInterfaceFresnel(abs(dot(direction, normal)), eta), 0.0, 1.0);
+        if ((view.flags & PHONE_MIRRORS) == 0u && fresnel > 0.01) {
+            // One mirror ray a pixel: the first face that reflects has it.
+            vec3 mirrored = reflect(direction, normal);
+            float out_ = dot(mirrored, s.face);
+            if (out_ < 0.02) { mirrored = normalize(mirrored + s.face * (0.04 - 2.0 * min(out_, 0.0))); }
+            view.flags |= PHONE_MIRRORS;
+            imageStore(phoneStateImage, ivec3(pixel, PHONE_MIRROR),
+                       uvec4(floatBitsToUint(s.position + s.face * 0.002), phonePackNormal(mirrored)));
+            imageStore(phoneLightImage, ivec3(pixel, PHONE_WEIGHT), vec4(view.through * fresnel, 0.0));
+        }
+        view.through *= 1.0 - fresnel;
+    }
+    shown += view.through * layer;
+    // Half of the glass's colour at each of the two faces of a block (pt/pt_glass.glsl), and both at once: only what is held
+    // shows the view its far side.
+    if (glass) {
+        vec3 tint = clamp(viewGlassTintBedrock(s.stored, s.alpha), vec3(0.0), vec3(1.0));
+        view.through *= radianteIsHeld(s.flags) ? sqrt(tint) : tint;
+    }
+    if (water) {
+        if (!inWater && !straight) { direction = refract(direction, normal, eta); }
+        view.flags = (view.flags ^ PHONE_IN_WATER) | PHONE_PAST_WATER;
+    }
+    // Past what the hand holds the view looks into the world.
+    view.flags = (view.flags & ~PHONE_ON_HAND) | PHONE_RAY_WAITS;
+
+    imageStore(phoneLightImage, ivec3(pixel, PHONE_SHOWN), vec4(shown, 0.0));
+    imageStore(phoneStateImage, ivec3(pixel, PHONE_RAY),
+               uvec4(floatBitsToUint(s.position + direction * 0.0004), phonePackNormal(direction)));
+    phoneStoreView(pixel, view);
+}

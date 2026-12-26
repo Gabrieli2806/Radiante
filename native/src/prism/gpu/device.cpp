@@ -40,6 +40,7 @@ using FeatureFlags = std::map<VkStructureType, std::vector<VkBool32>>;
 // What createMerged enabled on the device it made last. A wrapper answers for its own device only.
 struct CreatedDevice {
     VkDevice handle = VK_NULL_HANDLE;
+    TracingSupport tracing = TracingSupport::None;
     bool dlss = false;
     bool dlssFrameGeneration = false;
     bool fsrFrameGeneration = false;
@@ -206,6 +207,31 @@ struct FeatureChain {
     FeatureChain(const FeatureChain &) = delete;
     FeatureChain &operator=(const FeatureChain &) = delete;
 
+    // Takes a structure out of the chain: one of an extension the device is made without does not belong in its request.
+    void drop(void *structure) {
+        for (auto *node = reinterpret_cast<VkBaseOutStructure *>(&features2); node != nullptr; node = node->pNext) {
+            if (node->pNext != structure) continue;
+            node->pNext = node->pNext->pNext;
+            if (tail == structure) tail = node;
+            return;
+        }
+    }
+
+    // Leaves only the structures of the extensions given, and the core versions'.
+    void dropAllBut(const DeviceExtensions &extensions) {
+        const auto keep = [&](const char *extension, void *structure) {
+            if (!extensions.enabled(extension)) drop(structure);
+        };
+        keep(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME, &rayTracingPipeline);
+        keep(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME, &accelerationStructure);
+        keep(VK_EXT_EXTENDED_DYNAMIC_STATE_2_EXTENSION_NAME, &dynamicState2);
+        keep(VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME, &dynamicState3);
+        keep(VK_EXT_VERTEX_INPUT_DYNAMIC_STATE_EXTENSION_NAME, &vertexInputDynamicState);
+        keep(VK_AMD_DEVICE_COHERENT_MEMORY_EXTENSION_NAME, &coherentMemory);
+        keep(VK_KHR_MAINTENANCE_5_EXTENSION_NAME, &maintenance5);
+        keep(VK_EXT_MUTABLE_DESCRIPTOR_TYPE_EXTENSION_NAME, &mutableDescriptorType);
+    }
+
     void append(void *structure) {
         auto *node = static_cast<VkBaseOutStructure *>(structure);
         node->pNext = nullptr;
@@ -301,8 +327,10 @@ void enableRendererFeatures(FeatureChain &enabled, const FeatureChain &supported
     enableSupported(enabled.accelerationStructure, supported.accelerationStructure,
                     &AccelerationStructure::accelerationStructure,
                     &AccelerationStructure::descriptorBindingAccelerationStructureUpdateAfterBind);
-    enableSupported(enabled.rayTracingPipeline, supported.rayTracingPipeline,
-                    &VkPhysicalDeviceRayTracingPipelineFeaturesKHR::rayTracingPipeline);
+    if (extensions.enabled(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME)) {
+        enableSupported(enabled.rayTracingPipeline, supported.rayTracingPipeline,
+                        &VkPhysicalDeviceRayTracingPipelineFeaturesKHR::rayTracingPipeline);
+    }
 
     if (extensions.enabled(VK_EXT_MUTABLE_DESCRIPTOR_TYPE_EXTENSION_NAME)) {
         enableSupported(enabled.mutableDescriptorType, supported.mutableDescriptorType,
@@ -547,6 +575,20 @@ bool mayRunDlssFrameGeneration(VkPhysicalDevice physicalDevice) {
 
 } // namespace
 
+#ifdef __ANDROID__
+// The device as Minecraft asked for it, with nothing of the renderer's: the game runs without ray tracing.
+static VkResult createAsAsked(VkPhysicalDevice physicalDevice,
+                              const VkDeviceCreateInfo &request,
+                              const VkAllocationCallbacks *allocator,
+                              VkDevice *outDevice) {
+    const VkResult result = vkCreateDevice(physicalDevice, &request, allocator, outDevice);
+    deviceError() << "made the device as Minecraft asked, without ray tracing: result " << result << std::endl;
+    g_created = {};
+    if (result == VK_SUCCESS) volkLoadDevice(*outDevice);
+    return result;
+}
+#endif
+
 // ---- creation
 
 VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
@@ -559,19 +601,31 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
     auto instance = Instance::create(Instance::lastCreatedInstance());
     auto physicalDevice = PhysicalDevice::create(instance, physicalDeviceHandle, 0, 0);
 
-    if (!PhysicalDevice::isRayTracingCapable(physicalDeviceHandle)) {
+    const TracingSupport tracing = PhysicalDevice::tracingSupport(physicalDeviceHandle);
+    if (tracing != TracingSupport::Pipeline) PhysicalDevice::logSupport(physicalDeviceHandle);
+    if (tracing == TracingSupport::None) {
         deviceError() << "selected GPU does not support hardware ray tracing" << std::endl;
+#ifdef __ANDROID__
+        return createAsAsked(physicalDeviceHandle, *baseInfo, allocator, outDevice);
+#else
         return VK_ERROR_FEATURE_NOT_PRESENT;
+#endif
     }
 
     DeviceExtensions extensions(physicalDeviceHandle);
     for (uint32_t i = 0; i < baseInfo->enabledExtensionCount; i++) {
         extensions.request(baseInfo->ppEnabledExtensionNames[i]);
     }
-    for (const char *name : kRendererExtensions) extensions.request(name);
+    for (const char *name : kRendererExtensions) {
+        if (tracing == TracingSupport::RayQuery &&
+            std::string_view(name) == VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME) {
+            continue;
+        }
+        extensions.request(name);
+    }
 
     // NVIDIA Reflex (VK_NV_low_latency2; the present ids tie its markers to presented frames).
-    if (framegen::Reflex::deviceSupports(physicalDeviceHandle)) {
+    if (tracing != TracingSupport::RayQuery && framegen::Reflex::deviceSupports(physicalDeviceHandle)) {
         extensions.request(VK_NV_LOW_LATENCY_2_EXTENSION_NAME);
         extensions.request(VK_KHR_PRESENT_ID_EXTENSION_NAME);
     }
@@ -634,6 +688,9 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
     // takes four fifths of the card's memory, and Automatic Texture Detail could not tell a card shared with a
     // browser and a video from an idle one.
     if (extensions.offered(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME)) extensions.request(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
+    if (diagnostics::pipelineStatsRequested() && extensions.offered(VK_KHR_PIPELINE_EXECUTABLE_PROPERTIES_EXTENSION_NAME)) {
+        extensions.request(VK_KHR_PIPELINE_EXECUTABLE_PROPERTIES_EXTENSION_NAME);
+    }
     // Nsight Aftermath crash dumps (RADIANTE_AFTERMATH, development only): the driver's diagnostics configuration
     // makes it keep shader debug information and track resources, which the dump of a lost device then carries.
     const bool aftermath = diagnostics::enableAftermath() &&
@@ -656,6 +713,7 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
     vkGetPhysicalDeviceFeatures2(physicalDeviceHandle, &supported.features2);
 
     FeatureChain enabled;
+    enabled.dropAllBut(extensions);
     enableRendererFeatures(enabled, supported, extensions);
 
     MinecraftFeatures minecraft;
@@ -725,6 +783,15 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
         }
     }
 
+    VkPhysicalDevicePipelineExecutablePropertiesFeaturesKHR pipelineStats{
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_EXECUTABLE_PROPERTIES_FEATURES_KHR};
+    const bool pipelineStatsEnabled = extensions.enabled(VK_KHR_PIPELINE_EXECUTABLE_PROPERTIES_EXTENSION_NAME);
+    if (pipelineStatsEnabled) {
+        pipelineStats.pipelineExecutableInfo = VK_TRUE;
+        pipelineStats.pNext = enabled.features2.pNext;
+        enabled.features2.pNext = &pipelineStats;
+    }
+
     // Kept for an upscaler that comes later (adoptXess). Structures of Minecraft's own are of no use to it.
     std::vector<VkStructureType> othersEnabled;
     FeatureFlags enabledFlags = flagsOf(&enabled.features2, othersEnabled);
@@ -748,16 +815,22 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
     const VkResult result = vkCreateDevice(physicalDeviceHandle, &createInfo, allocator, outDevice);
     if (result != VK_SUCCESS) {
         deviceError() << "vkCreateDevice failed: " << result << std::endl;
+#ifdef __ANDROID__
+        return createAsAsked(physicalDeviceHandle, *baseInfo, allocator, outDevice);
+#else
         return result;
+#endif
     }
 
     volkLoadDevice(*outDevice);
     framegen::Reflex::setDevice(*outDevice, reflexEnabled);
     installQueueLockHooks();
     diagnostics::setCheckpointsEnabled(extensions.enabled(VK_NV_DEVICE_DIAGNOSTIC_CHECKPOINTS_EXTENSION_NAME));
+    diagnostics::setPipelineStatsEnabled(pipelineStatsEnabled);
 
     g_created = {
         .handle = *outDevice,
+        .tracing = tracing,
         .dlss = dlssCompatible,
         .dlssFrameGeneration = dlssFrameGenerationCompatible,
         .fsrFrameGeneration = fsrFrameGenerationCompatible,
@@ -776,6 +849,33 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
                 << (micromapOffered ? (micromapWanted ? "" : " (turned off by RADIANTE_NO_OMM)") : " (not offered)")
                 << ", xess=" << xessCompatible << ")" << std::endl;
     return VK_SUCCESS;
+}
+
+bool Device::servesRenderer(VkDevice device) {
+    return device != VK_NULL_HANDLE && g_created.handle == device;
+}
+
+TracingSupport Device::tracing() {
+    return g_created.tracing;
+}
+
+VkPipelineStageFlags2 Device::tracingStages() {
+    return g_created.tracing == TracingSupport::Pipeline ? VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR :
+                                                           VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+}
+
+VkPipelineStageFlags2 Device::stagesHere(VkPipelineStageFlags2 stages) {
+    constexpr VkPipelineStageFlags2 kTracing = VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR;
+    if ((stages & kTracing) == 0 || g_created.tracing == TracingSupport::Pipeline) return stages;
+    return (stages & ~kTracing) | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+}
+
+VkShaderStageFlags Device::shaderStagesHere(VkShaderStageFlags stages) {
+    constexpr VkShaderStageFlags kTracing = VK_SHADER_STAGE_RAYGEN_BIT_KHR | VK_SHADER_STAGE_MISS_BIT_KHR |
+                                            VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR | VK_SHADER_STAGE_ANY_HIT_BIT_KHR |
+                                            VK_SHADER_STAGE_INTERSECTION_BIT_KHR | VK_SHADER_STAGE_CALLABLE_BIT_KHR;
+    if ((stages & kTracing) == 0 || g_created.tracing == TracingSupport::Pipeline) return stages;
+    return (stages & ~kTracing) | VK_SHADER_STAGE_COMPUTE_BIT;
 }
 
 // ---- Device
@@ -963,6 +1063,7 @@ void Device::savePipelineCache() {
     const uint64_t footer[3] = {static_cast<uint64_t>(size), hashBytes(data), kCacheFooterMark};
     data.insert(data.end(), reinterpret_cast<const char *>(footer), reinterpret_cast<const char *>(footer) + sizeof(footer));
     replaceFile(file, data);
+    deviceLog() << "pipeline cache saved: " << size / 1024 << " KiB" << std::endl;
 }
 
 } // namespace gpu

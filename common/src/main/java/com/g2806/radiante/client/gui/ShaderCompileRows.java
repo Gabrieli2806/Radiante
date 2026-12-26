@@ -40,14 +40,10 @@ final class ShaderCompileRows {
         }
     }
 
-    /** Whether changing the row with this key compiles shaders. */
-    static boolean compiles(String optionKey) {
+    /** The shader pack attribute the row with this key sets, or null. */
+    static String attributeOf(String optionKey) {
         if (optionKey == null) {
-            return false;
-        }
-        // A debug view is compiled in: each one is its own build of the shaders.
-        if (optionKey.equals("options.radiante.debug_view")) {
-            return true;
+            return null;
         }
         String attribute = BY_KEY.get(optionKey);
         if (attribute == null && optionKey.startsWith(RAY_TRACING_ATTRIBUTE)) {
@@ -58,6 +54,16 @@ final class ShaderCompileRows {
                 attribute = attribute.substring(0, attribute.length() - 2);
             }
         }
+        return attribute;
+    }
+
+    /** Whether changing the row with this key compiles shaders. */
+    static boolean compiles(String optionKey) {
+        // A debug view is compiled in: each one is its own build of the shaders.
+        if ("options.radiante.debug_view".equals(optionKey)) {
+            return true;
+        }
+        String attribute = attributeOf(optionKey);
         return attribute != null && PipelineSettings.compilesShadersOnChange(attribute);
     }
 }

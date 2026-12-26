@@ -1,6 +1,8 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
 
+// It reads no 64 bit float; declaring them would ask for a GPU that has them (common/mapping.hpp).
+#define RADIANTE_NO_FLOAT64 1
 #include "classic_tone_curves.glsl"
 
 // The exposure for this frame, eased from the last one towards what the selected meter reads. One invocation.
@@ -235,7 +237,9 @@ void meterHistogram(float previous) {
     float log2Range = pc.log2Max - pc.log2Min;
     uint below = 0u; // pixels in the bins before this one
     uint used = 0u;
-    double logSum = 0.0;
+    // Summed as shares of the pixels asked for, which keeps 32 bit floats exact enough.
+    float share = 1.0 / float(highCount - lowCount);
+    float logSum = 0.0;
     for (uint i = 0u; i < BIN_COUNT; ++i) {
         uint count = histogram.bins[i];
         if (count == 0u) continue;
@@ -246,14 +250,14 @@ void meterHistogram(float previous) {
             uint taken = last - first;
             float binCenter = (float(i) + 0.5) / float(BIN_COUNT);
             float logLuminance = pc.log2Min + binCenter * log2Range;
-            logSum += double(logLuminance) * double(taken);
+            logSum += logLuminance * (float(taken) * share);
             used += taken;
         }
         below = through;
         if (below >= highCount) break;
     }
 
-    float avgLogLum = (used > 0u) ? float(logSum / double(used)) : pc.log2Min;
+    float avgLogLum = (used > 0u) ? logSum / (float(used) * share) : pc.log2Min;
     float targetExposure = pc.middleGrey / max(exp2(avgLogLum), 1e-6);
     // Only part of the way, as an eye (and Bedrock RTX) adapts: a dark room stays darker than a sunlit field, around
     // the exposure held for a scene of no particular brightness (manualExposure).

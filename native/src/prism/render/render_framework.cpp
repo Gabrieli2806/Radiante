@@ -347,6 +347,12 @@ std::vector<VkCommandBuffer> Framework::renderFrame(VkImage target,
     }
     overlayDepth_.image = VK_NULL_HANDLE;
 
+    // About once a minute: a phone ends the game when memory runs out, and the log is all there is to tell from.
+    if (gpu::Device::tracing() == gpu::TracingSupport::RayQuery && ++framesSinceMemoryLine_ >= 1800) {
+        framesSinceMemoryLine_ = 0;
+        vma_->logUse("playing");
+    }
+
     endRecording(*context);
     lastRenderedContext_ = context;
     currentContext_ = nullptr;
@@ -366,7 +372,7 @@ void Framework::recordAfterWorld(FrameworkContext &context,
     const int depthSlot = framegen::FrameGeneration::depthSlot();
     const std::shared_ptr<gpu::DeviceLocalImage> &output = worldContext->outputImage;
 
-    // A lower output resolution: the picture is upscaled to the target's size with FSR 1 rather than stretched by the
+    // A lower output resolution: the picture is upscaled to the target's size (OutputUpscaler) rather than stretched by the
     // blit. Only when it is smaller on both sides; at the target's size (Native) nothing more runs than before.
     std::shared_ptr<gpu::DeviceLocalImage> upscaled;
     if (output != nullptr && output->width() <= width && output->height() <= height &&
@@ -374,7 +380,7 @@ void Framework::recordAfterWorld(FrameworkContext &context,
         upscaled = outputUpscaler_.record(*this, *context.fuseCommandBuffer, output, WorldPipeline::OUTPUT_LAYOUT,
                                           width, height, context.frameIndex);
         if (upscaled != nullptr && GpuProfiler::enabled()) {
-            GpuProfiler::mark(context.fuseCommandBuffer->vkCommandBuffer(), "output_fsr1");
+            GpuProfiler::mark(context.fuseCommandBuffer->vkCommandBuffer(), "output_upscale");
         }
     }
     // What Minecraft's target receives: frame generation and HDR output compare its final image against it.
@@ -515,6 +521,8 @@ void Framework::recreate() {
         Renderer::instance().textures()->bindAllTextures();
         acquireContext();
         radiante::out() << "[Rebuild] total " << msBetween(rebuildStart, Clock::now()) << " ms" << std::endl;
+
+        if (gpu::Device::tracing() == gpu::TracingSupport::RayQuery) vma_->logUse("pipeline built");
 
         // What the driver compiled for this build is kept for the next one (see Device::pipelineCache).
         device_->savePipelineCache();

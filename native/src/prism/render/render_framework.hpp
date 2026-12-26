@@ -164,6 +164,7 @@ class Framework : public SharedObject<Framework> {
     std::shared_ptr<gpu::PhysicalDevice> physicalDevice_;
     std::shared_ptr<gpu::Device> device_;
     std::shared_ptr<gpu::VMA> vma_;
+    uint32_t framesSinceMemoryLine_ = 0;
     std::shared_ptr<gpu::Swapchain> swapchain_;
     std::shared_ptr<gpu::CommandPool> mainCommandPool_;
     std::shared_ptr<gpu::CommandPool> asyncCommandPool_;

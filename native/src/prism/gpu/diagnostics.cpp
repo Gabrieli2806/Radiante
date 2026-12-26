@@ -1,8 +1,12 @@
 #include "prism/gpu/diagnostics.hpp"
 
+#include "prism/gpu/device.hpp"
+#include "prism/gpu/physical_device.hpp"
 #include "prism/util/logging.hpp"
 
+#include <algorithm>
 #include <atomic>
+#include <iterator>
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -14,6 +18,7 @@
 
 #include <chrono>
 #include <thread>
+#include <utility>
 
 #ifdef _WIN32
 #include <process.h>
@@ -205,6 +210,142 @@ bool enableAftermath() {
 
 bool aftermathEnabled() {
     return aftermath::g_on;
+}
+
+namespace {
+
+bool notes() {
+    return Device::tracing() == TracingSupport::RayQuery;
+}
+
+// "123 MB free, 456 MB used by the game, 7890 memory regions", as Linux and Android tell it; nothing elsewhere.
+std::string memoryNow() {
+#ifdef __linux__
+    const auto field = [](const char *file, std::string_view name) {
+        std::ifstream stream(file);
+        std::string line;
+        while (std::getline(stream, line)) {
+            if (line.starts_with(name)) return std::strtol(line.c_str() + name.size(), nullptr, 10) / 1024;
+        }
+        return -1L;
+    };
+    std::ostringstream text;
+    text << ", " << field("/proc/meminfo", "MemAvailable:") << " MB free, " << field("/proc/self/status", "VmRSS:")
+         << " MB used by the game, ";
+    // Android ends a process at 65530 memory regions, however much memory is left, and the compiler of an Adreno driver
+    // takes two for each of its tens of thousands of blocks. Counting them takes 10 ms, as long as twenty pipelines that
+    // come from the driver's cache, so it is done once a second at the most.
+    static std::mutex mutex;
+    static std::chrono::steady_clock::time_point counted;
+    static std::ptrdiff_t regions = 0;
+    const std::scoped_lock lock(mutex);
+    const auto now = std::chrono::steady_clock::now();
+    if (regions == 0 || now - counted >= std::chrono::seconds(1)) {
+        std::ifstream maps("/proc/self/maps");
+        regions = std::count(std::istreambuf_iterator<char>(maps), std::istreambuf_iterator<char>(), '\n');
+        counted = now;
+    }
+    text << regions << " memory regions";
+    return text.str();
+#else
+    return "";
+#endif
+}
+
+constexpr int kNotedFrames = 2;
+std::atomic<int> g_notedFrames{0};
+
+} // namespace
+
+BuildNote::BuildNote(std::string what) : what_(std::move(what)), start_(std::chrono::steady_clock::now()) {
+    if (notes()) radiante::err() << "[Build] compiling " << what_ << memoryNow() << std::endl;
+}
+
+BuildNote::~BuildNote() {
+    if (!notes()) return;
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start_).count();
+    radiante::err() << "[Build] compiled " << what_ << " in " << ms << " ms" << memoryNow() << std::endl;
+}
+
+namespace {
+std::atomic<bool> g_pipelineStats{false};
+} // namespace
+
+bool pipelineStatsRequested() {
+    static const bool requested = std::getenv("RADIANTE_PIPELINE_STATS") != nullptr;
+    return requested;
+}
+
+void setPipelineStatsEnabled(bool enabled) {
+    g_pipelineStats = enabled;
+}
+
+bool pipelineStatsEnabled() {
+    return g_pipelineStats;
+}
+
+void logPipelineStats(VkDevice device, VkPipeline pipeline, std::string_view what) {
+    const VkPipelineInfoKHR info{VK_STRUCTURE_TYPE_PIPELINE_INFO_KHR, nullptr, pipeline};
+    uint32_t count = 0;
+    if (vkGetPipelineExecutablePropertiesKHR(device, &info, &count, nullptr) != VK_SUCCESS) return;
+    std::vector<VkPipelineExecutablePropertiesKHR> executables(
+        count, {VK_STRUCTURE_TYPE_PIPELINE_EXECUTABLE_PROPERTIES_KHR});
+    if (vkGetPipelineExecutablePropertiesKHR(device, &info, &count, executables.data()) != VK_SUCCESS) return;
+    for (uint32_t index = 0; index < count; index++) {
+        const VkPipelineExecutableInfoKHR which{VK_STRUCTURE_TYPE_PIPELINE_EXECUTABLE_INFO_KHR, nullptr, pipeline, index};
+        uint32_t size = 0;
+        if (vkGetPipelineExecutableStatisticsKHR(device, &which, &size, nullptr) != VK_SUCCESS) continue;
+        std::vector<VkPipelineExecutableStatisticKHR> statistics(size,
+                                                                 {VK_STRUCTURE_TYPE_PIPELINE_EXECUTABLE_STATISTIC_KHR});
+        if (vkGetPipelineExecutableStatisticsKHR(device, &which, &size, statistics.data()) != VK_SUCCESS) continue;
+        std::ostringstream line;
+        line << "[Stats] " << what << " | " << executables[index].name << " | subgroup " << executables[index].subgroupSize;
+        for (const VkPipelineExecutableStatisticKHR &statistic : statistics) {
+            line << " | " << statistic.name << " ";
+            switch (statistic.format) {
+                case VK_PIPELINE_EXECUTABLE_STATISTIC_FORMAT_BOOL32_KHR: line << statistic.value.b32; break;
+                case VK_PIPELINE_EXECUTABLE_STATISTIC_FORMAT_INT64_KHR: line << statistic.value.i64; break;
+                case VK_PIPELINE_EXECUTABLE_STATISTIC_FORMAT_UINT64_KHR: line << statistic.value.u64; break;
+                default: line << statistic.value.f64; break;
+            }
+        }
+        radiante::err() << line.str() << std::endl;
+    }
+}
+
+void noteImage(VkPhysicalDevice physicalDevice, VkFormat format, VkImageUsageFlags usage) {
+    if (!notes()) return;
+    static std::mutex mutex;
+    static std::set<std::pair<VkFormat, VkImageUsageFlags>> seen;
+    std::scoped_lock lock(mutex);
+    if (!seen.emplace(format, usage).second) return;
+    VkFormatProperties properties{};
+    vkGetPhysicalDeviceFormatProperties(physicalDevice, format, &properties);
+    const std::pair<VkImageUsageFlagBits, VkFormatFeatureFlagBits> needs[] = {
+        {VK_IMAGE_USAGE_SAMPLED_BIT, VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT},
+        {VK_IMAGE_USAGE_STORAGE_BIT, VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT},
+        {VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT},
+        {VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT},
+    };
+    VkFormatFeatureFlags missing = 0;
+    for (const auto &[use, feature] : needs) {
+        if ((usage & use) != 0 && (properties.optimalTilingFeatures & feature) == 0) missing |= feature;
+    }
+    radiante::err() << "[Image] format " << format << " usage " << usage
+                    << (missing == 0 ? " ok" : " NOT SUPPORTED, lacks features " + std::to_string(missing)) << std::endl;
+}
+
+void restartFirstFrames() {
+    g_notedFrames = 0;
+}
+
+void noteFirstFrames(std::string_view pass) {
+    if (g_notedFrames.load(std::memory_order_relaxed) >= kNotedFrames || !notes()) return;
+    radiante::err() << "[Frame] recorded " << pass << std::endl;
+    if (pass == "end") {
+        g_notedFrames++;
+        radiante::err() << "[Frame] whole frame recorded" << memoryNow() << std::endl;
+    }
 }
 
 } // namespace gpu::diagnostics

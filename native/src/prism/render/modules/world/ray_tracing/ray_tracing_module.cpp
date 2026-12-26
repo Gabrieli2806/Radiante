@@ -253,6 +253,7 @@ void RayTracingModule::build() {
     initPipelines();
     timer.step("initPipelines");
     initContexts();
+    gpu::diagnostics::restartFirstFrames();
     timer.step("initContexts");
 }
 
@@ -419,6 +420,7 @@ void RayTracingModule::initPipelines() {
     if (shaders.size() != requests.size()) throw std::runtime_error("ray tracing shader offset count mismatch");
 
     Pipeline::rebuildPassesTotal.fetch_add(static_cast<uint32_t>(passes_.size()));
+    // On a phone one at a time: its driver needs a great deal of memory for each.
     prism::parallelFor(
         passes_.size(),
         [&](size_t index) {
@@ -427,7 +429,7 @@ void RayTracingModule::initPipelines() {
             std::visit([&](auto &pass) { buildPass(entry, *pass, passShaders); }, entry.pass);
             Pipeline::rebuildPassesDone.fetch_add(1);
         },
-        "PRISM_RT_PIPELINE_BUILD_THREADS");
+        "PRISM_RT_PIPELINE_BUILD_THREADS", rayQueriesOnly() ? 1u : 0u);
     uploadStaticSbts();
     timer.step("build all passes");
 }

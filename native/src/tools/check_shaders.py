@@ -15,6 +15,10 @@ runs it, and so should anyone who changes a shader:
 
     python native/src/tools/check_shaders.py
 
+--ray-query checks what a phone runs instead: the passes under "ray_query" in configs.json, which must also be valid for
+Vulkan 1.3, ask for nothing phones lack and stay small. It also works out which settings none of them reads, which must
+be the ones the settings screen leaves out on a phone (phone_settings.py; it needs spirv-opt and spirv-dis).
+
 --only keeps the builds whose name contains the text (--only restir). --out keeps the SPIR-V of every build, one
 folder a build: after a change that should not alter what the shaders do (moving code between files), two such folders
 must hold the same bytes.
@@ -30,6 +34,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+import phone_settings
 
 TOOLS = Path(__file__).resolve().parent
 SOURCE = TOOLS.parent  # native/src
@@ -93,6 +99,8 @@ def main():
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
     parser.add_argument("--only")
     parser.add_argument("--out")
+    parser.add_argument("--ray-query", action="store_true",
+                        help="the shaders of a device that traces with ray queries only (a phone)")
     args = parser.parse_args()
     if not shutil.which(args.glslang) and not Path(args.glslang).exists():
         sys.exit("glslangValidator was not found: install the Vulkan SDK, or pass --glslang <path>")
@@ -102,14 +110,19 @@ def main():
     config = json.loads((PACK / "configs.json").read_text(encoding="utf-8"))
     todo = [build for build in builds(config) if not args.only or args.only in build[0]]
     failed = []
+    problem = None
+    settings = args.ray_query and not args.only and phone_settings.available()
     with tempfile.TemporaryDirectory() as temp:
+        spirv = {build[0]: Path(args.out or temp) / build[0].replace(" ", "_").replace("=", "-") for build in todo}
+
         def run(build):
             # A copy of its own: compile_pack.py writes its temporary sources next to the shaders.
             folder = Path(temp) / f"pack{todo.index(build)}"
             stage(folder)
-            keep = ["--out", str(Path(args.out) / build[0].replace(" ", "_").replace("=", "-"))] if args.out else []
+            phone = ["--ray-query"] if args.ray_query else []
+            keep = ["--out", str(spirv[build[0]])] if args.out or settings else []
             result = subprocess.run([sys.executable, str(TOOLS / "compile_pack.py"), str(folder), "--quiet",
-                                     "--glslang", args.glslang, *build[1], *keep], capture_output=True, text=True)
+                                     "--glslang", args.glslang, *build[1], *phone, *keep], capture_output=True, text=True)
             shutil.rmtree(folder, ignore_errors=True)
             return build[0], result.returncode, (result.stdout + result.stderr).strip()
 
@@ -120,10 +133,14 @@ def main():
                 if status != 0:
                     failed.append(name)
                     print("\n".join("     " + line for line in output.splitlines()[:-1][:40]), flush=True)
+            if settings and not failed:
+                built = {name: folder for name, folder in spirv.items() if not name.startswith("debug view")}
+                problem = phone_settings.problem(config, built, lambda f, things: list(pool.map(f, things)))
+                print(problem or "ok   the settings a phone leaves out are the ones its shaders do not read")
     print(f"{len(todo) - len(failed)} of {len(todo)} builds compile")
     if failed:
         print("failed: " + ", ".join(failed))
-    return 1 if failed else 0
+    return 1 if failed or problem else 0
 
 
 if __name__ == "__main__":

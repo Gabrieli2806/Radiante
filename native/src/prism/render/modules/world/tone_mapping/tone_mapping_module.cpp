@@ -3,6 +3,7 @@
 #include "prism/render/buffers.hpp"
 #include "prism/render/hdr_output.hpp"
 #include "prism/render/pipeline.hpp"
+#include "prism/render/gpu_profiler.hpp"
 #include "prism/render/render_framework.hpp"
 #include "prism/render/renderer.hpp"
 #include "prism/render/modules/world/shader_pack/shader_pack.hpp"
@@ -35,8 +36,7 @@ constexpr uint32_t kHistogramBins = 256;
 // hist.comp and bedrock_hist.comp give a group 16 x 16 pixels.
 constexpr uint32_t kGroupSize = 16;
 
-// Local tone mapping (local_tone.comp) works on blocks of 8 x 8 pixels; local_tone.comp's BLOCK.
-constexpr uint32_t kLocalToneBlock = 8;
+// Local tone mapping (local_tone.comp) works on blocks of pixels (localToneBlock).
 constexpr VkFormat kLocalToneFormat = VK_FORMAT_R32G32B32A32_SFLOAT;
 constexpr VkFormat kLocalToneSmoothedFormat = VK_FORMAT_R16G16B16A16_SFLOAT;
 // Edges of more than about sqrt(0.5) stops are kept sharp; finer contrast is detail, which is kept as it is.
@@ -115,6 +115,18 @@ std::optional<float> parseNumber(const std::string &text) {
 }
 
 // ---- Vulkan objects
+
+// How the passes that take the measure of the picture walk over it: every pixel, or on a phone one in `phone` across and
+// down. Counting each of its screen's pixels into the curve's histogram took a phone 10 ms a frame, a third of all it did.
+int32_t sampleStep(int32_t phone) {
+    return gpu::Device::tracing() == gpu::TracingSupport::RayQuery ? phone : 1;
+}
+
+// The pixels across a block of the local tone mapping. Every block averages a window of those around it, twice: with blocks
+// twice as wide there are a quarter as many, each with a quarter of the window, which on a phone is 4 ms a frame.
+uint32_t localToneBlock() {
+    return gpu::Device::tracing() == gpu::TracingSupport::RayQuery ? 16 : 8;
+}
 
 uint32_t groupsFor(uint32_t pixels) {
     return (pixels + kGroupSize - 1) / kGroupSize;
@@ -462,20 +474,19 @@ void ToneMappingModule::createBuffers(Framework &framework) {
     auto device = framework.device();
     auto vma = framework.vma();
 
-    // Only the GPU touches these, so they keep no staging copy. The transfer uses (the clears) are always added.
-    exposure_ = gpu::DeviceLocalBuffer::create(vma, device, false, sizeof(ToneMappingModuleExposureData),
-                                               VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
-    bedrockCurve_ = gpu::DeviceLocalBuffer::create(vma, device, false, 2 * kHistogramBins * sizeof(uint32_t),
-                                                   VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+    // What the eye has come to stays through a build of the pipeline.
+    const auto pipeline = framework.pipeline();
+    exposure_ = pipeline->keptBuffer(framework, "tone_mapping.exposure", sizeof(ToneMappingModuleExposureData),
+                                     exposureNeedsReset_);
+    bedrockCurve_ = pipeline->keptBuffer(framework, "tone_mapping.bedrock_curve", 2 * kHistogramBins * sizeof(uint32_t),
+                                         bedrockCurveNeedsReset_);
     localTone_ =
-        gpu::DeviceLocalBuffer::create(vma, device, false, 4 * sizeof(float), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+        pipeline->keptBuffer(framework, "tone_mapping.local_tone", 4 * sizeof(float), localToneNeedsReset_);
+    // Only the GPU touches it, so it keeps no staging copy. The transfer uses (the clears) are always added.
     for (Frame &frame : frames_) {
         frame.histogram = gpu::DeviceLocalBuffer::create(vma, device, false, kHistogramBins * sizeof(uint32_t),
                                                          VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
     }
-    exposureNeedsReset_ = true;
-    bedrockCurveNeedsReset_ = true;
-    localToneNeedsReset_ = true;
 }
 
 void ToneMappingModule::createDescriptorTables(Framework &framework) {
@@ -675,15 +686,15 @@ void ToneMappingModule::createLocalTone(Framework &framework) {
     auto vma = framework.vma();
     localToneSampler_ = gpu::Sampler::create(device, VK_FILTER_LINEAR, VK_SAMPLER_MIPMAP_MODE_NEAREST,
                                              VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
-    const uint32_t blocksX = std::max(1u, (width_ + kLocalToneBlock - 1) / kLocalToneBlock);
-    const uint32_t blocksY = std::max(1u, (height_ + kLocalToneBlock - 1) / kLocalToneBlock);
+    const uint32_t blocksX = std::max(1u, (width_ + localToneBlock() - 1) / localToneBlock());
+    const uint32_t blocksY = std::max(1u, (height_ + localToneBlock() - 1) / localToneBlock());
     auto makeImage = [&](VkFormat format, VkImageUsageFlags usage) {
         return gpu::DeviceLocalImage::create(device, vma, false, blocksX, blocksY, 1, format, usage);
     };
 
     for (Frame &frame : frames_) {
-        frame.localReduced = makeImage(kLocalToneFormat, VK_IMAGE_USAGE_STORAGE_BIT);
-        frame.localCoefficients = makeImage(kLocalToneFormat, VK_IMAGE_USAGE_STORAGE_BIT);
+        frame.localBlocks = makeImage(kLocalToneFormat, VK_IMAGE_USAGE_STORAGE_BIT);
+        frame.localRows = makeImage(kLocalToneFormat, VK_IMAGE_USAGE_STORAGE_BIT);
         frame.localSmoothed =
             makeImage(kLocalToneSmoothedFormat, VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
         frame.localDescriptors = makeDescriptorTable(
@@ -697,8 +708,8 @@ void ToneMappingModule::createLocalTone(Framework &framework) {
             },
             {.stageFlags = VK_SHADER_STAGE_COMPUTE_BIT, .offset = 0, .size = sizeof(ToneMappingLocalPushConstant)});
         frame.localDescriptors->bindSamplerImageForShader(sampler_, frame.hdr, 0, 0);
-        frame.localDescriptors->bindImage(frame.localReduced, VK_IMAGE_LAYOUT_GENERAL, 0, 1);
-        frame.localDescriptors->bindImage(frame.localCoefficients, VK_IMAGE_LAYOUT_GENERAL, 0, 2);
+        frame.localDescriptors->bindImage(frame.localBlocks, VK_IMAGE_LAYOUT_GENERAL, 0, 1);
+        frame.localDescriptors->bindImage(frame.localRows, VK_IMAGE_LAYOUT_GENERAL, 0, 2);
         frame.localDescriptors->bindImage(frame.localSmoothed, VK_IMAGE_LAYOUT_GENERAL, 0, 3);
         frame.localDescriptors->bindBuffer(localTone_, 0, 4);
         frame.descriptors->bindSamplerImageForShader(localToneSampler_, frame.localSmoothed, 0, 7);
@@ -805,10 +816,14 @@ void ToneMappingModule::record(uint32_t frameIndex, gpu::CommandBuffer &commandB
     commandBuffer.memoryBarrier(kCompute | kTransfer, kWrites, kFragment | kCompute | kTransfer, kReadsAndWrites);
 
     bool bedrockCurve = pushConstants_.toneMappingMethod == TONE_MAPPING_METHOD_BEDROCK_PROVISIONAL;
+    GpuProfiler::detail(cmd, "tone_exposure");
     if (bedrockCurve) recordBedrockCurve(frame, commandBuffer, constants.dt);
+    GpuProfiler::detail(cmd, "tone_curve");
     if (runsBloom()) recordBloom(frame, commandBuffer);
+    GpuProfiler::detail(cmd, "tone_bloom");
     bool localTone = constants.localToneMapping > 0.0f;
     if (localTone) recordLocalTone(frame, commandBuffer, constants.dt);
+    GpuProfiler::detail(cmd, "tone_local");
     // The tone mapping pass names the smoothed coefficients whether or not it reads them, so they are in the layout
     // it would read them in. What they hold matters only once local tone mapping has run.
     commandBuffer.sync({{frame.localSmoothed, gpu::ImageUsage::Sampled, kFragment}});
@@ -849,6 +864,7 @@ void ToneMappingModule::recordBedrockCurve(Frame &frame, gpu::CommandBuffer &com
     ToneMappingBedrockCurvePushConstant constants = curvePushConstants_;
     constants.needsReset = bedrockCurveNeedsReset_ ? 1 : 0;
     constants.dt = dt;
+    constants.sampleStep = sampleStep(8);
     if (bedrockCurveNeedsReset_) {
         // A new buffer: the histogram starts empty, and the curve is built afresh instead of eased from what it held.
         vkCmdFillBuffer(cmd, bedrockCurve_->vkBuffer(), 0, VK_WHOLE_SIZE, 0);
@@ -861,7 +877,8 @@ void ToneMappingModule::recordBedrockCurve(Frame &frame, gpu::CommandBuffer &com
                        &constants);
 
     commandBuffer.bindComputePipeline(bedrockHistogramPipeline_);
-    vkCmdDispatch(cmd, groupsFor(width_), groupsFor(height_), 1);
+    const auto step = static_cast<uint32_t>(constants.sampleStep);
+    vkCmdDispatch(cmd, groupsFor((width_ + step - 1) / step), groupsFor((height_ + step - 1) / step), 1);
     commandBuffer.memoryBarrier(kCompute | kTransfer, kWrites, kFragment | kCompute | kTransfer, kReadsAndWrites);
     commandBuffer.bindComputePipeline(bedrockCurvePipeline_);
     vkCmdDispatch(cmd, 1, 1, 1);
@@ -896,14 +913,15 @@ void ToneMappingModule::recordLocalTone(Frame &frame, gpu::CommandBuffer &comman
     VkCommandBuffer cmd = commandBuffer.vkCommandBuffer();
     ToneMappingLocalPushConstant constants{
         .pass = 0,
-        .radius = std::clamp(static_cast<int32_t>(std::lround(frame.localReduced->height() * kLocalToneWindowShare)),
+        .radius = std::clamp(static_cast<int32_t>(std::lround(frame.localBlocks->height() * kLocalToneWindowShare)),
                              kLocalToneMinRadius, kLocalToneMaxRadius),
         .epsilon = kLocalToneEpsilon,
         .highlights = std::clamp(settings_.localToneMapping, 0.0f, 1.0f),
         .shadows = std::clamp(settings_.localToneMapping * settings_.localToneShadows, 0.0f, 1.0f),
         .dt = dt,
         .reset = localToneNeedsReset_ ? 1 : 0,
-        .padding0 = 0.0f,
+        .sampleStep = sampleStep(4),
+        .block = static_cast<int32_t>(localToneBlock()),
     };
     if (localToneNeedsReset_) {
         // A new buffer holds no anchor to ease from.
@@ -912,16 +930,16 @@ void ToneMappingModule::recordLocalTone(Frame &frame, gpu::CommandBuffer &comman
     }
     // Each image is drawn over in full. The anchor is written over what the last frame's tone mapping pass read.
     commandBuffer.sync({
-        {frame.localReduced, gpu::ImageUsage::Storage, kCompute, true},
-        {frame.localCoefficients, gpu::ImageUsage::Storage, kCompute, true},
+        {frame.localBlocks, gpu::ImageUsage::Storage, kCompute, true},
+        {frame.localRows, gpu::ImageUsage::Storage, kCompute, true},
         {frame.localSmoothed, gpu::ImageUsage::StorageWrite, kCompute, true},
     });
     commandBuffer.memoryBarrier(kCompute | kTransfer | kFragment, kWrites, kCompute, kReadsAndWrites);
     commandBuffer.bindDescriptorTable(frame.localDescriptors, VK_PIPELINE_BIND_POINT_COMPUTE)
         ->bindComputePipeline(localTonePipeline_);
 
-    const uint32_t groupsX = groupsFor(frame.localReduced->width());
-    const uint32_t groupsY = groupsFor(frame.localReduced->height());
+    const uint32_t groupsX = groupsFor(frame.localBlocks->width());
+    const uint32_t groupsY = groupsFor(frame.localBlocks->height());
     auto runPass = [&](int32_t pass, uint32_t x, uint32_t y) {
         constants.pass = pass;
         vkCmdPushConstants(cmd, frame.localDescriptors->vkPipelineLayout(), VK_SHADER_STAGE_COMPUTE_BIT, 0,
@@ -931,8 +949,10 @@ void ToneMappingModule::recordLocalTone(Frame &frame, gpu::CommandBuffer &comman
     };
     runPass(0, groupsX, groupsY); // the block means
     runPass(1, 1, 1);             // the anchor, from the block means
-    runPass(2, groupsX, groupsY); // the coefficients, from the block means
-    runPass(3, groupsX, groupsY); // the coefficients smoothed
+    runPass(2, groupsX, groupsY); // the block means over the window: across it, then down it into the coefficients
+    runPass(3, groupsX, groupsY);
+    runPass(2, groupsX, groupsY); // the coefficients smoothed, over the same window
+    runPass(4, groupsX, groupsY);
 }
 
 ToneMappingModuleContext::ToneMappingModuleContext(std::shared_ptr<FrameworkContext> frameworkContext,

@@ -34,6 +34,7 @@ class PresetAssemblyTest {
 
     private static Path folderBefore;
     private static boolean superResolution = true;
+    private static boolean onAPhone;
 
     @BeforeAll
     static void aRendererWithEveryModule() throws IOException {
@@ -68,6 +69,11 @@ class PresetAssemblyTest {
             }
 
             @Override
+            public boolean rayQueriesOnly() {
+                return onAPhone;
+            }
+
+            @Override
             public String language() {
                 return "en_us";
             }
@@ -84,9 +90,14 @@ class PresetAssemblyTest {
 
     @Test
     void everyPresetIsOfferedWhenTheRendererHasItsModules() {
-        for (Presets preset : Presets.values()) {
-            assertTrue(Pipeline.isPresetAvailable(preset.key), preset.name + " is not offered");
+        for (boolean phone : new boolean[] {false, true}) {
+            onAPhone = phone;
+            for (Presets preset : Presets.values()) {
+                assertEquals(phone == (preset == Presets.RT_GSR), Pipeline.isPresetAvailable(preset.key),
+                    preset.name + (phone ? " on a phone" : " on a PC"));
+            }
         }
+        onAPhone = false;
     }
 
     @Test

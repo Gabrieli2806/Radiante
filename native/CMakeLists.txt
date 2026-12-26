@@ -24,7 +24,7 @@ else()
     endif()
 endif()
 
-if(UNIX AND NOT APPLE)
+if(UNIX AND NOT APPLE AND NOT ANDROID)
     # Keep libprismrt.so loadable on older glibc than the build machine's (see glibc_compat.h).
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -include ${PROJECT_SOURCE_DIR}/glibc_compat.h")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -include ${PROJECT_SOURCE_DIR}/glibc_compat.h")
@@ -64,11 +64,28 @@ add_library(tinyexpr STATIC extern/tinyexpr/tinyexpr.c)
 set_target_properties(tinyexpr PROPERTIES POSITION_INDEPENDENT_CODE ON)
 set(TINYEXPR_INCLUDE_DIR ${PROJECT_SOURCE_DIR}/extern/tinyexpr)
 
-# DLSS
-add_subdirectory(extern/DLSS EXCLUDE_FROM_ALL)
+# DLSS. NVIDIA has no NGX library for Android: without it the calls the renderer makes are answered by
+# src/prism/render/modules/world/dlss/ngx_absent.cpp, which says no feature is there, and only the headers are used.
+if(ANDROID)
+    set(PRISM_DLSS_DEFAULT OFF)
+else()
+    set(PRISM_DLSS_DEFAULT ON)
+endif()
+option(PRISM_ENABLE_DLSS "Link NVIDIA NGX (DLSS)" ${PRISM_DLSS_DEFAULT})
+if(PRISM_ENABLE_DLSS)
+    add_subdirectory(extern/DLSS EXCLUDE_FROM_ALL)
+else()
+    message(STATUS "DLSS Disabled")
+    add_library(ngx INTERFACE)
+    target_include_directories(ngx INTERFACE ${PROJECT_SOURCE_DIR}/extern/DLSS/include)
+endif()
 
 # JNI
-if(WIN32)
+if(ANDROID)
+    # jni.h comes with the NDK, and the running game has the JVM.
+    set(JNI_INCLUDE_DIRS "")
+    set(JNI_LIBRARIES "")
+elseif(WIN32)
     find_package(JNI REQUIRED)
 else()
     # Only the JNI headers and libjvm: headless JDKs, common on Linux build machines, have no AWT.

@@ -103,6 +103,7 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
                     case RT_DLSSRR, RT_NRD_DLSS -> "options.radiante.preset.about.dlss";
                     case RT_NRD_XESS -> "options.radiante.preset.about.xess";
                     case RT_NRD_FSR -> "options.radiante.preset.about.fsr";
+                    case RT_GSR -> "options.radiante.preset.about.gsr";
                     default -> "options.radiante.preset.about.native";
                 }))),
             (caption, value) -> available.contains(value) ? Component.translatable(value.key)
@@ -198,7 +199,7 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
 
         return new OptionInstance<>("options.radiante.cloud_mode", tooltip("options.radiante.cloud_mode"),
             (caption, value) -> Component.translatable(value),
-            new OptionInstance.Enum<>(PipelineSettings.CLOUD_MODES, Codec.STRING), this.pendingCloudMode,
+            new OptionInstance.Enum<>(PipelineSettings.offeredCloudModes(), Codec.STRING), this.pendingCloudMode,
             value -> {
                 this.pendingCloudMode = value;
                 refreshQualityLater();
@@ -395,12 +396,13 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
         }
         if (this.pendingUpscalerMode == null || !modes.contains(this.pendingUpscalerMode)) {
             String current = PipelineSettings.getModuleValue(upscalerModule(), upscalerAttribute());
-            this.pendingUpscalerMode = current != null && modes.contains(current) ? current : modes.get(0);
+            String shown = PipelineSettings.shownFsrMode(current);
+            this.pendingUpscalerMode = shown != null ? shown : modes.contains(current) ? current : modes.get(0);
         }
         loadRenderScale();
         return new OptionInstance<>("options.radiante.upscaler_mode", tooltip("options.radiante.upscaler_mode"),
             (caption, value) -> Component.translatable(value),
-            new OptionInstance.Enum<>(withCustom(modes), Codec.STRING),
+            new OptionInstance.Enum<>(PipelineSettings.offersRenderScale() ? withCustom(modes) : modes, Codec.STRING),
             this.pendingCustomScale ? CUSTOM_MODE : this.pendingUpscalerMode, value -> {
                 if (!chooseCustomMode(value)) {
                     this.pendingUpscalerMode = value;
@@ -446,7 +448,9 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
             values.add(current);
             values.sort(null);
         }
-        return new OptionInstance<>("options.radiante.output_resolution", tooltip("options.radiante.output_resolution"),
+        return new OptionInstance<>("options.radiante.output_resolution", tooltip(
+                current == OutputResolution.AUTO || values.contains(OutputResolution.AUTO)
+                    ? "options.radiante.output_resolution.phone" : "options.radiante.output_resolution"),
             (caption, value) -> {
                 // Custom names its size on the slider below it.
                 if (value == OutputResolution.NATIVE || value == OutputResolution.CUSTOM || size[2] <= 0) {

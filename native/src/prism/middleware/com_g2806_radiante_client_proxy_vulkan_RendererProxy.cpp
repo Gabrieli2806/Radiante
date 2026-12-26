@@ -98,6 +98,18 @@ Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy_isRayTracingCapable(JN
     }));
 }
 
+JNIEXPORT jint JNICALL
+Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy_tracingSupport(JNIEnv *, jclass, jlong physicalDevice) {
+    return jni::guard("[Radiante] tracingSupport", 0, [physicalDevice] {
+        return static_cast<jint>(gpu::PhysicalDevice::tracingSupport(jni::as<VkPhysicalDevice>(physicalDevice)));
+    });
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy_deviceServesRenderer(JNIEnv *, jclass, jlong device) {
+    return jni::boolean(gpu::Device::servesRenderer(jni::as<VkDevice>(device)));
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy_initRenderer(JNIEnv *,
                                                                        jclass,

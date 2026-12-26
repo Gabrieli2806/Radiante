@@ -9,6 +9,9 @@
 #include "prism/gpu/vma.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdlib>
 #include <stdexcept>
 
 namespace gpu {
@@ -346,6 +349,29 @@ TlasBuilder::TlasBuilder(std::shared_ptr<PhysicalDevice> physicalDevice,
                          std::shared_ptr<VMA> vma)
     : physicalDevice_(std::move(physicalDevice)), device_(std::move(device)), vma_(std::move(vma)) {}
 
+bool TlasBuilder::fitsLastFrame() const {
+    // Fitted again and again a structure gets looser round what moves in it, so it is built anew now and then.
+    constexpr uint32_t kMostFitted = 120;
+    if (tlas_ == nullptr || lastInstances_.size() != instances_.size() || fittedFrames_ >= kMostFitted) return false;
+    // How far everything moved, by the first, a section: sections come before entities. What is elsewhere than that takes it
+    // was swapped for another or moves by itself, and more than a few of those tie far places together.
+    const auto placeOf = [](const VkAccelerationStructureInstanceKHR &instance, size_t axis) {
+        return instance.transform.matrix[axis][3];
+    };
+    std::array<float, 3> moved{};
+    for (size_t axis = 0; axis < 3; axis++) moved[axis] = placeOf(instances_[0], axis) - placeOf(lastInstances_[0], axis);
+    size_t apart = 0;
+    for (size_t i = 0; i < instances_.size(); i++) {
+        for (size_t axis = 0; axis < 3; axis++) {
+            if (std::abs(placeOf(instances_[i], axis) - placeOf(lastInstances_[i], axis) - moved[axis]) > 1.0f) {
+                apart++;
+                break;
+            }
+        }
+    }
+    return apart * 32 <= instances_.size();
+}
+
 std::shared_ptr<TLAS> TlasBuilder::record(const std::shared_ptr<CommandBuffer> &commandBuffer) {
     if (instances_.empty()) return nullptr;
     const size_t count = instances_.size();
@@ -372,6 +398,8 @@ std::shared_ptr<TLAS> TlasBuilder::record(const std::shared_ptr<CommandBuffer> &
     info.type = VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR;
     info.mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR;
     info.flags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR;
+    const bool phone = Device::tracing() == TracingSupport::RayQuery;
+    if (phone) info.flags |= VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR;
     info.geometryCount = 1;
     info.pGeometries = &geometry;
 
@@ -382,15 +410,31 @@ std::shared_ptr<TLAS> TlasBuilder::record(const std::shared_ptr<CommandBuffer> &
     vkGetAccelerationStructureBuildSizesKHR(device_->vkDevice(), VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &info,
                                             &capacity, &sizes);
     if (tlas_ == nullptr || tlas_->size() < sizes.accelerationStructureSize) {
+        lastInstances_.clear();
         tlas_ = TLAS::create(device_, VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR,
                              allocateStructureStorage(device_, vma_, sizes.accelerationStructureSize), 0,
                              sizes.accelerationStructureSize);
     }
-    if (scratch_ == nullptr || scratch_->size() < sizes.buildScratchSize) {
-        scratch_ = allocateScratch(physicalDevice_, device_, vma_, sizes.buildScratchSize);
+    const VkDeviceSize scratchSize = std::max(sizes.buildScratchSize, phone ? sizes.updateScratchSize : 0);
+    if (scratch_ == nullptr || scratch_->size() < scratchSize) {
+        scratch_ = allocateScratch(physicalDevice_, device_, vma_, scratchSize);
     }
 
     info.dstAccelerationStructure = tlas_->handle();
+    if (phone && fitsLastFrame()) {
+        info.mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_UPDATE_KHR;
+        info.srcAccelerationStructure = tlas_->handle();
+        fittedFrames_++;
+        // It reads what the last frame's build left and that frame's rays still read.
+        commandBuffer->memoryBarrier(VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR | Device::tracingStages(),
+                                     VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR,
+                                     VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
+                                     VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR |
+                                         VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR);
+    } else {
+        fittedFrames_ = 0;
+    }
+    if (phone) lastInstances_ = instances_;
     info.scratchData.deviceAddress = scratch_->bufferAddress();
     VkAccelerationStructureBuildRangeInfoKHR range{static_cast<uint32_t>(count), 0, 0, 0};
     const VkAccelerationStructureBuildRangeInfoKHR *ranges = &range;

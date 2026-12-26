@@ -308,6 +308,7 @@ class ShaderPackLoader {
     static constexpr char KEY_RESOLVE_COMP[] = "resolve_comp";
     static constexpr char KEY_QUERY_SHARC[] = "query_sharc";
     static constexpr char KEY_RGEN[] = "rgen";
+    static constexpr char KEY_RAY_QUERY[] = "ray_query";
     static constexpr char KEY_DEFAULT_HIT_GROUP[] = "default_hit_group";
     static constexpr char KEY_HIT_GROUPS[] = "hit_groups";
     static constexpr char KEY_SHADERS[] = "shaders";

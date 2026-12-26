@@ -38,6 +38,7 @@ public class VulkanBackendMixin {
         Set<FeatureSet> requiredIfAvailable, CallbackInfoReturnable<BackendCreationException> cir) {
         // Nothing to require when the renderer cannot run anyway: any device Minecraft likes will do.
         if (cir.getReturnValue() == null && com.g2806.radiante.client.RadianteClient.isNativeAvailable()
+            && !com.g2806.radiante.client.AndroidSupport.allowsDevice(device.address())
             && !RendererProxy.isRayTracingCapable(device.address())) {
             com.g2806.radiante.client.render.RadianteRenderer.noteDeviceWithoutRayTracing();
             cir.setReturnValue(new BackendCreationException("Device does not support hardware ray tracing",

@@ -2,6 +2,7 @@
 #include "util/ray.glsl"
 #include "util/util.glsl"
 
+#ifndef PT_RAY_QUERY // a phone's sky.comp has them already
 layout(set = 0, binding = 0) uniform sampler2D textures[];
 layout(set = 5, binding = 0) uniform sampler2D transLUT;
 layout(set = 5, binding = 2) uniform samplerCube skyFull;
@@ -19,6 +20,7 @@ layout(set = 2, binding = 2) uniform SkyUniform {
 };
 
 layout(location = 0) rayPayloadInEXT MainRay mainRay;
+#endif
 
 #include "common/volumetric_cloud.glsl"
 #include "common/biome_fog_light.glsl"

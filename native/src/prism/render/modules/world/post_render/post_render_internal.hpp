@@ -157,8 +157,10 @@ inline VkPipelineColorBlendAttachmentState outputBlend(bool blend) {
         .srcColorBlendFactor = blend ? VK_BLEND_FACTOR_SRC_ALPHA : VK_BLEND_FACTOR_ONE,
         .dstColorBlendFactor = blend ? VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA : VK_BLEND_FACTOR_ZERO,
         .colorBlendOp = VK_BLEND_OP_ADD,
-        .srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE,
-        .dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO,
+        // The picture stays solid under what is blended over it: Android lays the window over black by its alpha, and
+        // the stars, there by day too with an alpha of nothing, were black specks in the sky.
+        .srcAlphaBlendFactor = blend ? VK_BLEND_FACTOR_ZERO : VK_BLEND_FACTOR_ONE,
+        .dstAlphaBlendFactor = blend ? VK_BLEND_FACTOR_ONE : VK_BLEND_FACTOR_ZERO,
         .alphaBlendOp = VK_BLEND_OP_ADD,
         .colorWriteMask = kRgba,
     };

@@ -1,4 +1,5 @@
 #include "prism/render/textures.hpp"
+#include "prism/gpu/device.hpp"
 
 #include "prism/render/emission.hpp"
 #include "prism/render/opacity_micromaps.hpp"
@@ -25,10 +26,11 @@ constexpr size_t SPARE_STAGING_LIMIT = 32ull * 1024 * 1024;
 
 // Everything that may read a texture after a flush: the hit shaders while tracing, the other modules' raster and
 // compute passes, and the next flush's copies.
-constexpr VkPipelineStageFlags2 TEXTURE_READERS =
-    VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT |
-    VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR |
-    VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+VkPipelineStageFlags2 textureReaders() {
+    return VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT |
+           VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | gpu::Device::tracingStages() |
+           VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+}
 
 std::ostream &texturesErr() {
     return radiante::err() << "[Textures] ";
@@ -446,8 +448,8 @@ void Textures::flush() {
     }
 
     uses_.clear();
-    for (uint32_t id : clearIds_) uses_.emplace_back(entries_[id].image, gpu::ImageUsage::Sampled, TEXTURE_READERS);
-    for (uint32_t id : uploadIds_) uses_.emplace_back(entries_[id].image, gpu::ImageUsage::Sampled, TEXTURE_READERS);
+    for (uint32_t id : clearIds_) uses_.emplace_back(entries_[id].image, gpu::ImageUsage::Sampled, textureReaders());
+    for (uint32_t id : uploadIds_) uses_.emplace_back(entries_[id].image, gpu::ImageUsage::Sampled, textureReaders());
     commands.sync(uses_);
     commands.end();
 

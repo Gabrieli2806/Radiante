@@ -4,6 +4,7 @@ import com.g2806.radiante.client.download.UpscalerDownloads;
 import com.g2806.radiante.client.render.RadianteRenderer;
 import com.g2806.radiante.client.RadianteClient;
 import com.g2806.radiante.client.option.Options;
+import com.g2806.radiante.client.pipeline.PhoneSettings;
 import com.g2806.radiante.client.pipeline.Pipeline;
 import com.g2806.radiante.client.pipeline.PipelineSettings;
 import com.g2806.radiante.client.pipeline.PipelineShaderPack;
@@ -608,6 +609,9 @@ public class RadianteOptionsScreen extends SettingsRows {
         if (RadianteRenderer.isActive() && !Options.rayTracingEnabled && !key.equals(O + "ray_tracing")) {
             return Component.translatable("options.radiante.blocked.ray_tracing");
         }
+        if (PhoneSettings.doesNothing(ShaderCompileRows.attributeOf(key))) {
+            return Component.translatable("options.radiante.blocked.phone");
+        }
         // Bedrock's fog volume has no use for the air's own controls: with it they do nothing at all.
         boolean bedrock = bedrockFog();
         Component bedrockFogReason = Component.translatable("options.radiante.blocked.bedrock_fog");
@@ -676,7 +680,7 @@ public class RadianteOptionsScreen extends SettingsRows {
                 volumetricClouds ? null : needsValue(O + "cloud_mode", volumetricCloudMode);
             case "parallax_transparent_edges", "tunable.parallax_depth" ->
                 Boolean.FALSE.equals(this.pendingParallax) ? needs(O + "parallax") : null;
-            case "tunable.fsr_sharpness" -> this.pendingPreset == Presets.RT_NRD_FSR ? null
+            case "tunable.fsr_sharpness" -> this.pendingPreset != null && this.pendingPreset.usesFsr() ? null
                 : needsValue(O + "preset", Presets.RT_NRD_FSR.key);
             case "tunable.exposure_adaptation", "tunable.exposure_speed", "tunable.low_light_boost" ->
                 bedrockMeter ? overriddenBy(METERING_MODE) : null;
@@ -777,7 +781,7 @@ public class RadianteOptionsScreen extends SettingsRows {
         if (BeforeAfterPreview.isActive()) {
             return BeforeAfterPreview.mouseDragged(event.x(), this.width);
         }
-        if (this.layout != null && this.layout.mouseDragged(event.x())) {
+        if (this.layout != null && this.layout.mouseDragged(event.x(), event.y())) {
             return true;
         }
         return super.mouseDragged(event, dragX, dragY);

@@ -1,0 +1,59 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// How much sun the air gets, in a grid of what the camera sees (phone_air.glsl): one ray to it a cell.
+#include "world/phone/phone_pass.glsl"
+#include "world/phone/phone_trace.glsl"
+#include "world/phone/phone_surface.glsl"
+#include "world/phone/phone_light.glsl"
+#include "world/phone/phone_air.glsl"
+
+// Over how many looks a cell's light is averaged, at the most.
+const float AIR_LOOKS = 32.0;
+
+void main() {
+    ivec3 cell = ivec3(gl_GlobalInvocationID);
+    ivec2 cells = phoneAirCells();
+    if (any(greaterThanEqual(cell.xy, cells)) || !phoneAirLit()) { return; }
+    phoneLoadFrame();
+    ivec2 size = imageSize(outputImage);
+    float reach = fogVolumeReach();
+
+    vec2 around = phoneEvenNoise(cell.xy, uint(cell.z) + 1u);
+    float along = phoneNoise(cell.xy, 64u + uint(cell.z)).x;
+    ivec2 pixel = min(ivec2((vec2(cell.xy) + around) * float(PHONE_AIR_CELL)), size - 1);
+    float distance = phoneAirDistance((float(cell.z) + along) / float(PHONE_AIR_SLICES), reach);
+    // Behind what is seen there is no air to light, and a pixel close to a wall must not find the dark inside it.
+    PhoneView view = phoneLoadView(pixel);
+    if ((view.flags & PHONE_SEEN) != 0u) { distance = min(distance, max(view.travelled * 0.98 - 0.05, 0.0)); }
+
+    vec3 light = vec3(0.0);
+    if (g_airLight.r + g_airLight.g + g_airLight.b > 0.0) {
+        vec3 at = phoneEye() + phoneCameraRay(vec2(pixel) + 0.5, vec2(size), false) * distance;
+        vec3 passed;
+        uint blocked = phoneTrace(PHONE_FOR_SHADOW, WORLD_MASK | PLAYER_MASK, at, g_sunDirection, 256.0, passed).x;
+        light = blocked == 0u ? passed : vec3(0.0);
+    }
+
+    // What was known of the middle of the cell, from wherever it was in the last picture. Between four cells one is picked by
+    // chance, as often as it is near.
+    vec2 middle = min((vec2(cell.xy) + 0.5) * float(PHONE_AIR_CELL), vec2(size));
+    vec3 was = phoneEye() + phoneCameraRay(middle, vec2(size), false) *
+                                phoneAirDistance((float(cell.z) + 0.5) / float(PHONE_AIR_SLICES), reach);
+    was += vec3(worldUBO.cameraPos.xyz - lastWorldUBO.cameraPos.xyz);
+    vec4 clip = lastWorldUBO.cameraProjMat * (lastWorldUBO.cameraEffectedViewMat * vec4(was, 1.0));
+    vec4 known = vec4(0.0);
+    if (clip.w > 0.01) {
+        vec3 place = vec3((clip.xy / clip.w * 0.5 + 0.5) * vec2(size) / float(PHONE_AIR_CELL),
+                          phoneAirShare(length(was - lastWorldUBO.cameraEffectedViewMatInv[3].xyz), reach) * float(PHONE_AIR_SLICES));
+        ivec3 from = ivec3(floor(place - 0.5 + vec3(phoneNoise(cell.xy, 96u + uint(cell.z)), along)));
+        if (all(greaterThanEqual(from, ivec3(0))) && all(lessThan(from, ivec3(cells, PHONE_AIR_SLICES)))) {
+            known = imageLoad(phoneAirLightImage, ivec3(from.xy, from.z + phoneAirTurn(worldUBO.frameCounter + 1u)));
+        }
+    }
+    // A grid just made holds anything.
+    if (!(known.a >= 1.0 && known.a <= AIR_LOOKS) || !finiteVec3(known.rgb)) { known = vec4(0.0); }
+    float looks = min(known.a + 1.0, AIR_LOOKS);
+    imageStore(phoneAirLightImage, ivec3(cell.xy, cell.z + phoneAirTurn(worldUBO.frameCounter)),
+               vec4(mix(known.rgb, light, 1.0 / looks), looks));
+}

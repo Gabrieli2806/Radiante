@@ -1,7 +1,9 @@
+#include "prism/render/gpu_profiler.hpp"
 #include "prism/render/modules/world/fsr_upscaler/fsr_upscaler_module.hpp"
 
 #include "prism/render/buffers.hpp"
 #include "prism/render/modules/world/fsr_upscaler/fsr3_upscaler.hpp"
+#include "prism/render/modules/world/fsr_upscaler/snapdragon_gsr.hpp"
 #include "prism/render/pipeline.hpp"
 #include "prism/render/render_framework.hpp"
 #include "prism/render/renderer.hpp"
@@ -9,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <ostream>
 #include <span>
 #include <string_view>
@@ -66,7 +69,16 @@ constexpr uint32_t kPushConstantSize = sizeof(float) * 4 + sizeof(uint32_t) * 2;
 static_assert(sizeof(DepthConversionPushConstants) == kPushConstantSize);
 static_assert(sizeof(MotionUpscalePushConstants) == kPushConstantSize);
 
-// Work groups for a size in pixels (the passes run 16 x 16 invocations each).
+// Whether Snapdragon GSR 2 does the upscaling: where FidelityFX is not built in, or asked for to try it on a PC.
+bool usesSnapdragonGsr() {
+#ifdef PRISM_ENABLE_FFX_UPSCALER
+    static const bool asked = std::getenv("RADIANTE_SGSR2") != nullptr;
+    return asked;
+#else
+    return true;
+#endif
+}
+
 float upscaleRatio(FSRUpscalerModule::QualityMode mode) {
     switch (mode) {
         case FSRUpscalerModule::QualityMode::NativeAA: return 1.0f;
@@ -95,6 +107,23 @@ std::shared_ptr<gpu::ComputePipeline> buildPipeline(const std::shared_ptr<gpu::D
 FSRUpscalerModule::FSRUpscalerModule() = default;
 
 FSRUpscalerModule::~FSRUpscalerModule() = default;
+
+namespace {
+
+// A phone's frame costs about as much as it traces pixels. Past these it neither holds 30 frames a second nor stays cool:
+// at the screen's own size a Galaxy Z Fold 7 made five, and was too hot to go on within a minute. Nor does it trace more
+// than half of the picture's width and height (Performance), so that a smaller picture, which a hot phone is given, costs
+// less at every level. Settings can ask for more all the same: a share code from a PC, a screen that unfolds.
+void holdToPhone(uint32_t displayWidth, uint32_t displayHeight, uint32_t &width, uint32_t &height) {
+    const double most = std::min(700'000.0, 0.25 * displayWidth * displayHeight);
+    const double pixels = static_cast<double>(width) * height;
+    if (pixels <= most) return;
+    const double share = std::sqrt(most / pixels);
+    width = std::max(1u, static_cast<uint32_t>(width * share));
+    height = std::max(1u, static_cast<uint32_t>(height * share));
+}
+
+} // namespace
 
 bool FSRUpscalerModule::isQualityModeAttributeKey(const std::string &key) {
     return key == "render_pipeline.module.fsr_upscaler.attribute.quality_mode";
@@ -156,7 +185,11 @@ void FSRUpscalerModule::build() {
     auto worldPipeline = worldPipeline_.lock();
 
     fsr3_.reset();
-    if (fsr3Enabled_) {
+    gsr_.reset();
+    if (fsr3Enabled_ && usesSnapdragonGsr()) {
+        gsr_ = std::make_unique<prism::SnapdragonGsr>(*framework, renderWidth_, renderHeight_, displayWidth_,
+                                                      displayHeight_, static_cast<uint32_t>(frames_.size()));
+    } else if (fsr3Enabled_) {
         prism::FSR3Upscaler::Config config;
         config.device = framework->device()->vkDevice();
         config.physicalDevice = framework->physicalDevice()->vkPhysicalDevice();
@@ -280,9 +313,10 @@ void FSRUpscalerModule::resolveRenderResolution() {
         };
         renderWidth_ = scaled(displayWidth_);
         renderHeight_ = scaled(displayHeight_);
-        return;
+    } else {
+        getRenderResolution(displayWidth_, displayHeight_, qualityMode_, &renderWidth_, &renderHeight_);
     }
-    getRenderResolution(displayWidth_, displayHeight_, qualityMode_, &renderWidth_, &renderHeight_);
+    if (usesSnapdragonGsr()) holdToPhone(displayWidth_, displayHeight_, renderWidth_, renderHeight_);
 }
 
 bool FSRUpscalerModule::cameraCut(const glm::vec3 &position, const glm::vec3 &direction) {
@@ -297,6 +331,7 @@ void FSRUpscalerModule::bindTexture(std::shared_ptr<gpu::Sampler>, std::shared_p
 
 void FSRUpscalerModule::preClose() {
     if (auto framework = framework_.lock()) framework->waitRenderQueueIdle();
+    gsr_.reset();
     if (fsr3_ != nullptr) {
         fsr3_->destroy();
         fsr3_.reset();
@@ -323,14 +358,19 @@ void FSRUpscalerModuleContext::render() {
         recordAuxiliaryUpscales(*module, commandBuffer);
         return;
     }
-    if (module->fsr3_ == nullptr) return;
+    if (module->fsr3_ == nullptr && module->gsr_ == nullptr) return;
 
     auto worldUniformBuffer = Renderer::instance().buffers()->worldUniformBuffer();
     if (worldUniformBuffer == nullptr) return;
     const auto &world = *static_cast<const gpu::Data::WorldUBO *>(worldUniformBuffer->mappedPtr());
 
+    GpuProfiler::detail(commandBuffer.vkCommandBuffer(), "before_upscaler");
     recordDepthConversion(*module, commandBuffer, world.cameraJitter);
-    recordFsr(*module, commandBuffer, world);
+    if (module->gsr_ != nullptr) {
+        recordGsr(*module, commandBuffer, world, context->frameIndex);
+    } else {
+        recordFsr(*module, commandBuffer, world);
+    }
     recordAuxiliaryUpscales(*module, commandBuffer);
 }
 
@@ -412,6 +452,28 @@ void FSRUpscalerModuleContext::recordFsr(FSRUpscalerModule &module,
     frame_.deviceDepth->imageLayout() = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     frame_.fsrMotionVectors->imageLayout() = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     output->imageLayout() = VK_IMAGE_LAYOUT_GENERAL;
+}
+
+void FSRUpscalerModuleContext::recordGsr(FSRUpscalerModule &module,
+                                         gpu::CommandBuffer &commandBuffer,
+                                         const gpu::Data::WorldUBO &world,
+                                         uint32_t frameIndex) {
+    prism::SnapdragonGsr::Frame upscale;
+    upscale.color = frame_.inputs[kColor];
+    upscale.depth = frame_.deviceDepth;
+    upscale.motionVectors = frame_.fsrMotionVectors;
+    upscale.output = frame_.outputs[kUpscaledColor];
+    upscale.jitter = -glm::vec2(world.cameraJitter);
+    upscale.tanHalfFovHorizontal = 1.0f / std::abs(world.cameraProjMat[0][0]);
+    upscale.viewProjection = world.cameraProjMat * world.cameraEffectedViewMat;
+    upscale.cameraPosition = glm::dvec3(world.cameraPos);
+    upscale.reset = module.cameraCut(
+        glm::vec3(world.cameraPos),
+        glm::vec3(world.cameraViewMat[0][2], world.cameraViewMat[1][2], world.cameraViewMat[2][2]));
+    upscale.reset |= Renderer::instance().buffers()->heldLightHistoryReset();
+    module.gsr_->record(commandBuffer, frameIndex, upscale);
+    // The modules after find it as FSR leaves it.
+    commandBuffer.sync({{frame_.outputs[kUpscaledColor], gpu::ImageUsage::General}});
 }
 
 void FSRUpscalerModuleContext::recordAuxiliaryUpscales(FSRUpscalerModule &module, gpu::CommandBuffer &commandBuffer) {

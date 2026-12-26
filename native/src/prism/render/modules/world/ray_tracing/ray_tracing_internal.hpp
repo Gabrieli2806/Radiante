@@ -14,6 +14,7 @@
 #include "prism/render/pipeline.hpp"
 #include "prism/render/render_framework.hpp"
 #include "prism/render/renderer.hpp"
+#include "prism/render/scene_stats.hpp"
 #include "prism/render/world.hpp"
 #include "prism/util/logging.hpp"
 #include "prism/util/parallel.hpp"
@@ -151,6 +152,8 @@ constexpr BindingSpec kTextureBindings[] = {
 constexpr uint32_t kTlasBinding = 0;
 constexpr uint32_t kTextureMappingBinding = 7;
 constexpr uint32_t kChunkPackedDataBinding = 9;
+constexpr uint32_t kRayQueryGroupsBinding = 10;
+constexpr uint32_t kEntityTransformsBinding = 11;
 constexpr BindingSpec kSceneBindings[] = {
     {VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR,
      VK_SHADER_STAGE_RAYGEN_BIT_KHR | VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR}, // 0 the top-level structure
@@ -163,6 +166,8 @@ constexpr BindingSpec kSceneBindings[] = {
     {kStorageBuffer, kAllStages},                                           // 7 the texture mapping
     {kStorageBuffer, kTraceStages},                                         // 8 each instance's last transform
     {kStorageBuffer, kAllStages},                                           // 9 the chunks' packed data
+    {kStorageBuffer, VK_SHADER_STAGE_COMPUTE_BIT},                          // 10 each geometry's hit group (ray queries)
+    {kStorageBuffer, VK_SHADER_STAGE_COMPUTE_BIT},                          // 11 each entity's transform (ray queries)
 };
 constexpr std::pair<WorldPrepareContext::Table, uint32_t> kSceneTables[] = {
     {WorldPrepareContext::Table::BlasOffsets, 1},
@@ -271,6 +276,12 @@ passBufferBarrier(const std::shared_ptr<gpu::DeviceLocalBuffer> &buffer, bool wr
         .dstQueueFamilyIndex = queueIndex,
         .buffer = buffer,
     };
+}
+
+// Whether the device traces with ray queries only (a phone): the frame is then the one the pack lists under "ray_query",
+// of compute passes that trace for themselves.
+inline bool rayQueriesOnly() {
+    return gpu::Device::tracing() == gpu::TracingSupport::RayQuery;
 }
 
 // ---- Build helpers

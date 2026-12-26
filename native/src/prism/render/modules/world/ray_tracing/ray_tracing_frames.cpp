@@ -32,6 +32,9 @@ void RayTracingModule::render(RayTracingModuleContext &context) {
     GpuProfiler::mark(commandBuffer, "rt:prepare");
     bindScene(context);
 
+    // The passes of a phone's frame trace for themselves, and have nothing to trace yet.
+    if (rayQueriesOnly() && context.worldPrepareContext->tlas == nullptr) return;
+
     ExecutionVariables variables = frameVariables();
     if (hasSharcRuntime_ && settings_.sharc && sharcUpdatePass_.has_value()) {
         Pass &entry = passes_[*sharcUpdatePass_];
@@ -54,14 +57,35 @@ void RayTracingModule::render(RayTracingModuleContext &context) {
                     renderPass(entry, *pass, frame, passVariables);
                 },
                 entry.pass);
-            GpuProfiler::mark(commandBuffer, entry.profilerMark);
+            GpuProfiler::pass(commandBuffer, entry.profilerMark);
         });
+
+    if (rayQueriesOnly()) logRayQueryFrames();
 
     // What the script leaves in its global variables is where the next frame starts.
     for (auto &[name, value] : globalVariables_) {
         const auto found = variables.find(name);
         if (found != variables.end()) value = found->second.value;
     }
+}
+
+// Once a minute, in the stream that is kept whether or not the player asked for the renderer's log: what a phone does with
+// the frames cannot be looked at any other way yet. Every five seconds, and pass by pass, with RADIANTE_GPU_PROFILE.
+void RayTracingModule::logRayQueryFrames() {
+    rayQueryFrames_++;
+    GpuProfiler::setReportFrames(10);
+    const auto now = Clock::now();
+    const double seconds = std::chrono::duration<double>(now - rayQueryLogged_).count();
+    if (seconds < (GpuProfiler::everyPass() ? 5.0 : 60.0)) return;
+    const std::shared_ptr<gpu::DeviceLocalImage> radiance = targets_.empty() ? nullptr : targets_[0][0];
+    radiante::err() << "[Ray Query] " << (radiance != nullptr ? radiance->width() : 0) << "x"
+                    << (radiance != nullptr ? radiance->height() : 0) << ", " << rayQueryFrames_ / seconds
+                    << " fps, GPU " << GpuProfiler::summary() << ", "
+                    << SceneStats::tlasInstances.load(std::memory_order_relaxed) << " instances ("
+                    << SceneStats::tlasChunks.load(std::memory_order_relaxed) << " sections, "
+                    << SceneStats::cachedEntities.load(std::memory_order_relaxed) << " kept entities)" << std::endl;
+    rayQueryFrames_ = 0;
+    rayQueryLogged_ = now;
 }
 
 const std::vector<ExpressionEvaluator::Variable> &RayTracingModule::updateExpressionVariables() {
@@ -113,6 +137,11 @@ void RayTracingModule::bindScene(RayTracingModuleContext &context) {
     table->bindAS(scene.tlas, kSceneSet, kTlasBinding);
     for (const auto &[sceneTable, binding] : kSceneTables) {
         table->bindBuffer(scene.table(sceneTable), kSceneSet, binding);
+    }
+    if (rayQueriesOnly()) {
+        table->bindBuffer(scene.table(WorldPrepareContext::Table::RayQueryGroups), kSceneSet, kRayQueryGroupsBinding);
+        table->bindBuffer(scene.table(WorldPrepareContext::Table::EntityObjectToWorld), kSceneSet,
+                          kEntityTransformsBinding);
     }
     table->bindBuffer(Renderer::instance().buffers()->textureMappingBuffer(), kSceneSet, kTextureMappingBinding);
 }

@@ -7,6 +7,10 @@ All notable changes to this project are documented in this file.
 - DLSS works without downloading anything on NVIDIA drivers that bring it: Ray Reconstruction is there from the first start, and the download is only offered where the driver has none. DLSS Version, under the Upscaler, goes over to NVIDIA's newest, which is downloaded and adds more frame generation and DLSS without Ray Reconstruction; whoever had downloaded DLSS stays on that one.
 - DLSS without Ray Reconstruction is only offered where it can run. With the driver's DLSS alone it could be chosen, although the driver does not bring it.
 - Photo Mode freezes the whole world, on a server too, where mobs, players and particles used to move on and smear the picture; water, lava and fire stand still as well. Press F to let the world go on while you frame and again to stop it at the right moment. On a server only you see it stop: your character stays there, Photo Mode says so as it opens, and taking damage closes it.
+- Experimental: Radiante runs on Android phones that trace rays in hardware, through a launcher that plays this Minecraft on the phone's own Vulkan driver. They get a frame made for them that keeps to the look of a computer's, upscaled with Snapdragon GSR 2, and settings of their own that aim at 30 FPS or more. Tried on one phone, a Galaxy Z Fold 7 ([what it needs and what is left out](docs/en/getting-started.md#android-experimental)).
+- Radiante's menus work with a finger, on a phone and on a computer with a touch screen: drag to scroll, and a setting changes when you let go of it, not when you touch it. Touch-Friendly Menu, in Other, makes rows and arrows larger; it is on by default on phones.
+- Applying a setting in a world keeps the picture's brightness, where the exposure used to start over each time.
+- One grass block in sixteen no longer shows a bright, speckled green on its south and east sides: there its two layers fell into one plane, and the untinted one came through.
 
 ## [1.3.0] - 2026-12-25
 

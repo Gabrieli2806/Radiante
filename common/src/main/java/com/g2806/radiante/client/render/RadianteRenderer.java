@@ -102,6 +102,12 @@ public final class RadianteRenderer {
     }
 
     private static Failure failure = Failure.NOT_VULKAN;
+    private static boolean rayQueriesOnly;
+
+    /** Whether the GPU traces with ray queries only, inside compute shaders, as phones do. */
+    public static boolean tracesWithRayQueriesOnly() {
+        return rayQueriesOnly;
+    }
 
     public static Failure failure() {
         Failure nativeFailure = RadianteClient.nativeFailure();
@@ -211,7 +217,19 @@ public final class RadianteRenderer {
         // Minecraft falls back to any device when none passes the ray tracing check (a software driver such as
         // llvmpipe, when the GPU driver is not reachable, e.g. a Flatpak launcher without the NVIDIA runtime). The
         // renderer would draw nothing there; Minecraft's own rendering stays on instead.
-        if (!RendererProxy.isRayTracingCapable(physicalDevice)) {
+        boolean rayQueries = com.g2806.radiante.client.AndroidSupport.allowsDevice(physicalDevice)
+            && RendererProxy.tracingSupport(physicalDevice) == 1
+            && RendererProxy.deviceServesRenderer(vkDevice.address());
+        if (rayQueries) {
+            LOGGER.warn("Radiante: {} traces with ray queries only, which is experimental", gpuName);
+        } else if (com.g2806.radiante.client.AndroidSupport.isAndroid()) {
+            LOGGER.error("Radiante: {} cannot trace (support {}, device with the renderer's additions: {}); Minecraft "
+                + "draws the world", gpuName, RendererProxy.tracingSupport(physicalDevice),
+                RendererProxy.deviceServesRenderer(vkDevice.address()));
+            failure = Failure.NO_RAY_TRACING;
+            return;
+        }
+        if (!rayQueries && !RendererProxy.isRayTracingCapable(physicalDevice)) {
             LOGGER.error("Radiante: the Vulkan device has no hardware ray tracing; ray tracing stays off. On "
                 + "Linux this usually means the GPU driver is not visible to the game (Flatpak launchers need the "
                 + "matching org.freedesktop.Platform.GL.nvidia runtime).");
@@ -243,6 +261,7 @@ public final class RadianteRenderer {
         }
 
         active = true;
+        rayQueriesOnly = rayQueries;
         GpuCrashGuard.start(com.g2806.radiante.client.RadianteClient.radianceDir);
         // Safe mode generates no frames either; the option itself is left as saved.
         FrameGeneration.setGeneratedFrames(Options.frameGeneration && !GpuCrashGuard.safeMode()
@@ -483,8 +502,7 @@ public final class RadianteRenderer {
                 // A lower output resolution: the whole world pipeline runs at that size, and the native side upscales
                 // its picture into the window's target (FSR 1). Not in VR, where the eyes' targets are sized by the
                 // headset and the extra views already take the trace size from them, and not in Photo Mode.
-                int[] output = OutputResolution.byName(Options.outputResolution).outputSize(traceWidth, traceHeight,
-                    Options.outputResolutionPercent);
+                int[] output = OutputResolution.now(traceWidth, traceHeight);
                 traceWidth = output[0];
                 traceHeight = output[1];
             }

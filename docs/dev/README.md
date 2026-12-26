@@ -12,6 +12,7 @@ They are in English only.
 | [The settings menu](settings-menu.md) | Where a setting goes: sections, groups, what is basic and what is advanced; the rules for adding one |
 | [Shader packs: design](shader-packs.md) | The pack contract: manifest, `extends`, hooks, settings, versioning, safety |
 | [Player models drawn by a pack's shader](raised-parts.md) | How a server's resource pack tells Radiante about characters built out of player heads (emotes, drivers) |
+| [Android](android.md) | The frame phones trace with ray queries only: its passes, why so many, building it, trying it on a PC |
 | [Bedrock RTX defaults](bedrock-defaults.md) | How radiante-pt's defaults were matched to Bedrock RTX, and what still differs |
 
 Also: the [example shader packs](../../examples/shaderpacks/README.md), and [`docs/images/`](../images/README.md) for

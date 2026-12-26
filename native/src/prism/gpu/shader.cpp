@@ -145,7 +145,12 @@ std::string toHex(uint64_t value) {
 // Bumped whenever decorateNonUniformResources (below) changes what it writes, or the cache file's layout changes: it is
 // part of every cache file's name. "-footer" since the files end with kCacheFooterMark and a hash; under the old names
 // a Radiante from before read them, handed the footer to the driver as SPIR-V and failed every pipeline.
+#ifdef __ANDROID__
+// "-spirv15" since they are compiled for SPIR-V 1.5 there (compileSource).
+constexpr std::string_view kSpirvPostProcessVersion = "nonuniform-1-footer-spirv15";
+#else
 constexpr std::string_view kSpirvPostProcessVersion = "nonuniform-1-footer";
+#endif
 
 // The name, without its .spv extension, of the cache file of one compile of a source, by its portable key
 // (SourceFile::hashKey). Nothing in it depends on where the game is installed: the same compile of the same files has
@@ -622,13 +627,22 @@ void declareOpacityMicromaps(std::vector<uint32_t> &spirv) {
     spirv.insert(spirv.begin() + static_cast<ptrdiff_t>(afterCapabilities), added.begin(), added.end());
 }
 
+// The Vulkan version shaders are compiled for. Phones are at 1.3, and the NDK's shaderc knows no newer one.
+#ifdef __ANDROID__
+constexpr shaderc_env_version kShadercVulkan = shaderc_env_version_vulkan_1_3;
+constexpr spv_target_env kSpirvVulkan = SPV_ENV_VULKAN_1_3;
+#else
+constexpr shaderc_env_version kShadercVulkan = shaderc_env_version_vulkan_1_4;
+constexpr spv_target_env kSpirvVulkan = SPV_ENV_VULKAN_1_4;
+#endif
+
 // shaderc's performance passes, run without the validation the optimizer does first. A module with the micromap flag
 // but not yet its capability (declareOpacityMicromaps) is invalid until that capability goes in, and newer SPIRV-Tools
 // check the ray flags against the capabilities (Vulkan SDK 1.4.363: "The ForceOpacityMicromap2StateKHR flag requires
 // the RayTracingOpacityMicromapKHR ... capabilities"), so shaderc's own optimization failed and no ray tracing shader
 // compiled. Should the optimizer fail anyway, the unoptimized module is kept: slower, but it runs.
 std::vector<uint32_t> optimizeUnvalidated(std::vector<uint32_t> spirv, const std::string &sourcePath) {
-    spvtools::Optimizer optimizer(SPV_ENV_VULKAN_1_4);
+    spvtools::Optimizer optimizer(kSpirvVulkan);
     optimizer.RegisterPerformancePasses();
     spvtools::OptimizerOptions optimizerOptions;
     optimizerOptions.set_run_validator(false);
@@ -664,7 +678,13 @@ std::vector<uint32_t> compileSource(const std::string &sourcePath,
 
     shaderc::CompileOptions options;
     for (const auto &[name, value] : definitions) { options.AddMacroDefinition(name, value); }
-    options.SetTargetEnvironment(shaderc_target_env_vulkan, shaderc_env_version_vulkan_1_4);
+    options.SetTargetEnvironment(shaderc_target_env_vulkan, kShadercVulkan);
+#ifdef __ANDROID__
+    // For SPIR-V 1.6 the NDK's glslang gives a compute shader's group size by ids (LocalSizeId) instead of by value
+    // (LocalSize). Vulkan allows it, but Adreno's driver ran such shaders without a single write of theirs arriving:
+    // the world was black, while the shaders compiled on the PC, whose newer glslang writes LocalSize, all worked.
+    options.SetTargetSpirv(shaderc_spirv_version_1_5);
+#endif
     options.SetSourceLanguage(shaderc_source_language_glsl);
     // Modules with the micromap flag are optimized below instead (optimizeUnvalidated), as shaderc validates first.
     options.SetOptimizationLevel(micromaps ? shaderc_optimization_level_zero : shaderc_optimization_level_performance);
@@ -904,6 +924,7 @@ void Shader::createModule(std::span<const uint32_t> spirv, const std::string &na
         shaderErr() << name << " is not SPIR-V" << std::endl;
         throw std::runtime_error("shader " + name + " is not SPIR-V");
     }
+    label_ = name.substr(name.find_last_of("/\\") + 1) + " (" + std::to_string(spirv.size_bytes() / 1024) + " KB)";
     VkShaderModuleCreateInfo createInfo{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
     createInfo.codeSize = spirv.size_bytes();
     createInfo.pCode = spirv.data();

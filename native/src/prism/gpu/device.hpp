@@ -8,6 +8,7 @@
 namespace gpu {
 class Instance;
 class PhysicalDevice;
+enum class TracingSupport : int;
 
 // The VkDevice Minecraft's Vulkan backend creates and destroys, with the two queues the renderer submits to. Minecraft
 // creates it through createMerged(), which adds what ray tracing, the upscalers, frame generation and Reflex need to
@@ -53,6 +54,17 @@ class Device : public SharedObject<Device> {
                                  const VkDeviceCreateInfo *baseInfo,
                                  const VkAllocationCallbacks *allocator,
                                  VkDevice *outDevice);
+    // Whether createMerged made this device with what the renderer needs. It makes one as Minecraft asked for it,
+    // without the renderer's additions, where a phone cannot give them: the game has no other renderer to go on with.
+    static bool servesRenderer(VkDevice device);
+    // How the device createMerged made can trace.
+    static TracingSupport tracing();
+    // The shader stages rays are traced from, for barriers: a device without ray tracing pipelines may not be told of
+    // theirs, and would not wait for the compute shaders that trace instead.
+    static VkPipelineStageFlags2 tracingStages();
+    // `stages` without those the device does not have: ray tracing's become the compute shaders that trace instead.
+    static VkPipelineStageFlags2 stagesHere(VkPipelineStageFlags2 stages);
+    static VkShaderStageFlags shaderStagesHere(VkShaderStageFlags stages);
 
   private:
     std::shared_ptr<Instance> instance_;

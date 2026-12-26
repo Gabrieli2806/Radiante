@@ -11,17 +11,19 @@
 // pixel, so neither side of the edge borrows the other's brightness and no halo forms; where it holds only texture,
 // a goes to 0 and the base is the window's mean, so the texture is kept as detail.
 //
-// One shader, four passes in this order (pc.pass):
-//   0 reduce:  the mean of L and L * L over each 8 x 8 block of the radiance.
+// One shader, five passes (pc.pass), run in the order 0, 1, 2, 3, 2, 4. The mean over a window is that of its columns over the
+// means of its rows, so it is taken in two: across, then down.
+//   0 reduce:  the mean of L and L * L over each 8 x 8 block of the radiance, into `blocks`.
 //   1 anchor:  the mean of L over the picture, eased over time: the brightness left as it is (one group).
-//   2 coeffs:  a and b from the means over the window around each block.
-//   3 smooth:  a and b averaged over the same window, for the tone mapping pass to sample.
+//   2 across:  the mean of `blocks` over the window's width around each block, into `rows`.
+//   3 coeffs:  a and b from the means over the whole window, `rows` taken down it, back into `blocks`.
+//   4 smooth:  a and b averaged over the same window, for the tone mapping pass to sample.
 
 layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
 
 layout(set = 0, binding = 0) uniform sampler2D hdrImage;
-layout(set = 0, binding = 1, rgba32f) uniform image2D reduced;
-layout(set = 0, binding = 2, rgba32f) uniform image2D coefficients;
+layout(set = 0, binding = 1, rgba32f) uniform image2D blocks;
+layout(set = 0, binding = 2, rgba32f) uniform image2D rows;
 layout(set = 0, binding = 3, rgba16f) uniform writeonly image2D smoothed;
 
 // Read by tone_mapping.frag (LocalToneBuffer); kept from frame to frame.
@@ -42,14 +44,14 @@ layout(push_constant) uniform PushConstant {
     float shadows;
     float dt;
     int reset;        // the anchor starts over instead of easing
-    float padding0;
+    int sampleStep;   // of the pixels of a block: one in this many, across and down
+    int block;
 }
 pc;
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 // Must match tone_mapping.frag: black would pull the mean of the logarithm down without end.
 const float LOCAL_TONE_MIN_LUMINANCE = 1.0 / 16384.0;
-const int BLOCK = 8;
 // How fast the anchor follows the picture, per second: about the exposure's own pace.
 const float ANCHOR_SPEED = 1.2;
 
@@ -62,12 +64,12 @@ float logLuminance(vec3 radiance) {
 
 void reduce(ivec2 block) {
     ivec2 size = textureSize(hdrImage, 0);
-    ivec2 origin = block * BLOCK;
+    ivec2 origin = block * pc.block;
     float sum = 0.0;
     float sumSquares = 0.0;
     float count = 0.0;
-    for (int y = 0; y < BLOCK; y++) {
-        for (int x = 0; x < BLOCK; x++) {
+    for (int y = pc.sampleStep / 2; y < pc.block; y += pc.sampleStep) {
+        for (int x = pc.sampleStep / 2; x < pc.block; x += pc.sampleStep) {
             ivec2 pixel = origin + ivec2(x, y);
             if (any(greaterThanEqual(pixel, size))) continue;
             float l = logLuminance(texelFetch(hdrImage, pixel, 0).rgb);
@@ -77,18 +79,18 @@ void reduce(ivec2 block) {
         }
     }
     count = max(count, 1.0);
-    imageStore(reduced, block, vec4(sum / count, sumSquares / count, 0.0, 0.0));
+    imageStore(blocks, block, vec4(sum / count, sumSquares / count, 0.0, 0.0));
 }
 
 shared float groupSum[256];
 
 void anchor() {
-    ivec2 size = imageSize(reduced);
+    ivec2 size = imageSize(blocks);
     uint index = gl_LocalInvocationIndex;
     uint total = uint(size.x * size.y);
     float sum = 0.0;
     for (uint i = index; i < total; i += 256u) {
-        sum += imageLoad(reduced, ivec2(int(i) % size.x, int(i) / size.x)).r;
+        sum += imageLoad(blocks, ivec2(int(i) % size.x, int(i) / size.x)).r;
     }
     groupSum[index] = sum;
     barrier();
@@ -107,18 +109,18 @@ void anchor() {
     localTone.started = 1.0;
 }
 
-// The mean over the window around `block` of the first two channels of `image`, the window held inside the image.
-vec2 windowMean(ivec2 block, bool ofReduced) {
-    ivec2 high = (ofReduced ? imageSize(reduced) : imageSize(coefficients)) - 1;
+// The mean of the first two channels along one side of the window around `block`, the window held inside the image.
+vec2 meanAcross(ivec2 block) {
+    int high = imageSize(blocks).x - 1;
     vec2 sum = vec2(0.0);
-    for (int y = -pc.radius; y <= pc.radius; y++) {
-        for (int x = -pc.radius; x <= pc.radius; x++) {
-            ivec2 at = clamp(block + ivec2(x, y), ivec2(0), high);
-            sum += ofReduced ? imageLoad(reduced, at).rg : imageLoad(coefficients, at).rg;
-        }
-    }
-    float side = float(2 * pc.radius + 1);
-    return sum / (side * side);
+    for (int x = -pc.radius; x <= pc.radius; x++) { sum += imageLoad(blocks, ivec2(clamp(block.x + x, 0, high), block.y)).rg; }
+    return sum / float(2 * pc.radius + 1);
+}
+vec2 meanDown(ivec2 block) {
+    int high = imageSize(rows).y - 1;
+    vec2 sum = vec2(0.0);
+    for (int y = -pc.radius; y <= pc.radius; y++) { sum += imageLoad(rows, ivec2(block.x, clamp(block.y + y, 0, high))).rg; }
+    return sum / float(2 * pc.radius + 1);
 }
 
 void main() {
@@ -127,16 +129,18 @@ void main() {
         return;
     }
     ivec2 block = ivec2(gl_GlobalInvocationID.xy);
-    if (any(greaterThanEqual(block, imageSize(reduced)))) return;
+    if (any(greaterThanEqual(block, imageSize(blocks)))) return;
 
     if (pc.pass == 0) {
         reduce(block);
     } else if (pc.pass == 2) {
-        vec2 means = windowMean(block, true);
+        imageStore(rows, block, vec4(meanAcross(block), 0.0, 0.0));
+    } else if (pc.pass == 3) {
+        vec2 means = meanDown(block);
         float variance = max(means.y - means.x * means.x, 0.0);
         float a = variance / (variance + pc.epsilon);
-        imageStore(coefficients, block, vec4(a, means.x * (1.0 - a), 0.0, 0.0));
+        imageStore(blocks, block, vec4(a, means.x * (1.0 - a), 0.0, 0.0));
     } else {
-        imageStore(smoothed, block, vec4(windowMean(block, false), 0.0, 0.0));
+        imageStore(smoothed, block, vec4(meanDown(block), 0.0, 0.0));
     }
 }

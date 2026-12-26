@@ -1,4 +1,5 @@
 #include "prism/render/buffers.hpp"
+#include "prism/gpu/device.hpp"
 
 #include "prism/render/chunks.hpp"
 #include "prism/render/entities.hpp"
@@ -20,7 +21,8 @@ static_assert(offsetof(gpu::Data::WorldUBO, windTime) == 692); // BufferProxy.WI
 static_assert(offsetof(gpu::Data::WorldUBO, offHandLightPos) == 704);
 static_assert(offsetof(gpu::Data::WorldUBO, packParams) == 736);
 static_assert(offsetof(gpu::Data::WorldUBO, entityLightPad) == offsetof(gpu::Data::WorldUBO, entityLightCount) + 12);
-static_assert(sizeof(gpu::Data::WorldUBO) == 736 + 16 * PRISM_PACK_PARAM_COUNT + 32);
+static_assert(offsetof(gpu::Data::WorldUBO, cameraPosFloat) == 736 + 16 * PRISM_PACK_PARAM_COUNT + 32);
+static_assert(sizeof(gpu::Data::WorldUBO) == 736 + 16 * PRISM_PACK_PARAM_COUNT + 48);
 static_assert(offsetof(gpu::Data::SkyUBO, waterRippleControl) == 384);
 static_assert(offsetof(gpu::Data::SkyUBO, snowPrintControl) == 912);
 static_assert(sizeof(gpu::Data::SkyUBO) == 3488);
@@ -175,7 +177,7 @@ void Buffers::performQueuedUpload() {
     const VkPipelineStageFlags2 worldReaders =
         VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT |
         VK_PIPELINE_STAGE_2_INDEX_INPUT_BIT | VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR |
-        VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR |
+        gpu::Device::tracingStages() |
         (gpu::opacityMicromapsEnabled() ? VK_PIPELINE_STAGE_2_MICROMAP_BUILD_BIT_EXT : VK_PIPELINE_STAGE_2_NONE);
     constexpr VkAccessFlags2 readWrite = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
     uploadBarriers_.clear();
@@ -237,10 +239,12 @@ void Buffers::setAndUploadWorldUniformBuffer(gpu::Data::WorldUBO &ubo) {
     ubo.lodCoveragePad0 = 0;
     ubo.lodCoveragePad1 = 0;
     ubo.cameraPos = glm::dvec4(0.0);
+    ubo.cameraPosFloat = glm::vec4(0.0f);
     ubo.chunkGridInfo = glm::ivec4(0);
     ubo.chunkStorageSectionPos = glm::ivec4(0);
     if (auto world = Renderer::instance().world(); world != nullptr) {
         ubo.cameraPos = glm::dvec4(world->getCameraPos(), 0.0);
+        ubo.cameraPosFloat = glm::vec4(ubo.cameraPos);
         if (auto chunks = world->chunks(); chunks != nullptr) {
             const VkDeviceAddress coverage = chunks->lodCoverageAddress();
             ubo.lodCoverageAddressLo = low32(coverage);
@@ -394,6 +398,7 @@ std::shared_ptr<gpu::DeviceLocalBuffer> Buffers::lightMeterBuffer() {
         auto framework = this->framework();
         lightMeter_ = gpu::DeviceLocalBuffer::create(framework->vma(), framework->device(), LIGHT_METER_BYTES,
                                                      VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
+                                                         VK_BUFFER_USAGE_TRANSFER_SRC_BIT |
                                                          VK_BUFFER_USAGE_TRANSFER_DST_BIT);
     }
     return lightMeter_;
