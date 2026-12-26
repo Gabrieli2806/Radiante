@@ -118,11 +118,14 @@ class Shader : public SharedObject<Shader> {
     };
 
     VkShaderModule &vkShaderModule();
+    // Its file and the size of its SPIR-V, for the log.
+    const std::string &label() const { return label_; }
 
   private:
     void createModule(std::span<const uint32_t> spirv, const std::string &name);
 
     std::shared_ptr<Device> device_;
     VkShaderModule module_ = VK_NULL_HANDLE;
+    std::string label_;
 };
 } // namespace gpu

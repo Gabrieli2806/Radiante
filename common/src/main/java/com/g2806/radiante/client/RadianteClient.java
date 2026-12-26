@@ -179,6 +179,7 @@ public final class RadianteClient {
             }
         }
 
+        PhoneStart.tick(minecraft);
         com.g2806.radiante.client.gui.BackgroundRebuild.tick(minecraft);
         com.g2806.radiante.client.render.WaterRapids.tick(minecraft);
         com.g2806.radiante.client.gui.ShaderPackHotReload.tick(minecraft);
@@ -262,12 +263,14 @@ public final class RadianteClient {
         String os = osName.toLowerCase(java.util.Locale.ROOT);
         boolean windows = os.contains("windows");
         boolean x64 = arch.equals("amd64") || arch.equals("x86_64");
-        // Only x86-64 builds of the renderer exist: Windows on ARM (Snapdragon), macOS, Android launchers and
-        // 32-bit Java have none.
-        if ((!windows && !os.contains("linux")) || !x64 || simulate.equals("platform")) {
+        boolean android = AndroidSupport.isAndroid();
+        // Only x86-64 builds of the renderer exist, and an experimental one for Android on arm64: Windows on ARM
+        // (Snapdragon), macOS and 32-bit Java have none.
+        boolean supported = android ? AndroidSupport.hasRenderer(arch) : (windows || os.contains("linux")) && x64;
+        if (!supported || simulate.equals("platform")) {
             nativeFailure = RadianteRenderer.Failure.UNSUPPORTED_PLATFORM;
             LOGGER.warn("Radiante's renderer has no build for {}; Minecraft's own renderer is used instead "
-                + "(Radiante runs on Windows and Linux, x86-64)", platform);
+                + "(Radiante runs on Windows and Linux, x86-64, and on Android, arm64)", platform);
             return;
         }
         try {
@@ -316,6 +319,10 @@ public final class RadianteClient {
                 System.load(xess.toAbsolutePath().toString());
             }
             System.load(radianceDir.resolve("prismrt.dll").toAbsolutePath().toString());
+        } else if (AndroidSupport.isAndroid()) {
+            // Neither DLSS nor XeSS exists there.
+            copyFile(ANDROID_FOLDER + "/libprismrt.so", radianceDir.resolve("libprismrt.so"));
+            System.load(radianceDir.resolve("libprismrt.so").toAbsolutePath().toString());
         } else {
             // Linux: no XeSS or Streamline (both Windows only); the renderer and DLSS come from their own folder.
             copyFile(LINUX_FOLDER + "/libprismrt.so", radianceDir.resolve("libprismrt.so"));
@@ -336,6 +343,7 @@ public final class RadianteClient {
         Options.readOptions();
         // On by default; a missing entry in an older config leaves the renderer's copy of the flag unset otherwise.
         Options.setDebugLogging(Options.debugLogging, false);
+        Pipeline.useDriverDlss(com.g2806.radiante.client.download.UpscalerDownloads.prefersDriver());
         Pipeline.reloadAllModuleEntries();
         // Only now: a failure above leaves the renderer out entirely rather than half set up.
         nativeLoaded = true;
@@ -414,6 +422,8 @@ public final class RadianteClient {
 
     /** Where the Linux renderer and its DLSS libraries sit inside radiante-native. */
     private static final String LINUX_FOLDER = "linux-x64";
+    /** Where the Android renderer sits inside radiante-native. */
+    private static final String ANDROID_FOLDER = "android-arm64";
 
     /** Libraries older builds shipped and this one no longer does. */
     private static final String[] RETIRED_NATIVES = {"libxess_fg.dll", "libxess_dx11.dll"};
@@ -647,7 +657,8 @@ public final class RadianteClient {
         // In a released jar the libraries are packed (.xz); natives.sha256 sits next to them.
         URL anchor = null;
         int anchorDepth = 0;
-        for (String candidate : new String[] {"/prismrt.dll", "/" + PACKED_MANIFEST, "/" + LINUX_FOLDER + "/libprismrt.so"}) {
+        for (String candidate : new String[] {"/prismrt.dll", "/" + PACKED_MANIFEST, "/" + LINUX_FOLDER + "/libprismrt.so",
+            "/" + ANDROID_FOLDER + "/libprismrt.so"}) {
             anchor = RadianteClient.class.getResource(NATIVE_RESOURCE_ROOT + candidate);
             if (anchor != null) {
                 anchorDepth = candidate.split("/").length;

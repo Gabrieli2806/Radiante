@@ -36,6 +36,7 @@ public class VulkanBackendMixin {
     private static void radiante$requireRayTracing(VkPhysicalDevice device, CallbackInfoReturnable<Boolean> cir) {
         // Nothing to require when the renderer cannot run anyway: any device Minecraft likes will do.
         if (cir.getReturnValueZ() && com.g2806.radiante.client.RadianteClient.isNativeAvailable()
+            && !com.g2806.radiante.client.AndroidSupport.allowsDevice(device.address())
             && !RendererProxy.isRayTracingCapable(device.address())) {
             radiante$rejectedForRayTracing = true;
             cir.setReturnValue(false);

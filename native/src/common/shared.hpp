@@ -262,7 +262,7 @@ struct WorldUBO {
     T_UINT blockLightSampling;
 
     // ---- World position (512..575)
-    T_DVEC4 cameraPos;              // w unused
+    T_DVEC4 T_DVEC4_NAME(cameraPos); // w unused
     T_IVEC4 chunkGridInfo;          // xyz: grid size in sections, w: lowest section y
     T_IVEC4 chunkStorageSectionPos; // xyz: BuiltChunkStorage's section origin
 
@@ -339,6 +339,8 @@ struct WorldUBO {
     // Physical thin-lens camera (Photo Mode): x=aperture radius (blocks, 0=pinhole), y=focus distance (blocks),
     // z=aperture blades (0=round, >=3=polygon), w=blade rotation (radians).
     T_VEC4 cameraLens;
+    // cameraPos again in 32 bits, for GPUs without 64 bit floats (RADIANTE_NO_FLOAT64 in mapping.hpp).
+    T_VEC4 cameraPosFloat;
 };
 
 struct SkyUBO {

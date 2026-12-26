@@ -2,6 +2,7 @@
 
 #include "prism/render/modules/world/world_module.hpp"
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -154,6 +155,17 @@ void recordPass(gpu::CommandBuffer &commandBuffer,
     vkCmdDispatch(commandBuffer.vkCommandBuffer(), (width + 15) / 16, (height + 15) / 16, 1);
 }
 
+// Which of the guides a pass after the upscaler read since they were last made. A phone makes no other than these and the
+// depth, which is always read: stretching all three over its screen takes it 2 ms.
+struct GuideUse {
+    std::atomic<bool> motionVectors{false};
+    std::atomic<bool> normalRoughness{false};
+};
+inline GuideUse &guideUse() {
+    static GuideUse use;
+    return use;
+}
+
 // The guides the modules after an upscaler read at the display size (the first hit's depth, the motion vectors, the
 // normal and roughness), each by its own pipeline. The caller has readied their images: the three passes touch
 // separate ones.
@@ -174,9 +186,12 @@ inline void recordGuideUpscales(gpu::CommandBuffer &commandBuffer,
         displayWidth,
         displayHeight,
     };
-    for (const auto *pipeline : {&firstHitDepth, &motionVectors, &normalRoughness}) {
-        recordPass(commandBuffer, descriptors, *pipeline, scale, displayWidth, displayHeight);
-    }
+    const bool all = gpu::Device::tracing() != gpu::TracingSupport::RayQuery;
+    const bool motionRead = guideUse().motionVectors.exchange(false) || all;
+    const bool normalRead = guideUse().normalRoughness.exchange(false) || all;
+    recordPass(commandBuffer, descriptors, firstHitDepth, scale, displayWidth, displayHeight);
+    if (motionRead) recordPass(commandBuffer, descriptors, motionVectors, scale, displayWidth, displayHeight);
+    if (normalRead) recordPass(commandBuffer, descriptors, normalRoughness, scale, displayWidth, displayHeight);
 }
 
 // Stretches the colour as it is over the output, for a frame the upscaler itself cannot do. The caller has readied

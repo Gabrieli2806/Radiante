@@ -61,7 +61,7 @@ void runEach(size_t count, uint32_t threads, Body &body) {
             if (yielding) { enterYieldingThread(); }
             work();
         };
-        std::vector<std::jthread> workers;
+        std::vector<std::thread> workers;
         workers.reserve(threads);
         for (uint32_t i = 0; i < threads; i++) {
             try {
@@ -72,6 +72,7 @@ void runEach(size_t count, uint32_t threads, Body &body) {
             }
         }
         if (workers.empty()) { work(); }
+        for (std::thread &worker : workers) worker.join();
     } else {
         work();
     }
@@ -82,11 +83,12 @@ void runEach(size_t count, uint32_t threads, Body &body) {
 
 // Calls fn(i) for every i below `count`, spread over parallelThreadCount(envName) threads (on the calling thread when
 // that is one; on a background thread, no more than backgroundThreadLimit()). Every call is made even when some
-// throw; the first exception is then rethrown.
+// throw; the first exception is then rethrown. No more than `limit` threads, unless that is 0.
 template <typename Fn>
-void parallelFor(size_t count, Fn &&fn, const char *envName = kBuildThreadsVariable) {
+void parallelFor(size_t count, Fn &&fn, const char *envName = kBuildThreadsVariable, uint32_t limit = 0) {
     if (count == 0) { return; }
     uint32_t wanted = parallelThreadCount(envName);
+    if (limit > 0) { wanted = std::min(wanted, limit); }
     if (isBackgroundThread()) { wanted = std::min(wanted, backgroundThreadLimit()); }
     const auto threads = static_cast<uint32_t>(std::min<size_t>(wanted, count));
     detail::runEach(count, threads, fn);

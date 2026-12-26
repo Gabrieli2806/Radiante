@@ -1,0 +1,163 @@
+#ifndef VPT_PHONE_AIR_GLSL
+#define VPT_PHONE_AIR_GLSL
+
+// The air between the camera and what it sees, on phones, and the sun's light in it: the haze of a morning, and the shafts
+// between trees and through a window. The PC keeps two grids of the world around the camera, relights thousands of their
+// cells a frame and marches every pixel through them (common/fog_march.glsl). Here what the camera sees is cut into cells
+// PHONE_AIR_CELL pixels wide and PHONE_AIR_SLICES deep. Each sends one ray to the sun a frame, from another point every time, and keeps what
+// it learnt (air.comp); what the light of a column comes to on the way out is added up once (air_sum.comp), and a pixel only
+// looks it up at its distance. Needs phone_light.glsl.
+
+const int PHONE_AIR_SLICES = 16;
+const int PHONE_AIR_CELL = 12;
+
+// The share of a cell in the sun, coloured by the glass it came through; a: over how many looks. This frame's slices and
+// last frame's, by turns.
+#ifdef PHONE_AIR_LIGHT_READ
+#    define PHONE_AIR_LIGHT_ACCESS readonly
+#else
+#    define PHONE_AIR_LIGHT_ACCESS
+#endif
+layout(set = 5, binding = 60, rgba16f) uniform PHONE_AIR_LIGHT_ACCESS image3D phoneAirLightImage;
+
+bool phoneAirLit() {
+    return worldUBO.skyType == 1 && skyUBO.cameraSubmersionType == 3 && skyUBO.hasBlindnessOrDarkness == 0 &&
+           VPT_VOLUMETRIC_LIGHT_MODE != 0 && fogVolumeHasMedium();
+}
+ivec2 phoneAirCells() { return (imageSize(outputImage) + PHONE_AIR_CELL - 1) / PHONE_AIR_CELL; }
+int phoneAirTurn(uint frame) { return int(frame & 1u) * PHONE_AIR_SLICES; }
+
+// How far off a share of the grid's depth is, and back: the slices lie close together near the camera (fogMarchDistance).
+float phoneAirDistance(float share, float reach) {
+    float curve = reach / 5.0;
+    return reach * (exp2(share * log2(curve + 1.0)) - 1.0) / curve;
+}
+float phoneAirShare(float distance, float reach) {
+    float curve = reach / 5.0;
+    return log2(max(distance, 0.0) * curve / reach + 1.0) / log2(curve + 1.0);
+}
+
+// The fog's own extinction, but for the shafts': how thick it is at a height over the camera, and its hue.
+#if VPT_BEDROCK_FOG != 0
+vec3 phoneAirHue() { return max(skyUBO.biomeFogChroma.rgb, vec3(0.0)); }
+float phoneAirThickness(float rise) {
+    vec2 heights = skyUBO.biomeFogHeights.xy;
+    return max(skyUBO.biomeFog.a, 0.0) *
+           clamp((heights.y - rise - float(worldUBO.cameraPos.y)) / max(heights.y - heights.x, 1.0), 0.0, 1.0);
+}
+#else
+vec3 phoneAirHue() { return vec3(1.0); }
+float phoneAirThickness(float rise) { return froxelExtinction(rise + float(worldUBO.cameraPos.y)); }
+#endif
+// The way through the shafts' air, which thins out towards LIGHT_SHAFT_REACH (fogMediumSource).
+float phoneShaftLength(float distance) {
+    float fades = clamp((distance - LIGHT_SHAFT_REACH * 0.6) / (LIGHT_SHAFT_REACH * 0.4), 0.0, 1.0);
+    return min(distance, LIGHT_SHAFT_REACH) - LIGHT_SHAFT_REACH * 0.4 * fades * fades * fades * (1.0 - 0.5 * fades);
+}
+
+#ifdef PHONE_AIR_READ
+// The sums: rgb the sun's light in the air up to the end of each slice, a the fog on the way; behind them the sky's light.
+layout(set = 5, binding = 62) uniform sampler3D phoneAirTexture;
+
+// Where on the grid a pixel is. Past the middle of the last cells there is nothing to blend with.
+vec2 phoneAirAcross(ivec2 pixel) {
+    return min((vec2(pixel) + 0.5) / float(PHONE_AIR_CELL), vec2(phoneAirCells()) - 0.5) /
+           vec2(textureSize(phoneAirTexture, 0).xy);
+}
+
+// The haze of the biome, where the fog's volume does not have it (common/biome_haze.glsl).
+void phoneHaze(vec3 direction, float distance, inout vec3 through, inout vec3 added) {
+    if (!biomeHazeActive()) { return; }
+    bool sky = distance >= INF_DISTANCE;
+    float clear;
+    vec3 haze;
+    biomeHaze(direction, sky, sky ? 0.0 : distance, clear, haze);
+    through *= clear;
+    added = added * clear + haze;
+}
+
+// The air between the camera and what it sees, `distance` away (INF_DISTANCE: the sky): what it lets through and what
+// it adds. Water is not here: the view takes it stretch by stretch. `open`: how much of the sky reaches the air there;
+// `across`: where on the grid the pixel is.
+void phoneAir(vec3 direction, float distance, float open, vec2 across, out vec3 through, out vec3 added) {
+    through = vec3(1.0);
+    added = vec3(0.0);
+    bool sky = distance >= INF_DISTANCE;
+    float fogDensity = 2.0 / max(worldUBO.fogEnd - worldUBO.fogStart, 0.01);
+    if (skyUBO.hasBlindnessOrDarkness > 0) {
+        // As world/main/main_fog.glsl has it.
+        float reach = 1.0 - 0.5 * skyUBO.fogControls.y;
+        float from = worldUBO.fogStart * reach;
+        float to = worldUBO.fogEnd * reach;
+        float amount = sky ? 1.0 : clamp((distance - from) / max(to - from, 0.01), 0.0, 1.0);
+        through = vec3((1.0 - amount * smoothstep(0.0, 0.3, skyUBO.fogControls.x)) * (1.0 - 0.95 * skyUBO.fogControls.y));
+        return;
+    }
+    if (skyUBO.cameraSubmersionType == 0 || skyUBO.cameraSubmersionType == 2) {
+        float extinction = -log(MEDIUM_FOG_END_TRANSMITTANCE) / max(float(worldUBO.fogEnd), 0.01);
+        vec3 glow = skyUBO.cameraSubmersionType == 0 ?
+                        LAVA_GLOW :
+                        POWDER_SNOW_COLOR * max(dot(g_skyLight, vec3(0.2126, 0.7152, 0.0722)), POWDER_SNOW_MIN_LIGHT);
+        homogeneousMediumSegment(distance, vec3(extinction), glow, through, added);
+        return;
+    }
+    if (skyUBO.cameraSubmersionType == 1) { return; }
+    if (worldUBO.skyType != 1) {
+        // The End's sky is its fog's colour already.
+        if (!sky || worldUBO.skyType == 0) {
+            vec3 fog = worldUBO.skyType == 0 ?
+                           worldUBO.fogColor.rgb * NETHER_FOG_SCALE :
+                           dot(max(worldUBO.fogColor.rgb, vec3(0.0)), vec3(0.2126, 0.7152, 0.0722)) * vec3(1.3, 0.8, 1.85) * 0.15;
+            float clear = exp(-max(distance - worldUBO.fogStart, 0.0) * fogDensity);
+            through = vec3(clear);
+            added = fog * (1.0 - clear);
+        }
+        phoneHaze(direction, distance, through, added);
+    } else if (VPT_VOLUMETRIC_LIGHT_MODE == 0) {
+        // No light in the air: the land only fades into the sky behind it.
+        if (!sky) {
+            float clear = exp(-max(length(direction.xz) * distance - worldUBO.fogStart, 0.0) * fogDensity);
+            through = vec3(clear);
+            added = mix(texture(skyFull, direction).rgb, celestialOvercastRadiance(), skyUBO.rainGradient) * (1.0 - clear);
+        }
+        phoneHaze(direction, distance, through, added);
+    } else if (fogVolumeHasMedium()) {
+        // What the grid adds up to on the way there.
+        float reach = fogVolumeReach();
+        float range = froxelRange();
+        float end = sky ? volumetricMediumMaxDistance() : distance;
+        float near = min(end, reach);
+        float slices = phoneAirShare(near, reach) * float(PHONE_AIR_SLICES);
+        vec3 place = vec3(across, (max(slices, 1.0) - 0.5) / float(2 * PHONE_AIR_SLICES));
+        vec4 sun = textureLod(phoneAirTexture, place, 0.0) * min(slices, 1.0);
+        added = sun.rgb;
+#if VPT_BEDROCK_FOG != 0
+        bool lit = fogVolumeHasBiomeFog();
+#else
+        const bool lit = true;
+#endif
+        if (lit) { added += textureLod(phoneAirTexture, place + vec3(0.0, 0.0, 0.5), 0.0).rgb * (min(slices, 1.0) * open); }
+        through = exp(-(phoneAirHue() * sun.a + fogVeilExtinction() * phoneShaftLength(near)));
+        // Past the grid the air goes on, lit as at its edge.
+        float to = sky ? max(end, biomeFogSkyReach(direction)) : distance;
+        if (reach >= range && to > range) {
+            float stretch = to - range;
+            vec3 source = fogMediumSource(fogMedium(direction), direction * range, range, vec4(g_airLight * open, open), vec3(0.0));
+            vec3 depth = phoneAirHue() * (phoneAirThickness(direction.y * (range + 0.5 * stretch)) * stretch);
+            vec3 clear = exp(-depth);
+            added += through * max(source, vec3(0.0)) * stretch *
+                     mix(vec3(1.0), (1.0 - clear) / max(depth, vec3(1e-6)), greaterThan(depth, vec3(1e-6)));
+            through *= clear;
+        }
+#if VPT_BEDROCK_FOG == 0
+        added = softClampVolumetricLight(added);
+#endif
+        if (!finiteVec3(added) || !finiteVec3(through)) {
+            added = vec3(0.0);
+            through = vec3(1.0);
+        }
+    }
+}
+#endif // PHONE_AIR_READ
+
+#endif // VPT_PHONE_AIR_GLSL

@@ -39,4 +39,24 @@ enum QualityPreset {
         this.parallax = parallax;
         this.fogSamples = fogSamples;
     }
+
+    // A phone's levels are its own: at a computer's, Low gave it more chunks than it starts with. Medium is what it starts
+    // with (PhoneStart), and light bounces, carved surfaces and fog samples are not settings it has.
+
+    int chunks(boolean phone) {
+        return phone ? new int[] {4, 6, 8, 10, 0}[ordinal()] : this.renderDistance;
+    }
+
+    boolean fog(boolean phone) {
+        return phone ? this != LOW : this.volumetricFog;
+    }
+
+    int clouds(boolean phone) {
+        return phone ? Math.min(ordinal(), 1) : this.cloudMode;
+    }
+
+    /** The step of the upscaler: on a phone the next one up is more than twice the pixels, so only for the highest. */
+    int upscalerStep(boolean phone) {
+        return phone ? this == ULTRA ? 1 : 0 : this.dlssMode;
+    }
 }

@@ -1,0 +1,33 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// The ray that gathers the light other surfaces and the sky send to one pixel of every four.
+#include "world/phone/phone_pass.glsl"
+#include "world/phone/phone_trace.glsl"
+#include "world/phone/phone_surface.glsl"
+#include "world/phone/phone_light.glsl"
+
+void main() {
+    ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(cell, phoneSoftSize()))) { return; }
+    vec4 lamp = imageLoad(phoneSoftImage, ivec3(cell, PHONE_SOFT_NEW));
+    if (lamp.a == 0.0) { return; }
+    ivec2 pixel = min(phoneSoftPixel(cell), imageSize(outputImage) - 1);
+    PhoneSurface s = phoneLoadSurface(pixel);
+    vec3 way = phoneScatter(s, phoneEvenNoise(cell, 2u));
+    vec3 passed;
+    uvec4 record = phoneTrace(PHONE_FOR_LIGHT, WORLD_MASK | (worldUBO.isFirstPerson == 0u ? PLAYER_MASK : 0u),
+                              s.position + s.face * 0.0004, way, PHONE_BOUNCE_REACH, passed);
+    imageStore(phoneStateImage, ivec3(cell, PHONE_HIT), record);
+    // Where the surface lies under water, how much of that the ray crossed. Minecraft draws the top of water as two faces at
+    // one place, one for each side, so light that goes out through it is in the water still (world/default.rahit): each
+    // takes its share, and from the sky comes the glow of water without end. It is what lights a shadow down there.
+    float wet = 0.0;
+    if ((imageLoad(phoneStateImage, ivec3(pixel, PHONE_VIEW)).w & PHONE_IN_WATER) != 0u && waterMediumActive()) {
+        wet = record.x == 0u ? 4096.0 : uintBitsToFloat(record.x);
+        if (g_waterEnds < wet) { passed *= exp(-2.0 * max(skyUBO.waterExtinction.rgb, vec3(0.0)) * g_waterEnds); }
+    }
+    // With how much of the cell's light a lamp gave, for the light meter (finish.comp).
+    imageStore(phoneStateImage, ivec3(cell, PHONE_RAY),
+               uvec4(phonePackShare(passed), floatBitsToUint(luminance709(lamp.rgb)), floatBitsToUint(wet), phonePackNormal(way)));
+}

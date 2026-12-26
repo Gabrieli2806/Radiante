@@ -35,14 +35,16 @@ public final class PipelineSettings {
 
     /**
      * The upscaler of the active pipeline and its quality mode, for the debug screen: "DLSS Balanced + Ray
-     * Reconstruction", "DLSS Balanced (NRD denoiser)", "FSR3 Upscaler Quality", or "Native" when nothing upscales.
+     * Reconstruction", "DLSS Balanced (NRD denoiser)", "FSR3 Upscaler Quality", on a phone "GSR 2 Performance", or
+     * "Native" when nothing upscales.
      */
     public static String describeUpscaler() {
         String upscaler = describePipelineUpscaler();
         int[] size = com.g2806.radiante.client.render.RadianteRenderer.lastOutputSize();
         if (size[0] > 0 && (size[0] != size[2] || size[1] != size[3])) {
-            // A lower output resolution: what the pipeline upscales to, then FSR 1 to the window.
-            return upscaler + " to " + size[0] + "x" + size[1] + ", FSR 1 to " + size[2] + "x" + size[3];
+            // A lower output resolution: what the pipeline upscales to, then what brings that to the window.
+            return upscaler + " to " + size[0] + "x" + size[1]
+                + (Pipeline.host.rayQueriesOnly() ? ", GSR 1 to " : ", FSR 1 to ") + size[2] + "x" + size[3];
         }
         return upscaler;
     }
@@ -61,10 +63,12 @@ public final class PipelineSettings {
             if (modeAttribute == null) {
                 continue;
             }
-            StringBuilder description = new StringBuilder(I18n.get(module.name));
+            boolean onPhone = Objects.equals(module.name, FSR_MODULE_NAME) && Pipeline.host.rayQueriesOnly();
+            StringBuilder description = new StringBuilder(I18n.get(onPhone ? Presets.RT_GSR.key : module.name));
             AttributeConfig mode = findAttribute(module, modeAttribute);
             if (mode != null && mode.value != null) {
-                description.append(' ').append(I18n.get(mode.value));
+                String shown = onPhone ? shownFsrMode(mode.value) : null;
+                description.append(' ').append(I18n.get(shown != null ? shown : mode.value));
             }
             if (Objects.equals(module.name, DLSS_MODULE_NAME)) {
                 AttributeConfig rayReconstruction = findAttribute(module, RAY_RECONSTRUCTION_ATTRIBUTE);
@@ -137,6 +141,27 @@ public final class PipelineSettings {
         "render_pipeline.module.fsr_upscaler.attribute.quality_mode.balanced",
         "render_pipeline.module.fsr_upscaler.attribute.quality_mode.quality",
         "render_pipeline.module.fsr_upscaler.attribute.quality_mode.native");
+
+    /**
+     * The modes this GPU is offered. A phone holds 30 frames a second up to Performance, and gets too hot to go on above
+     * it; the renderer traces no more there whatever is stored (FSRUpscalerModule::resolveRenderResolution).
+     */
+    public static List<String> offeredFsrModes() {
+        return Pipeline.host.rayQueriesOnly() ? FSR_MODES.subList(0, 2) : FSR_MODES;
+    }
+
+    /** The mode used where this one is stored: the lightest for one that is not offered. Null for none of FSR's. */
+    public static String shownFsrMode(String mode) {
+        int index = FSR_MODES.indexOf(mode);
+        List<String> offered = offeredFsrModes();
+        return index < 0 ? null : offered.get(index < offered.size() ? index : 0);
+    }
+
+    /** Whether a render resolution of one's own can be chosen: not on a phone, which has none to spare. */
+    public static boolean offersRenderScale() {
+        return !Pipeline.host.rayQueriesOnly();
+    }
+
     public static final String XESS_MODULE_NAME = "render_pipeline.module.xess_sr.name";
     public static final String XESS_MODE_ATTRIBUTE = "render_pipeline.module.xess_sr.attribute.quality_mode";
     public static final List<String> XESS_MODES = List.of(
@@ -180,7 +205,17 @@ public final class PipelineSettings {
 
     public static String getCloudMode() {
         AttributeConfig attribute = findAttribute(getRayTracingModule(), CLOUD_MODE_ATTRIBUTE);
-        return attribute == null ? null : attribute.value;
+        return attribute == null ? null : shownCloudMode(attribute.value);
+    }
+
+    /** The modes this GPU can show: a phone's frame has no room for ray marched clouds. */
+    public static List<String> offeredCloudModes() {
+        return Pipeline.host.rayQueriesOnly() ? CLOUD_MODES.subList(0, 2) : CLOUD_MODES;
+    }
+
+    /** The mode shown where this one is asked for, by a quality level or by settings from a PC. */
+    public static String shownCloudMode(String mode) {
+        return mode != null && mode.endsWith(".volumetric") && Pipeline.host.rayQueriesOnly() ? CLOUD_MODES.get(1) : mode;
     }
 
     public static boolean supportsClouds() {

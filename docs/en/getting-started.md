@@ -12,8 +12,8 @@ What you need, how to install Radiante, and what happens the first time it runs.
 | GPU | Vulkan hardware ray tracing (see below) | The same, on the GPU's real driver (not `llvmpipe`) |
 | Java | 25 | 25 |
 
-The same jar works on both systems. macOS, Windows on ARM, 32-bit Java and Android launchers are not supported:
-there the game starts with Minecraft's own renderer and says so once.
+The same jar works on both systems, and on some [Android phones](#android-experimental). macOS, Windows on ARM and
+32-bit Java are not supported: there the game starts with Minecraft's own renderer and says so once.
 
 ### GPU
 
@@ -24,12 +24,32 @@ software fallback.
 |---|---|---|---|
 | Cards | RTX 20 or newer | RX 6000 or newer | Arc |
 | FSR (upscaling, frame generation) | Built in | Built in | Built in |
-| DLSS (upscaling, Ray Reconstruction, frame generation) | Downloaded in game | — | — |
+| DLSS (upscaling, Ray Reconstruction, frame generation) | In newer NVIDIA drivers, or downloaded in game | — | — |
 | XeSS (Windows only) | If the driver passes XeSS's check | Same | Recommended |
 | NVIDIA Reflex | With a recent driver | — | — |
 
 NVIDIA is the main target: DLSS Ray Reconstruction gives the cleanest picture. AMD and Intel work, but are tested
 less.
+
+### Android (experimental)
+
+Radiante also runs on phones that trace rays in hardware, with a frame made for them. It has been tried on one phone, a
+Galaxy Z Fold 7 (Snapdragon 8 Elite); any other may work or not. You need:
+
+- A phone whose Vulkan driver has ray queries (`VK_KHR_ray_query`): in general a Snapdragon 8 Gen 2, Dimensity 9200 or
+  Exynos 2200, or newer.
+- A launcher that runs this Minecraft version with Java 25 on the phone's own Vulkan driver. One that goes through OpenGL
+  does not do.
+
+Phones upscale with Snapdragon GSR 2, at one of two quality levels, draw the world with fewer pixels than the screen
+([Output Resolution](settings/quality-and-upscaling.md)) and start with 6 chunks. Light patterns under water, frost on glass,
+parallax, footprints and volumetric clouds are only on computers. Once the phone gets hot the game runs at 30 frames a
+second instead of 60, and then with a smaller picture, so that it can go on
+([Keep the Phone Cool](settings/performance.md)). It heats up sooner while it charges.
+
+On the Fold 7, with these settings and on battery, that held 30 frames a second, folded and open, while the phone was cool or
+warm. After long play, hot to the touch, it fell to between 14 and 29. The light is one ray a pixel, so there is more noise than on a computer, most of all in motion and indoors. A shader pack built on Radiante PT changes what a
+phone's frame has too; one with a pipeline of its own does not load unless its author made it for phones.
 
 ### Minecraft and loader
 

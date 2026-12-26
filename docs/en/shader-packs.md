@@ -141,6 +141,11 @@ manifest, Radiante puts Radiante PT under the pack when it loads it:
 
 The exact rules are in the [design, section 5](../dev/shader-packs.md#5-inheritance-and-hook-points).
 
+On an Android phone (experimental) Radiante PT draws with other, smaller passes, the `"ray_query"` section of its
+`configs.json`. A pack that extends it gets those too, and its hooks count where the phone has what they change: not the frost on
+glass, footprints, volumetric clouds or shafts under water. A pack that does not extend Radiante PT needs a `"ray_query"` section
+of its own there, or it is turned down.
+
 ## Hooks
 
 Radiante PT calls a small function at the places a pack most often wants to change. Each is a file under `hooks/`

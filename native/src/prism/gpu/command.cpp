@@ -42,9 +42,9 @@ CommandPool::~CommandPool() {
 
 namespace {
 
-constexpr VkPipelineStageFlags2 kShaderStages = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT |
-                                                VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR |
-                                                VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+VkPipelineStageFlags2 shaderStages() {
+    return VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | Device::tracingStages() | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+}
 constexpr VkAccessFlags2 kWrites = VK_ACCESS_2_SHADER_WRITE_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT |
                                    VK_ACCESS_2_TRANSFER_WRITE_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT |
                                    VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT |
@@ -59,13 +59,13 @@ struct UsageInfo {
 UsageInfo describe(ImageUsage usage) {
     switch (usage) {
         case ImageUsage::Sampled:
-            return {VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, kShaderStages, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT};
+            return {VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, shaderStages(), VK_ACCESS_2_SHADER_SAMPLED_READ_BIT};
         case ImageUsage::StorageRead:
-            return {VK_IMAGE_LAYOUT_GENERAL, kShaderStages, VK_ACCESS_2_SHADER_STORAGE_READ_BIT};
+            return {VK_IMAGE_LAYOUT_GENERAL, shaderStages(), VK_ACCESS_2_SHADER_STORAGE_READ_BIT};
         case ImageUsage::StorageWrite:
-            return {VK_IMAGE_LAYOUT_GENERAL, kShaderStages, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT};
+            return {VK_IMAGE_LAYOUT_GENERAL, shaderStages(), VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT};
         case ImageUsage::Storage:
-            return {VK_IMAGE_LAYOUT_GENERAL, kShaderStages,
+            return {VK_IMAGE_LAYOUT_GENERAL, shaderStages(),
                     VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT};
         case ImageUsage::TransferSrc:
             return {VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,
@@ -126,7 +126,7 @@ void CommandBuffer::sync(std::span<const ImageUse> uses) {
     for (const ImageUse &use : uses) {
         if (use.image == nullptr) continue;
         UsageInfo next = describe(use.usage);
-        if (use.stages != 0) next.stages = use.stages;
+        if (use.stages != 0) next.stages = Device::stagesHere(use.stages);
         ImageState &state = use.image->state();
 
         const bool reading = (next.access & kWrites) == 0;
@@ -165,9 +165,9 @@ void CommandBuffer::memoryBarrier(VkPipelineStageFlags2 srcStages,
                                   VkPipelineStageFlags2 dstStages,
                                   VkAccessFlags2 dstAccess) {
     VkMemoryBarrier2 barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
-    barrier.srcStageMask = srcStages;
+    barrier.srcStageMask = Device::stagesHere(srcStages);
     barrier.srcAccessMask = srcAccess;
-    barrier.dstStageMask = dstStages;
+    barrier.dstStageMask = Device::stagesHere(dstStages);
     barrier.dstAccessMask = dstAccess;
     VkDependencyInfo dependency{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
     dependency.memoryBarrierCount = 1;
@@ -181,9 +181,9 @@ std::shared_ptr<CommandBuffer> CommandBuffer::barriersBufferImage(const std::vec
     buffers.reserve(bufferBarriers.size());
     for (const auto &b : bufferBarriers) {
         VkBufferMemoryBarrier2 &barrier = buffers.emplace_back(VkBufferMemoryBarrier2{VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2});
-        barrier.srcStageMask = b.srcStageMask;
+        barrier.srcStageMask = Device::stagesHere(b.srcStageMask);
         barrier.srcAccessMask = b.srcAccessMask;
-        barrier.dstStageMask = b.dstStageMask;
+        barrier.dstStageMask = Device::stagesHere(b.dstStageMask);
         barrier.dstAccessMask = b.dstAccessMask;
         barrier.srcQueueFamilyIndex = b.srcQueueFamilyIndex;
         barrier.dstQueueFamilyIndex = b.dstQueueFamilyIndex;
@@ -196,9 +196,9 @@ std::shared_ptr<CommandBuffer> CommandBuffer::barriersBufferImage(const std::vec
     images.reserve(imageBarriers.size());
     for (const auto &b : imageBarriers) {
         VkImageMemoryBarrier2 &barrier = images.emplace_back(VkImageMemoryBarrier2{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2});
-        barrier.srcStageMask = b.srcStageMask;
+        barrier.srcStageMask = Device::stagesHere(b.srcStageMask);
         barrier.srcAccessMask = b.srcAccessMask;
-        barrier.dstStageMask = b.dstStageMask;
+        barrier.dstStageMask = Device::stagesHere(b.dstStageMask);
         barrier.dstAccessMask = b.dstAccessMask;
         barrier.oldLayout = b.oldLayout;
         barrier.newLayout = b.newLayout;
@@ -207,7 +207,7 @@ std::shared_ptr<CommandBuffer> CommandBuffer::barriersBufferImage(const std::vec
         barrier.image = b.image->vkImage();
         barrier.subresourceRange = b.subresourceRange;
         // What the barrier leaves is what the next tracked use has to wait for.
-        b.image->state() = {b.newLayout, b.dstStageMask, b.dstAccessMask};
+        b.image->state() = {b.newLayout, barrier.dstStageMask, b.dstAccessMask};
     }
 
     VkDependencyInfo dependency{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};

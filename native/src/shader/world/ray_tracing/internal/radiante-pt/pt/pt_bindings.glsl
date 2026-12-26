@@ -56,7 +56,9 @@ layout(set = 2, binding = 2) uniform SkyUniform {
 #include "common/biome_fog_light.glsl"
 #include "common/bedrock_atmosphere.glsl"
 
+#ifndef PT_RAY_QUERY // world/phone/phone_pass.glsl has it already
 layout(set = 3, binding = 0, rgba16f) uniform image2D outputImage;
+#endif
 layout(set = 3, binding = 1, rgba8) uniform image2D diffuseAlbedoImage;
 layout(set = 3, binding = 2, rgba8) uniform image2D specularAlbedoImage;
 layout(set = 3, binding = 3, rgba16f) uniform image2D normalRoughnessImage;
@@ -111,8 +113,10 @@ layout(set = 4, binding = 4) readonly buffer SharcLockBuffer {
 };
 #endif
 
+#ifndef PT_RAY_QUERY
 layout(location = 0) rayPayloadEXT MainRay mainRay;
 layout(location = 1) rayPayloadEXT ShadowRay shadowRay;
+#endif
 
 const uint VPT_WORLD_MISS_INDEX = 1u;
 const uint VPT_HAND_MISS_INDEX = 2u;

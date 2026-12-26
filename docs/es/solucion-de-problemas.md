@@ -35,6 +35,8 @@ memoria de vídeo. Cierra las demás instancias y reinicia. Si se repite, el log
 pasa cuando el juego usa Vulkan por software (`llvmpipe`): ver [Linux](#linux). Puedes seguir jugando con el
 renderizador de Minecraft.
 
+Un teléfono necesita en cambio `VK_KHR_ray_query`: ver [Android](primeros-pasos.md#android-experimental).
+
 ### "Radiante: modo seguro"
 
 Cuando la GPU falla (el driver se reinicia, el juego se cierra con el dispositivo perdido) en dos sesiones seguidas,

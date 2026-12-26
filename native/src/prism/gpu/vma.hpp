@@ -21,6 +21,9 @@ class VMA : public SharedObject<VMA> {
 
     VmaAllocator &allocator();
 
+    // A line in the log: what the renderer uses, and what is reserved from the driver for it.
+    void logUse(const char *when) const;
+
   private:
     VmaAllocator allocator_ = VK_NULL_HANDLE;
 };

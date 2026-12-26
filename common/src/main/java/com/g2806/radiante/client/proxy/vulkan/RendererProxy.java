@@ -12,6 +12,12 @@ public class RendererProxy {
 
     public static native boolean isRayTracingCapable(long physicalDevice);
 
+    /** How a GPU can trace: 0 not at all, 1 with ray queries only (phones), 2 with ray tracing pipelines. */
+    public static native int tracingSupport(long physicalDevice);
+
+    /** Whether createDevice made this device with the renderer's additions; without them it may not be used. */
+    public static native boolean deviceServesRenderer(long device);
+
     public static native boolean initRenderer(long instance, long physicalDevice, long device, long mainQueue,
         int mainQueueFamily, long secondaryQueue, int secondaryQueueFamily, int width, int height);
 

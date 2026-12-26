@@ -3,6 +3,7 @@
 #include "common/shared.hpp"
 #include "common/singleton.hpp"
 #include "prism/all_extern.hpp"
+#include "prism/render/image_probe.hpp"
 #include "prism/gpu/gpu.hpp"
 #include "prism/render/shader_prewarm.hpp"
 
@@ -100,6 +101,12 @@ class WorldPipeline : public SharedObject<WorldPipeline> {
     std::vector<std::shared_ptr<WorldModule>> &worldModules();
     // Image the pipeline blueprint assigned to `index` for the frame slot, or null when there is none.
     std::shared_ptr<gpu::DeviceLocalImage> sharedImage(uint32_t frameIndex, uint32_t index);
+    uint32_t sharedImageCount() const {
+        return sharedImages_.empty() ? 0 : static_cast<uint32_t>(sharedImages_.front().size());
+    }
+    ImageProbe &imageProbe() {
+        return imageProbe_;
+    }
     std::vector<std::shared_ptr<WorldPipelineContext>> &contexts();
     // The shader pack the ray tracing module was built with; null without that module.
     std::shared_ptr<ShaderPack> shaderPack();
@@ -136,6 +143,7 @@ class WorldPipeline : public SharedObject<WorldPipeline> {
     // The blueprint's name of each module, by the same index: what a live attribute change looks them up by.
     std::vector<std::string> worldModuleNames_;
     std::vector<std::vector<std::shared_ptr<gpu::DeviceLocalImage>>> sharedImages_;
+    ImageProbe imageProbe_;
     std::shared_ptr<ShaderPack> shaderPack_;
     bool photoMode_ = false;
     size_t photoAccumulateBefore_ = 0;
@@ -216,6 +224,12 @@ class Pipeline : public SharedObject<Pipeline> {
 
     std::shared_ptr<WorldPipelineBlueprint> worldPipelineBlueprint();
 
+    // A buffer whose contents outlive the pipeline that made it: the one a module asked for under this name before the
+    // pipeline was built again (a setting changed, another size), or a new one, which it then has to fill. The exposure the
+    // eye has come to is in one; starting over, it flashed and took seconds to settle.
+    std::shared_ptr<gpu::DeviceLocalBuffer>
+    keptBuffer(Framework &framework, const std::string &name, VkDeviceSize size, bool &isNew);
+
     bool isRecreationNeeded = false;
 
   private:
@@ -228,6 +242,8 @@ class Pipeline : public SharedObject<Pipeline> {
     std::shared_ptr<WorldPipeline> worldPipeline_;
 
     std::shared_ptr<WorldPipelineBlueprint> worldPipelineBlueprint_;
+
+    std::map<std::string, std::shared_ptr<gpu::DeviceLocalBuffer>> keptBuffers_;
 
     // Shared so that a rebuild can retire the old set whole while frames in flight may still use it.
     std::shared_ptr<std::vector<std::shared_ptr<PipelineContext>>> contexts_;

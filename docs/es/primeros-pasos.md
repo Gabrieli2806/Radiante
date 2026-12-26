@@ -12,8 +12,8 @@ Qué necesitas, cómo instalar Radiante y qué pasa la primera vez que se abre.
 | GPU | Trazado de rayos por hardware en Vulkan (ver abajo) | Lo mismo, con el driver real de la GPU (no `llvmpipe`) |
 | Java | 25 | 25 |
 
-El mismo jar sirve en los dos sistemas. macOS, Windows en ARM, Java de 32 bits y los launchers de Android no están
-soportados: ahí el juego arranca con el renderizador de Minecraft y lo avisa una vez.
+El mismo jar sirve en los dos sistemas, y en algunos [teléfonos Android](#android-experimental). macOS, Windows en ARM y
+Java de 32 bits no están soportados: ahí el juego arranca con el renderizador de Minecraft y lo avisa una vez.
 
 ### GPU
 
@@ -24,12 +24,33 @@ por software.
 |---|---|---|---|
 | Tarjetas | RTX 20 o más nueva | RX 6000 o más nueva | Arc |
 | FSR (escalado, generación de fotogramas) | Incluido | Incluido | Incluido |
-| DLSS (escalado, Reconstrucción de Rayos, generación de fotogramas) | Se descarga en el juego | — | — |
+| DLSS (escalado, Reconstrucción de Rayos, generación de fotogramas) | En los controladores NVIDIA recientes, o se descarga en el juego | — | — |
 | XeSS (solo Windows) | Si el driver pasa la comprobación de XeSS | Igual | Recomendado |
 | NVIDIA Reflex | Con un driver reciente | — | — |
 
 NVIDIA es el objetivo principal: DLSS con Reconstrucción de Rayos da la imagen más limpia. AMD e Intel funcionan,
 pero están menos probados.
+
+### Android (experimental)
+
+Radiante también funciona en teléfonos que trazan rayos por hardware, con una imagen hecha para ellos. Se ha probado en un
+solo teléfono, un Galaxy Z Fold 7 (Snapdragon 8 Elite); en otro puede ir o no. Hace falta:
+
+- Un teléfono cuyo driver de Vulkan tenga ray queries (`VK_KHR_ray_query`): en general, Snapdragon 8 Gen 2, Dimensity 9200
+  o Exynos 2200, o más nuevo.
+- Un launcher que ejecute esta versión de Minecraft con Java 25 y el driver de Vulkan del propio teléfono. Uno que pase por
+  OpenGL no sirve.
+
+Los teléfonos escalan con Snapdragon GSR 2, en uno de dos niveles de calidad, dibujan el mundo con menos píxeles que la
+pantalla ([Resolución de Salida](opciones/calidad-y-escalado.md)) y empiezan con 6 chunks. Los dibujos de luz bajo el agua,
+la escarcha del cristal, el parallax, las huellas y las nubes volumétricas solo están en los ordenadores. Cuando el teléfono
+se calienta, el juego va a 30 fotogramas por segundo en vez de 60, y después con una imagen más pequeña, para poder
+seguir ([Mantener Fresco el Teléfono](opciones/rendimiento.md)). Se calienta antes si está cargando.
+
+En el Fold 7, con estos ajustes y con la batería, eso mantuvo 30 fotogramas por segundo, plegado y abierto, con el teléfono fresco
+o templado. Tras jugar mucho rato, ya caliente al tacto, bajó a entre 14 y 29. La luz es un rayo por píxel, así que hay más ruido que en un ordenador, sobre todo en movimiento y en interiores. Un paquete de shaders construido
+sobre Radiante PT cambia también lo que la imagen del teléfono tiene; uno con un pipeline propio no carga si su autor no lo
+hizo para teléfonos.
 
 ### Minecraft y loader
 

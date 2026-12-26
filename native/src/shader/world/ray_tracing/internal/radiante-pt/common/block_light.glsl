@@ -25,33 +25,7 @@
 #include "common/block_light_data.glsl"
 #include "common/light_grid.glsl"
 
-// The colour of the light a block casts, from its glowing texels. Bedrock RTX takes it a tenth of the way to grey
-// (its emissive desaturation); vanilla's glowing textures are pale, though, and at that a room lit by glowstone was a
-// pale olive and one lit by shroomlight a light tan, the light reading white. Taken the other way, a little more
-// coloured than the texels: glowstone lights a room amber and shroomlight orange. At twice as coloured shroomlight
-// lit a room deep red. Lava keeps Bedrock's tenth (its glow below; its light, emission.cpp, which knows this -0.3).
-const float VPT_EMISSIVE_DESATURATION = -0.3;
-const float VPT_BEDROCK_EMISSIVE_DESATURATION = 0.1;
-
-vec3 vptEmissiveColour(vec3 colour) {
-    float luminance = dot(colour, vec3(0.2126, 0.7152, 0.0722));
-    return max(mix(colour, vec3(luminance), VPT_EMISSIVE_DESATURATION), vec3(0.0));
-}
-
-vec3 vptLavaGlowColour(vec3 colour) {
-    float luminance = dot(colour, vec3(0.2126, 0.7152, 0.0722));
-    return mix(colour, vec3(luminance), VPT_BEDROCK_EMISSIVE_DESATURATION);
-}
-
-// The colour a glowing surface the camera sees shows: its light's, more coloured still. A glow is shown brighter than
-// the surfaces round it, where the tone mapper keeps less of the colour.
-const float VPT_SEEN_GLOW_SATURATION = 1.4;
-
-vec3 vptSeenGlowColour(vec3 colour) {
-    vec3 glow = vptEmissiveColour(colour);
-    float luminance = dot(glow, vec3(0.2126, 0.7152, 0.0722));
-    return max(vec3(luminance) + (glow - vec3(luminance)) * VPT_SEEN_GLOW_SATURATION, vec3(0.0));
-}
+#include "common/glow_colour.glsl"
 
 // A carved surface's point lies below the face it was carved into (Carved Surfaces), and a shadow ray from it hit
 // that face's back first: only the highest texels were lit, in specks and along block edges (#78). Its block and
@@ -66,35 +40,7 @@ void vptLiftShadowRay(vec3 geometricNormal, inout vec3 origin, inout vec3 dir, i
     dir = span / rayLength;
 }
 
-// Small lights (torches, lanterns, candles, fire) are a few small faces, so they cast far less than a glowing block
-// whose faces are whole: they lit their surroundings weakly next to glowstone. Lights under half a block face
-// (a triangle of a full face) are strengthened, up to 5x, toward the light a full block would cast.
-// An exact light (a Bedrock pack's glow) casts the light it shows, as in Bedrock
-// RTX, where a glowing surface lights the world only through the rays that find it.
-#ifdef RADIANTE_HOOK_BLOCK_LIGHT_DEFAULT
-vec3 vptCastLight(vec4 radiance, float area) {
-    float lift = vptDayLift();
-    if (radiance.w > 1.5) { return radiance.rgb * (vptPointLightScale() * lift); }
-    if (radiance.w > 0.5) { return vptEmissiveColour(radiance.rgb) * (vptExactLightScale() * lift); }
-    float boost = clamp(sqrt(0.5 / max(area, 1e-4)), 1.0, 5.0);
-    return vptEmissiveColour(radiance.rgb) * (boost * lift);
-}
-#else
-vec3 vptBlockCastLight(vec4 radiance, float area) {
-    float lift = vptDayLift();
-    if (radiance.w > 1.5) { return radiance.rgb * (vptPointLightScale() * lift); }
-    if (radiance.w > 0.5) { return vptEmissiveColour(radiance.rgb) * (vptExactLightScale() * lift); }
-    float boost = clamp(sqrt(0.5 / max(area, 1e-4)), 1.0, 5.0);
-    return vptEmissiveColour(radiance.rgb) * (boost * lift);
-}
-
-// The light a block light casts, as a pack's hooks/block_light.glsl colours it (radiance.w is its kind).
-vec3 vptCastLight(vec4 radiance, float area) {
-    vec3 light = vptBlockCastLight(radiance, area);
-    hookBlockLight(light, uint(clamp(radiance.w + 0.5, 0.0, 2.0)));
-    return light;
-}
-#endif
+#include "common/cast_light.glsl"
 
 /**
  * How a surface returns the light of one of Bedrock's point lights (vptIsPointLight) towards viewDir, cosine

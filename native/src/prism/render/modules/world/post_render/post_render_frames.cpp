@@ -1,4 +1,5 @@
 #include "prism/render/modules/world/post_render/post_render_internal.hpp"
+#include "prism/render/modules/world/upscaler_common.hpp"
 
 // ---- recording a frame
 
@@ -194,6 +195,8 @@ void PostRenderModule::syncInputs(Recording &recording,
                                   VkPipelineStageFlags2 stages) {
     imageUses_.clear();
     for (const std::string &input : inputs.images) {
+        if (input == kMotionVectorImage) upscaler::guideUse().motionVectors = true;
+        if (input == kNormalRoughnessImage) upscaler::guideUse().normalRoughness = true;
         if (auto image = findBuiltInImage(input, recording.frameIndex); image != nullptr) {
             imageUses_.emplace_back(image, gpu::ImageUsage::Sampled, stages);
             continue;

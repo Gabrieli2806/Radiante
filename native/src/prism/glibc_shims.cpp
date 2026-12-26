@@ -2,7 +2,7 @@
 // when built on a recent distribution. Defined here they resolve inside libcore.so (nothing but the JNI entry points
 // is exported, see exports.map), so the library loads on older glibc. No libc headers on purpose: with them the calls
 // below would bind to the very same new symbols again.
-#if defined(__linux__)
+#if defined(__linux__) && !defined(__ANDROID__)
 extern "C" {
 
 long getrandom(void *buffer, unsigned long length, unsigned int flags);

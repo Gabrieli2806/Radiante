@@ -94,6 +94,57 @@ final class PresetAssembly {
         connectOutput(postRenderModule.getOutputImageConfig("post_rendered"));
     }
 
+    /** A phone's: the passes of the pack hand over the finished light, so nothing stands between them and the upscaler. */
+    private static void assembleGSRInternal() {
+        clear();
+
+        Module rayTracingModule = addModule(RAY_TRACING_MODULE_NAME);
+
+        Module upscalerModule = addModule(FSR_MODULE_NAME);
+
+        Module toneMappingModule = addModule(TONE_MAPPING_MODULE_NAME);
+
+        Module postRenderModule = addModule(POST_RENDER_MODULE_NAME);
+
+        rayTracingModule.x = 100;
+        rayTracingModule.y = 220;
+        upscalerModule.x = 380;
+        upscalerModule.y = 220;
+        toneMappingModule.x = 660;
+        toneMappingModule.y = 120;
+        postRenderModule.x = 660;
+        postRenderModule.y = 300;
+
+        INSTANCE.activePresetName = Presets.RT_GSR.key;
+
+        connect(rayTracingModule.getOutputImageConfig("radiance"),
+                upscalerModule.getInputImageConfig("color"));
+        connect(rayTracingModule.getOutputImageConfig("linear_depth"),
+                upscalerModule.getInputImageConfig("depth"));
+        connect(rayTracingModule.getOutputImageConfig("first_hit_depth"),
+                upscalerModule.getInputImageConfig("first_hit_depth"));
+        connect(rayTracingModule.getOutputImageConfig("motion_vector"),
+                upscalerModule.getInputImageConfig("motion_vector"));
+        connect(rayTracingModule.getOutputImageConfig("normal_roughness"),
+                upscalerModule.getInputImageConfig("normal_roughness"));
+
+        connect(upscalerModule.getOutputImageConfig("upscaled_radiance"),
+                toneMappingModule.getInputImageConfig("denoised_radiance"));
+        connect(upscalerModule.getOutputImageConfig("upscaled_radiance"),
+                postRenderModule.getInputImageConfig("hdr_input"));
+        connect(upscalerModule.getOutputImageConfig("upscaled_first_hit_depth"),
+                postRenderModule.getInputImageConfig("first_hit_depth"));
+        connect(upscalerModule.getOutputImageConfig("upscaled_motion_vector"),
+                postRenderModule.getInputImageConfig("motion_vector"));
+        connect(upscalerModule.getOutputImageConfig("upscaled_normal_roughness"),
+                postRenderModule.getInputImageConfig("normal_roughness"));
+
+        connect(toneMappingModule.getOutputImageConfig("mapped_output"),
+                postRenderModule.getInputImageConfig("ldr_input"));
+
+        connectOutput(postRenderModule.getOutputImageConfig("post_rendered"));
+    }
+
     static void assembleNRDFSRInternal() {
         clear();
 
@@ -528,6 +579,11 @@ final class PresetAssembly {
 
         if (Objects.equals(presetName, Presets.RT_NRD_DLSS.key)) {
             assembleNRDDLSSInternal();
+            return;
+        }
+
+        if (Objects.equals(presetName, Presets.RT_GSR.key)) {
+            assembleGSRInternal();
             return;
         }
 

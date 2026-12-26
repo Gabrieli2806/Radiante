@@ -256,13 +256,13 @@ final class SettingsLayoutNav {
         }
         int view = layout.bottom - layout.top;
         Line line = rows.get(index);
-        if (line.y() >= layout.scroll + HEADER && line.y() + ROW <= layout.scroll + view) {
+        if (line.y() >= layout.scroll + HEADER && line.y() + row() <= layout.scroll + view) {
             return;
         }
         // The first row wholly in view going down, the last one going up.
         Line pick = null;
         for (Line candidate : rows) {
-            boolean visible = candidate.y() >= layout.scroll && candidate.y() + ROW <= layout.scroll + view;
+            boolean visible = candidate.y() >= layout.scroll && candidate.y() + row() <= layout.scroll + view;
             if (visible && (pick == null || pixels < 0)) {
                 pick = candidate;
             }

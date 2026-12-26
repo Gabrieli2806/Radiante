@@ -1,0 +1,86 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// Rain and snow on the surface seen, one after the other (PHONE_SNOW): wet ground and puddles that mirror, the blanket of
+// snow (common/rain_wetness.glsl). As pt/pt_material.glsl lays them, but for the rays it asks at the edges of roofs, and in
+// dry weather nothing at all.
+#include "world/phone/phone_pass.glsl"
+#include "world/phone/phone_surface.glsl"
+#include "world/phone/phone_light.glsl"
+#include "common/rain_wetness.glsl"
+
+#ifndef PHONE_SNOW
+#    define PHONE_SNOW 0
+#endif
+
+void main() {
+    if (skyUBO.rainWetness.x <= 1e-4 && skyUBO.rainGradient <= 0.01) { return; }
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(outputImage);
+    if (any(greaterThanEqual(pixel, size))) { return; }
+    PhoneView view = phoneLoadView(pixel);
+    if ((view.flags & (PHONE_SEEN | PHONE_OWN_COLOURS | PHONE_ON_HAND)) != PHONE_SEEN) { return; }
+    PhoneSurface s = phoneLoadSurface(pixel);
+    s.mat.transmission = 0.0;
+
+    bool upward = s.face.y >= 0.5;
+    bool solid = s.mode == ALPHA_MODE_OPAQUE || !(radianteIsLeaves(s.flags) || radianteIsPlant(s.flags));
+    // Water stands on the top of a full block, and on a slab's half a block up.
+    float height = float(fract(worldUBO.cameraPos.y + double(s.position.y)));
+    bool fullTop = s.mode == ALPHA_MODE_OPAQUE && (height < 0.002 || height > 0.998 || abs(height - 0.5) < 0.002);
+    float faceShare = upward ? (fullTop ? 1.0 : (solid ? 0.5 : 0.3)) : (solid ? 1.0 : 0.6);
+    vec3 place = vptRainSurfacePosition(s.position);
+
+#if PHONE_SNOW
+    // It lies on the ground and on blocks, not on what walks there; nor on a path or farmland, a sixteenth lower.
+    if (hasOverlay(s.flags) || (upward && !vptSnowOnPaths() && abs(height - 0.9375) < 0.002)) { return; }
+    // Of the face's triangle nothing is known here any more: its top edge is taken for its block's.
+    g_vptSnowFootprint = view.travelled * phoneConeSpread(vec2(size));
+    vec2 snow = vptGroundSnow(s.position, s.face);
+    if (snow.x <= 0.0 && snow.y <= 0.0) { return; }
+    float strength = clamp(VPT_SNOW_FROST_STRENGTH, 0.0, 2.0);
+    float frost = snow.y * sqrt(max(min(skyUBO.rainWetness.x, g_vptSnowSoak), 0.0)) * faceShare * strength;
+    float share = solid ? 1.0 : 0.35;
+    float cover = upward ? (snow.x > 0.0 ? vptSnowCover(place, snow.x * share) : 0.0) : snow.x * min(strength, 1.0) * share;
+    vptApplySnowFrost(s.mat, place, frost, cover, upward);
+    s.normal = normalize(mix(s.normal, s.face, clamp(cover * 0.8 + frost * 0.25, 0.0, 0.88)));
+    phoneStoreSurface(pixel, s);
+#else
+    vec2 rain = vptGroundRain(s.position, s.face);
+    if (rain.x <= 0.0 && rain.y <= 0.0) { return; }
+    float porous = s.colour.g < 0.98 ? 1.0 : 0.0;
+    float soak = sqrt(max(min(skyUBO.rainWetness.x, g_vptColumnSoak), 0.0));
+    float wetness = rain.y * soak * faceShare * (porous > 0.5 ? 0.45 : 1.0) * vptRainDryFade();
+    if (wetness > 0.0 && VPT_RAIN_PIXELS != 0) {
+        // In pixels of a sixteenth of a block, as a block's texture has them.
+        vec2 ground = floor(vptRainWorldXZ(s.position) * RAIN_PIXELS_PER_BLOCK);
+        vec3 wall = upward ? vec3(0.0) : vptWallRainPlace(s.position, s.face);
+        wetness = vptRainPixelWetness(wetness, upward ? ivec2(ground) : ivec2(wall.yz), wall.x, 0u, !upward, soak);
+    }
+    float puddle = rain.x > 0.0 && fullTop ? vptRainPuddleEdge(vptPuddle(place, rain.x, porous)) : 0.0;
+    if (wetness <= 0.0 && puddle <= 0.0) { return; }
+    vptApplyGroundWetness(s.mat, wetness, !upward);
+    s.normal = normalize(mix(s.normal, s.face, wetness * 0.7));
+    if (puddle > 0.0) {
+        vptApplyPuddle(s.mat, puddle, porous);
+        s.normal = vptApplyRainRipples(normalize(mix(s.normal, s.face, puddle)), vptRainRippleSlope(place),
+                                       puddle * PUDDLE_RIPPLES);
+    }
+    phoneStoreSurface(pixel, s);
+
+    // What the water on it mirrors.
+    if (!upward || s.mat.roughness > 0.35 || (view.flags & PHONE_MIRRORS) != 0u) { return; }
+    vec3 origin, direction;
+    phoneViewRay(pixel, vec2(size), view.flags, origin, direction);
+    vec3 leaning = normalize(s.normal + s.mat.roughness * s.mat.roughness * phoneScatter(s, phoneNoise(pixel, 3u)));
+    vec3 mirrored = reflect(direction, leaning);
+    if (dot(mirrored, s.face) <= 0.0) { mirrored = reflect(direction, s.face); }
+    vec3 weight = view.through * reflectionAlbedoGuide(s.mat.f0, s.mat.roughness, abs(dot(direction, s.normal)));
+    if (max(weight.r, max(weight.g, weight.b)) < 0.01) { return; }
+    view.flags |= PHONE_MIRRORS;
+    imageStore(phoneStateImage, ivec3(pixel, PHONE_MIRROR),
+               uvec4(floatBitsToUint(s.position + s.face * 0.002), phonePackNormal(mirrored)));
+    imageStore(phoneLightImage, ivec3(pixel, PHONE_WEIGHT), vec4(weight, 0.0));
+    phoneStoreView(pixel, view);
+#endif
+}
