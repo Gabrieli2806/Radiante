@@ -31,7 +31,7 @@ It lives in `native/src/shader/world/ray_tracing/internal/radiante-pt/world/phon
 | `over` | What lies before the sky: those clouds and a pack's own; End portals |
 | `sky` | The sky, where the view or the mirror ray ends in it |
 | `sun` | One ray to the sun |
-| `sun_edge`, `sun_smooth` | How much of the sun gets to every four by four pixels, over sixteen frames and then over those beside it: the soft edge of a far shadow |
+| `sun_settle` | How much of the sun gets to each pixel, over sixteen frames where a shadow's edge is and a few where there is none |
 | `lamps`, `bounce`, `gather` | One block light, one bounce and what that met, for one pixel of every four in turn |
 | `settle`, `smooth` (three times) | That light over time, then over the surface |
 | `ask_begin`, `face_sun`, `face_lamp`, `face_bounce`, `face_gather` | The light on the faces of the world, kept where they are and worked out by rays of their own (`phone_faces.glsl`, [flux.md](flux.md#the-face-cache)) |

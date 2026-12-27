@@ -74,8 +74,7 @@ passes=[
  P('phone_sky','sky',['trans_lut','sky_cube',F],[S,Li]),
  P('flux_guides','guides',[S,Li],['out:diffuse_albedo_metallic','out:specular_albedo','out:specular_hit_depth']),
  P('phone_sun','sun',[F,S,Cs],[Li]),
- P('phone_sun_edge','sun_edge',['out:motion_vector',S,Li,So],[Sh],('(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 31) / 32','(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 31) / 32')),
- P('phone_sun_smooth','sun_smooth',[F,S],[Sh],('(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 31) / 32','(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 31) / 32')),
+ P('phone_sun_settle','sun_settle',['out:motion_vector',S,Li,So],[Sh]),
  P('phone_lamps','lamps',[S],[So],half,None,(['light_grid_resolved'],['light_grid_feedback'])),
  P('phone_bounce','bounce',[],[S,So],half),
  P('phone_gather','gather',['sky_cube',F,Cs],[S,So],half,None,ASKS),
@@ -113,7 +112,7 @@ frame={
  'textures':[{'name':'sky_cube','type':'intermediate','shared':True,'dimension':'cube','format':'R16G16B16A16_SFLOAT','width':128,'height':128,'sampled_binding':2},
              T(S,'R32G32B32A32_UINT',W,H,56,6),T(Li,'R16G16B16A16_SFLOAT',W,H,57,3),T(F,'R32G32B32A32_SFLOAT',4,1,58),
              T(So,'R16G16B16A16_SFLOAT','if(FLUX_FULL_LIGHT, RENDER_WIDTH, floor((RENDER_WIDTH + 1) / 2))','if(FLUX_FULL_LIGHT, RENDER_HEIGHT, floor((RENDER_HEIGHT + 1) / 2))',59,8),
-             T(Sh,'R16G16B16A16_SFLOAT','if(FLUX_FULL_LIGHT, floor((RENDER_WIDTH + 1) / 2), floor((RENDER_WIDTH + 3) / 4))','if(FLUX_FULL_LIGHT, floor((RENDER_HEIGHT + 1) / 2), floor((RENDER_HEIGHT + 3) / 4))',63,3),
+             T(Sh,'R16G16B16A16_SFLOAT','if(FLUX_RAW_LIGHT, 1, RENDER_WIDTH)','if(FLUX_RAW_LIGHT, 1, RENDER_HEIGHT)',63,2),
              T(Cl,'R16G16B16A16_SFLOAT','if(VPT_CLOUD_MODE == 2, floor((RENDER_WIDTH + 1) / 2), 1)','if(VPT_CLOUD_MODE == 2, floor((RENDER_HEIGHT + 1) / 2), 1)',8,2),
              {**T(Do,'R16G16B16A16_SFLOAT','if(VPT_CLOUD_MODE == 2, 256, 1)','if(VPT_CLOUD_MODE == 2, 256, 1)',9),'sampled_binding':10,'filter':'linear','address_mode':'clamp_to_edge'},
              {**T(Cs,'R16G16B16A16_SFLOAT','if(VPT_CLOUD_MODE == 2, 128, 1)','if(VPT_CLOUD_MODE == 2, 128, 1)',11),'sampled_binding':12,'filter':'linear','address_mode':'repeat'},
@@ -132,7 +131,7 @@ frame={
    +[{'pass':n} for n in('phone_wet','phone_carve','phone_carve_smooth','phone_snow','phone_rain','phone_surface','phone_motion','phone_sun','phone_mirror','phone_mirrored')]
    +[{'if_else':{'condition':'FLUX_SHARP_REFLECTIONS != 0','then':[{'pass':'phone_mirror_sun'}],'else':[]}}]
    +[{'if_else':{'condition':'VPT_CLOUD_MODE == 2','then':[{'pass':'flux_cloud_dome'},{'pass':'flux_clouds'}],'else':[]}},{'pass':'phone_over'}]
-   +[{'pass':'phone_sky'},{'if_else':{'condition':'FLUX_RAW_LIGHT == 0','then':[{'pass':'phone_sun_edge'},{'pass':'phone_sun_smooth'}],'else':[{'pass':'flux_guides'}]}},{'pass':'phone_lamps'}]
+   +[{'pass':'phone_sky'},{'if_else':{'condition':'FLUX_RAW_LIGHT == 0','then':[{'pass':'phone_sun_settle'}],'else':[{'pass':'flux_guides'}]}},{'pass':'phone_lamps'}]
    +[{'if_else':{'condition':'VPT_ADAPTIVE_LIGHT_GRID != 0','then':[{'pass':'light_grid_resolve'}],'else':[]}}]
    +[{'pass':'phone_bounce'},{'pass':'phone_gather'},{'if_else':{'condition':'FLUX_GATHER_RAYS > 1','then':[{'pass':'phone_bounce_2'},{'pass':'phone_gather_2'}],'else':[]}}]
    +[{'pass':n} for n in('flux_face_sun','flux_face_lamp','flux_face_bounce','flux_face_gather')]

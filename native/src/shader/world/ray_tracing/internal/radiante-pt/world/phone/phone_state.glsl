@@ -62,23 +62,10 @@ const int PHONE_SOFT_BEFORE_AT = 5; // and its places
 // the light of many frames is not true any more (settle.comp).
 int phoneSoftSoon(uint frame) { return 6 + int(frame & 1u); }
 
-// A quarter as wide and as high, or half (PHONE_SHADE_TILE): how much of the sun gets to every four by four pixels, this frame's and last frame's by
-// turns (sun_edge.comp). a: over how many frames, and how far off what stands in it is; -1 where no surface is.
+// How much of the sun gets to every pixel, this frame's and last frame's by turns (sun_settle.comp). a: over how many frames; 0 where
+// no surface is.
 layout(set = 5, binding = 63, rgba16f) uniform PHONE_SHADE_ACCESS image2DArray phoneShadeImage;
 int phoneShadeTurn(uint frame) { return int(frame & 1u); }
-const int PHONE_SHADE_SMOOTH = 2; // and this frame's as the picture takes it (sun_smooth.comp)
-#if FLUX_FULL_LIGHT
-#    define PHONE_SHADE_TILE 2
-#else
-#    define PHONE_SHADE_TILE 4
-#endif
-ivec2 phoneShadePixel(ivec2 tile, ivec2 size) { return min(tile * PHONE_SHADE_TILE + PHONE_SHADE_TILE / 2, size - 1); }
-// 1 to 16 frames, and in steps of a fourteenth a sixteenth of a block to 512.
-float phonePackShade(float looks, float off) {
-    return floor(looks + 0.5) - 1.0 + 16.0 * floor(clamp(log2(max(off, 0.0625)) + 4.0, 0.0, 13.0) * (127.0 / 13.0) + 0.5);
-}
-float phoneShadeLooks(float packed_) { return mod(packed_, 16.0) + 1.0; }
-float phoneShadeOff(float packed_) { return exp2(floor(packed_ / 16.0) * (13.0 / 127.0) - 4.0); }
 
 // What is the same for the whole picture (world/phone/frame.comp).
 layout(set = 5, binding = 58, rgba32f) uniform PHONE_FRAME_ACCESS image2D phoneFrameImage;

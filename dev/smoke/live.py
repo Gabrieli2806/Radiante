@@ -41,7 +41,8 @@ SOURCE = SHADERS / "world/ray_tracing/internal/radiante-pt"
 BUILT = ROOT / "common/src/main/resources/radiante-native/shaders/world/ray_tracing/radiante-pt.zip"
 WORLD = "RadianteLiveTest"
 MODULES = {"rt": "ray_tracing", "dlss": "dlss", "tone": "tone_mapping"}
-PRESET = "pipe=preset:render_pipeline.preset.rt_dlss"
+# LIVE_PRESET=rt_nrd_fsr: without DLSS, as on AMD and Intel.
+PRESET = "pipe=preset:render_pipeline.preset." + os.environ.get("LIVE_PRESET", "rt_dlss")
 VIEWS = json.loads((Path(__file__).parent / "live.json").read_text(encoding="utf-8"))
 
 
@@ -198,8 +199,12 @@ def taken(file):
     sys.exit(f"no picture {file.name}")
 
 
-def linear(path):
-    return (np.asarray(Image.open(path).convert("RGB"), np.float64) / 255) ** 2.2
+def linear(path, like=None):
+    """A picture in linear light, at the size of another where the window has changed since that one was taken."""
+    picture = Image.open(path).convert("RGB")
+    if like is not None and picture.size != (like.shape[1], like.shape[0]):
+        picture = picture.resize((like.shape[1], like.shape[0]), Image.BOX)
+    return (np.asarray(picture, np.float64) / 255) ** 2.2
 
 
 def coarse(x, n=24):
@@ -250,7 +255,8 @@ def see(views, exposure, settings):
         name = reference_name(v, exposure)
         line = f"{v:10s} {fps[1]:>4s} fps, GPU {fps[2]} ms"
         if (OUT / f"{name}.png").exists():
-            x, r = linear(now), linear(OUT / f"{name}.png")
+            r = linear(OUT / f"{name}.png")
+            x = linear(now, r)
             light, detail = error(x, r, not exposure)
             old = error(linear(OUT / f"pt_{name}.png"), r, not exposure)[0]
             m, q = x.mean((0, 1)), r.mean((0, 1))
