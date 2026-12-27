@@ -15,6 +15,7 @@
     "backend.FailedStartFallbackMixin",
     "backend.HdrPresentMixin",
     "backend.PreferredGraphicsApiMixin",
+    "backend.SubmitPatienceMixin",
     "backend.TextureTrackingMixins$DeviceMixin",
     "backend.TextureTrackingMixins$EncoderMixin",
     "backend.TextureTrackingMixins$TextureMixin",

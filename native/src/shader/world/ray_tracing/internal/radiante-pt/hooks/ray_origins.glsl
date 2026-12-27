@@ -13,6 +13,13 @@
 //   float hookShadowSoftness()   how soft the sun's and moon's shadows are, 1 for radiante-pt's, 0 for hard ones.
 //                                Optional, and added after the two above: a file that has it says so with
 //                                #define RADIANTE_HOOK_SHADOW_SOFTNESS 1, and is only then asked for it
+//   bool hookPlayerShadow(uint light)  whether the player's own body stops this light in first person, where only the sun's
+//                                shadow has it: RADIANTE_PLAYER_BLOCK_LIGHT (lamps set down), RADIANTE_PLAYER_HELD_LIGHT (what
+//                                the player holds) or RADIANTE_PLAYER_BOUNCE (light on its way from one surface to the next).
+//                                Optional: #define RADIANTE_HOOK_PLAYER_SHADOWS 1. The body is there while First Person
+//                                Shadow is on
+//   vec3 hookHeldLightPosition(vec3 position)  where the light of what the player holds comes from, camera-relative.
+//                                Optional: #define RADIANTE_HOOK_HELD_LIGHT_POSITION 1
 // the offsets camera-relative from the shaded point (surface.worldPos as hookSurface leaves it), zero to keep it;
 // hookSurface, which runs first, can work them out and keep them in globals this file declares.
 //
@@ -29,6 +36,8 @@
 //   and glass from there, seen from there. Refraction and diffuse bounces keep the shaded point.
 // Included before the shading (pt/pt_deferred_shadow.glsl) and the ray generation (pt/pt_primary.glsl), so a
 // pack's file must not need more than the world uniform and its own globals.
+//
+// Radiante PT and Radiante Flux both ask this file.
 #define RADIANTE_HOOK_RAY_ORIGINS_DEFAULT
 
 #endif

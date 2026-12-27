@@ -83,9 +83,13 @@ float vptBlockLightDiffuseWeight(LabPBRMat mat) {
  * person, no, as for the held light. The model the first person shadow submits stood in the way of the lights round
  * the player: a torch set down at the feet lit a room a thirtieth of what the same torch held did, and a room lit by
  * torches went dark as soon as the player stood among them. The sun still casts the player's shadow (pt_direct.glsl).
+ * A pack may have it otherwise (common/player_shadows.glsl).
  */
+uint vptHeldLightPlayerMask() {
+    return worldUBO.isFirstPerson > 0u ? g_shadowPlayerMask & vptOwnBodyMask(RADIANTE_PLAYER_HELD_LIGHT) : 0u;
+}
 uint vptBlockLightPlayerMask() {
-    return worldUBO.isFirstPerson > 0u ? 0u : g_shadowPlayerMask;
+    return worldUBO.isFirstPerson > 0u ? g_shadowPlayerMask & vptOwnBodyMask(RADIANTE_PLAYER_BLOCK_LIGHT) : g_shadowPlayerMask;
 }
 
 vec3 sampleBlockLight(vec3 worldPos, vec3 geometricNormal, vec3 shadingNormal, vec3 viewDir, LabPBRMat mat,
@@ -646,7 +650,7 @@ vec3 sampleOneHeldLight(uint slot, vec4 heldPos, vec4 heldColor, vec3 worldPos, 
     vec3 shadowDir = dir;
     vptLiftShadowRay(geometricNormal, origin, shadowDir, rayLength);
     if (g_deferShadowRays) {
-        ptDeferShadowRay(slot, origin, shadowDir, rayLength, WORLD_MASK, BLOCK_LIGHT_QUERY,
+        ptDeferShadowRay(slot, origin, shadowDir, rayLength, WORLD_MASK | vptHeldLightPlayerMask(), BLOCK_LIGHT_QUERY,
                          VPT_INDIRECT_LIGHT_STRENGTH * worldUBO.heldLightBrightness * contribution * mainRay.throughput);
         return vec3(0.0);
     }
@@ -654,7 +658,8 @@ vec3 sampleOneHeldLight(uint slot, vec4 heldPos, vec4 heldColor, vec3 worldPos, 
     shadowRay.throughput = vec3(1.0);
     shadowRay.insideBoat = rayInsideBoat(mainRay) ? 1u : 0u;
     shadowRay.pad0 = BLOCK_LIGHT_QUERY;
-    traceRayEXT(topLevelAS, VPT_SHADOW_RAY_FLAGS, WORLD_MASK, 0, 0, 0, origin, 0.0001, shadowDir, rayLength, 1);
+    traceRayEXT(topLevelAS, VPT_SHADOW_RAY_FLAGS, WORLD_MASK | vptHeldLightPlayerMask(), 0, 0, 0, origin, 0.0001, shadowDir,
+                rayLength, 1);
     shadowRay.pad0 = 0u;
     vec3 visibility = shadowRay.radiance * shadowRay.throughput;
 
@@ -663,9 +668,9 @@ vec3 sampleOneHeldLight(uint slot, vec4 heldPos, vec4 heldColor, vec3 worldPos, 
 
 // One light per hand: worldUBO.heldLight* is the main hand's, offHandLight* the off hand's.
 vec3 sampleHeldLight(vec3 worldPos, vec3 geometricNormal, vec3 shadingNormal, LabPBRMat mat) {
-    return sampleOneHeldLight(PT_SHADOW_HELD, worldUBO.heldLightPos, worldUBO.heldLightColor, worldPos,
+    return sampleOneHeldLight(PT_SHADOW_HELD, vptHeldLightFrom(worldUBO.heldLightPos), worldUBO.heldLightColor, worldPos,
                               geometricNormal, shadingNormal, mat) +
-           sampleOneHeldLight(PT_SHADOW_OFF_HAND, worldUBO.offHandLightPos, worldUBO.offHandLightColor, worldPos,
+           sampleOneHeldLight(PT_SHADOW_OFF_HAND, vptHeldLightFrom(worldUBO.offHandLightPos), worldUBO.offHandLightColor, worldPos,
                               geometricNormal, shadingNormal, mat);
 }
 

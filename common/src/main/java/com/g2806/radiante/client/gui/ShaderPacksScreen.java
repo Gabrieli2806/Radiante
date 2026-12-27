@@ -233,6 +233,10 @@ public final class ShaderPacksScreen extends PanelScreen {
             say(failure.lines().isEmpty() ? Component.translatable("screen.radiante.shader_packs.failed.no_detail")
                 : Component.literal(String.join("\n", failure.lines())), TEXT_DIM);
         }
+        if (entry.problem() == null && Pipeline.fluxChosen() && Pipeline.fluxAvailable()
+            && !Pipeline.fluxDraws(true, entry.path())) {
+            say(Component.translatable("screen.radiante.shader_packs.drawn_by_pt"), ACCENT);
+        }
         // Said before the pack is used and while it is: with Ray Reconstruction on, DLSS denoises in place of the
         // pack's own denoiser.
         if (entry.problem() == null && entry.ownDenoiser()

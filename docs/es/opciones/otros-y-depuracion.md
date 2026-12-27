@@ -46,5 +46,8 @@ mientras **Avanzado** está activado.
 | Difuso sin Filtrar, Especular sin Filtrar | Las señales ruidosas de la primera superficie antes del denoiser, comprimidas al rango de la pantalla. Con NRD son las señales que lee NRD; DLSS Ray Reconstruction lee la imagen completa, y estas muestran la misma luz separada. |
 | Luz de la Niebla, Transmitancia de la Niebla | Lo que hace la niebla por sí sola: la luz que añade (comprimida al rango de la pantalla) y cuánto de lo que hay detrás la atraviesa, blanco para todo, negro para nada. |
 
+Con Radiante Flux no se ofrecen los mapas de calor, Lluvia, Aporte de SHaRC ni Especular sin Filtrar, porque no tiene nada
+de eso. Su Luz Directa es la del sol y la luna, y su Luz Indirecta lleva dentro la de las lámparas.
+
 Las vistas propias de un paquete de shaders aparecen después de estas, con sus nombres. La vista no
 se guarda, así que vuelve a estar desactivada la próxima vez que abras el juego.

@@ -28,7 +28,11 @@ void main() {
     // lava came out one flat red (pt/pt_shade_default.glsl).
     bool itself = radianteIsLava(s.flags) || vptIsModelGlow(s.vertexGlow);
     if (!itself && phoneBlockLight(s, normalize(phoneEye() - s.position), seed, request)) {
-        uint mask = WORLD_MASK | (worldUBO.isFirstPerson == 0u && (flags & PHONE_ON_HAND) == 0u ? PLAYER_MASK : 0u);
+        uint mask = WORLD_MASK;
+        if ((flags & PHONE_ON_HAND) == 0u) {
+            mask |= worldUBO.isFirstPerson == 0u ? PLAYER_MASK :
+                    vptOwnBodyMask(g_phoneHeld ? RADIANTE_PLAYER_HELD_LIGHT : RADIANTE_PLAYER_BLOCK_LIGHT);
+        }
         vec3 passed;
         phoneMoveRay(false, vec3(0.0), request.origin, request.direction, request.reach);
         if (phoneTrace(PHONE_FOR_SHADOW, mask, request.origin, request.direction, request.reach, passed).x != 0u) {

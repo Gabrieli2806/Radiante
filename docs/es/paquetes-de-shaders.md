@@ -147,8 +147,10 @@ inglés).
 Con [Radiante Flux](opciones/calidad-y-escalado.md#los-trazadores) (experimental), que es lo único que hay en un teléfono
 Android, el mundo se dibuja con otros pases más pequeños, la sección `"ray_query"` de su
 `configs.json`. Un paquete que lo extiende los recibe también, y sus hooks cuentan ahí igual que en Radiante PT. Lo que
-un paquete cambia en los archivos propios de Radiante PT, o en las señales que este da a NRD (un limpiador de ruido propio),
-ahí no tiene sobre qué actuar. Un paquete que no extiende Radiante PT
+un paquete cambia en las señales que Radiante PT da a NRD (un limpiador de ruido propio) ahí no tiene sobre qué actuar. Un
+paquete que sustituye archivos que solo lee Radiante PT (en `pt/`, o en `world/` fuera de `world/phone/`) lo dibuja Radiante PT
+aunque esté elegido Flux, así que se ve como lo hiciste; la pantalla de paquetes de shaders lo dice. Si el tuyo funciona en los
+dos, dilo con `"flux?"` en `"requires": {"features": [...]}`. Un paquete que no extiende Radiante PT
 necesita para él su propia sección `"ray_query"`; sin ella lo dibuja Radiante PT, y en un teléfono se rechaza.
 
 ## Hooks
@@ -159,7 +161,7 @@ Radiante PT llama a una pequeña función en los sitios que un paquete suele que
 | Archivo | Función | Qué puedes hacer ahí |
 | --- | --- | --- |
 | `hooks/surface.glsl` | `hookSurface(inout SampledSurface surface, uint surfaceFlags, uint bounce)` | Cambiar el color, la rugosidad, la normal o el brillo de una superficie tras leer sus texturas. `radianteIsLeaves(surfaceFlags)` y las demás pruebas de `radiante/v1/surface.glsl` dicen qué se golpeó. `hookTexelCentre(surface.uv, surface.worldPos)` da el centro del texel golpeado; mover `surface.worldPos` ahí y ajustar `g_hookViewDir` ilumina y refleja por texel (mira el paquete Pixelated Lighting). Algo que cambia solo en cada fotograma (un parpadeo, un brillo) llama a `hookChangesEveryFrame()`, para que DLSS Ray Reconstruction no lo borre mientras la cámara está quieta |
-| `hooks/ray_origins.glsl` | `vec3 hookShadowOffset()`, `vec3 hookReflectionOffset()` y, opcional, `float hookShadowSoftness()` (1 deja las sombras suaves del sol y la luna de radiante-pt, 0 las hace duras; el archivo que la tiene lo dice con `#define RADIANTE_HOOK_SHADOW_SOFTNESS 1`) | Mover de dónde salen los rayos de sombra y de reflejo de un impacto, aparte de dónde se ilumina: los rayos de sombra del sol, de las luces de bloque y de las luces en la mano (apuntando a la misma luz), el lóbulo de reflejo, el reflejo del agua y del cristal y los espejos (girados a la vista del punto movido; da a `material_state` `"depth": 4` en tus `textures`). Devuelve desplazamientos desde el impacto, calculados en `hookSurface`; cero deja los de Radiante PT. Mira Pixelated Lighting |
+| `hooks/ray_origins.glsl` | `vec3 hookShadowOffset()`, `vec3 hookReflectionOffset()` y, opcional, `float hookShadowSoftness()` (1 deja las sombras suaves del sol y la luna de radiante-pt, 0 las hace duras; el archivo que la tiene lo dice con `#define RADIANTE_HOOK_SHADOW_SOFTNESS 1`). También opcionales, cada una con su define: `bool hookPlayerShadow(uint light)` (`RADIANTE_HOOK_PLAYER_SHADOWS`) dice si el cuerpo del propio jugador tapa `RADIANTE_PLAYER_BLOCK_LIGHT`, `RADIANTE_PLAYER_HELD_LIGHT` o `RADIANTE_PLAYER_BOUNCE` en primera persona, donde si no solo el sol le da sombra, y `vec3 hookHeldLightPosition(vec3 position)` (`RADIANTE_HOOK_HELD_LIGHT_POSITION`) de dónde sale la luz de lo que lleva en la mano | Mover de dónde salen los rayos de sombra y de reflejo de un impacto, aparte de dónde se ilumina: los rayos de sombra del sol, de las luces de bloque y de las luces en la mano (apuntando a la misma luz), el lóbulo de reflejo, el reflejo del agua y del cristal y los espejos (girados a la vista del punto movido; da a `material_state` `"depth": 4` en tus `textures`). Devuelve desplazamientos desde el impacto, calculados en `hookSurface`; cero deja los de Radiante PT. Mira Pixelated Lighting |
 | `hooks/rain_surface.glsl` | `vec3 hookRainPosition(vec3 worldPos)`, `float hookPuddleEdge(float puddle)` | Dónde se calculan los charcos y los anillos de las gotas de lluvia (relativo a la cámara; devuélvelo igual para dejar los de Radiante PT) y lo duro que es el borde de un charco. Mira Pixelated Lighting |
 | `hooks/footprints.glsl` | `hookFootprints(inout float soft, inout float packed, inout float slush, inout float snow, inout float wet, inout float rim, vec3 position, uint surfaceFlags)` | Las huellas de jugadores y mobs, cada una de 0 a 1: pisadas en arena y barro (`soft`), nieve apisonada, aguanieve, nieve y agua llevadas a un suelo, y el borde de la huella. Escálalas para huellas más hondas o más tenues, o déjalas en 0 y dibuja las tuyas en `hookSurface`. Mira Aether |
 | `hooks/glass_frost.glsl` | `hookGlassFrost(inout float growth, vec3 position)` | Cuánto ha crecido la escarcha de las ventanas, de 0 a 1: Radiante PT la hace crecer mientras nieva; hazla crecer en otros momentos (Aether: en noches frías y despejadas) o nunca. Su color es cosa de `hookSurface`, donde `radianteIsGlassFrost(surfaceFlags)` reconoce un píxel de escarcha |
@@ -319,7 +321,8 @@ Pon el paquete en `radiante/shaderpacks/` como carpeta, no como zip, y elígelo.
   `flags` (el tipo de superficie: agua, lava, cristal, hojas, plantas...). Los mapas de calor `anyhit` y `bounces`
   muestran las ejecuciones any-hit por píxel en el rayo de cámara y los rayos tras él, de azul con 1 a rojo con 16 o más.
   `/radiante debug view off` vuelve a la
-  normal; sin vista, las lista. La vista no se guarda.
+  normal; sin vista, las lista. Radiante Flux las tiene todas menos los mapas de calor, `rain`, `sharc` y `raw_specular`.
+  La vista no se guarda.
 - Tus propias vistas: lístalas en `configs.json`,
   `"debug_views": [{"name": "wetness", "define": "MY_DEBUG_WET"}]`. El define vale 0, y 1 (o `"value"`) mientras esa
   vista está elegida, así que `#if MY_DEBUG_WET` en cualquier shader muestra lo que quieras, por ejemplo en
@@ -441,7 +444,7 @@ de Radiante PT y aún no forman parte de `radiante/v1`, así que un Radiante pos
   `"requires": {"radiante": ">=..."}` que esta versión no cumple) aparece con el motivo y no se puede elegir.
 - Mejor que un número de versión: nombra lo que usa tu paquete en `"requires": {"features": [...]}`, entre `noise`
   (`radiante/v1/noise.glsl`), `clock` (`radianteTime`, `radianteFrame`), `player_state` (`radianteHealth`...),
-  `named_resources` (texturas sin enlace), `shadow_softness`, `colour_settings` (deslizadores `vec3`),
+  `named_resources` (texturas sin enlace), `shadow_softness`, `player_shadows`, `colour_settings` (deslizadores `vec3`),
   `glass_frost` (`hookGlassFrost`, `radianteIsGlassFrost`), `footprints` (`hookFootprints`), `falling_weather`
   (`hookFallingWeather`), `changes_every_frame` (`hookChangesEveryFrame`) y `denoiser_signals`
   ([un reductor de ruido propio](#un-reductor-de-ruido-propio)). Un Radiante sin alguna de ellas muestra el paquete con el nombre que falta

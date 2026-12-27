@@ -36,7 +36,7 @@ float g_phoneOpen = 0.0;
 // In the path tracer's order: a pack's later files read what its earlier ones declare.
 #include "hooks/weather_surface.glsl"
 #include "hooks/footprints.glsl"
-#include "hooks/ray_origins.glsl"
+#include "common/player_shadows.glsl"
 #include "pt/pt_hook_context.glsl"
 #include "hooks/water_surface.glsl"
 #include "hooks/surface.glsl"

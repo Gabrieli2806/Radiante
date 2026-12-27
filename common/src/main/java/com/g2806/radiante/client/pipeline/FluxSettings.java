@@ -24,6 +24,9 @@ public final class FluxSettings {
     /** The module's own, which are not in the pack: the radiance cache of the path tracer. */
     private static final Set<String> OF_THE_MODULE = Set.of("use_sharc", "sharc_debug_mode");
 
+    /** The debug views of what only the path tracer has; world/phone/debug.comp draws the others. */
+    static final Set<String> NO_DEBUG_VIEWS = Set.of("anyhit", "bounces", "sharc", "raw_specular", "rain");
+
     /** What starts otherwise on a phone, where the pack's default is too heavy to play with. */
     private static final Map<String, String> ON_A_PHONE = Map.of(
         "flux_cache_updates", "8",
@@ -41,6 +44,11 @@ public final class FluxSettings {
         }
         String name = attribute.substring(RAY_TRACING.length());
         return NOT_THERE.contains(name) || OF_THE_MODULE.contains(name);
+    }
+
+    /** Whether Flux has nothing to show for this debug view. */
+    static boolean hasNoView(String view) {
+        return NO_DEBUG_VIEWS.contains(view);
     }
 
     /** Whether Flux draws volumetric clouds: once it reads their settings. */

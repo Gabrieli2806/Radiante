@@ -8,10 +8,13 @@
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
     if (any(greaterThanEqual(pixel, imageSize(outputImage)))) { return; }
-    if ((imageLoad(phoneStateImage, ivec3(pixel, PHONE_VIEW)).w & PHONE_MIRRORS) == 0u) { return; }
+    uint flags = imageLoad(phoneStateImage, ivec3(pixel, PHONE_VIEW)).w;
+    if ((flags & PHONE_MIRRORS) == 0u) { return; }
     uvec4 ray = imageLoad(phoneStateImage, ivec3(pixel, PHONE_MIRROR));
     vec3 passed;
-    uvec4 record = phoneTrace(PHONE_FOR_LIGHT, WORLD_MASK | (worldUBO.isFirstPerson == 0u ? PLAYER_MASK : 0u),
+    // The player sees themselves in it in first person too, as in pt/pt_bounce.glsl: the body is there while First Person Shadow
+    // is on.
+    uvec4 record = phoneTrace(PHONE_FOR_LIGHT, WORLD_MASK | ((flags & PHONE_ON_HAND) == 0u ? PLAYER_MASK : 0u),
                               uintBitsToFloat(ray.xyz), phoneUnpackNormal(ray.w), 512.0, passed);
     imageStore(phoneStateImage, ivec3(pixel, PHONE_HIT), record);
     if (any(lessThan(passed, vec3(0.99)))) {

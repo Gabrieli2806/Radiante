@@ -903,6 +903,7 @@
   "screen.radiante.shader_packs.needs_emission": "此光影包需要开启方块发光，目前已关闭。",
   "screen.radiante.shader_packs.own_denoiser": "DLSS 仅代替此光影包的降噪器。要使用光影包的降噪器，请在“画质”>“高级”中关闭“光线重建”。",
   "screen.radiante.shader_packs.own_denoiser.flux": "Radiante Flux 会自行清理光照：此光影包的降噪器仅在使用 Radiante PT 时生效。",
+  "screen.radiante.shader_packs.drawn_by_pt": "此光影包由 Radiante PT 绘制：它修改了 Radiante Flux 中没有的部分。",
   "options.radiante.ray_reconstruction.own_denoiser": "当前光影包自带降噪器。开启时由 DLSS 代替；关闭时使用光影包自带的降噪器。",
   "screen.radiante.shader_packs.problem.nested": "configs.json 位于文件夹“%s”内：请压缩光影包的文件，而不是文件夹。",
   "screen.radiante.shader_packs.problem.no_config": "顶层没有 configs.json：不是 Radiante 光影包。",

@@ -258,7 +258,8 @@ public class Pipeline {
             return;
         }
         List<Module> before = new ArrayList<>(INSTANCE.modules);
-        assemblePreset(byDefault(active, draws).key);
+        // Ray Reconstruction stays as it was: trying a pack Flux cannot draw, and going back, turned it off.
+        assemblePreset(isPresetAvailable(active.key, draws) ? active.key : byDefault(active, draws).key);
         for (Module module : INSTANCE.modules) {
             for (Module old : before) {
                 if (Objects.equals(module.name, old.name)) {
@@ -537,7 +538,7 @@ public class Pipeline {
         }
         values.add(RAY_TRACING_SHADER_PACK_PATH_ATTRIBUTE);
         values.add(packPath);
-        if (active && !DEBUG_VIEW_OFF.equals(debugView)) {
+        if (active && debugViewShown()) {
             values.add(DEBUG_VIEW_ATTRIBUTE);
             values.add(debugView);
         }
@@ -585,9 +586,15 @@ public class Pipeline {
         return true;
     }
 
-    /** Every view {@link #setDebugView} takes for the active pack, in the pack's order. */
+    /** Whether a view is chosen that the tracer in use has. One it has not would leave the picture black. */
+    static boolean debugViewShown() {
+        return !DEBUG_VIEW_OFF.equals(debugView) && !(usesFlux() && FluxSettings.hasNoView(debugView));
+    }
+
+    /** Every view {@link #setDebugView} takes for the active pack and the tracer in use, in the pack's order. */
     public static List<String> availableDebugViews() {
-        return shaderPackDebugViews;
+        return usesFlux() ? shaderPackDebugViews.stream().filter(view -> !FluxSettings.hasNoView(view)).toList()
+            : shaderPackDebugViews;
     }
 
     /**

@@ -174,6 +174,8 @@ int g_gridSlot = -1;
 uint g_gridIndex = 0u;
 uint g_gridId = 0u;
 float g_gridIncident = 0.0;
+// Whether the light picked is what the player holds.
+bool g_phoneHeld = false;
 
 // One of what the player holds; as sampleOneHeldLight (common/block_light.glsl), without the ray.
 bool phoneHeldLight(PhoneSurface s, vec4 heldPos, vec4 heldColor, vec3 diffuse, out PhoneRequest request) {
@@ -218,9 +220,10 @@ bool phoneBlockLight(PhoneSurface s, vec3 view, inout uint seed, out PhoneReques
     float weight = (metal ? 1.0 : 1.0 - s.mat.metallic) * max(1.0 - s.mat.emission, 0.0);
     if (weight <= 1e-3) { return false; }
     vec3 diffuse = vec3(weight / PI);
-    bool found = !metal && phoneHeldLight(s, worldUBO.heldLightPos, worldUBO.heldLightColor, diffuse, request);
+    bool found = !metal && phoneHeldLight(s, vptHeldLightFrom(worldUBO.heldLightPos), worldUBO.heldLightColor, diffuse, request);
     PhoneRequest other;
-    if (!found && !metal) { found = phoneHeldLight(s, worldUBO.offHandLightPos, worldUBO.offHandLightColor, diffuse, request); }
+    if (!found && !metal) { found = phoneHeldLight(s, vptHeldLightFrom(worldUBO.offHandLightPos), worldUBO.offHandLightColor, diffuse, request); }
+    g_phoneHeld = found;
     if (worldUBO.blockLightSampling == 0u) { return found; }
 
     int slots[28];
@@ -311,6 +314,7 @@ bool phoneBlockLight(PhoneSurface s, vec3 view, inout uint seed, out PhoneReques
         }
         light *= (held + block) / max(block, 1e-9);
     }
+    g_phoneHeld = false;
     request.light = light;
     request.origin = s.position + s.face * 0.0004;
     request.direction = chosenDirection;

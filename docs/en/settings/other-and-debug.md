@@ -46,5 +46,8 @@ there while **Advanced** is on.
 | Raw Diffuse, Raw Specular | The noisy signals of the first surface before the denoiser, compressed to the screen's range. With NRD they are the signals NRD reads; with DLSS Ray Reconstruction it reads the whole picture instead, and these show the same light split apart. |
 | Fog Light, Fog Transmittance | What the fog does on its own: the light it adds (compressed to the screen's range), and how much of what is behind it gets through, white for all, black for none. |
 
+With Radiante Flux the heat maps, Rain, SHaRC Contribution and Raw Specular are not offered, as it has none of them. Its Direct
+Light is the sun's and the moon's, and its Indirect Light has the lamps in it.
+
 A shader pack's own views are listed after these, under their own names. The view is not saved, so
 it is off again the next time you open the game.

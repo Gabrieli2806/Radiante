@@ -438,12 +438,9 @@ void WorldPrepareContext::render() {
     entityTransforms_.clear();
 
     // Every instance's transform of last frame is written straight into the table's staging memory.
-    glm::mat4 *lastTransforms = nullptr;
-    if (instanceCount > 0) {
-        FrameTable &lastObjectToWorld = frameTable(Table::LastObjectToWorld);
-        lastObjectToWorld.resize(vma, device, instanceCount * sizeof(glm::mat4));
-        lastTransforms = lastObjectToWorld.mapped<glm::mat4>();
-    }
+    FrameTable &lastObjectToWorld = frameTable(Table::LastObjectToWorld);
+    lastObjectToWorld.resize(vma, device, instanceCount * sizeof(glm::mat4));
+    glm::mat4 *lastTransforms = lastObjectToWorld.mapped<glm::mat4>();
 
     addChunkInstances(cache, lod, cameraPos, lastTransforms);
     if (g_profile.enabled) {
@@ -459,10 +456,8 @@ void WorldPrepareContext::render() {
         g_profile.entities += lap(profileClock);
         g_profile.instances += static_cast<int>(tlasBuilder_->count());
     }
-    if (instanceCount == 0) {
-        tlas = nullptr;
-        return;
-    }
+    // Where nothing is loaded there is still the sky: a structure with nothing in it is traced as any other. Left without
+    // one, no pass ran and the last picture stayed on screen for as long as the camera was there.
 
     gpu::diagnostics::checkpoint(commandBuffer->vkCommandBuffer(), "prepare:blas-built");
     GpuProfiler::detail(commandBuffer->vkCommandBuffer(), "rt:structures");
@@ -722,6 +717,8 @@ void WorldPrepareContext::setupHitGroupSbt(const std::unordered_map<std::string,
     }
     table.indices.resize(chunkSlots);
     for (const std::string *name : entityHitGroupNames_) table.indices.push_back(resolve(name));
+    // A hit table has a record even where there is nothing to hit.
+    if (table.indices.empty()) table.indices.push_back(fallbackHitGroupIndex);
 
     if (updateSbt != nullptr) updateSbt->setupHitSBT(table.indices, commandBuffer);
     if (querySbt != nullptr) querySbt->setupHitSBT(table.indices, commandBuffer);

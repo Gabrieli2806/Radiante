@@ -144,7 +144,10 @@ The exact rules are in the [design, section 5](../dev/shader-packs.md#5-inherita
 With [Radiante Flux](settings/quality-and-upscaling.md#the-ray-tracers) (experimental), which is all an Android phone has, the
 world is drawn with other, smaller passes, the `"ray_query"` section of its
 `configs.json`. A pack that extends it gets those too, and its hooks count there as they do in Radiante PT. What a pack
-does to Radiante PT's own files, or to the signals it hands NRD (a denoiser of its own), has nothing to act on there. A pack that does not extend Radiante PT needs a `"ray_query"` section
+does to the signals Radiante PT hands NRD (a denoiser of its own) has nothing to act on there. A pack that replaces files only
+Radiante PT reads (under `pt/`, or under `world/` outside `world/phone/`) is drawn by Radiante PT even with Flux chosen, so it
+looks as you made it; the Shader Packs screen says so. If yours works in both, say it with `"flux?"` in
+`"requires": {"features": [...]}`. A pack that does not extend Radiante PT needs a `"ray_query"` section
 of its own for it: without one Radiante PT draws the pack, and a phone turns it down.
 
 ## Hooks
@@ -155,7 +158,7 @@ that does nothing in Radiante PT; put your own file at the same path:
 | File | Function | What you can do there |
 | --- | --- | --- |
 | `hooks/surface.glsl` | `hookSurface(inout SampledSurface surface, uint surfaceFlags, uint bounce)` | Change a surface's colour, roughness, normal or glow after its textures are read. `radianteIsLeaves(surfaceFlags)` and the other tests in `radiante/v1/surface.glsl` say what was hit. `hookTexelCentre(surface.uv, surface.worldPos)` gives the centre of the texel hit; moving `surface.worldPos` there and setting `g_hookViewDir` lights and reflects per texel (see the Pixelated Lighting pack). Something that changes by itself every frame (a flicker, a shimmer) calls `hookChangesEveryFrame()`, so DLSS Ray Reconstruction does not blend it away while the camera stands still |
-| `hooks/ray_origins.glsl` | `vec3 hookShadowOffset()`, `vec3 hookReflectionOffset()`, and optionally `float hookShadowSoftness()` (1 keeps radiante-pt's soft sun and moon shadows, 0 makes them hard; a file that has it says so with `#define RADIANTE_HOOK_SHADOW_SOFTNESS 1`) | Move where a hit's shadow rays and reflection rays start, apart from where it is lit: the sun's, block lights' and held lights' shadow rays (still aimed at the same light), the reflection lobe, water's and glass's reflection and mirrors (turned to the view of the moved point; give `material_state` `"depth": 4` in your `textures`). Return offsets from the hit, set in `hookSurface`; zero keeps Radiante PT's. See Pixelated Lighting |
+| `hooks/ray_origins.glsl` | `vec3 hookShadowOffset()`, `vec3 hookReflectionOffset()`, and optionally `float hookShadowSoftness()` (1 keeps radiante-pt's soft sun and moon shadows, 0 makes them hard; a file that has it says so with `#define RADIANTE_HOOK_SHADOW_SOFTNESS 1`). Optional too, each with its define: `bool hookPlayerShadow(uint light)` (`RADIANTE_HOOK_PLAYER_SHADOWS`) says whether the player's own body stops `RADIANTE_PLAYER_BLOCK_LIGHT`, `RADIANTE_PLAYER_HELD_LIGHT` or `RADIANTE_PLAYER_BOUNCE` in first person, where otherwise only the sun gives it a shadow, and `vec3 hookHeldLightPosition(vec3 position)` (`RADIANTE_HOOK_HELD_LIGHT_POSITION`) where the light of what the player holds comes from | Move where a hit's shadow rays and reflection rays start, apart from where it is lit: the sun's, block lights' and held lights' shadow rays (still aimed at the same light), the reflection lobe, water's and glass's reflection and mirrors (turned to the view of the moved point; give `material_state` `"depth": 4` in your `textures`). Return offsets from the hit, set in `hookSurface`; zero keeps Radiante PT's. See Pixelated Lighting |
 | `hooks/rain_surface.glsl` | `vec3 hookRainPosition(vec3 worldPos)`, `float hookPuddleEdge(float puddle)` | Where rain's puddles and drop rings are looked up (camera-relative; return it unchanged to keep Radiante PT's) and how hard a puddle's rim is. See Pixelated Lighting |
 | `hooks/footprints.glsl` | `hookFootprints(inout float soft, inout float packed, inout float slush, inout float snow, inout float wet, inout float rim, vec3 position, uint surfaceFlags)` | The footprints of players and mobs, each 0..1: steps in sand and mud (`soft`), snow packed down, slush, snow and water carried onto floors, and the print's rim. Scale them to make prints deeper or fainter, or set them to 0 and draw your own in `hookSurface`. See Aether |
 | `hooks/glass_frost.glsl` | `hookGlassFrost(inout float growth, vec3 position)` | How far the frost on windows has grown, 0..1: Radiante PT grows it while it snows; grow it at other times (Aether: on clear cold nights) or not at all. Its colour is `hookSurface`'s, where `radianteIsGlassFrost(surfaceFlags)` tells a frost pixel |
@@ -310,7 +313,7 @@ Put the pack in `radiante/shaderpacks/` as a folder, not a zip, and choose it.
   `normal`, `roughness`, `metallic`, `emission`, `depth`, `motion` (motion vectors) or `flags` (the kind of surface:
   water, lava, glass, leaves, plants...). The heat maps `anyhit` and `bounces` show any-hit runs per pixel on the
   camera ray and rays past it, blue at 1 to red at 16 or more. `/radiante debug view off` goes back; without a view it
-  lists them. The view
+  lists them. Radiante Flux has all but the heat maps, `rain`, `sharc` and `raw_specular`. The view
   is not saved.
 - Your own debug views: list them in `configs.json`, `"debug_views": [{"name": "wetness", "define": "MY_DEBUG_WET"}]`.
   The define is 0, and 1 (or `"value"`) while that view is chosen, so `#if MY_DEBUG_WET` in any shader shows what you
@@ -432,7 +435,7 @@ own and not part of `radiante/v1` yet, so a later Radiante may change them.
   `"requires": {"radiante": ">=..."}` this version does not meet) is listed with the reason and cannot be chosen.
 - Better than a version number: name what your pack uses in `"requires": {"features": [...]}`, from `noise`
   (`radiante/v1/noise.glsl`), `clock` (`radianteTime`, `radianteFrame`), `player_state` (`radianteHealth`...),
-  `named_resources` (textures without a binding), `shadow_softness`, `colour_settings` (`vec3` sliders),
+  `named_resources` (textures without a binding), `shadow_softness`, `player_shadows`, `colour_settings` (`vec3` sliders),
   `glass_frost` (`hookGlassFrost`, `radianteIsGlassFrost`), `footprints` (`hookFootprints`), `falling_weather`
   (`hookFallingWeather`), `changes_every_frame` (`hookChangesEveryFrame`) and `denoiser_signals`
   ([a denoiser of your own](#a-denoiser-of-your-own)). A Radiante without one of them lists the pack with the missing name
