@@ -93,6 +93,21 @@
       "/setblock 3211 231 3207 minecraft:brewing_stand"
     ]
   },
+  "shadows": {
+    "at": "3411 234 3601 -15 50",
+    "time": 3000,
+    "packs": "vanilla",
+    "wait": 6,
+    "build": [
+      "/fill 3399 229 3599 3425 229 3630 minecraft:white_concrete",
+      "/fill 3399 230 3599 3425 240 3630 minecraft:air",
+      "/fill 3413 236 3600 3413 236 3606 minecraft:oak_leaves[persistent=true]",
+      "/fill 3413 230 3603 3413 235 3603 minecraft:oak_fence",
+      "/fill 3410 230 3605 3410 231 3605 minecraft:oak_fence",
+      "/fill 3417 230 3608 3417 234 3611 minecraft:iron_block",
+      "/fill 3402 230 3608 3406 230 3608 minecraft:oak_fence"
+    ]
+  },
   "gold_sun": {
     "at": "3105 233 3343 0 20",
     "time": 6000,

@@ -56,78 +56,30 @@ vec3 phoneSoftShare(PhoneSurface s, vec3 view) {
     return s.mat.albedo * (1.0 - s.mat.metallic) + shine * max(1.0 - s.mat.emission, 0.0);
 }
 
-// The sun's light at a pixel. Its one ray says all or nothing, and in a shadow's soft edge that is a scatter of the two.
-// Where the edge is wide the pixel takes what the four by four pixels around it had over the last frames (sun_smooth.comp);
-// where it is a few pixels across, the share of the four by four pixels around it, on the same face, that the sun reaches
-// now: between them they ask for all of the sun (phoneEvenNoise). A shadow close to what throws it, and one far away on
-// the picture, stay as sharp as they are.
+// The sun's light at a pixel, by the share of the sun it had over the last frames (sun_settle.comp). One that has not looked long
+// takes after those beside it on the same face.
 vec3 phoneSunlight(ivec2 pixel, ivec2 size, PhoneSurface s, float travelled) {
     vec4 own = imageLoad(phoneLightImage, ivec3(pixel, PHONE_SUN));
-    vec3 alone = own.rgb * phoneSunShare(own.a);
 #if FLUX_RAW_LIGHT
-    return alone;
+    return own.rgb * phoneSunShare(own.a);
 #else
-    if (own.r + own.g + own.b <= 0.0) { return alone; }
-    ivec2 tiles = (size + PHONE_SHADE_TILE - 1) / PHONE_SHADE_TILE;
-    vec2 at = (vec2(pixel) + 0.5) / float(PHONE_SHADE_TILE) - 0.5;
-    ivec2 corner = ivec2(floor(at));
-    vec2 part = at - vec2(corner);
-    float least = 1.0;
-    float most = 0.0;
-    float stands = 0.0;
-    float weights = 0.0;
-    [[dont_unroll]] for (int i = 0; i < 4; i++) {
-        ivec2 step_ = ivec2(i & 1, i >> 1);
-        vec4 shade = imageLoad(phoneShadeImage, ivec3(clamp(corner + step_, ivec2(0), tiles - 1), PHONE_SHADE_SMOOTH));
-        if (shade.a < 0.0) { continue; }
-        vec2 share = mix(1.0 - part, part, vec2(step_));
-        least = min(least, min(shade.r, min(shade.g, shade.b)));
-        most = max(most, max(shade.r, max(shade.g, shade.b)));
-        stands += share.x * share.y * phoneShadeOff(shade.a);
-        weights += share.x * share.y;
-    }
-    stands /= max(weights, 1e-3);
-    float reach = phoneShadeReach(stands, travelled, size);
-    if (most <= 0.0 || least >= 1.0 || reach < 0.7) { return alone; }
-    float off = phoneReachOff(s.position);
-    float wide = smoothstep(0.5, 1.0, reach / float(PHONE_SHADE_TILE));
-    vec3 far = vec3(0.0);
-    if (wide > 0.0) {
-        vec4 sum = vec4(0.0);
-        [[dont_unroll]] for (int i = 0; i < 4; i++) {
-            ivec2 step_ = ivec2(i & 1, i >> 1);
-            ivec2 tap = clamp(corner + step_, ivec2(0), tiles - 1);
-            vec4 shade = imageLoad(phoneShadeImage, ivec3(tap, PHONE_SHADE_SMOOTH));
-            uvec4 place = imageLoad(phoneStateImage, ivec3(phoneShadePixel(tap, size), PHONE_SURFACE));
-            if (shade.a < 0.0 || dot(phoneUnpackNormal(place.w), s.face) < 0.95 ||
-                abs(dot(uintBitsToFloat(place.xyz) - s.position, s.face)) > 2.0 * off) { continue; }
-            vec2 share = mix(1.0 - part, part, vec2(step_)) + 0.02;
-            sum += share.x * share.y * vec4(shade.rgb, 1.0);
-        }
-        if (sum.a > 0.05) {
-            far = own.rgb * (sum.rgb / sum.a);
-        } else {
-            wide = 0.0;
-        }
-    }
-    if (wide >= 1.0) { return far; }
+    if (own.r + own.g + own.b <= 0.0) { return vec3(0.0); }
+    int turn = phoneShadeTurn(worldUBO.frameCounter);
+    vec4 shade = imageLoad(phoneShadeImage, ivec3(pixel, turn));
+    if (shade.a >= 12.0) { return own.rgb * shade.rgb; }
     uint face = imageLoad(phoneStateImage, ivec3(pixel, PHONE_SURFACE)).w;
-    // The pixel is in the middle of them over two frames.
-    int from = 1 + int(worldUBO.frameCounter & 1u);
-    vec3 open = vec3(0.0);
-    float taps = 0.0;
-    [[dont_unroll]] for (int i = 0; i < 16; i++) {
-        ivec2 way = ivec2(i & 3, i >> 2) - from;
+    float off = phoneReachOff(s.position);
+    vec4 sum = vec4(shade.rgb, 1.0) * max(shade.a, 0.01);
+    [[dont_unroll]] for (int i = 0; i < 25; i++) {
+        ivec2 way = ivec2(i % 5, i / 5) - 2;
         ivec2 tap = pixel + way;
-        if (float(max(abs(way.x), abs(way.y))) > reach + 0.5 || any(lessThan(tap, ivec2(0))) ||
-            any(greaterThanEqual(tap, size))) { continue; }
+        if (i == 12 || any(lessThan(tap, ivec2(0))) || any(greaterThanEqual(tap, size))) { continue; }
+        vec4 other = imageLoad(phoneShadeImage, ivec3(tap, turn));
         uvec4 place = imageLoad(phoneStateImage, ivec3(tap, PHONE_SURFACE));
-        float other = imageLoad(phoneLightImage, ivec3(tap, PHONE_SUN)).a;
-        if (other == PHONE_NO_SUN || place.w != face || abs(dot(uintBitsToFloat(place.xyz) - s.position, s.face)) > off) { continue; }
-        open += phoneSunShare(other);
-        taps += 1.0;
+        if (other.a < 1.0 || place.w != face || abs(dot(uintBitsToFloat(place.xyz) - s.position, s.face)) > off) { continue; }
+        sum += min(other.a, 4.0) * (1.0 - shade.a / 12.0) * vec4(other.rgb, 1.0);
     }
-    return mix(taps > 0.0 ? own.rgb * (open / taps) : alone, far, wide);
+    return own.rgb * (sum.rgb / sum.a);
 #endif
 }
 
