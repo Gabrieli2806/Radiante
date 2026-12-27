@@ -136,7 +136,7 @@ void attachGeometry(Entity &entity,
     std::shared_ptr<gpu::BlasBuild> build;
     if (entity.prebuiltBLAS < 0) {
         // Built every frame it moves in: on a phone that takes longer than a better structure saves its rays.
-        build = batch.add(gpu::Device::tracing() == gpu::TracingSupport::RayQuery ?
+        build = batch.add(gpu::Device::mobile() ?
                               VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR :
                               VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR);
         awaitingStructure.push_back(&entity);

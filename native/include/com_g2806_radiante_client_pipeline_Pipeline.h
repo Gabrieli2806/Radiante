@@ -21,6 +21,14 @@ extern "C" {
 #define com_g2806_radiante_client_pipeline_Pipeline_SETTINGS_DEFAULTS_VERSION 3L
 /*
  * Class:     com_g2806_radiante_client_pipeline_Pipeline
+ * Method:    isFluxAvailable
+ * Signature: ()Z
+ */
+JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isFluxAvailable
+  (JNIEnv *, jclass);
+
+/*
+ * Class:     com_g2806_radiante_client_pipeline_Pipeline
  * Method:    isRayReconstructionAvailable
  * Signature: ()Z
  */

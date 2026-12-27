@@ -19,6 +19,18 @@ that cost the most at once, in combinations already tested:
 | **High** | Balanced | On | Vanilla | 16 chunks | 3 | On | 16 samples |
 | **Ultra** | Quality | On | Volumetric | 24 chunks | 4 | On | 24 samples |
 
+With [Radiante Flux](settings/quality-and-upscaling.md#the-ray-tracers) as the Ray Tracer, these take the place of Light
+Bounces:
+
+| Level | Full-Resolution Light | Soft Light Rays | Light Updates | Sharp Shadows in Reflections |
+|---|---|---|---|---|
+| **Low** | Off | 1 | 8 | Off |
+| **Medium** | Off | 1 | 32 | On |
+| **High** | On | 1 | 64 | On |
+| **Ultra** | On | 2 | 128 | On |
+
+A phone has lighter levels of its own, and everything above them can still be chosen by hand.
+
 Block Light Sampling stays on at every level. The mode applies to whichever upscaler you use (DLSS Mode, or
 Upscaling Mode with FSR and XeSS). Changing one of these controls by hand shows **Custom**; a fresh install may show
 Custom too, because the defaults match no level exactly.

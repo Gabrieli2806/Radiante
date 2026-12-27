@@ -21,7 +21,7 @@ void main() {
     // Of the four pixels there, the one this frame's soft light was gathered at: the PC's meter reads one path a frame and
     // keeps its own history (main_light_meter.glsl). That is a surface's light where the surface stays, and among leaves in
     // the wind a single find, often a dark one: a wood opens the eye. The light smoothed for the picture closed it by a stop.
-    ivec2 cell = pixel / 2;
+    ivec2 cell = pixel / PHONE_SOFT_SCALE;
     if (!once) { pixel = min(phoneSoftPixel(cell), size - 1); }
     vec4 newLight = imageLoad(phoneSoftImage, ivec3(cell, PHONE_SOFT_NEW));
     phoneLoadFrame();

@@ -47,11 +47,49 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
         return OptionInstance.cachedConstantTooltip(Component.translatable(key + ".tooltip"));
     }
 
+    /** The ray tracers to choose from, where the GPU runs both. */
+    enum Tracer {
+        PT, FLUX;
+
+        String key() {
+            return "options.radiante.tracer." + name().toLowerCase(java.util.Locale.ROOT);
+        }
+    }
+
+    /** Radiante PT or Radiante Flux; null where there is only one. */
+    OptionInstance<Tracer> tracerOption() {
+        if (!offersTracer()) {
+            return null;
+        }
+        return new OptionInstance<>("options.radiante.tracer", value -> net.minecraft.client.gui.components.Tooltip.create(
+            Component.translatable("options.radiante.tracer.tooltip").append("\n")
+                .append(Component.translatable(value.key() + ".about"))),
+            (caption, value) -> Component.translatable(value.key()),
+            new OptionInstance.Enum<>(List.of(Tracer.values()), Codec.STRING.xmap(Tracer::valueOf, Tracer::name)),
+            fluxPicked() ? Tracer.FLUX : Tracer.PT, value -> {
+                if ((value == Tracer.FLUX) == fluxPicked()) {
+                    return;
+                }
+                pickTracer(value == Tracer.FLUX);
+                // Its settings, and what the others below can be, change with it.
+                if (this.minecraft != null) {
+                    this.minecraft.execute(this::reopenWithSameChoices);
+                }
+            });
+    }
+
+    /** Ray Reconstruction as applied, or as the tracer chosen starts with it while another upscaler is in use. */
+    private void readRayReconstruction() {
+        if (this.pendingRayReconstruction == null) {
+            Presets active = Presets.byKey(Pipeline.INSTANCE.getActivePresetName());
+            this.pendingRayReconstruction = active != null && active.usesDlss() ? active == Presets.RT_DLSSRR
+                : rayReconstructionByDefault();
+        }
+    }
+
     OptionInstance<Presets> presetOption() {
         String activeKey = Pipeline.INSTANCE.getActivePresetName();
-        if (this.pendingRayReconstruction == null) {
-            this.pendingRayReconstruction = !Objects.equals(activeKey, Presets.RT_NRD_DLSS.key);
-        }
+        readRayReconstruction();
         // DLSS without Ray Reconstruction is not an entry of its own: it is the DLSS entry with that option off.
         if (Objects.equals(activeKey, Presets.RT_NRD_DLSS.key)) {
             activeKey = Presets.RT_DLSSRR.key;
@@ -192,14 +230,14 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
         // A choice carried over from the previous screen (a quality level, say) is kept; only a fresh screen reads
         // the pipeline. Reading it every time undid the quality level's clouds, so it always came back as Custom.
         if (this.pendingCloudMode == null) {
-            String current = PipelineSettings.getCloudMode();
+            String current = PipelineSettings.getShaderPackValue(PipelineSettings.CLOUD_MODE_ATTRIBUTE);
             this.pendingCloudMode = current != null && PipelineSettings.CLOUD_MODES.contains(current) ? current
                 : PipelineSettings.CLOUD_MODES.get(0);
         }
 
         return new OptionInstance<>("options.radiante.cloud_mode", tooltip("options.radiante.cloud_mode"),
             (caption, value) -> Component.translatable(value),
-            new OptionInstance.Enum<>(PipelineSettings.offeredCloudModes(), Codec.STRING), this.pendingCloudMode,
+            new OptionInstance.Enum<>(PipelineSettings.offeredCloudModes(flux()), Codec.STRING), chosenClouds(),
             value -> {
                 this.pendingCloudMode = value;
                 refreshQualityLater();
@@ -207,18 +245,22 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
     }
 
     /**
-     * Ray Reconstruction is DLSS's own denoiser; off, NRD denoises and DLSS only upscales. Offered only with DLSS,
-     * and only where the NRD pipeline that replaces it can be built.
+     * Ray Reconstruction is DLSS's own denoiser; off, NRD (or Flux itself) denoises and DLSS only upscales. Offered only
+     * with DLSS, and only where the pipeline that replaces it can be built.
      */
     OptionInstance<Boolean> rayReconstructionOption() {
         // Not where the GPU runs DLSS without Ray Reconstruction only: there is nothing to turn on.
-        if (!usingDlss() || !Pipeline.isPresetAvailable(Presets.RT_NRD_DLSS.key)
-            || !Pipeline.isPresetAvailable(Presets.RT_DLSSRR.key)) {
+        if (!usingDlss() || !presetAvailable(Presets.RT_NRD_DLSS) || !presetAvailable(Presets.RT_DLSSRR)) {
             return null;
         }
-        if (this.pendingRayReconstruction == null) {
-            this.pendingRayReconstruction = !Objects.equals(Pipeline.INSTANCE.getActivePresetName(),
-                Presets.RT_NRD_DLSS.key);
+        readRayReconstruction();
+        if (flux()) {
+            return OptionInstance.createBoolean("options.radiante.ray_reconstruction",
+                tooltip("options.radiante.ray_reconstruction.flux"), this.pendingRayReconstruction, value -> {
+                    this.pendingRayReconstruction = value;
+                    // Whether Full-Resolution Light is the player's to choose hangs on it, and so does the level.
+                    refreshQualityLater();
+                });
         }
         // A shader pack with a denoiser of its own is cleaned by it only with this off: said here, where that is chosen.
         ShaderPackLibrary.Entry pack = ShaderPackLibrary.entry(PipelineShaderPack.shaderPackPath());
@@ -396,13 +438,12 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
         }
         if (this.pendingUpscalerMode == null || !modes.contains(this.pendingUpscalerMode)) {
             String current = PipelineSettings.getModuleValue(upscalerModule(), upscalerAttribute());
-            String shown = PipelineSettings.shownFsrMode(current);
-            this.pendingUpscalerMode = shown != null ? shown : modes.contains(current) ? current : modes.get(0);
+            this.pendingUpscalerMode = modes.contains(current) ? current : modes.get(0);
         }
         loadRenderScale();
         return new OptionInstance<>("options.radiante.upscaler_mode", tooltip("options.radiante.upscaler_mode"),
             (caption, value) -> Component.translatable(value),
-            new OptionInstance.Enum<>(PipelineSettings.offersRenderScale() ? withCustom(modes) : modes, Codec.STRING),
+            new OptionInstance.Enum<>(withCustom(modes), Codec.STRING),
             this.pendingCustomScale ? CUSTOM_MODE : this.pendingUpscalerMode, value -> {
                 if (!chooseCustomMode(value)) {
                     this.pendingUpscalerMode = value;

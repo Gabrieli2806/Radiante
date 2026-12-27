@@ -1,0 +1,70 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// What that ray came back with, and all of it laid onto what the face had (phone_faces.glsl).
+#include "world/phone/phone_pass.glsl"
+#include "world/phone/phone_surface.glsl"
+#include "world/phone/phone_light.glsl"
+#include "world/phone/phone_change.glsl"
+#include "world/phone/phone_faces.glsl"
+
+void main() {
+    uint turn = fluxWorkOf(gl_GlobalInvocationID, gl_NumWorkGroups);
+    uint index = fluxWork.work[turn].face.x;
+    if (index == FLUX_NO_FACE) { return; }
+    phoneLoadFrame();
+    vec3 position = fluxWork.work[turn].position.xyz;
+    vec3 light = fluxWork.work[turn].light.rgb;
+    vec3 way = phoneUnpackNormal(fluxWork.work[turn].face.z);
+    uvec4 record = fluxWork.work[turn].record;
+    vec3 passed = phoneUnpackShare(fluxWork.work[turn].face.w); // through coloured glass
+    uint seed = xxhash32(uvec3(turn, worldUBO.seed, 0x54u));
+    if (record.x == 0u) {
+        light += passed * phoneSky(way);
+    } else {
+        PhoneHit hit = phoneHitOf(record);
+        PhoneSurface s = phoneSurface(hit, way, hit.t * RAY_CONE_DIFFUSE_SPREAD);
+        // Asked for on next frame's list: this frame's is being worked off.
+        light += passed * fluxSentBack(s, way, vec2(rand(seed), rand(seed)), 1u - fluxTurn());
+        // A lamp the face was lit by already is not counted again.
+        if (worldUBO.blockLightSampling == 0u || !PHONE_LAMP_REACHES(position, s.position)) { light += passed * phoneGlow(s, false); }
+    }
+    if (!finiteVec3(light)) { light = vec3(0.0); }
+
+    FluxFace face = fluxFaces.faces[index];
+    if (!finiteVec3(face.light.rgb) || !(face.light.a >= 0.0)) { face.light = vec4(0.0); }
+    float looks = face.light.a;
+    float age = fluxAge(face.point);
+    // Out of use for a while, what it had counts for little; from before something changed there, for next to nothing.
+    if (age > 100.0) { looks = min(looks, 6.0); }
+    // Not for nothing at all: what stands in for a face nothing is known of is further off, and while blocks were placed one
+    // after the other a room went by that.
+    // For a while after it, what is new counts for more than its share: in an even mean a tenth of a lamp's light was still
+    // about a room, from wall to wall, a second after the lamp was gone.
+    looks = min(looks, 4.0 + phoneChangedAgo(position) / 8.0);
+    // Near what the player holds the light goes with the player.
+    vec3 off = worldUBO.heldLightPos.xyz - position;
+    vec3 offHand = worldUBO.offHandLightPos.xyz - position;
+    if ((worldUBO.heldLightColor.w > 0.0 && dot(off, off) < worldUBO.heldLightPos.w * worldUBO.heldLightPos.w) ||
+        (worldUBO.offHandLightColor.w > 0.0 && dot(offHand, offHand) < worldUBO.offHandLightPos.w * worldUBO.offHandLightPos.w)) {
+        looks = min(looks, 12.0);
+    }
+    looks = min(looks + 1.0, FLUX_LOOKS);
+    if (looks > 8.0) {
+        // One find among many dim ones counts for no more than so many times them: seldom enough not to dim a face near lava.
+        float level = luminance709(light);
+        light *= min(1.0, (64.0 * luminance709(face.light.rgb) + 0.1) / max(level, 1e-6));
+    }
+    float share = min(fluxShare(looks), 1.0);
+    face.light = vec4(mix(face.light.rgb, light, share), looks);
+    if (fluxWork.work[turn].position.a > 0.0) {
+        // In eleven bits the last steps of a mean would never be taken; so they are by chance.
+        vec3 sun = mix(phoneUnpackShare(face.sun), phoneUnpackShare(fluxWork.work[turn].face.y), share);
+        face.sun = phonePackShare(sun + (rand(seed) - 0.5) / vec3(2047.0, 2047.0, 1023.0));
+    } else {
+        face.sun = 0u;
+    }
+    fluxFaces.faces[index].light = face.light;
+    fluxFaces.faces[index].sun = face.sun;
+    fluxFaces.faces[index].point = (fluxFaces.faces[index].point & 0x00FFFFFFu) | (fluxStamp() << 24u);
+}

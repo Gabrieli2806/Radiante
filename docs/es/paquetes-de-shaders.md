@@ -144,10 +144,12 @@ el manifiesto, Radiante pone Radiante PT debajo del paquete al cargarlo:
 Las reglas exactas están en el [diseño, sección 5](../dev/shader-packs.md#5-inheritance-and-hook-points) (en
 inglés).
 
-En un teléfono Android (experimental), Radiante PT dibuja con otros pases más pequeños, la sección `"ray_query"` de su
-`configs.json`. Un paquete que lo extiende los recibe también, y sus hooks cuentan donde el teléfono tiene lo que cambian: no la
-escarcha del cristal, las huellas, las nubes volumétricas ni los rayos bajo el agua. Un paquete que no extiende Radiante PT
-necesita allí su propia sección `"ray_query"`; sin ella se rechaza.
+Con [Radiante Flux](opciones/calidad-y-escalado.md#los-trazadores) (experimental), que es lo único que hay en un teléfono
+Android, el mundo se dibuja con otros pases más pequeños, la sección `"ray_query"` de su
+`configs.json`. Un paquete que lo extiende los recibe también, y sus hooks cuentan ahí igual que en Radiante PT. Lo que
+un paquete cambia en los archivos propios de Radiante PT, o en las señales que este da a NRD (un limpiador de ruido propio),
+ahí no tiene sobre qué actuar. Un paquete que no extiende Radiante PT
+necesita para él su propia sección `"ray_query"`; sin ella lo dibuja Radiante PT, y en un teléfono se rechaza.
 
 ## Hooks
 

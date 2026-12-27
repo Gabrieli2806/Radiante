@@ -1,0 +1,43 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// What DLSS Ray Reconstruction is told of each pixel besides the picture, when it does the cleaning (FLUX_RAW_LIGHT): the
+// colour of the surface, what it reflects and how far off that is (world/main/main_guides.glsl has the path tracer's).
+#include "world/phone/phone_pass.glsl"
+#include "world/phone/phone_surface.glsl"
+
+// As SKY_GUIDE_MIN_LEVEL in pt/pt_volumetric.glsl.
+const float FLUX_SKY_GUIDE_LEVEL = 0.02;
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(outputImage);
+    if (any(greaterThanEqual(pixel, size))) { return; }
+    PhoneView view = phoneLoadView(pixel);
+    bool seen = (view.flags & PHONE_SEEN) != 0u;
+    // How far it may trust its history (world/upscaler/bias_mask.comp reads it).
+    float changes = (view.flags & PHONE_STARTS_OVER) != 0u ? RAY_HISTORY_DROP :
+                    (view.flags & PHONE_CHANGES) != 0u     ? RAY_HISTORY_FAVOUR_CURRENT : 0.0;
+    bool mirrors = (view.flags & PHONE_MIRRORS) != 0u;
+    vec3 body;
+    vec3 shine = vec3(0.0);
+    if (seen && (view.flags & PHONE_OWN_COLOURS) == 0u) {
+        PhoneSurface s = phoneLoadSurface(pixel);
+        float taken = radianteIsLava(s.flags) ? LAVA_LIT_SHARE : s.mat.emission > 0.0 ? GLOW_LIT_SHARE : 1.0;
+        body = min(s.mat.albedo / taken, vec3(1.0)) * (1.0 - s.mat.metallic);
+        shine = reflectionAlbedoGuide(s.mat.f0, s.mat.roughness, dot(normalize(phoneEye() - s.position), s.normal));
+    } else {
+        // The sky, and what is shown in its own colours, is its own guide.
+        vec3 shown = imageLoad(phoneLightImage, ivec3(pixel, PHONE_SHOWN)).rgb;
+        // No less than this: divided by a dark sky's own level, its light bled into the edges in front of it.
+        body = shown / max(max(shown.r, max(shown.g, shown.b)), FLUX_SKY_GUIDE_LEVEL);
+    }
+    body *= view.through;
+    // The reflection of water or glass in front.
+    if (mirrors && (view.flags >> PHONE_PASSES_SHIFT) != 0u) { shine = max(shine, vec3(0.04)); }
+    float off = mirrors ? uintBitsToFloat(imageLoad(phoneStateImage, ivec3(pixel, PHONE_HIT)).x) : 0.0;
+    if (mirrors && off == 0.0) { off = INF_DISTANCE; }
+    imageStore(diffuseAlbedoImage, pixel, vec4(clamp(body, vec3(0.0), vec3(1.0)), 0.0));
+    imageStore(specularAlbedoImage, pixel, vec4(shine, changes));
+    imageStore(specularHitDepthImage, pixel, vec4(off));
+}

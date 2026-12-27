@@ -1,7 +1,6 @@
 package com.g2806.radiante.client;
 
 import com.g2806.radiante.client.option.Options;
-import com.g2806.radiante.client.pipeline.PipelineSettings;
 import net.minecraft.client.GraphicsPreset;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
@@ -29,12 +28,6 @@ public final class PhoneStart {
         looked = true;
         if (!AndroidSupport.isAndroid()) {
             return;
-        }
-        // Stored by an earlier version or brought from a computer: a level a phone does not have.
-        String stored = PipelineSettings.getModuleValue(PipelineSettings.FSR_MODULE_NAME, PipelineSettings.FSR_MODE_ATTRIBUTE);
-        String shown = PipelineSettings.shownFsrMode(stored);
-        if (shown != null) {
-            PipelineSettings.setModuleValue(PipelineSettings.FSR_MODULE_NAME, PipelineSettings.FSR_MODE_ATTRIBUTE, shown);
         }
         if (Options.phoneStarted) {
             return;

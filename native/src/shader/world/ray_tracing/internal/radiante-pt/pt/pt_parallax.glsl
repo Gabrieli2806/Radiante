@@ -5,14 +5,7 @@
 // the first carved surface the view meets plus the outer-edge probe that lets the view go past a carved-away
 // corner. Moved out of the default closest-hit shader unchanged; the hit is read through g_hit.
 
-vec3 basePlaneWorldPosAtUv(vec2 uv,
-                           vec2 referenceUv,
-                           vec3 referenceWorldPos,
-                           vec3 dPduWorld,
-                           vec3 dPdvWorld) {
-    vec2 uvOffset = uv - referenceUv;
-    return referenceWorldPos + dPduWorld * uvOffset.x + dPdvWorld * uvOffset.y;
-}
+#include "pt/pt_base_plane.glsl"
 
 void initVanillaParallaxMiss(vec2 uv, float depth, vec3 baseNormal, out HeightMapHit hit) {
     hit.hit = false;

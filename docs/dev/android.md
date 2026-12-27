@@ -21,18 +21,25 @@ It lives in `native/src/shader/world/ray_tracing/internal/radiante-pt/world/phon
 | `camera` | The camera's ray: the first face it meets |
 | `fall` | Rain and snow in the air, one ray that stops at nothing else, in a layer of its own that tone mapping lays over the picture |
 | `through`, `trace` (three times) | A face the view goes on through (glass, water, smoke, a beam, clouds), and the ray on from it. The last ray passes whatever else could be seen through |
-| `surface` | The surface the view ends on: its glow, what the light needs of it, the upscaler's guides |
-| `weather` (twice) | Rain, then snow, on that surface. Nothing in dry weather |
-| `mirror`, `mirrored` | One ray to what water, glass, metal or a puddle shows, and what it met |
-| `sky` | The sky, where the view or the mirror ray ends in it; End portals |
+| `wet` | The water on the view's last stretch, where it ends in it |
+| `carve` (twice) | Where the view meets what a height map cuts into the surface, and whether that stands in the sun there. One of the two does something, texel by texel or smoothly; neither with Carved Surfaces off |
+| `weather` (twice) | How much snow, then rain, lies there. Nothing in dry weather |
+| `surface` | The surface the view ends on, with that weather and the footprints laid on it: its glow and what the light needs of it |
+| `motion` | What the upscaler is told of the pixel |
+| `mirror`, `mirrored` | One ray to what water, glass, metal, a puddle or anything smooth shows, and what it met |
+| `cloud_shade`, `clouds` (twice) | Only with volumetric clouds: their shadow on a map of the ground, the sky all round for reflections, and the camera's sky at half its width and height, a quarter of it a frame |
+| `over` | What lies before the sky: those clouds and a pack's own; End portals |
+| `sky` | The sky, where the view or the mirror ray ends in it |
 | `sun` | One ray to the sun |
 | `sun_edge`, `sun_smooth` | How much of the sun gets to every four by four pixels, over sixteen frames and then over those beside it: the soft edge of a far shadow |
 | `lamps`, `bounce`, `gather` | One block light, one bounce and what that met, for one pixel of every four in turn |
 | `settle`, `smooth` (three times) | That light over time, then over the surface |
-| `remember` | Keeps the light on what is seen where that is in the world, for one in four of those pixels |
+| `ask_begin`, `face_sun`, `face_lamp`, `face_bounce`, `face_gather` | The light on the faces of the world, kept where they are and worked out by rays of their own (`phone_faces.glsl`, [flux.md](flux.md#the-face-cache)) |
+| `mirror_sun` | The sun on what a mirror shows, with a ray of its own |
+| `guides` | What DLSS Ray Reconstruction is told of a pixel, where that does the cleaning |
 | `outline` | The shapes of glowing entities, when there are any |
 | `meter` | The light meter: the middle of each of 16 by 16 cells, one path a frame as the PC's |
-| `air`, `air_sum` | The sun in the air, in a grid of cells 12 pixels wide and 16 deep: one ray each, kept over time, then added up along each column. Light shafts come out of it |
+| `air`, `air_sum` | The sun in the air, in a grid of cells 12 pixels wide and 16 deep: one ray each, kept over time, then added up along each column. Light shafts come out of it, under water too |
 | `finish` | All of it put together, the soft edges of shadows, fog, the outlines |
 
 What a pass finds the next one reads from images (`phone_state.glsl`). A bounce that meets something that is in the picture
@@ -53,7 +60,12 @@ Qualcomm's:
 - Where nothing moves and enough was gathered, the picture so far counts for 95 %.
 - The nine samples are worked out in 16 bit numbers, of which an Adreno does two at a time.
 
-Not there yet: shafts under water, caustics, frost on glass, parallax, footprints, volumetric clouds (45 000 instructions).
+The hook points of shader packs that see a surface or the light on it are called from `phone_hooks.glsl`, which says how what a
+pack keeps from one hook to the next gets from pass to pass. `check_example_packs.py --ray-query` compiles every example pack in
+these passes, under the same limit. A pack must not write 64 bit numbers as `1.0LF`: `double(1.0)` is a 32 bit one here.
+
+Not there: seeing past the carved corner of a block, and the rays that tell a wall from the room behind it where rain and snow
+come in under a roof (there Minecraft's columns alone decide).
 
 ## Why so many passes
 
@@ -69,7 +81,7 @@ A phone's compiler and its registers decide what is possible, more than the numb
 
 `check_shaders.py --ray-query` compiles the passes under every setting, for Vulkan 1.3, and keeps each under
 `PHONE_MAX_EXPANDED` instructions with its calls written out in place. It also reads from the compiled shaders which
-settings no pass uses. The settings screen leaves those out on a phone, by the list in `PhoneSettings.java`: a pass that
+settings no pass uses. The settings screen leaves those out on a phone, by the list in `FluxSettings.java`: a pass that
 starts or stops reading a setting changes the list, and the check says how.
 
 ## What else a phone needs different

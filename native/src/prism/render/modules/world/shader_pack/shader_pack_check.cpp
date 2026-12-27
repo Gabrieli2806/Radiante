@@ -78,10 +78,13 @@ void collectRayTracing(const ShaderPack &pack,
                 }
                 break;
             }
-            case ShaderPackLoader::PassConfig::Type::Compute:
+            case ShaderPackLoader::PassConfig::Type::Compute: {
+                auto definitions = pass.compute.definitions;
+                if (config.flux && micromaps) definitions["VPT_OMM_SUPPORTED"] = "1";
                 requests.push_back(request(pass.compute.computeShaderPath, VK_SHADER_STAGE_COMPUTE_BIT,
-                                           pass.compute.definitions, stage, executionSet));
+                                           std::move(definitions), stage, executionSet));
                 break;
+            }
             case ShaderPackLoader::PassConfig::Type::Render:
                 throw std::runtime_error("render pass is only supported by post_render stage: " + pass.render.name);
             case ShaderPackLoader::PassConfig::Type::RayTracing: {

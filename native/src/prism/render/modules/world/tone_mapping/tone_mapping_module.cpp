@@ -119,13 +119,13 @@ std::optional<float> parseNumber(const std::string &text) {
 // How the passes that take the measure of the picture walk over it: every pixel, or on a phone one in `phone` across and
 // down. Counting each of its screen's pixels into the curve's histogram took a phone 10 ms a frame, a third of all it did.
 int32_t sampleStep(int32_t phone) {
-    return gpu::Device::tracing() == gpu::TracingSupport::RayQuery ? phone : 1;
+    return gpu::Device::mobile() ? phone : 1;
 }
 
 // The pixels across a block of the local tone mapping. Every block averages a window of those around it, twice: with blocks
 // twice as wide there are a quarter as many, each with a quarter of the window, which on a phone is 4 ms a frame.
 uint32_t localToneBlock() {
-    return gpu::Device::tracing() == gpu::TracingSupport::RayQuery ? 16 : 8;
+    return gpu::Device::mobile() ? 16 : 8;
 }
 
 uint32_t groupsFor(uint32_t pixels) {

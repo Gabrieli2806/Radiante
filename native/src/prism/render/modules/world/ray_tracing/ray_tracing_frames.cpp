@@ -32,8 +32,8 @@ void RayTracingModule::render(RayTracingModuleContext &context) {
     GpuProfiler::mark(commandBuffer, "rt:prepare");
     bindScene(context);
 
-    // The passes of a phone's frame trace for themselves, and have nothing to trace yet.
-    if (rayQueriesOnly() && context.worldPrepareContext->tlas == nullptr) return;
+    // Flux's passes trace for themselves, and have nothing to trace yet.
+    if (tracer::flux() && context.worldPrepareContext->tlas == nullptr) return;
 
     ExecutionVariables variables = frameVariables();
     if (hasSharcRuntime_ && settings_.sharc && sharcUpdatePass_.has_value()) {
@@ -60,7 +60,7 @@ void RayTracingModule::render(RayTracingModuleContext &context) {
             GpuProfiler::pass(commandBuffer, entry.profilerMark);
         });
 
-    if (rayQueriesOnly()) logRayQueryFrames();
+    if (tracer::flux()) logRayQueryFrames();
 
     // What the script leaves in its global variables is where the next frame starts.
     for (auto &[name, value] : globalVariables_) {
@@ -138,7 +138,7 @@ void RayTracingModule::bindScene(RayTracingModuleContext &context) {
     for (const auto &[sceneTable, binding] : kSceneTables) {
         table->bindBuffer(scene.table(sceneTable), kSceneSet, binding);
     }
-    if (rayQueriesOnly()) {
+    if (tracer::flux()) {
         table->bindBuffer(scene.table(WorldPrepareContext::Table::RayQueryGroups), kSceneSet, kRayQueryGroupsBinding);
         table->bindBuffer(scene.table(WorldPrepareContext::Table::EntityObjectToWorld), kSceneSet,
                           kEntityTransformsBinding);

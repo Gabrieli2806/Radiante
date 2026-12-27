@@ -35,8 +35,9 @@ void main() {
             ivec2 tap = cell + way * PHONE_STEP;
             if (i == 4 || any(lessThan(tap, ivec2(0))) || any(greaterThanEqual(tap, cells))) { continue; }
             vec4 other = imageLoad(phoneSoftImage, ivec3(tap, PHONE_FROM));
+            vec4 there = imageLoad(phoneSoftImage, ivec3(tap, PHONE_SOFT_PLACE));
             float weight = (way.x == 0 || way.y == 0 ? 0.6 : 0.36) *
-                           phoneSameSurface(place.xyz, normal, off, imageLoad(phoneSoftImage, ivec3(tap, PHONE_SOFT_PLACE)));
+                           phoneSameSurface(place.xyz, normal, off, there) * float(phonePlaceMetal(place) == phonePlaceMetal(there));
             float apart = abs(luminance709(other.rgb) - level) * differs;
             weight *= exp(-apart * apart);
             sum += weight * other.rgb;

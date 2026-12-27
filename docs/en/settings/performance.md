@@ -8,6 +8,9 @@ For tips on which of these to change first, see [Quality and performance](../qua
 
 Defaults are radiante-pt's, the Bedrock RTX look ([bedrock-rtx.md](../bedrock-rtx.md)).
 
+Light Bounces, Mirror Reflections, Cache Deep Bounces and Glass/Water Checkerboard are how Radiante PT shares out its rays:
+with [Radiante Flux](quality-and-upscaling.md#the-ray-tracers) they do nothing, and its own settings are in Quality.
+
 | Control | Range | Default | What it does |
 |---|---|---|---|
 | **Light Bounces** | 1 – 128 | 4 | How many times light bounces. 4 to 2 is about +50% FPS, but the view from under water or through glass can go dark. With Cache Deep Bounces on, diffuse light past the second bounce comes from the radiance cache, so 3, 8 or 16 cost the same as 4; without it, more than 4 costs a lot. Mirrors and clear glass get extra bounces on their own. |
@@ -16,7 +19,7 @@ Defaults are radiante-pt's, the Bedrock RTX look ([bedrock-rtx.md](../bedrock-rt
 | **Water Texture** | 0% – 100% | 10% | How much of the resource pack's water texture shows over the surface, as Bedrock RTX draws it. 0% is clear, see-through water without the pattern. |
 | **Clear Teal Water** | 0% – 100% | 0% | How far the water of every biome is moved towards clear teal water: red is absorbed within a few blocks while green and blue carry on for dozens, so you see the bottom and the light shafts far off. 0% is the pack's own water. |
 | **Cache Deep Bounces** | On / Off | On | After the first bounce, light comes from the radiance cache instead of more tracing, and bounced surfaces skip block light lookups, as in Bedrock RTX. Much faster with many lights; bounced light may look slightly softer. Grey when the radiance cache (Use SHaRC, Advanced) is off. |
-| **Glass/Water Checkerboard** | On / Off | Off | Water and glass trace either their reflection or their refraction per pixel, alternating in a checkerboard, instead of both: one ray per pixel instead of two, as Bedrock RTX does. Off by default, as Bedrock's full-resolution picture needs both. |
+| **Water Checkerboard** | On / Off | Off | Each pixel of water traces its reflection or what is under it, alternating in a checkerboard, and takes the other from the pixels beside it: one ray per pixel instead of two, as Bedrock RTX does. Faster with much water in view, a little softer. Glass does not change, as it takes one ray already. |
 | **Carved Surfaces** (parallax) | On / Off | On | Depth on resource pack textures that have height maps — bricks and stones stand out. Off: flat textures and somewhat faster. Without a pack that has height maps, this control changes nothing visually. |
 | **Carved Depth** (advanced) | 0% – 200% | 100% | How deep Carved Surfaces carves the textures: packs make their height maps for different depths, so one that looks too deep or too flat can be set here. 0% is flat (the normal map still shows). Greyed out when Carved Surfaces is off. Costs nothing. |
 | **Bedrock Pack Materials** | On / Off | On | Bedrock RTX packs (`.mcpack`): metal, roughness and what glows are read straight from the pack's MER maps at full detail, as Bedrock does, instead of from the converted copy (ore specks and metal edges keep their reflections). No effect on Java packs. |

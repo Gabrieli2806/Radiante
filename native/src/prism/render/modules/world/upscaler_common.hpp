@@ -186,7 +186,7 @@ inline void recordGuideUpscales(gpu::CommandBuffer &commandBuffer,
         displayWidth,
         displayHeight,
     };
-    const bool all = gpu::Device::tracing() != gpu::TracingSupport::RayQuery;
+    const bool all = !gpu::Device::mobile();
     const bool motionRead = guideUse().motionVectors.exchange(false) || all;
     const bool normalRead = guideUse().normalRoughness.exchange(false) || all;
     recordPass(commandBuffer, descriptors, firstHitDepth, scale, displayWidth, displayHeight);

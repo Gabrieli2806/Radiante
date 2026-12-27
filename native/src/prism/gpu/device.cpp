@@ -49,6 +49,7 @@ struct CreatedDevice {
     bool opacityMicromap = false;
     uint32_t opacityMicromapMaxLevel = 0;
     bool rayQuery = false;
+    bool enoughDescriptorSets = false;
     bool xess = false;
     bool memoryBudget = false;
     std::unordered_set<std::string> extensions;
@@ -859,6 +860,7 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
         .opacityMicromap = micromapEnabled,
         .opacityMicromapMaxLevel = micromapMaxLevel,
         .rayQuery = rayQueryEnabled,
+        .enoughDescriptorSets = PhysicalDevice::bindsRayQueryFrame(physicalDeviceHandle),
         .xess = xessCompatible,
         .memoryBudget = extensions.enabled(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME),
         .extensions = {enabledExtensions.begin(), enabledExtensions.end()},
@@ -881,23 +883,34 @@ TracingSupport Device::tracing() {
     return g_created.tracing;
 }
 
+bool Device::mobile() {
+    return g_created.tracing == TracingSupport::RayQuery;
+}
+
+bool Device::fluxCapable() {
+    return g_created.rayQuery && g_created.enoughDescriptorSets;
+}
+
 VkPipelineStageFlags2 Device::tracingStages() {
-    return g_created.tracing == TracingSupport::Pipeline ? VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR :
-                                                           VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+    return VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT |
+           (g_created.tracing == TracingSupport::Pipeline ? VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR :
+                                                            VkPipelineStageFlags2{0});
 }
 
 VkPipelineStageFlags2 Device::stagesHere(VkPipelineStageFlags2 stages) {
     constexpr VkPipelineStageFlags2 kTracing = VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR;
-    if ((stages & kTracing) == 0 || g_created.tracing == TracingSupport::Pipeline) return stages;
-    return (stages & ~kTracing) | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+    if ((stages & kTracing) == 0) return stages;
+    if (g_created.tracing != TracingSupport::Pipeline) stages &= ~kTracing;
+    return stages | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
 }
 
 VkShaderStageFlags Device::shaderStagesHere(VkShaderStageFlags stages) {
     constexpr VkShaderStageFlags kTracing = VK_SHADER_STAGE_RAYGEN_BIT_KHR | VK_SHADER_STAGE_MISS_BIT_KHR |
                                             VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR | VK_SHADER_STAGE_ANY_HIT_BIT_KHR |
                                             VK_SHADER_STAGE_INTERSECTION_BIT_KHR | VK_SHADER_STAGE_CALLABLE_BIT_KHR;
-    if ((stages & kTracing) == 0 || g_created.tracing == TracingSupport::Pipeline) return stages;
-    return (stages & ~kTracing) | VK_SHADER_STAGE_COMPUTE_BIT;
+    if ((stages & kTracing) == 0) return stages;
+    if (g_created.tracing != TracingSupport::Pipeline) stages &= ~kTracing;
+    return stages | VK_SHADER_STAGE_COMPUTE_BIT;
 }
 
 // ---- Device

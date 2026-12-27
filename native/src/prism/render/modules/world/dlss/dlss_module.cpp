@@ -5,6 +5,7 @@
 #include "prism/render/pipeline.hpp"
 #include "prism/render/render_framework.hpp"
 #include "prism/render/renderer.hpp"
+#include "prism/render/tracer.hpp"
 #include "prism/util/logging.hpp"
 
 #include <algorithm>
@@ -282,8 +283,12 @@ bool DLSSModule::setOrCreateInputImages(std::vector<std::shared_ptr<gpu::DeviceL
     Frame &frame = frames_[frameIndex];
     for (uint32_t i = 0; i < inputImageNum; i++) {
         if (images[i] == nullptr) {
-            images[i] = gpu::DeviceLocalImage::create(framework->device(), framework->vma(), false, inputWidth_,
-                                                      inputHeight_, 1, formats[i], kInputUsage);
+            // Guides only Ray Reconstruction reads, which Flux does not connect to super resolution.
+            const bool unread = !rayReconstruction_ && tracer::flux() &&
+                                (i == DiffuseAlbedo || i == SpecularAlbedo || i == SpecularHitDepth);
+            images[i] = gpu::DeviceLocalImage::create(framework->device(), framework->vma(), false,
+                                                      unread ? 1 : inputWidth_, unread ? 1 : inputHeight_, 1, formats[i],
+                                                      kInputUsage);
         } else if (images[i]->width() != inputWidth_ || images[i]->height() != inputHeight_) {
             return false;
         }
@@ -414,20 +419,24 @@ void DLSSModule::build() {
         shaders[i] = gpu::Shader::create(device, (Renderer::folderPath / kUpscaleShaders[i]).string());
     }
 
-    lastDepth_ = gpu::DeviceLocalImage::create(device, framework->vma(), false, inputWidth_, inputHeight_, 1,
+    lastDepth_ = gpu::DeviceLocalImage::create(device, framework->vma(), false, rayReconstruction_ ? inputWidth_ : 1,
+                                               rayReconstruction_ ? inputHeight_ : 1, 1,
                                                VK_FORMAT_R16_SFLOAT,
                                                VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
 
     // A frame's images never change after the build, so its set is written once, here.
+    // These three are Ray Reconstruction's alone.
+    const uint32_t guideWidth = rayReconstruction_ ? inputWidth_ : 1;
+    const uint32_t guideHeight = rayReconstruction_ ? inputHeight_ : 1;
     for (uint32_t i = 0; i < frameCount; i++) {
         Frame &frame = frames_[i];
-        frame.biasMask = gpu::DeviceLocalImage::create(device, framework->vma(), false, inputWidth_, inputHeight_, 1,
+        frame.biasMask = gpu::DeviceLocalImage::create(device, framework->vma(), false, guideWidth, guideHeight, 1,
                                                        VK_FORMAT_R8_UNORM,
                                                        VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
-        frame.denoiserMotion = gpu::DeviceLocalImage::create(device, framework->vma(), false, inputWidth_, inputHeight_,
+        frame.denoiserMotion = gpu::DeviceLocalImage::create(device, framework->vma(), false, guideWidth, guideHeight,
                                                              1, VK_FORMAT_R16G16_SFLOAT,
                                                              VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
-        frame.keptDepth = gpu::DeviceLocalImage::create(device, framework->vma(), false, inputWidth_, inputHeight_, 1,
+        frame.keptDepth = gpu::DeviceLocalImage::create(device, framework->vma(), false, guideWidth, guideHeight, 1,
                                                         VK_FORMAT_R16_SFLOAT,
                                                         VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
         frame.upscaleTable = makeUpscaleTable(device);

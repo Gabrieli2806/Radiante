@@ -3,6 +3,7 @@ package com.g2806.radiante.client.option;
 import com.g2806.radiante.client.pipeline.Pipeline;
 import com.g2806.radiante.client.pipeline.PipelineBuild;
 import com.g2806.radiante.client.pipeline.PipelineSettings;
+import com.g2806.radiante.client.pipeline.RtAttributes;
 import com.g2806.radiante.client.render.BlockEmissionControls;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -20,7 +21,8 @@ import java.util.zip.Inflater;
 /**
  * The look of the game as one line of text, to hand to someone else: the shader pack's settings, tone mapping, the
  * night sky and the lighting options. What depends on the machine is left out - the upscaler and its mode, frame
- * generation, HDR, render distance, chunk building - so a code from a strong GPU does not slow down a weak one.
+ * generation, HDR, render distance, chunk building - so a code from a strong GPU does not slow down a weak one. The ray
+ * tracer goes with the look, as the two do not draw everything alike; one the GPU cannot run is not used there.
  *
  * <p>A code is text from a stranger. Importing one only ever sets settings that exist here, to values their own type
  * allows; anything else in it is skipped.
@@ -121,7 +123,7 @@ public final class SettingsCode {
                 // renderer's debug views are nobody's look.
                 String type = PipelineSettings.getModuleAttributeType(module.getValue(), name);
                 if (value == null || !name.startsWith(prefix) || type == null || !allowed(type, value)
-                    || name.contains("debug")) {
+                    || notCarried(name)) {
                     continue;
                 }
                 // Enum values repeat their attribute's name; "~" stands for it.
@@ -286,15 +288,25 @@ public final class SettingsCode {
             if (value != null && value.startsWith("~")) {
                 value = name + "." + value.substring(1);
             }
-            if (value == null || type == null || !allowed(type, value) || name.contains("debug")) {
+            if (value == null || type == null || !allowed(type, value) || notCarried(name)) {
                 parsed.skipped++;
                 continue;
             }
             values.put(name, value);
         }
         if (!values.isEmpty()) {
+            // A code from before there were two ray tracers is a look of the path tracer.
+            if (moduleName.equals(Pipeline.RAY_TRACING_MODULE_NAME) && !values.containsKey(RtAttributes.TRACER_ATTRIBUTE)
+                && PipelineSettings.getModuleAttributeType(moduleName, RtAttributes.TRACER_ATTRIBUTE) != null) {
+                values.put(RtAttributes.TRACER_ATTRIBUTE, "pt");
+            }
             parsed.modules.put(moduleName, values);
         }
+    }
+
+    /** The renderer's debug views, and what every build sets by itself. */
+    private static boolean notCarried(String name) {
+        return name.contains("debug") || name.equals(RtAttributes.FLUX_RAW_LIGHT_ATTRIBUTE);
     }
 
     private static String text(JsonElement element) {

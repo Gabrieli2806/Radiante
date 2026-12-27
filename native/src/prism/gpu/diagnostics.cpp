@@ -215,7 +215,7 @@ bool aftermathEnabled() {
 namespace {
 
 bool notes() {
-    return Device::tracing() == TracingSupport::RayQuery;
+    return Device::mobile();
 }
 
 // "123 MB free, 456 MB used by the game, 7890 memory regions", as Linux and Android tell it; nothing elsewhere.

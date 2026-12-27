@@ -119,6 +119,10 @@ TracingSupport PhysicalDevice::tracingSupport(VkPhysicalDevice device) {
                                                                                          TracingSupport::None;
 }
 
+bool PhysicalDevice::bindsRayQueryFrame(VkPhysicalDevice device) {
+    return descriptorSetsAtOnce(device) >= kRayQueryDescriptorSets;
+}
+
 bool PhysicalDevice::isRayTracingCapable(VkPhysicalDevice device) {
     return tracingSupport(device) == TracingSupport::Pipeline;
 }

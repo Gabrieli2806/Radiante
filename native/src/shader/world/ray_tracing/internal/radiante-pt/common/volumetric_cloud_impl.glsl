@@ -484,6 +484,57 @@ void vclFinishContext(inout VolumetricCloudSampleContext context, float normaliz
     context.layerIndex = layerIndex;
 }
 
+#ifdef VPT_COMPACT_CLOUDS
+// The three layers below in one, by the numbers that tell them apart: the path tracer has them written out one by one, which
+// is more than a phone's shader may hold.
+VolumetricCloudSampleContext sampleCloudContext(vec3 sampleWorldPos) {
+    float h = cloudHeight01(cloudPlanetPos(sampleWorldPos));
+    if (h <= 0.0 || h >= 1.0) { return invalidCloudSampleContext(); }
+    int layer = h < 0.4 ? 0 : (h < 0.8 ? 1 : 2);
+    bool cumulus = layer == 0;
+    bool cirrus = layer == 2;
+    float layerHeight01 = cumulus ? h / 0.4 : (cirrus ? (h - 0.8) / 0.2 : (h - 0.4) / 0.4);
+    float overcast = volumetricCloudOvercastBlend();
+    float coverageBase = vclLayerCoverageBase(
+        cumulus ? 0.92 : (cirrus ? 0.46 : 0.60),
+        cirrus ? VPT_VOLUMETRIC_CLOUD_COVERAGE * 0.22 :
+                 max(VPT_VOLUMETRIC_CLOUD_COVERAGE + (cumulus ? 0.12 : 0.08), cumulus ? 0.72 : 0.54));
+
+    VolumetricCloudSampleContext context = invalidCloudSampleContext();
+    vec2 weatherKmXZ;
+    vec3 curl = cumulus ? vec3(0.0000008, 0.7, 2.0) : (cirrus ? vec3(0.00000125, 0.7, 10.0) : vec3(0.000001, -0.3, 5.0));
+    vec3 posMeter = vclLayerFrame(context, sampleWorldPos, layerHeight01, curl.x, curl.y, curl.z, weatherKmXZ);
+
+    vec3 weatherAt = cumulus ? vec3(1.0, 0.0, 1.0) : (cirrus ? vec3(0.6, 0.739, 6.0) : vec3(0.5, 0.39, 2.0));
+    vec2 weatherUv = weatherKmXZ * VPT_VOLUMETRIC_CLOUD_WEATHER_SCALE * weatherAt.x + weatherAt.y;
+    weatherUv.y *= weatherAt.z;
+    vec3 signal = cumulus ? vec3(0.72, -0.04, 0.58) : (cirrus ? vec3(0.35, -0.30, 0.0) : vec3(0.56, -0.12, 0.34));
+    float weatherCoverage = volumetricCloudWeatherSignal(texture(volumetricCloudWeatherTexture, weatherUv).x, signal.x, signal.y,
+                                                         signal.z);
+
+    vec2 scroll = vclCoverageScroll(posMeter, cirrus ? 1.0 : mix(1.0, 0.10, overcast));
+    vec2 noiseAt = cumulus ? vec2(0.00000060, 0.50) : (cirrus ? vec2(0.000001, -0.39) : vec2(0.00000072, -0.11));
+    float noise = texture(volumetricCloudCoverageNoiseTexture, scroll * noiseAt.x + noiseAt.y).x;
+    float noiseCoverage;
+    if (cirrus) {
+        noiseCoverage = cloudSaturate(1.0 - pow(noise, 8.0)) * mix(0.26, 0.12, overcast);
+    } else {
+        float broad = texture(volumetricCloudCoverageNoiseTexture,
+                              scroll * (noiseAt.x * 0.57) + noiseAt.y + vec2(0.173, -0.121)).x;
+        noiseCoverage = cloudRemapClamped(mix(noise, broad, 0.55), cumulus ? 0.34 : 0.38, cumulus ? 0.76 : 0.78, 0.0, 1.0) *
+                        (cumulus ? mix(0.18, 0.22, overcast) : mix(0.24, 0.28, overcast));
+    }
+    float combined = noiseCoverage + weatherCoverage;
+    if (!cirrus) { combined = max(cloudSaturate(combined), overcast * (cumulus ? 0.60 : 0.36)); }
+    context.coverage = cloudSaturate(coverageBase * combined);
+    context.gradientShape =
+        cloudRemapClamped(layerHeight01, 0.10, cirrus ? 0.20 : 0.80, cumulus ? coverageBase * 1.9 : (cirrus ? 0.8 : 0.7),
+                          cirrus ? 0.5 : 0.2) *
+        cloudRemapClamped(layerHeight01, 0.00, cumulus ? 0.10 : 0.01, cumulus ? 0.5 : 0.1, 1.0);
+    vclFinishContext(context, h, layerHeight01, layer);
+    return context;
+}
+#else
 // Layer 0, cumulus.
 VolumetricCloudSampleContext prepareCloudLayer0(vec3 sampleWorldPos, float normalizedHeight, float layerHeight01) {
     float overcast = volumetricCloudOvercastBlend();
@@ -568,6 +619,7 @@ VolumetricCloudSampleContext sampleCloudContext(vec3 sampleWorldPos) {
     if (h < 0.8) { return prepareCloudLayer1(sampleWorldPos, h, (h - 0.4) / 0.4); }
     return prepareCloudLayer2(sampleWorldPos, h, (h - 0.8) / 0.2);
 }
+#endif
 
 // A cheap upper bound on whether a point can hold cloud, used to stride through empty sky.
 float sampleCloudMacroOccupancyFromContext(VolumetricCloudSampleContext context) {
@@ -608,11 +660,21 @@ float vclBillowDensity(VolumetricCloudSampleContext context, float frequency, fl
 // Extinction coefficient at a prepared point.
 float sampleCloudDensityFromContext(VolumetricCloudSampleContext context) {
     float overcast = volumetricCloudOvercastBlend();
+#ifdef VPT_COMPACT_CLOUDS
+    if (context.layerIndex < 0) { return 0.0; }
+    if (context.layerIndex < 2) {
+        bool cumulus = context.layerIndex == 0;
+        return vclBillowDensity(context, cumulus ? 1.0 : 2.0, cumulus ? 0.25 : 0.1,
+                                VPT_VOLUMETRIC_CLOUD_DENSITY * mix(cumulus ? 1.60 : 0.26, cumulus ? 2.10 : 0.40, overcast));
+    }
+#endif
     switch (context.layerIndex) {
+#ifndef VPT_COMPACT_CLOUDS
         case 0:
             return vclBillowDensity(context, 1.0, 0.25, VPT_VOLUMETRIC_CLOUD_DENSITY * mix(1.60, 2.10, overcast));
         case 1:
             return vclBillowDensity(context, 2.0, 0.1, VPT_VOLUMETRIC_CLOUD_DENSITY * mix(0.26, 0.40, overcast));
+#endif
         case 2: {
             // Cirrus: base noise only, at three times the frequency, no detail erosion.
             float densityBase = VPT_VOLUMETRIC_CLOUD_DENSITY * mix(0.12, 0.09, overcast);
@@ -807,6 +869,39 @@ void vclBlendBelowHorizon(inout VolumetricCloudResult result, vec3 rayDir) {
     }
 }
 
+#ifdef VPT_COMPACT_CLOUDS
+// vclSunTransport below, and the transport upwards for the light of the sky (applyVolumetricCloudBudgeted), with the march
+// written once for the four rays: each copy of it is a sixth of what a phone's shader may hold.
+void vclTransports(vec3 samplePos, vec3 up, vec3 lightDir, int lightStepCount, int ambientStepCount, float shadowWeight,
+                   float softness, bool sun, bool ambient, inout vec2 sunTransport, inout vec2 ambientTransport) {
+    vec3 start = samplePos + lightDir * 5.0;
+    vec3 aside = vec3(0.0);
+    vec2 middle = vec2(1.0);
+    vec2 sides = vec2(0.0);
+    [[dont_unroll]] for (int i = 0; i < 4; i++) {
+        bool skyward = i == 3;
+        if (skyward ? !ambient : (!sun || shadowWeight <= 1e-4 || (i > 0 && softness <= 1e-4))) { continue; }
+        vec3 from = skyward ? samplePos + up * 5.0 : start + (i == 0 ? vec3(0.0) : (i == 1 ? aside : -aside));
+        vec3 way = skyward ? up : lightDir;
+        float along = volumetricCloudSegmentLength(from, way);
+        vec2 passed = marchCloudLightTransport(from, way, along,
+                                               skyward ? ambientStepCount : (i == 0 ? lightStepCount : max(lightStepCount / 2, 1)),
+                                               skyward ? 0.50 : 0.175);
+        if (skyward) {
+            ambientTransport = passed;
+        } else if (i == 0) {
+            middle = passed;
+            aside = vclShadowOffsetDirection(lightDir) * (clamp(along * 0.04, 40.0, 450.0) * softness);
+        } else {
+            sides += passed;
+        }
+    }
+    if (!sun) { return; }
+    if (softness > 1e-4) { middle = mix(middle, middle * 0.50 + sides * 0.25, softness); }
+    sunTransport = mix(vec2(1.0), middle, shadowWeight);
+}
+#endif
+
 // Light transport towards the dominant light from a sample, with the optional soft-shadow taps; (1, 1) when cloud
 // self-shadowing is off (light near the horizon or strength 0).
 vec2 vclSunTransport(vec3 samplePos, vec3 lightDir, int lightStepCount, float shadowWeight, float softness) {
@@ -912,6 +1007,12 @@ VolumetricCloudResult applyVolumetricCloudBudgeted(
             refreshSun = refreshSun || change > 0.06 || context.coverage < 0.12;
             refreshAmbient = refreshAmbient || change > 0.08;
         }
+#ifdef VPT_COMPACT_CLOUDS
+        vclTransports(samplePos, up, lightDir, lightStepCount, ambientStepCount, shadowWeight, softness, refreshSun, refreshAmbient,
+                      sunTransport, ambientTransport);
+        sunAge = refreshSun ? sunReuse : sunAge - 1;
+        ambientAge = refreshAmbient ? ambientReuse : ambientAge - 1;
+#else
         if (refreshSun) {
             sunTransport = vclSunTransport(samplePos, lightDir, lightStepCount, shadowWeight, softness);
             sunAge = sunReuse;
@@ -926,6 +1027,7 @@ VolumetricCloudResult applyVolumetricCloudBudgeted(
         } else {
             ambientAge -= 1;
         }
+#endif
 
         float radius = clamp(length(planetPos), VPT_ATMOSPHERE_RG, VPT_ATMOSPHERE_RT);
         vec3 sunlight = sampleCloudAtmosphereTransmittance(radius, dot(up, lightDir)) * lightRadiance;

@@ -4,8 +4,8 @@
 // The air between the camera and what it sees, on phones, and the sun's light in it: the haze of a morning, and the shafts
 // between trees and through a window. The PC keeps two grids of the world around the camera, relights thousands of their
 // cells a frame and marches every pixel through them (common/fog_march.glsl). Here what the camera sees is cut into cells
-// PHONE_AIR_CELL pixels wide and PHONE_AIR_SLICES deep. Each sends one ray to the sun a frame, from another point every time, and keeps what
-// it learnt (air.comp); what the light of a column comes to on the way out is added up once (air_sum.comp), and a pixel only
+// PHONE_AIR_CELL pixels wide and PHONE_AIR_SLICES deep. Each sends one ray to the sun a frame, from another point every time,
+// and keeps what it learnt (air.comp); what the light of a column comes to on the way out is added up once (air_sum.comp), and a pixel only
 // looks it up at its distance. Needs phone_light.glsl.
 
 const int PHONE_AIR_SLICES = 16;
@@ -20,10 +20,22 @@ const int PHONE_AIR_CELL = 12;
 #endif
 layout(set = 5, binding = 60, rgba16f) uniform PHONE_AIR_LIGHT_ACCESS image3D phoneAirLightImage;
 
-bool phoneAirLit() {
-    return worldUBO.skyType == 1 && skyUBO.cameraSubmersionType == 3 && skyUBO.hasBlindnessOrDarkness == 0 &&
-           VPT_VOLUMETRIC_LIGHT_MODE != 0 && fogVolumeHasMedium();
+#ifndef VPT_WATER_GOD_RAYS
+#    define VPT_WATER_GOD_RAYS 0.12
+#endif
+
+// With the camera under water the grid holds the sun in that: shafts through the waves (Underwater Light Rays; waterGodRays
+// in pt/pt_volumetric.glsl), as far as those reach.
+const float PHONE_WATER_SHAFTS = 48.0;
+bool phoneAirWet() {
+    return worldUBO.skyType == 1 && skyUBO.cameraSubmersionType == 1 && skyUBO.hasBlindnessOrDarkness == 0 &&
+           VPT_WATER_GOD_RAYS > 0.0;
 }
+bool phoneAirLit() {
+    return phoneAirWet() || (worldUBO.skyType == 1 && skyUBO.cameraSubmersionType == 3 && skyUBO.hasBlindnessOrDarkness == 0 &&
+                             VPT_VOLUMETRIC_LIGHT_MODE != 0 && fogVolumeHasMedium());
+}
+float phoneAirReach() { return phoneAirWet() ? PHONE_WATER_SHAFTS : fogVolumeReach(); }
 ivec2 phoneAirCells() { return (imageSize(outputImage) + PHONE_AIR_CELL - 1) / PHONE_AIR_CELL; }
 int phoneAirTurn(uint frame) { return int(frame & 1u) * PHONE_AIR_SLICES; }
 
@@ -56,6 +68,8 @@ float phoneShaftLength(float distance) {
 }
 
 #ifdef PHONE_AIR_READ
+#include "hooks/dimension_sky.glsl"
+
 // The sums: rgb the sun's light in the air up to the end of each slice, a the fog on the way; behind them the sky's light.
 layout(set = 5, binding = 62) uniform sampler3D phoneAirTexture;
 
@@ -63,6 +77,25 @@ layout(set = 5, binding = 62) uniform sampler3D phoneAirTexture;
 vec2 phoneAirAcross(ivec2 pixel) {
     return min((vec2(pixel) + 0.5) / float(PHONE_AIR_CELL), vec2(phoneAirCells()) - 0.5) /
            vec2(textureSize(phoneAirTexture, 0).xy);
+}
+
+// The air's own haze over the distance (aerialPerspective in common/biome_haze.glsl): far land fades towards the sky behind
+// it, in every fog mode, as at the end of world/main/main_fog.glsl.
+void phoneDistance(vec3 direction, float distance, inout vec3 through, inout vec3 added) {
+    if (VPT_AERIAL_PERSPECTIVE <= 0.0 || distance >= INF_DISTANCE) { return; }
+    // Radiante's own air, with Bedrock's fog off, hazes the distance already.
+    float marched = 0.0;
+#if !(defined(VPT_BEDROCK_FOG) && VPT_BEDROCK_FOG != 0)
+    if (VPT_VOLUMETRIC_LIGHT_MODE != 0) {
+        vec3 scattered, taken;
+        volumetricAirMedium(0.0, scattered, taken);
+        marched = volumetricLightLuminance(taken) * volumetricAirDensity() * 0.45 * max(skyUBO.fogControls.z, 0.0);
+    }
+#endif
+    vec3 clear, haze;
+    aerialPerspective(direction, distance, marched, clear, haze);
+    through *= clear.g;
+    added = added * clear.g + haze;
 }
 
 // The haze of the biome, where the fog's volume does not have it (common/biome_haze.glsl).
@@ -101,13 +134,30 @@ void phoneAir(vec3 direction, float distance, float open, vec2 across, out vec3 
         homogeneousMediumSegment(distance, vec3(extinction), glow, through, added);
         return;
     }
-    if (skyUBO.cameraSubmersionType == 1) { return; }
+    if (skyUBO.cameraSubmersionType == 1) {
+        // The water itself is laid on stretch by stretch (phoneWaterStretch); here is the sun in it.
+        if (phoneAirWet()) {
+            float slices = phoneAirShare(min(distance, PHONE_WATER_SHAFTS), PHONE_WATER_SHAFTS) * float(PHONE_AIR_SLICES);
+            added = textureLod(phoneAirTexture, vec3(across, (max(slices, 1.0) - 0.5) / float(2 * PHONE_AIR_SLICES)), 0.0).rgb *
+                    min(slices, 1.0);
+            if (!finiteVec3(added)) { added = vec3(0.0); }
+        }
+        return;
+    }
     if (worldUBO.skyType != 1) {
         // The End's sky is its fog's colour already.
         if (!sky || worldUBO.skyType == 0) {
             vec3 fog = worldUBO.skyType == 0 ?
                            worldUBO.fogColor.rgb * NETHER_FOG_SCALE :
                            dot(max(worldUBO.fogColor.rgb, vec3(0.0)), vec3(0.2126, 0.7152, 0.0722)) * vec3(1.3, 0.8, 1.85) * 0.15;
+#ifndef RADIANTE_HOOK_DIMENSION_SKY_DEFAULT
+            // A pack's fog of the Nether and the End (hooks/dimension_sky.glsl).
+            if (worldUBO.skyType == 0) {
+                hookNetherFog(fog, fogDensity);
+            } else {
+                hookEndFog(fog, fogDensity);
+            }
+#endif
             float clear = exp(-max(distance - worldUBO.fogStart, 0.0) * fogDensity);
             through = vec3(clear);
             added = fog * (1.0 - clear);
@@ -157,6 +207,7 @@ void phoneAir(vec3 direction, float distance, float open, vec2 across, out vec3 
             through = vec3(1.0);
         }
     }
+    if (worldUBO.skyType == 1) { phoneDistance(direction, distance, through, added); }
 }
 #endif // PHONE_AIR_READ
 

@@ -1,0 +1,25 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// The sun on what a mirror shows (mirrored.comp): a ray of its own, as the shadows in a reflection are as sharp as any.
+#include "world/phone/phone_pass.glsl"
+#include "world/phone/phone_trace.glsl"
+#include "world/phone/phone_surface.glsl"
+#include "world/phone/phone_light.glsl"
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(pixel, imageSize(outputImage)))) { return; }
+    uint flags = imageLoad(phoneStateImage, ivec3(pixel, PHONE_VIEW)).w;
+    if ((flags & (PHONE_MIRRORS | PHONE_MIRROR_SKY)) != PHONE_MIRRORS) { return; }
+    vec3 light = imageLoad(phoneLightImage, ivec3(pixel, PHONE_WEIGHT)).rgb;
+    if (light.r + light.g + light.b <= 1e-6) { return; }
+    phoneLoadFrame();
+    vec3 passed;
+    vec3 from = uintBitsToFloat(imageLoad(phoneStateImage, ivec3(pixel, PHONE_MIRROR)).xyz);
+    vec3 direction = SampleVMFXi(phoneNoise(pixel, 23u), g_sunDirection, g_sunSpread);
+    if (phoneTrace(PHONE_FOR_SHADOW, WORLD_MASK | PLAYER_MASK, from, direction, 512.0, passed).x != 0u) { return; }
+    vec4 shown = imageLoad(phoneLightImage, ivec3(pixel, PHONE_SHOWN));
+    shown.rgb += light * passed * phoneThroughWater(direction.y, 0u, true);
+    imageStore(phoneLightImage, ivec3(pixel, PHONE_SHOWN), shown);
+}

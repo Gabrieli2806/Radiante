@@ -19,6 +19,18 @@ controles que más cuestan, en combinaciones ya probadas:
 | **Alta** | Balanced | Sí | Vanilla | 16 chunks | 3 | Sí | 16 muestras |
 | **Ultra** | Quality | Sí | Volumétricas | 24 chunks | 4 | Sí | 24 muestras |
 
+Con [Radiante Flux](opciones/calidad-y-escalado.md#los-trazadores) como Trazador, estos ocupan el lugar de los Rebotes de
+Luz:
+
+| Nivel | Luz a Resolución Completa | Rayos de Luz Suave | Actualizaciones de Luz | Sombras Nítidas en Reflejos |
+|---|---|---|---|---|
+| **Baja** | No | 1 | 8 | No |
+| **Media** | No | 1 | 32 | Sí |
+| **Alta** | Sí | 1 | 64 | Sí |
+| **Ultra** | Sí | 2 | 128 | Sí |
+
+Un teléfono tiene niveles propios, más ligeros, y todo lo que queda por encima se puede elegir a mano.
+
 El Muestreo de Luz de Bloques queda activado en todos los niveles. El modo se aplica al escalador que uses (Modo DLSS,
 o Modo de Escalado con FSR y XeSS). Cambiar uno de estos controles a mano muestra **Personalizada**; una instalación
 nueva también puede mostrarlo, porque los valores por defecto no coinciden con ningún nivel.

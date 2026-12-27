@@ -29,6 +29,6 @@ by this permission.
 
 ## Scope
 
-These permissions cover only the parts of Radiante whose copyright holders have granted them. Code that remains
-from Radiance and MCVR stays under its original licences unless their authors grant the same permissions. If you
+These permissions cover only the parts of Radiante whose copyright holders have granted them. Code whose
+copyright others hold stays under its original licence unless they grant the same permissions. If you
 modify Radiante, you may extend these permissions to your version, but you are not obliged to do so.

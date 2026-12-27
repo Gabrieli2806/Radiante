@@ -25,10 +25,15 @@ vec4 srgbToLinear(vec4 srgbColor) {
     return vec4(srgbToLinear(srgbColor.rgb), srgbColor.a);
 }
 
+// A shader that never asks for the decode says so (RADIANTE_LINEAR_TEXTURES), and does without it at every read.
+#ifdef RADIANTE_LINEAR_TEXTURES
+vec4 applySrgbToLinear(vec4 sampledColor, bool isSRGB) { return sampledColor; }
+#else
 vec4 applySrgbToLinear(vec4 sampledColor, bool isSRGB) {
     if (isSRGB) { return srgbToLinear(sampledColor); }
     return sampledColor;
 }
+#endif
 
 // The same decode wrapped around each kind of read the shaders use.
 

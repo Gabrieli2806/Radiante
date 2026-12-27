@@ -1,3 +1,4 @@
+#include "prism/render/tracer.hpp"
 #include "prism/render/modules/world/ray_tracing/submodules/world_prepare.hpp"
 #include "prism/gpu/device.hpp"
 #include "prism/render/gpu_profiler.hpp"
@@ -41,10 +42,6 @@ constexpr std::string_view kRayQueryGroups[] = {"default",    "clouds",         
 uint32_t rayQueryGroup(std::string_view name) {
     const auto found = std::find(std::begin(kRayQueryGroups), std::end(kRayQueryGroups), name);
     return found == std::end(kRayQueryGroups) ? 0u : static_cast<uint32_t>(found - std::begin(kRayQueryGroups));
-}
-
-bool rayQueriesOnly() {
-    return gpu::Device::tracing() == gpu::TracingSupport::RayQuery;
 }
 
 // Development timings (RADIANTE_DEV_PROFILE): where preparing the scene spends its time, averaged over 300 frames.
@@ -217,7 +214,7 @@ const WorldPrepare::ChunkCache &WorldPrepare::refreshChunkCache(Chunks &chunks) 
         for (uint32_t j = 0; j < chunk->geometryCount; j++) {
             cache.hitGroupNames.push_back(groupNames != nullptr && j < groupNames->size() ? &(*groupNames)[j]
                                                                                         : &kDefaultGroup);
-            if (rayQueriesOnly()) cache.rayQueryGroups.push_back(rayQueryGroup(*cache.hitGroupNames.back()));
+            cache.rayQueryGroups.push_back(rayQueryGroup(*cache.hitGroupNames.back()));
             cache.indexAddresses.push_back((*chunk->indexBufferAddresses)[j]);
             cache.positionAddresses.push_back((*chunk->positionBufferAddresses)[j]);
             cache.materialAddresses.push_back((*chunk->materialBufferAddresses)[j]);
@@ -587,12 +584,12 @@ void WorldPrepareContext::addEntityInstances(WorldPrepare &prepare,
 
         const uint32_t geometryCount = entity->geometryCount;
         const auto *groupNames = entity->geometryGroupNames.get();
-        if (rayQueriesOnly()) entityTransforms_.push_back(toMatrix(transform));
+        if (tracer::flux()) entityTransforms_.push_back(toMatrix(transform));
         entityHitGroupNames_.push_back(&kShadowGroup);
         for (uint32_t j = 0; j < geometryCount; j++) {
             entityHitGroupNames_.push_back(groupNames != nullptr && j < groupNames->size() ? &(*groupNames)[j]
                                                                                          : &kDefaultGroup);
-            if (rayQueriesOnly()) entityRayQueryGroups_.push_back(rayQueryGroup(*entityHitGroupNames_.back()));
+            if (tracer::flux()) entityRayQueryGroups_.push_back(rayQueryGroup(*entityHitGroupNames_.back()));
             entityIndexAddresses_.push_back((*entity->indexBufferAddresses)[j]);
             entityPositionAddresses_.push_back((*entity->positionBufferAddresses)[j]);
             entityMaterialAddresses_.push_back((*entity->materialBufferAddresses)[j]);
@@ -649,7 +646,7 @@ void WorldPrepareContext::stageTables(const WorldPrepare::ChunkCache &cache,
     stage(Table::MaterialAddresses, cache.materialAddresses.data(), chunkGeometries, entityMaterialAddresses_);
     stage(Table::LastIndexAddresses, noData, chunkGeometries, entityLastIndexAddresses_);
     stage(Table::LastPositionAddresses, noData, chunkGeometries, entityLastPositionAddresses_);
-    if (rayQueriesOnly()) {
+    if (tracer::flux()) {
         stage(Table::RayQueryGroups, cache.rayQueryGroups.data(), chunkGeometries, entityRayQueryGroups_);
         // A hit's record says which instance it is of, not how that one is turned. Sections never are.
         glm::mat4 first(0.0f);

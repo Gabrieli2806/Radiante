@@ -63,6 +63,7 @@
         hasTransparentReflectionSecondHit = false;
         transparentReflectionSecondHitDistance = 0.0;
         useTransparentSplit = false;
+        checkerboardLeftOut = 0;
 #    if USE_SHARC && SHARC_QUERY
         sharcDebugBounceCount = 0;
         sharcDebugCacheHit = false;
@@ -193,15 +194,16 @@
 
                 if (useTransparentSplit) {
                     // Checkerboard (VPT_TRANSPARENT_CHECKERBOARD): one cell traces the reflection, the other the
-                    // refraction, swapping every frame, each at twice its weight - one ray per pixel instead of two,
-                    // as Bedrock RTX does for water and glass. The branch left out counts as traced and black.
+                    // refraction, swapping every frame - one ray per pixel instead of two, as Bedrock RTX does for
+                    // water and glass. The branch left out is taken from the pixels beside it, which traced it, in a
+                    // pass of its own (world/checkerboard_fill.comp): left black with the other at twice its weight, the
+                    // pattern stayed in the picture as dark dots over everything under the water.
                     bool traceReflection = true;
                     bool traceRefraction = true;
-                    float branchWeight = 1.0;
                     if (VPT_TRANSPARENT_CHECKERBOARD != 0 && isHand == 0) {
                         traceReflection = checkerboardCell(pixel);
                         traceRefraction = !traceReflection;
-                        branchWeight = 2.0;
+                        checkerboardLeftOut = traceReflection ? 2 : 1;
                         hasTransparentReflection = !traceReflection;
                         hasTransparentRefraction = !traceRefraction;
                     }
@@ -224,7 +226,6 @@
                                         firstHitNormal, selectedFirstHit.reflectionPos, 0x9E3779B9u, true,
                                         transparentReflectionRay)) {
 #endif
-                        transparentReflectionRay.throughput *= branchWeight;
                         traceTransparent(transparentReflectionRay, startBounce, isHand,
 #    if SHARC_QUERY && USE_SHARC
                                          sharcParameters, sharcDebugBounceCount, sharcDebugCacheHit,
@@ -244,7 +245,6 @@
                     if (traceRefraction &&
                         initTransparent(firstHitRay, firstHitMat, firstHitIncomingDirection, firstHitNormal,
                                         firstHitWorldPos, 0x3C6EF372u, false, transparentRefractionRay)) {
-                        transparentRefractionRay.throughput *= branchWeight;
                         bool hasTransparentRefractionSecondHit = false;
                         float transparentRefractionSecondHitDistance = 0.0;
                         traceTransparent(transparentRefractionRay, startBounce, isHand,
@@ -269,6 +269,11 @@
 #if VPT_NRD_SIGNALS
                     reflectionSeen.before += g_passThroughRadiance;
                     if (firstHitWaterSurface) { refractionSeen.before += firstHitRay.directLightRadiance; }
+                    if (checkerboardLeftOut != 0) {
+                        // Only what both kinds of pixel have: the rest would stand in every other one.
+                        reflectionSeen.before = g_passThroughRadiance;
+                        refractionSeen.before = firstHitWaterSurface ? firstHitRay.directLightRadiance : vec3(0.0);
+                    }
                     reflectionTraced = transparentReflectionRadiance;
                     refractionTraced = transparentRefractionRadiance;
 #endif
@@ -282,6 +287,16 @@
                     favourPastFirstHit = rayFavourCurrent(mainRay);
                 }
             } else {
+#if VPT_NRD_SIGNALS
+                // A mirror shows another surface, as water does: noted for NRD, which cleans it by that surface's guides
+                // (main_guides.glsl). By the mirror's own it kept the grain of what it reflects, as a reflection this
+                // sharp is hardly filtered, and its edge ran into the floor in front of it.
+                nrdMirror = !isFirstHitDiffuse && isHand == 0 && firstHitMat.metallic > 0.9 &&
+                            firstHitMat.roughness < NRD_MIRROR_ROUGHNESS && glassSeen.kind != SEEN_SURFACE;
+                g_seen = SEEN_NONE;
+                g_noteReflection = nrdMirror;
+                nrdMirrorReflects = mainRay.throughput;
+#endif
 #if VPT_RESTIR_GI != 0
                 vec3 restirGiOrigin = mainRay.origin;
                 vec3 restirGiDirection = mainRay.direction;
@@ -293,6 +308,10 @@
                               sharcParameters, sharcDebugBounceCount, sharcDebugCacheHit,
 #    endif
                               hasSecondHit, distFirstToSecond);
+#if VPT_NRD_SIGNALS
+                g_noteReflection = false;
+                if (nrdMirror) { reflectionSeen = g_seen; }
+#endif
 #if VPT_RESTIR_GI != 0
                 // The first diffuse bounce of what the camera sees: resampled across frames and neighbours
                 // (pt/pt_restir_gi.glsl). Not the hand: it moves with the camera, and averages its own samples.

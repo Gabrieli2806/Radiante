@@ -264,6 +264,7 @@ def frame_of(config, ray_query):
     config["execution"] = frame["execution"]
     config.pop("sharc", None)
     replaced = {texture["name"] for texture in frame.get("textures", [])}
+    config["buffers"] = config.get("buffers", []) + frame.get("buffers", [])
     config["textures"] = [t for t in config.get("textures", []) if t["name"] not in replaced] + frame.get("textures", [])
     return config
 

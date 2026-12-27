@@ -1,6 +1,7 @@
 #include "prism/render/modules/world/shader_pack/shader_pack_internal.hpp"
 
 #include "prism/render/renderer.hpp"
+#include "prism/render/tracer.hpp"
 #include "prism/util/logging.hpp"
 
 #include <algorithm>
@@ -26,8 +27,11 @@ ShaderPack::BuildConfig ShaderPack::buildConfigFromRayTracingAttributes(const st
             config.shouldUseSharc = value == "render_pipeline.true";
         } else if (key == "render_pipeline.module.ray_tracing.attribute.debug_view") {
             config.debugView = value;
+        } else if (key == "render_pipeline.module.ray_tracing.attribute.tracer") {
+            config.flux = value == "flux";
         }
     }
+    config.flux = (config.flux && tracer::fluxAvailable()) || gpu::Device::mobile();
     return config;
 }
 
@@ -37,7 +41,9 @@ bool ShaderPack::initialize(const BuildConfig &config, std::string &error) {
 
 bool ShaderPack::initialize(const BuildConfig &config,
                             std::string &error,
-                            const ShaderPackLoader::LoadOptions &options) {
+                            const ShaderPackLoader::LoadOptions &given) {
+    ShaderPackLoader::LoadOptions options = given;
+    options.flux = config.flux;
     const fs::path builtIn = builtInShaderPackPath();
     // RADIANTE_PACK_FOLDER: a pack's folder, beside the settings, in place of the chosen one. On a phone a shader is tried
     // out by copying its file there, without a new jar.
@@ -62,7 +68,7 @@ bool ShaderPack::initialize(const BuildConfig &config,
     if (!ShaderPackLoader::addDebugViewDefinitions(shaderPack_.debugViews, debugView_, shaderAttributes_)) {
         radiante::err() << "[ShaderPack] no debug view named " << debugView_ << " in this pack" << std::endl;
     }
-    ShaderPackLoader::addResourceDefinitions(shaderPack_.textures, shaderPack_.buffers, shaderAttributes_);
+    ShaderPackLoader::addResourceDefinitions(shaderPack_, shaderAttributes_);
 
     // What the runtime attributes start at in WorldUBO.packParams: the values this build was asked for.
     runtimeValues_.fill(glm::vec4(0.0f));
