@@ -19,6 +19,8 @@
 #endif
 // How many frames the short mean is made of, at the most.
 const float SOON_FRAMES = 6.0;
+// How many frames still count where a block has changed: whether that did anything to the light is for the two means to say.
+const float BLOCK_FRAMES = 16.0;
 
 void main() {
     ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
@@ -65,8 +67,9 @@ void main() {
     if (weights > 0.02 && finiteVec3(known.rgb) && finiteVec3(soon.rgb)) {
         known /= weights;
         soon /= weights;
-        // Since the light here changed, no more than the frames after it.
-        float before = min(known.a, phoneChangedAgo(place.xyz) + (phoneTimeSet() ? 0.0 : 1.0));
+        // Since a lamp here changed, no more than the frames after it; since a block did, somewhat fewer.
+        vec2 ago = phoneChangedAgo(place.xyz);
+        float before = min(known.a, min(ago.x + (phoneTimeSet() ? 0.0 : 1.0), ago.y + BLOCK_FRAMES));
         float shortly = luminance709(soon.rgb);
         float long_ = luminance709(known.rgb);
         // How far apart chance puts them: the spread of single frames, less by how many the short one is made of.

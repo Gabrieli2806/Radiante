@@ -14,7 +14,7 @@
 // other callers (a blended face's own light, pt_direct.glsl) trace theirs at once, as before.
 
 // A pack's shadow and reflection ray origins (hooks/ray_origins.glsl); radiante-pt's compiles out.
-#include "hooks/ray_origins.glsl"
+#include "common/player_shadows.glsl"
 
 const uint PT_SHADOW_CELESTIAL = 0u; // the sun or the moon (sampleSurfaceDirectLight)
 const uint PT_SHADOW_BLOCK = 1u;     // the block light picked (sampleBlockLight, sampleBlockLightRestir)

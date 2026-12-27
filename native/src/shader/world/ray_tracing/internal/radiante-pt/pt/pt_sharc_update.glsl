@@ -29,7 +29,7 @@ void traceSharcUpdate(
         if (b > 1) {
             mask = WORLD_MASK | PLAYER_MASK | FISHING_BOBBER_MASK | CLOUD_MASK;
         } else if (b == 0 && worldUBO.isFirstPerson > 0) {
-            mask = WORLD_MASK | FISHING_BOBBER_MASK | PARTICLE_MASK | CLOUD_MASK;
+            mask = WORLD_MASK | FISHING_BOBBER_MASK | PARTICLE_MASK | CLOUD_MASK | vptOwnBodyMask(RADIANTE_PLAYER_BOUNCE);
         }
         float len = (b <= 1) ? 1000.0 : 384.0;
 

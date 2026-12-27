@@ -23,5 +23,7 @@ inline constexpr std::string_view kShaderPackFeatures[] = {
     "footprints",       // hooks/footprints.glsl
     "falling_weather",  // hooks/rain_streak.glsl, radianteIsSnowfall
     "changes_every_frame",  // hookChangesEveryFrame() for hookSurface
+    "player_shadows",       // hookPlayerShadow, hookHeldLightPosition in hooks/ray_origins.glsl
+    "flux",                 // the pack is written for Radiante Flux too, although it replaces files of Radiante PT's
     "denoiser_signals",     // the first hit's light split for a denoiser, water's two views apart (VPT_NRD_SIGNALS)
 };

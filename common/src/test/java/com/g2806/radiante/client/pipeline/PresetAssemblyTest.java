@@ -339,11 +339,23 @@ class PresetAssemblyTest {
         Pipeline.followTracer();
         assertFalse(Pipeline.usesFlux());
         assertTrue(Pipeline.fluxChosen(), "Flux is back with the next pack that has it");
+        assertEquals("pt", built(RtAttributes.TRACER_ATTRIBUTE), "and the renderer is told who draws now");
         assertTrue(has(Pipeline.NRD_MODULE_NAME));
         PipelineShaderPack.selectShaderPack(PipelineShaderPack.builtInShaderPackPath());
         Pipeline.followTracer();
         assertTrue(Pipeline.usesFlux());
         assertFalse(has(Pipeline.NRD_MODULE_NAME));
+    }
+
+    @Test
+    void rayReconstructionOutlivesAPackFluxCannotDraw() {
+        Pipeline.switchTracer(true, Presets.RT_DLSSRR.key);
+        PipelineShaderPack.selectShaderPack(OTHER_PACK);
+        Pipeline.followTracer();
+        PipelineShaderPack.selectShaderPack(PipelineShaderPack.builtInShaderPackPath());
+        Pipeline.followTracer();
+        assertTrue(Pipeline.usesFlux());
+        assertTrue(Pipeline.usesRayReconstruction());
     }
 
     /** A code from before there were two tracers is a look of Radiante PT; what a build sets by itself is not carried. */

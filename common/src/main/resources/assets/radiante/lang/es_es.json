@@ -903,6 +903,7 @@
   "screen.radiante.shader_packs.needs_emission": "Este paquete necesita Emisión de Bloques, que está apagada.",
   "screen.radiante.shader_packs.own_denoiser": "DLSS sustituye solo al denoiser de este paquete. Para usar el suyo, desactiva Reconstrucción de Rayos en Calidad > Avanzado.",
   "screen.radiante.shader_packs.own_denoiser.flux": "Radiante Flux limpia la luz por sí mismo: el denoiser de este paquete solo se usa con Radiante PT.",
+  "screen.radiante.shader_packs.drawn_by_pt": "A este paquete lo dibuja Radiante PT: cambia partes suyas que Radiante Flux no tiene.",
   "options.radiante.ray_reconstruction.own_denoiser": "El paquete de shaders en uso trae su propio denoiser. Activado, DLSS ocupa su lugar; desactivado, se usa el del paquete.",
   "screen.radiante.shader_packs.problem.nested": "configs.json está dentro de la carpeta \"%s\": comprime los archivos del paquete, no la carpeta.",
   "screen.radiante.shader_packs.problem.no_config": "No hay configs.json arriba del todo: no es un paquete de shaders de Radiante.",
