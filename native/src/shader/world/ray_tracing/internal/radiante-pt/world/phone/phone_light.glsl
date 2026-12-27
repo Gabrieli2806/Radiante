@@ -18,7 +18,8 @@ vec3 g_airLight = vec3(0.0);
 // How many pixels a shadow's soft edge is wide, thrown by something `off` blocks from the surface, seen `travelled` away: a
 // sun of g_sunSpread throws nearly all of its light within twice this angle of its middle.
 float phoneShadeReach(float off, float travelled, ivec2 size) {
-    return 1.5 * inversesqrt(g_sunSpread) * off / (2.0 * phoneConeSpread(vec2(size)) * max(travelled, 0.1));
+    // A pack may have its shadows harder (hookShadowSoftness): smoothed as wide as ever, they came out as soft as without it.
+    return phoneShadowSoftness() * 1.5 * inversesqrt(g_sunSpread) * off / (2.0 * phoneConeSpread(vec2(size)) * max(travelled, 0.1));
 }
 
 // What the light gathered by a ray that left for the sky is, along its way.
@@ -65,24 +66,35 @@ struct PhoneRequest {
     vec3 light;
 };
 
-// How much of the light on a leaf's far side comes out at the near one (pt/pt_direct.glsl).
-const float PHONE_LEAF_LIGHT = 0.45;
-
+// The sun or the moon on a surface, and the ray that finds what stands in its light. As sampleSurfaceDirectLight has it
+// (pt/pt_direct.glsl), with a pack's say in the light, its clouds' shadow and where the ray starts (phone_hooks.glsl).
 bool phoneSun(PhoneSurface s, vec3 view, vec2 xi, out PhoneRequest request) {
     if (g_sunLight.r + g_sunLight.g + g_sunLight.b <= 0.0) { return false; }
+    // Its own relief stands in the sun (carve.comp).
+    if (g_phoneShaded) { return false; }
     float facing = dot(s.face, g_sunDirection);
     bool leaves = radianteIsLeaves(s.flags);
-    vec3 response;
+    bool frost = radianteIsFrost(s.flags);
+    // Light comes through leaves and plants from behind, tinted by them, and round the edge of ice and snow.
+    ptSetTranslucency(leaves ? PT_TRANSLUCENCY_LEAVES :
+                      radianteIsPlant(s.flags) || (!frost && s.mat.subSurface > 0.0) ? PT_TRANSLUCENCY_FOLIAGE :
+                      frost ? PT_TRANSLUCENCY_FROST : PT_TRANSLUCENCY_NONE,
+                      s.mat.subSurface, leaves ? TRANSLUCENCY_LEAVES : frost ? TRANSLUCENCY_FROST :
+                                        radianteIsPlant(s.flags) ? TRANSLUCENCY_PLANT : 0.0);
+    vec3 response = vec3(0.0);
     if (facing > 0.0) {
         response = bedrockSolarBrdf(s.mat, view, s.normal, g_sunDirection);
-    } else {
-        // Through leaves and grass from behind, tinted by them.
-        if (!leaves && !radianteIsPlant(s.flags)) { return false; }
-        response = s.mat.albedo * (INV_PI * PHONE_LEAF_LIGHT * -facing * max(VPT_TRANSLUCENCY, 0.0));
+        if (frost) {
+            float wrap = (facing + FROST_WRAP) / (1.0 + FROST_WRAP);
+            response += s.mat.albedo * FROST_TINT * (INV_PI * max(wrap * wrap - facing, 0.0) * g_translucency * max(VPT_TRANSLUCENCY, 0.0));
+        }
+    } else if (g_translucencyKind != PT_TRANSLUCENCY_NONE) {
+        response = translucentBackLight(phoneSampled(s), view, g_sunDirection, facing);
     }
+    request.direction = SampleVMFXi(xi, g_sunDirection, g_sunSpread);
+    phoneSunHooks(s, view, request.direction, true, response);
     request.light = response * g_sunLight;
     if (max(request.light.r, max(request.light.g, request.light.b)) <= 1e-6) { return false; }
-    request.direction = SampleVMFXi(xi, g_sunDirection, g_sunSpread);
     request.origin = s.position + (facing >= 0.0 ? s.face : -s.face) * 0.0004;
     if (radianteIsPlant(s.flags)) {
         // A blade stands in the light of the sun behind it. Left to the ray, that came out in stripes with the sun along the
@@ -98,9 +110,69 @@ bool phoneSun(PhoneSurface s, vec3 view, vec2 xi, out PhoneRequest request) {
         request.direction -= min(2.0 * dot(request.direction, s.face), 0.0) * s.face;
     }
     // Past the leaf block's own far faces, which are the leaves the light comes through.
-    if (facing <= 0.0 && leaves) { request.origin += request.direction * 0.9; }
+    if (facing <= 0.0 && leaves) { request.origin += request.direction * LEAF_BLOCK_SKIP; }
     request.reach = 512.0;
+    phoneMoveRay(true, g_sunDirection, request.origin, request.direction, request.reach);
+#ifndef RADIANTE_HOOK_RAY_ORIGINS_DEFAULT
+    // The way there is kept in a few bits, and a blade that is lit from both sides has nothing to be moved off along: every
+    // other row of its texels stood in its own shade.
+    if (radianteIsPlant(s.flags)) { request.origin += request.direction * 0.05; }
+#endif
     return true;
+}
+
+// How rough a surface may be to have a ray for what it reflects. Ray Reconstruction cleans such a ray whatever it met. Without
+// it a metal rougher than PHONE_SHEEN_FROM has its reflection gathered with the soft light, which is cleaned on its surface;
+// a smoother one's would be smeared there as the camera moves, and is left as sharp as it is.
+#if FLUX_RAW_LIGHT
+const float PHONE_SHEEN_FROM = 2.0;
+const float PHONE_SHINE_UNTIL = 1.0;
+#else
+const float PHONE_SHEEN_FROM = 0.3;
+const float PHONE_SHINE_UNTIL = 0.35;
+#endif
+// Metal through and through: it has no colour of its own to light. What is metal in part, as most of Bedrock's gold is, is lit
+// as anything else for the rest of it, and its reflection has a ray.
+// Up to how rough a surface may be for its reflection to be something seen, with the stars and a lamp's picture in it, and not
+// light gathered (VIEW_CHAIN_MAX_ROUGHNESS in pt/pt_bounce.glsl).
+const float PHONE_SEEN_UNTIL = 0.3;
+bool phoneMetal(PhoneSurface s) { return s.mat.metallic > 0.9; }
+bool phoneSheen(PhoneSurface s) { return phoneMetal(s) && s.mat.roughness > PHONE_SHEEN_FROM; }
+
+// Where a ray goes that a surface reflects, seen along `direction`: astray as the grain of its roughness has it, as the PC's
+// (DisneySampleXi). A normal bent by hand came out too narrow, and rough gold showed what is in front of it like a mirror.
+vec3 phoneReflected(PhoneSurface s, vec3 direction, vec2 xi, out vec3 leaning) {
+    vec3 along, across;
+    Onb(s.normal, along, across);
+    float alpha = vptReflectionAlpha(s.mat.roughness);
+    vec3 view = ToLocal(along, across, s.normal, -direction);
+    leaning = normalize(ToWorld(along, across, s.normal, SampleGGXVNDF(vec3(view.xy, max(view.z, 1e-3)), alpha, alpha, xi.x, xi.y)));
+    vec3 way = reflect(direction, leaning);
+    if (dot(way, s.face) <= 0.0) { way = reflect(direction, s.face); }
+    return way;
+}
+
+// Rough enough for a lamp's shine on it to be worked out from the lamp rather than left to a ray to find: one in thousands did,
+// and stood on the floor before the lamp as a dot, where there should be a glow.
+bool phoneLampShines(float roughness) { return roughness > 0.35; }
+
+// What a surface sends to the eye of a glowing face's light, as the PC's rays find it (DisneyEval): stone seen at a flat angle
+// before a lamp shines as much as it is lit, twice what the sun's formula gives it.
+vec3 phoneGlowBrdf(PhoneSurface s, vec3 view, vec3 light) {
+    float noV = max(dot(s.normal, view), 1e-3);
+    float noL = max(dot(s.normal, light), 1e-3);
+    vec3 middle = normalize(view + light);
+    float noH = clamp(dot(s.normal, middle), 0.0, 1.0);
+    float voH = clamp(dot(view, middle), 0.0, 1.0);
+    float a2 = vptReflectionAlpha(s.mat.roughness);
+    a2 *= a2;
+    float spread = (a2 - 1.0) * noH * noH + 1.0;
+    float maskV = 2.0 * noV / (noV + sqrt(a2 + (1.0 - a2) * noV * noV));
+    float maskL = 2.0 * noL / (noL + sqrt(a2 + (1.0 - a2) * noL * noL));
+    float sheen = a2 * INV_PI / (spread * spread) * vptReflectionMasking(maskV, maskL) / (4.0 * noV * noL);
+    vec3 fresnel = (1.0 - s.mat.metallic) * vec3(DielectricFresnel(voH, 1.0 / 1.5)) +
+                   s.mat.metallic * mix(s.mat.albedo, vec3(1.0), SchlickWeight(voH));
+    return (s.mat.albedo * ((1.0 - s.mat.metallic) * max(1.0 - s.mat.emission, 0.0) * INV_PI) + fresnel * sheen) * noL;
 }
 
 // What is remembered of the block light picked, for the light grid (common/light_grid.glsl).
@@ -133,20 +205,33 @@ bool phoneHeldLight(PhoneSurface s, vec4 heldPos, vec4 heldColor, vec3 diffuse, 
 #    define PHONE_LIGHT_CANDIDATES 8
 #endif
 
+// How far a surface looks for lamps: as far as the PC's, the 27 sections around it, or only the eight nearest, where light is
+// worked out for one pixel of four. A lamp further off is found by chance alone, by the ray that gathers light: seldom enough
+// that its light ended in a straight line on the floor, and caves lit from afar were dark.
+#if FLUX_FULL_LIGHT
+#    define PHONE_GATHER_LAMPS vptGatherLightSlots
+#    define PHONE_LAMP_REACHES vptInBlockLightReach
+#else
+#    define PHONE_GATHER_LAMPS vptGatherNearLightSlots
+#    define PHONE_LAMP_REACHES vptInNearBlockLightReach
+#endif
+
 // One light for the surface's one ray, without the surface's own colour: a block light of the sections around, picked among a few by what each would
 // give (sampleBlockLight in common/block_light.glsl), or what the player holds.
 bool phoneBlockLight(PhoneSurface s, vec3 view, inout uint seed, out PhoneRequest request) {
     g_gridSlot = -1;
-    float weight = (1.0 - s.mat.metallic) * max(1.0 - s.mat.emission, 0.0);
+    // Of metal its shine under a torch or a lantern, whose lights no ray can meet; what glows its own rays find.
+    bool metal = phoneMetal(s);
+    float weight = (metal ? 1.0 : 1.0 - s.mat.metallic) * max(1.0 - s.mat.emission, 0.0);
     if (weight <= 1e-3) { return false; }
     vec3 diffuse = vec3(weight / PI);
-    bool found = phoneHeldLight(s, worldUBO.heldLightPos, worldUBO.heldLightColor, diffuse, request);
+    bool found = !metal && phoneHeldLight(s, worldUBO.heldLightPos, worldUBO.heldLightColor, diffuse, request);
     PhoneRequest other;
-    if (!found) { found = phoneHeldLight(s, worldUBO.offHandLightPos, worldUBO.offHandLightColor, diffuse, request); }
+    if (!found && !metal) { found = phoneHeldLight(s, worldUBO.offHandLightPos, worldUBO.offHandLightColor, diffuse, request); }
     if (worldUBO.blockLightSampling == 0u) { return found; }
 
     int slots[28];
-    int slotCount = vptGatherNearLightSlots(s.position, slots);
+    int slotCount = PHONE_GATHER_LAMPS(s.position, slots);
     if (slotCount == 0) { return found; }
     VptLightGridCell cell = vptLoadLightGridCell(s.position, s.face);
     VPT_FILTER_LIGHT_GRID_CELL(cell, slots, slotCount)
@@ -173,6 +258,7 @@ bool phoneBlockLight(PhoneSurface s, vec3 view, inout uint seed, out PhoneReques
         float area = light.p0Area.w;
         if (area <= 1e-8) { continue; }
         bool pointLight = vptIsPointLight(light);
+        if (metal && !pointLight && !phoneLampShines(s.mat.roughness)) { continue; }
         vec2 xi = vec2(rand(seed), rand(seed));
         vec3 point = pointLight ? vptPointLightSample(light, xi, s.position) :
                                   vptSampleTrianglePoint(light.p0Area.xyz, light.p1.xyz, light.p2.xyz, xi) -
@@ -210,15 +296,17 @@ bool phoneBlockLight(PhoneSurface s, vec3 view, inout uint seed, out PhoneReques
     if (chosenTarget <= 0.0) { return found; }
     vec3 light = chosenLight / chosenTarget * (weightSum / float(PHONE_LIGHT_CANDIDATES)) *
                  (VPT_INDIRECT_LIGHT_STRENGTH * worldUBO.emissionBrightness);
-    if (chosenPoint) {
+    if (chosenPoint || phoneLampShines(s.mat.roughness)) {
         // A surface shines under a lamp, too (vptPointLightBrdf in common/block_light.glsl); here in its own colour, which is
         // laid on only when the light is smoothed. Without it the ground round a torch had a fifth less light than it should.
         LabPBRMat wide = s.mat;
         float rough = clamp(wide.roughness, 0.0, 1.0);
         wide.roughness = max(rough + (1.0 - rough) * 0.5 * sqrt(1.5 * rough), 0.01);
         wide.albedo = max(wide.albedo, vec3(0.02));
-        float plain = luminance709(wide.albedo) * weight * INV_PI * max(dot(s.normal, chosenDirection), 1e-3);
-        light *= clamp(luminance709(bedrockSolarBrdf(wide, view, s.normal, chosenDirection)) / plain, 0.0, 4.0);
+        float straight = INV_PI * max(dot(s.normal, chosenDirection), 1e-3);
+        vec3 back = chosenPoint ? bedrockSolarBrdf(wide, view, s.normal, chosenDirection) : phoneGlowBrdf(s, view, chosenDirection);
+        light *= metal ? min(back / straight, vec3(64.0)) :
+                         vec3(clamp(luminance709(back) / (luminance709(wide.albedo) * weight * straight), 0.0, 16.0));
     }
     if (found) {
         // One ray for the two, drawn by how much each has to give and carrying the light of both.

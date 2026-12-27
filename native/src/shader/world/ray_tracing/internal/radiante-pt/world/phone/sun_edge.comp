@@ -14,13 +14,13 @@ const float SHADE_LOOKS = 16.0;
 void main() {
     ivec2 tile = ivec2(gl_GlobalInvocationID.xy);
     ivec2 size = imageSize(outputImage);
-    if (any(greaterThanEqual(tile * 4, size))) { return; }
+    if (any(greaterThanEqual(tile * PHONE_SHADE_TILE, size))) { return; }
     int turn = phoneShadeTurn(worldUBO.frameCounter);
     vec3 share = vec3(0.0);
     float seen = 0.0;
     float shut = 0.0;
-    [[dont_unroll]] for (int i = 0; i < 16; i++) {
-        float kept = imageLoad(phoneLightImage, ivec3(min(tile * 4 + ivec2(i & 3, i >> 2), size - 1), PHONE_SUN)).a;
+    [[dont_unroll]] for (int i = 0; i < PHONE_SHADE_TILE * PHONE_SHADE_TILE; i++) {
+        float kept = imageLoad(phoneLightImage, ivec3(min(tile * PHONE_SHADE_TILE + ivec2(i % PHONE_SHADE_TILE, i / PHONE_SHADE_TILE), size - 1), PHONE_SUN)).a;
         if (kept == PHONE_NO_SUN) { continue; }
         share += phoneSunShare(kept);
         shut = max(shut, kept);
@@ -38,8 +38,8 @@ void main() {
     float off = phoneReachOff(position);
     if (shut > 0.0 && share.r + share.g + share.b > 0.0) {
         vec4 same = vec4(0.0);
-        [[dont_unroll]] for (int i = 0; i < 16; i++) {
-            ivec2 pixel = min(tile * 4 + ivec2(i & 3, i >> 2), size - 1);
+        [[dont_unroll]] for (int i = 0; i < PHONE_SHADE_TILE * PHONE_SHADE_TILE; i++) {
+            ivec2 pixel = min(tile * PHONE_SHADE_TILE + ivec2(i % PHONE_SHADE_TILE, i / PHONE_SHADE_TILE), size - 1);
             float kept = imageLoad(phoneLightImage, ivec3(pixel, PHONE_SUN)).a;
             uvec4 other = imageLoad(phoneStateImage, ivec3(pixel, PHONE_SURFACE));
             if (kept == PHONE_NO_SUN || other.w != place.w ||
@@ -56,17 +56,41 @@ void main() {
     // What it had where the surface was last frame: one of the four tiles there, picked as often as it is near.
     float looks = 1.0;
     vec2 was = vec2(middle) + worldUBO.cameraJitter + imageLoad(motionVectorImage, middle).xy;
-    ivec2 from = ivec2(floor(was * 0.25 - 0.5 + phoneNoise(tile, 128u)));
-    if (all(greaterThanEqual(from, ivec2(0))) && all(lessThan(from * 4 + 2, size))) {
+    ivec2 from = ivec2(floor(was / float(PHONE_SHADE_TILE) - 0.5 + phoneNoise(tile, 128u)));
+    if (all(greaterThanEqual(from, ivec2(0))) && all(lessThan(from * PHONE_SHADE_TILE + PHONE_SHADE_TILE / 2, size))) {
         // The surface that tile spoke for.
-        vec4 before = imageLoad(phoneSoftImage, ivec3(from * 2 + 1, PHONE_SOFT_BEFORE_AT));
+        vec4 before = imageLoad(phoneSoftImage, ivec3((from * PHONE_SHADE_TILE + PHONE_SHADE_TILE / 2) / PHONE_SOFT_SCALE, PHONE_SOFT_BEFORE_AT));
         before.xyz += vec3(lastWorldUBO.cameraPos.xyz - worldUBO.cameraPos.xyz);
         vec4 known = imageLoad(phoneShadeImage, ivec3(from, 1 - turn));
         if (known.a >= 0.0 && known.a <= 2047.0 && finiteVec3(known.rgb) &&
             phoneSameSurface(position, face, 2.0 * off, before) > 0.2) {
             // Sixteen rays spread evenly are not far off: where they say something else than it had, the shadow has moved.
+#if PHONE_SHADE_TILE == 4
             vec3 differs = abs(share - known.rgb);
-            float moved = smoothstep(0.15, 0.4, max(differs.r, max(differs.g, differs.b)));
+            float moved = smoothstep(0.25, 0.5, max(differs.r, max(differs.g, differs.b)));
+#else
+            // A tile's own four are too few to tell: the sixteen round it do.
+            vec4 round_ = vec4(0.0);
+            [[dont_unroll]] for (int i = 0; i < 16; i++) {
+                ivec2 pixel = clamp(tile * PHONE_SHADE_TILE - 1 + ivec2(i & 3, i >> 2), ivec2(0), size - 1);
+                float kept = imageLoad(phoneLightImage, ivec3(pixel, PHONE_SUN)).a;
+                uvec4 other = imageLoad(phoneStateImage, ivec3(pixel, PHONE_SURFACE));
+                if (kept == PHONE_NO_SUN || other.w != place.w ||
+                    abs(dot(uintBitsToFloat(other.xyz) - position, face)) > off) { continue; }
+                round_ += vec4(phoneSunShare(kept), 1.0);
+            }
+            // Against what the same place had then, as wide: at the steep of an edge one tile is far from the mean round it,
+            // and taken for a shadow on the move it never settled.
+            vec4 before_ = vec4(0.0);
+            [[dont_unroll]] for (int i = 0; i < 9; i++) {
+                ivec2 step_ = ivec2(i % 3, i / 3) - 1;
+                vec4 other = imageLoad(phoneShadeImage, ivec3(max(from + step_, ivec2(0)), 1 - turn));
+                if (other.a < 0.0 || !finiteVec3(other.rgb)) { continue; }
+                before_ += float((2 - abs(step_.x)) * (2 - abs(step_.y))) * vec4(other.rgb, 1.0);
+            }
+            vec3 differs = abs(round_.rgb / max(round_.a, 1.0) - before_.rgb / max(before_.a, 1.0));
+            float moved = round_.a < 4.0 ? 0.0 : smoothstep(0.3, 0.6, max(differs.r, max(differs.g, differs.b)));
+#endif
             looks = min(phoneShadeLooks(known.a) + 1.0, mix(SHADE_LOOKS, 1.0, moved));
             share = mix(known.rgb, share, 1.0 / looks);
             shut = shut > 0.0 ? mix(phoneShadeOff(known.a), shut, 0.25) : phoneShadeOff(known.a);

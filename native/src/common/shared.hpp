@@ -341,6 +341,10 @@ struct WorldUBO {
     T_VEC4 cameraLens;
     // cameraPos again in 32 bits, for GPUs without 64 bit floats (RADIANTE_NO_FLOAT64 in mapping.hpp).
     T_VEC4 cameraPosFloat;
+    // The last places where the world's light changed: a section built anew (a block, a door, a lamp), or the time set.
+    // xyz: where, relative to the camera; w: how many frames ago (255: longer, or none) plus 256 times how many blocks
+    // around it that reaches. Light kept from before the change is wrong there (world/phone/phone_change.glsl).
+    T_VEC4 lightChanges[4];
 };
 
 struct SkyUBO {

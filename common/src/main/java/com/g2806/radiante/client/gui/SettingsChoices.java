@@ -6,9 +6,12 @@ import com.g2806.radiante.client.RadianteClient;
 import com.g2806.radiante.client.option.Options;
 import com.g2806.radiante.client.render.FrameGeneration;
 import com.g2806.radiante.client.render.OutputResolution;
+import com.g2806.radiante.client.render.RadianteRenderer;
+import com.g2806.radiante.client.pipeline.FluxSettings;
 import com.g2806.radiante.client.pipeline.Pipeline;
 import com.g2806.radiante.client.pipeline.PipelineBuild;
 import com.g2806.radiante.client.pipeline.PipelineSettings;
+import com.g2806.radiante.client.pipeline.PipelineShaderPack;
 import com.g2806.radiante.client.pipeline.RtAttributes;
 import com.g2806.radiante.client.pipeline.Presets;
 import com.g2806.radiante.compat.VersionCompat;
@@ -26,13 +29,17 @@ import net.minecraft.network.chat.Component;
  */
 abstract class SettingsChoices extends VersionCompat.DrawnScreen {
 
+    /** Radiante Flux chosen rather than the path tracer; null until read. Whether it draws is {@link #flux()}'s to say. */
+    private Boolean pendingFlux;
+    /** Whether the GPU and the shader pack in use let Flux draw; null until read. */
+    private Boolean fluxCanDraw;
     Presets pendingPreset;
     /** A pipeline picked that needs a download or a restart first: shown, with Install / Restart below, not applied. */
     Presets shownPreset;
     String pendingDlssMode;
     /**
      * DLSS Ray Reconstruction on or off; null until read. The selector has one DLSS entry: with this off it applies
-     * as RT_NRD_DLSS, where NRD denoises and DLSS only upscales.
+     * as RT_NRD_DLSS, where NRD (or Flux itself) denoises and DLSS only upscales.
      */
     Boolean pendingRayReconstruction;
     /** FSR or XeSS render resolution mode; null when neither is in the pipeline. */
@@ -175,6 +182,7 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
 
     /** Carries every choice made so far over from the screen this one replaces. */
     void carryOver(SettingsChoices previous) {
+        this.pendingFlux = previous.pendingFlux;
         this.pendingPreset = previous.pendingPreset;
         this.staged.putAll(previous.staged);
         this.pendingAddons.putAll(previous.pendingAddons);
@@ -242,25 +250,132 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         return this.pendingPreset != null && this.pendingPreset.usesDlss();
     }
 
-    /**
-     * Whether a pipeline entry can be picked. The DLSS entry stands for DLSS with or without Ray Reconstruction, so it
-     * is there too where the GPU runs DLSS super resolution alone (Apply then builds the NRD + DLSS pipeline).
-     */
-    static boolean entryAvailable(Presets preset) {
-        if (preset == Presets.RT_DLSSRR) {
-            return Pipeline.isPresetAvailable(Presets.RT_DLSSRR.key) || Pipeline.isPresetAvailable(Presets.RT_NRD_DLSS.key);
+    /** Whether there are two ray tracers to choose from: a phone has Flux alone, an older GPU the path tracer alone. */
+    static boolean offersTracer() {
+        return !RadianteRenderer.isPhone() && Pipeline.fluxAvailable();
+    }
+
+    /** Whether Flux is the tracer chosen here, applied or not. */
+    boolean fluxPicked() {
+        if (this.pendingFlux == null) {
+            this.pendingFlux = Pipeline.fluxChosen();
         }
-        return Pipeline.isPresetAvailable(preset.key);
+        return this.pendingFlux;
+    }
+
+    /** Whether the shader pack in use can be drawn by Flux; one with no frame for it keeps the path tracer. */
+    boolean fluxCanDraw() {
+        if (this.fluxCanDraw == null) {
+            this.fluxCanDraw = Pipeline.fluxDraws(true, PipelineShaderPack.shaderPackPath());
+        }
+        return this.fluxCanDraw;
+    }
+
+    /** Whether Flux draws as things are chosen here. */
+    boolean flux() {
+        return RadianteRenderer.isPhone() || fluxPicked() && fluxCanDraw();
+    }
+
+    /** Whether a setting of the shader pack does something with the tracer chosen here. */
+    boolean counts(String attribute) {
+        return !flux() || !FluxSettings.leavesOut(attribute);
+    }
+
+    /** What Ray Reconstruction starts as with the tracer chosen here (Pipeline.byDefault). */
+    boolean rayReconstructionByDefault() {
+        return Pipeline.byDefault(Presets.RT_DLSSRR, flux()) == Presets.RT_DLSSRR;
+    }
+
+    /** Whether the pipeline chosen here has Ray Reconstruction clean the picture. */
+    boolean cleansWithRayReconstruction() {
+        return appliedPreset() == Presets.RT_DLSSRR;
+    }
+
+    /** Chooses the tracer, with Ray Reconstruction as that one starts with it, and Flux at the quality level shown. */
+    void pickTracer(boolean toFlux) {
+        QualityPreset level = currentQuality();
+        setTracer(toFlux);
+        // Settings of Flux changed by hand stay; at their defaults they are just not at any level yet.
+        if (flux() && level != QualityPreset.CUSTOM && fluxAsNew()) {
+            applyFluxQuality(level);
+        }
+    }
+
+    void setTracer(boolean toFlux) {
+        this.pendingFlux = toFlux;
+        this.pendingRayReconstruction = rayReconstructionByDefault();
+    }
+
+    private boolean fluxAsNew() {
+        return fluxSettings(defaultToggle(RtAttributes.FLUX_FULL_LIGHT_ATTRIBUTE, false),
+            Tunable.FLUX_GATHER_RAYS.standardSteps(), Tunable.FLUX_CACHE_UPDATES.standardSteps(),
+            defaultToggle(RtAttributes.FLUX_SHARP_REFLECTIONS_ATTRIBUTE, true));
+    }
+
+    /** Whether the settings of Flux are these; one the shader pack lacks agrees with anything. */
+    private boolean fluxSettings(boolean fullLight, int gatherRays, int cacheUpdates, boolean sharpReflections) {
+        Integer rays = this.pendingTunables == null ? null : this.pendingTunables.get(Tunable.FLUX_GATHER_RAYS);
+        Integer updates = this.pendingTunables == null ? null : this.pendingTunables.get(Tunable.FLUX_CACHE_UPDATES);
+        // Ray Reconstruction has every pixel's light whatever is chosen (PipelineBuild.valueForBuild).
+        return (cleansWithRayReconstruction() || toggleIs(RtAttributes.FLUX_FULL_LIGHT_ATTRIBUTE, fullLight))
+            && (rays == null || rays == gatherRays) && (updates == null || updates == cacheUpdates)
+            && toggleIs(RtAttributes.FLUX_SHARP_REFLECTIONS_ATTRIBUTE, sharpReflections);
+    }
+
+    private boolean toggleIs(String attribute, boolean value) {
+        return !PipelineSettings.supportsShaderPackToggle(attribute) || packToggleOn(attribute) == value;
+    }
+
+    private void applyFluxQuality(QualityPreset quality) {
+        boolean phone = onPhone();
+        setToggle(RtAttributes.FLUX_FULL_LIGHT_ATTRIBUTE, quality.fluxFullLight(phone));
+        setToggle(RtAttributes.FLUX_SHARP_REFLECTIONS_ATTRIBUTE, quality.fluxSharpReflections(phone));
+        if (this.pendingTunables != null) {
+            this.pendingTunables.computeIfPresent(Tunable.FLUX_GATHER_RAYS, (k, v) -> quality.fluxGatherRays(phone));
+            this.pendingTunables.computeIfPresent(Tunable.FLUX_CACHE_UPDATES, (k, v) -> quality.fluxCacheUpdates(phone));
+        }
+    }
+
+    private void setToggle(String attribute, boolean value) {
+        if (PipelineSettings.supportsShaderPackToggle(attribute)) {
+            this.pendingPackToggles.put(attribute, value);
+        }
+    }
+
+    /** A switch's default: the pack's, or a phone's own where it starts otherwise there. */
+    private static boolean defaultToggle(String attribute, boolean standard) {
+        String onAPhone = FluxSettings.phoneDefault(attribute);
+        return onAPhone == null ? standard : onAPhone.equals("render_pipeline.true");
+    }
+
+    /** The clouds chosen here as the tracer chosen here draws them. */
+    String chosenClouds() {
+        return PipelineSettings.shownCloudMode(this.pendingCloudMode, flux());
     }
 
     /**
-     * The pipeline Apply builds: the DLSS entry becomes RT_NRD_DLSS with Ray Reconstruction off, where NRD is there
-     * to take over the denoising.
+     * Whether a pipeline entry can be picked, with the tracer chosen here. The DLSS entry stands for DLSS with or without Ray Reconstruction, so it
+     * is there too where the GPU runs DLSS super resolution alone (Apply then builds RT_NRD_DLSS).
+     */
+    boolean entryAvailable(Presets preset) {
+        if (preset == Presets.RT_DLSSRR) {
+            return presetAvailable(Presets.RT_DLSSRR) || presetAvailable(Presets.RT_NRD_DLSS);
+        }
+        return presetAvailable(preset);
+    }
+
+    boolean presetAvailable(Presets preset) {
+        return Pipeline.isPresetAvailable(preset.key, flux());
+    }
+
+    /**
+     * The pipeline Apply builds: the DLSS entry becomes RT_NRD_DLSS with Ray Reconstruction off, where NRD (or Flux
+     * itself) is there to take over the denoising.
      */
     private Presets appliedPreset() {
         if (usingDlss()
-            && (Boolean.FALSE.equals(this.pendingRayReconstruction) || !Pipeline.isPresetAvailable(Presets.RT_DLSSRR.key))
-            && Pipeline.isPresetAvailable(Presets.RT_NRD_DLSS.key)) {
+            && (Boolean.FALSE.equals(this.pendingRayReconstruction) || !presetAvailable(Presets.RT_DLSSRR))
+            && presetAvailable(Presets.RT_NRD_DLSS)) {
             return Presets.RT_NRD_DLSS;
         }
         return usingDlss() ? Presets.RT_DLSSRR : this.pendingPreset;
@@ -283,7 +398,7 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
     /** The FSR or XeSS modes when the chosen pipeline has one of those upscalers; null otherwise. */
     List<String> upscalerModes() {
         if (this.pendingPreset != null && this.pendingPreset.usesFsr()) {
-            return PipelineSettings.offeredFsrModes();
+            return PipelineSettings.FSR_MODES;
         }
         if (this.pendingPreset == Presets.RT_NRD_XESS) {
             return PipelineSettings.XESS_MODES;
@@ -348,7 +463,7 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         } catch (NumberFormatException ignored) {
             // Left to the mode.
         }
-        this.pendingCustomScale = stored > 0 && PipelineSettings.offersRenderScale();
+        this.pendingCustomScale = stored > 0;
         this.pendingRenderScale = Math.max(renderScaleMin(), Math.min(100, stored > 0 ? stored : 50));
     }
 
@@ -359,8 +474,8 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         return modes == null ? null : modes.get(Math.min(mode, modes.size() - 1));
     }
 
-    private boolean onPhone() {
-        return this.pendingPreset == Presets.RT_GSR;
+    private static boolean onPhone() {
+        return RadianteRenderer.isPhone();
     }
 
     /** The quality level the current choices match, or Custom. */
@@ -374,12 +489,19 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
             dlssMatches &= upscalerModes() == null || this.pendingUpscalerMode == null
                 || Objects.equals(this.pendingUpscalerMode, upscalerModeFor(quality));
             boolean fogMatches = this.pendingVolumetricFog == null || this.pendingVolumetricFog == quality.fog(onPhone());
-            boolean cloudsMatch = this.pendingCloudMode == null
-                || Objects.equals(this.pendingCloudMode, PipelineSettings.shownCloudMode(PipelineSettings.CLOUD_MODES.get(quality.clouds(onPhone()))));
-            boolean shaderMatches = onPhone() || (this.pendingBounces == null || this.pendingBounces == quality.bounces)
-                && (this.pendingParallax == null || this.pendingParallax == quality.parallax)
-                && (this.pendingFogSamples == null || this.pendingFogSamples == quality.fogSamples);
-            if (dlssMatches && fogMatches && cloudsMatch && shaderMatches
+            boolean cloudsMatch = this.pendingCloudMode == null || Objects.equals(chosenClouds(),
+                PipelineSettings.shownCloudMode(PipelineSettings.CLOUD_MODES.get(quality.clouds(onPhone())), flux()));
+            // What the tracer chosen does not read says nothing about the level. A phone's levels leave the fog alone.
+            boolean shaderMatches = (this.pendingBounces == null || !counts(RtAttributes.RAY_BOUNCES_ATTRIBUTE)
+                    || this.pendingBounces == quality.bounces)
+                && (this.pendingParallax == null || !counts(RtAttributes.PARALLAX_ATTRIBUTE)
+                    || this.pendingParallax == quality.parallax(onPhone()))
+                && (this.pendingFogSamples == null || onPhone() || !counts(RtAttributes.VOLUMETRIC_SAMPLES_ATTRIBUTE)
+                    || this.pendingFogSamples == quality.fogSamples);
+            boolean fluxMatches = !flux() || fluxSettings(quality.fluxFullLight(onPhone()),
+                quality.fluxGatherRays(onPhone()), quality.fluxCacheUpdates(onPhone()),
+                quality.fluxSharpReflections(onPhone()));
+            if (dlssMatches && fogMatches && cloudsMatch && shaderMatches && fluxMatches
                 && staged("blockLightSampling", Options.blockLightSampling) == quality.blockLights
                 && staged("renderDistance", this.options.renderDistance().get()) == quality.chunks(onPhone())) {
                 return quality;
@@ -404,7 +526,7 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
             this.pendingVolumetricFog = quality.fog(onPhone());
         }
         if (PipelineSettings.supportsClouds()) {
-            this.pendingCloudMode = PipelineSettings.shownCloudMode(PipelineSettings.CLOUD_MODES.get(quality.clouds(onPhone())));
+            this.pendingCloudMode = PipelineSettings.CLOUD_MODES.get(quality.clouds(onPhone()));
         }
         stage("blockLightSampling", quality.blockLights);
         stage("renderDistance", quality.chunks(onPhone()));
@@ -412,10 +534,13 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
             this.pendingBounces = quality.bounces;
         }
         if (this.pendingParallax != null) {
-            this.pendingParallax = quality.parallax;
+            this.pendingParallax = quality.parallax(onPhone());
         }
-        if (this.pendingFogSamples != null) {
+        if (this.pendingFogSamples != null && !onPhone()) {
             this.pendingFogSamples = quality.fogSamples;
+        }
+        if (flux()) {
+            applyFluxQuality(quality);
         }
     }
 
@@ -423,7 +548,9 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
     void applyAutoTune(AutoTune.Result result) {
         this.shownPreset = null;
         this.pendingPreset = result.preset() == Presets.RT_NRD_DLSS ? Presets.RT_DLSSRR : result.preset();
-        this.pendingRayReconstruction = result.rayReconstruction();
+        // Measured with the tracer in use, which stays as chosen; one only picked so far has a start of its own.
+        this.pendingRayReconstruction = flux() == Pipeline.usesFlux() ? result.rayReconstruction()
+            : rayReconstructionByDefault();
         if (PipelineSettings.getShaderPackValue(RtAttributes.RAY_BOUNCES_ATTRIBUTE) != null) {
             this.pendingBounces = result.quality().bounces;
         }
@@ -496,12 +623,13 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         stage("outputResolution", OutputResolution.DEFAULT.name());
         stage("outputResolutionPercent", OutputResolution.DEFAULT_PERCENT);
         this.forgetStoredSettings = true;
+        this.pendingFlux = Boolean.FALSE;
         // DLSS where the GPU has it, otherwise FSR, which every GPU runs: never back to no upscaler at all.
         this.pendingPreset = entryAvailable(Presets.RT_DLSSRR) ? Presets.RT_DLSSRR
-            : Pipeline.isPresetAvailable(Presets.RT_NRD_FSR.key) ? Presets.RT_NRD_FSR
-            : Pipeline.isPresetAvailable(Presets.RT_GSR.key) ? Presets.RT_GSR : null;
+            : presetAvailable(Presets.RT_NRD_FSR) ? Presets.RT_NRD_FSR
+            : presetAvailable(Presets.RT_GSR) ? Presets.RT_GSR : null;
         this.pendingDlssMode = "render_pipeline.module.dlss.attribute.mode.ultra_performance";
-        this.pendingRayReconstruction = Boolean.TRUE;
+        this.pendingRayReconstruction = rayReconstructionByDefault();
         this.pendingGeneratedFrames = 0;
         this.pendingCloudMode = PipelineSettings.supportsClouds() ? PipelineSettings.CLOUD_MODES.get(1) : null;
         this.pendingChunkAuto = true;
@@ -537,6 +665,9 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         if (PipelineSettings.supportsShaderPackToggle(RtAttributes.WIND_ATTRIBUTE)) {
             this.pendingPackToggles.put(RtAttributes.WIND_ATTRIBUTE, Boolean.FALSE);
         }
+        setToggle(RtAttributes.FLUX_FULL_LIGHT_ATTRIBUTE, defaultToggle(RtAttributes.FLUX_FULL_LIGHT_ATTRIBUTE, false));
+        setToggle(RtAttributes.FLUX_SHARP_REFLECTIONS_ATTRIBUTE,
+            defaultToggle(RtAttributes.FLUX_SHARP_REFLECTIONS_ATTRIBUTE, true));
         // Auto Focus back on too: cleared with the other toggles above, the row could hand its old value back.
         if (PipelineSettings.supportsShaderPackToggle(RtAttributes.DOF_AUTO_FOCUS_ATTRIBUTE)) {
             this.pendingPackToggles.put(RtAttributes.DOF_AUTO_FOCUS_ATTRIBUTE, Boolean.TRUE);
@@ -545,7 +676,8 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         this.pendingReflexMode = Options.REFLEX_OFF;
         // The shader pack's own defaults.
         this.pendingBounces = this.pendingBounces == null ? null : 4;
-        this.pendingParallax = this.pendingParallax == null ? null : Boolean.TRUE;
+        this.pendingParallax = this.pendingParallax == null ? null
+            : Boolean.valueOf(defaultToggle(RtAttributes.PARALLAX_ATTRIBUTE, true));
         this.pendingBedrockAtmosphere = this.pendingBedrockAtmosphere == null ? null : Boolean.TRUE;
         this.pendingFogSamples = this.pendingFogSamples == null ? null : 16;
         this.pendingUpscalerMode = upscalerModes() == null ? null : upscalerModes().get(0);
@@ -559,7 +691,7 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
             }
         }
         if (this.pendingTunables != null) {
-            this.pendingTunables.replaceAll((tunable, value) -> tunable.defaultSteps);
+            this.pendingTunables.replaceAll((tunable, value) -> tunable.standardSteps());
         }
         if (this.pendingToneMethod != null) {
             this.pendingToneMethod = PictureStyle.ToneMethod.BEDROCK;
@@ -679,7 +811,13 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
             structural = true;
         }
         Presets appliedPreset = appliedPreset();
-        if (appliedPreset != null
+        if (this.pendingFlux != null && this.pendingFlux != Pipeline.fluxChosen()) {
+            // What the preset is made of hangs on the tracer, so it is put together anew even when it is the same one.
+            Pipeline.switchTracer(this.pendingFlux, appliedPreset != null ? appliedPreset.key
+                : Pipeline.INSTANCE.getActivePresetName());
+            changed = true;
+            structural = true;
+        } else if (appliedPreset != null
             && !Objects.equals(appliedPreset.key, Pipeline.INSTANCE.getActivePresetName())) {
             if (Options.debugLogging) {
                 RadianteClient.LOGGER.info("[settings] preset: {} -> {}", Pipeline.INSTANCE.getActivePresetName(),
@@ -743,8 +881,9 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         if (this.pendingDepthOfField != null) {
             changed |= PipelineSettings.setShaderPackToggle(RtAttributes.DEPTH_OF_FIELD_ATTRIBUTE, this.pendingDepthOfField);
         }
-        if (this.pendingCloudMode != null && !Objects.equals(this.pendingCloudMode, PipelineSettings.getCloudMode())) {
-            changed |= PipelineSettings.setCloudMode(this.pendingCloudMode);
+        // Compared as they are drawn: clouds stored for the path tracer are kept while Flux shows others in their place.
+        if (this.pendingCloudMode != null && !Objects.equals(chosenClouds(), PipelineSettings.getCloudMode())) {
+            changed |= PipelineSettings.setCloudMode(chosenClouds());
         }
         // The mode lives on the DLSS module, which only exists once the DLSS pipeline is assembled.
         if (this.pendingDlssMode != null) {

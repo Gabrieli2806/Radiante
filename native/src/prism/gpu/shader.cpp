@@ -593,6 +593,20 @@ void decorateNonUniformResources(std::vector<uint32_t> &spirv) {
     }
 }
 
+// Whether a module has ray queries. One that has must declare micromaps where the scene has them (below), whatever flags
+// its rays carry: without that the first of them that met one hung the GPU.
+bool tracesWithRayQueries(const std::vector<uint32_t> &spirv) {
+    constexpr uint32_t OpCapability = 17;
+    constexpr uint32_t CapabilityRayQueryKHR = 4472;
+    for (size_t at = 5; at + 1 < spirv.size();) {
+        const uint32_t words = spirv[at] >> 16;
+        if (words == 0 || (spirv[at] & 0xFFFFu) != OpCapability) break;
+        if (spirv[at + 1] == CapabilityRayQueryKHR) return true;
+        at += words;
+    }
+    return false;
+}
+
 // Declares the RayTracingOpacityMicromapEXT capability (and SPV_EXT_opacity_micromap) in a module whose shadow rays
 // trace with the ForceOpacityMicromap2StateEXT flag (util/ray.glsl, VPT_OMM_SUPPORTED).
 //
@@ -674,7 +688,7 @@ std::vector<uint32_t> compileSource(const std::string &sourcePath,
     const auto ommDefinition = definitions.find("VPT_OMM_SUPPORTED");
     const bool micromaps = ommDefinition != definitions.end() && ommDefinition->second == "1" &&
                            (stage & (VK_SHADER_STAGE_RAYGEN_BIT_KHR | VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR |
-                                     VK_SHADER_STAGE_MISS_BIT_KHR)) != 0;
+                                     VK_SHADER_STAGE_MISS_BIT_KHR | VK_SHADER_STAGE_COMPUTE_BIT)) != 0;
 
     shaderc::CompileOptions options;
     for (const auto &[name, value] : definitions) { options.AddMacroDefinition(name, value); }
@@ -706,7 +720,10 @@ std::vector<uint32_t> compileSource(const std::string &sourcePath,
     std::vector<uint32_t> spirv(result.cbegin(), result.cend());
     if (micromaps) { spirv = optimizeUnvalidated(std::move(spirv), sourcePath); }
     decorateNonUniformResources(spirv);
-    if (micromaps) { declareOpacityMicromaps(spirv); }
+    // Of the compute shaders only those that trace.
+    if (micromaps && (stage != VK_SHADER_STAGE_COMPUTE_BIT || tracesWithRayQueries(spirv))) {
+        declareOpacityMicromaps(spirv);
+    }
     return spirv;
 }
 

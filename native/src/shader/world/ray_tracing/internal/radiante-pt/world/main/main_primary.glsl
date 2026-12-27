@@ -35,12 +35,15 @@
     float transparentReflectionSecondHitDistance = 0.0;
 #if VPT_NRD_SIGNALS
     SeenSurface reflectionSeen = SEEN_NONE;
+    bool nrdMirror = false; // main_paths.glsl
+    vec3 nrdMirrorReflects = vec3(1.0);
     SeenSurface refractionSeen = SEEN_NONE;
     // The two views as traced, before the fog between the camera and the water takes its share of them.
     vec3 reflectionTraced = vec3(0.0);
     vec3 refractionTraced = vec3(0.0);
 #endif
     bool useTransparentSplit = false;
+    int checkerboardLeftOut = 0; // 1 the reflection, 2 the refraction, by a checkerboard (main_paths.glsl)
     vec3 composeFogAdditive = vec3(0.0);
     float composeFogTransmittance = -1.0;
     vec3 composeFogTransmissionRGB = vec3(1.0);

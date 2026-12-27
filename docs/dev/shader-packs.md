@@ -364,7 +364,7 @@ them.
 
 A pack that uses Radiante only through these headers and the `radiante-pt@1` hooks can have any licence
 ([LICENSE-EXCEPTION.md](../../LICENSE-EXCEPTION.md)), so they are written from scratch, with nothing copied from
-Radiance, MCVR or Vanilla-PT.
+any other project.
 
 ## 7. Settings
 

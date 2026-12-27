@@ -351,7 +351,7 @@ std::vector<VkCommandBuffer> Framework::renderFrame(VkImage target,
     overlayDepth_.image = VK_NULL_HANDLE;
 
     // About once a minute: a phone ends the game when memory runs out, and the log is all there is to tell from.
-    if (gpu::Device::tracing() == gpu::TracingSupport::RayQuery && ++framesSinceMemoryLine_ >= 1800) {
+    if (gpu::Device::mobile() && ++framesSinceMemoryLine_ >= 1800) {
         framesSinceMemoryLine_ = 0;
         vma_->logUse("playing");
     }
@@ -525,7 +525,7 @@ void Framework::recreate() {
         acquireContext();
         radiante::out() << "[Rebuild] total " << msBetween(rebuildStart, Clock::now()) << " ms" << std::endl;
 
-        if (gpu::Device::tracing() == gpu::TracingSupport::RayQuery) vma_->logUse("pipeline built");
+        vma_->logUse("pipeline built");
 
         // What the driver compiled for this build is kept for the next one (see Device::pipelineCache).
         device_->savePipelineCache();

@@ -398,7 +398,7 @@ std::shared_ptr<TLAS> TlasBuilder::record(const std::shared_ptr<CommandBuffer> &
     info.type = VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR;
     info.mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR;
     info.flags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR;
-    const bool phone = Device::tracing() == TracingSupport::RayQuery;
+    const bool phone = Device::mobile();
     if (phone) info.flags |= VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR;
     info.geometryCount = 1;
     info.pGeometries = &geometry;

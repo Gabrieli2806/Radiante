@@ -635,19 +635,19 @@ void passesRun(const json &commands, std::unordered_set<std::string> &names) {
     }
 }
 
-// What a pack lists under "ray_query" is the frame of a device that traces with ray queries only (a phone): the passes it
+// What a pack lists under "ray_query" is Radiante Flux's frame, the only one a phone can draw: the passes it
 // has there, their textures, and the script that runs them in place of the one for ray tracing pipelines. Of the other
 // passes those the script names stay, and those drawn after the upscaler. Anywhere else it is left out unread.
-void takeRayQueryFrame(json &config) {
+// Returns whether that is what was read.
+bool takeRayQueryFrame(json &config, bool here) {
     const auto found = config.find(Loader::KEY_RAY_QUERY);
-    const bool here = gpu::Device::tracing() == gpu::TracingSupport::RayQuery;
     if (found == config.end()) {
-        if (here) fail("the shader pack has no ray_query passes, and this GPU has no ray tracing pipelines");
-        return;
+        if (here && gpu::Device::mobile()) fail("the shader pack has no passes for Radiante Flux (ray_query)");
+        return false;
     }
     const json frame = std::move(*found);
     config.erase(found);
-    if (!here) return;
+    if (!here) return false;
     if (!frame.is_object()) fail("root.ray_query must be an object");
 
     std::unordered_set<std::string> run;
@@ -665,6 +665,28 @@ void takeRayQueryFrame(json &config) {
     config.erase(Loader::KEY_SHARC);
 
     json &textures = config[Loader::KEY_TEXTURES];
+    // The images only the path tracer's passes use stay bound, as small as an image can be.
+    std::unordered_set<std::string> used;
+    for (const json &pass : config[Loader::KEY_PASSES]) {
+        for (const std::string_view side : {Loader::KEY_INPUTS, Loader::KEY_OUTPUTS}) {
+            const json *images = field(pass, side);
+            if (images != nullptr && images->is_object()) images = field(*images, Loader::KEY_IMAGES);
+            if (images == nullptr || !images->is_array()) continue;
+            for (const json &image : *images) {
+                if (image.is_string()) used.insert(image.get<std::string>());
+            }
+        }
+    }
+    for (json &texture : textures) {
+        if (used.contains(texture.value(Loader::KEY_NAME, std::string())) ||
+            Loader::toLower(texture.value(Loader::KEY_TYPE, std::string())) != Loader::VALUE_INTERMEDIATE) {
+            continue;
+        }
+        texture.erase(Loader::KEY_SCALE);
+        texture[Loader::KEY_WIDTH] = "1";
+        texture[Loader::KEY_HEIGHT] = "1";
+        if (texture.contains(Loader::KEY_DEPTH)) texture[Loader::KEY_DEPTH] = "2";
+    }
     for (const json &texture : frame.value(Loader::KEY_TEXTURES, json::array())) {
         const auto same = std::find_if(textures.begin(), textures.end(), [&](const json &other) {
             return other.value(Loader::KEY_NAME, std::string()) == texture.value(Loader::KEY_NAME, std::string());
@@ -675,9 +697,13 @@ void takeRayQueryFrame(json &config) {
             textures.push_back(texture);
         }
     }
+    json &buffers = config[Loader::KEY_BUFFERS];
+    if (!buffers.is_array()) buffers = json::array();
+    for (const json &buffer : frame.value(Loader::KEY_BUFFERS, json::array())) buffers.push_back(buffer);
+    return true;
 }
 
-PackConfig parseConfigFile(const fs::path &root, const std::string &language) {
+PackConfig parseConfigFile(const fs::path &root, const std::string &language, bool flux) {
     const fs::path configPath = root / "configs.json";
     if (!fs::exists(configPath)) fail("missing shader config: " + configPath.string());
     std::ifstream stream(configPath);
@@ -685,9 +711,10 @@ PackConfig parseConfigFile(const fs::path &root, const std::string &language) {
     json config;
     stream >> config;
     if (!config.is_object()) fail("shader config root must be an object");
-    takeRayQueryFrame(config);
+    flux = takeRayQueryFrame(config, flux);
 
     PackConfig pack;
+    pack.flux = flux;
     pack.rootPath = root;
     pack.requiresEmission = optionalBool(config, Loader::KEY_REQUIRES_EMISSION, false, "root");
     pack.includeDirectories = {(Renderer::folderPath / "shaders/include").string(), root.string()};
@@ -883,7 +910,7 @@ ShaderPackLoader::LoadResult ShaderPackLoader::load(const fs::path &path,
             return false;
         }
         try {
-            result.shaderPack = parseConfigFile(stageIfExtending(root, packPath), language);
+            result.shaderPack = parseConfigFile(stageIfExtending(root, packPath), language, options.flux);
         } catch (const std::exception &exception) {
             result.error = exception.what();
             return false;
@@ -901,8 +928,7 @@ ShaderPackLoader::LoadResult ShaderPackLoader::load(const fs::path &path,
     return result;
 }
 
-void ShaderPackLoader::addResourceDefinitions(const std::vector<TextureConfig> &textures,
-                                              const std::vector<BufferConfig> &buffers,
+void ShaderPackLoader::addResourceDefinitions(const ShaderPack &pack,
                                               std::unordered_map<std::string, std::string> &definitions) {
     const auto macro = [](std::string_view prefix, const std::string &name) {
         std::string text(prefix);
@@ -915,13 +941,16 @@ void ShaderPackLoader::addResourceDefinitions(const std::vector<TextureConfig> &
     };
     definitions.try_emplace("RADIANTE_PACK_SET_RAY_TRACING", "5");
     definitions.try_emplace("RADIANTE_PACK_SET_POST", "4");
-    // A phone's GPU has no 64 bit floats in shaders: the pack's take what they need of the world's uniforms in 32.
-    if (gpu::Device::tracing() == gpu::TracingSupport::RayQuery) definitions.try_emplace("RADIANTE_NO_FLOAT64", "1");
+    if (pack.flux) {
+        definitions.try_emplace("RADIANTE_FLUX", "1");
+        // A phone's GPU has no 64 bit floats in shaders: Flux's take what they need of the world's uniforms in 32.
+        definitions.try_emplace("RADIANTE_NO_FLOAT64", "1");
+    }
     // What this Radiante offers, for a pack that uses a feature only where it is there ("glass_frost?").
     for (const std::string_view feature : kShaderPackFeatures) {
         definitions.try_emplace(macro("RADIANTE_FEATURE_", std::string(feature)), "1");
     }
-    for (const auto &texture : textures) {
+    for (const auto &texture : pack.textures) {
         if (texture.sampledBinding.has_value()) {
             definitions.try_emplace(macro("RADIANTE_TEXTURE_", texture.name), std::to_string(*texture.sampledBinding));
         }
@@ -929,7 +958,7 @@ void ShaderPackLoader::addResourceDefinitions(const std::vector<TextureConfig> &
             definitions.try_emplace(macro("RADIANTE_IMAGE_", texture.name), std::to_string(*texture.storageBinding));
         }
     }
-    for (const auto &buffer : buffers) {
+    for (const auto &buffer : pack.buffers) {
         definitions.try_emplace(macro("RADIANTE_BUFFER_", buffer.name), std::to_string(buffer.binding));
     }
 }

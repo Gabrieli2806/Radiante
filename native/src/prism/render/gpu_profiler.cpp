@@ -265,7 +265,7 @@ void mark(VkCommandBuffer commandBuffer, std::string_view name) {
 
 bool everyPass() {
     static const bool asked = verbose() || exact();
-    return asked || gpu::Device::tracing() != gpu::TracingSupport::RayQuery;
+    return asked || !gpu::Device::mobile();
 }
 
 void pass(VkCommandBuffer commandBuffer, std::string_view name) {

@@ -5,6 +5,7 @@ public enum Presets {
     RT_NRD("RT_NRD", "render_pipeline.preset.rt_nrd"),
     RT_NRD_FSR("RT_NRD_FSR", "render_pipeline.preset.rt_nrd_fsr"),
     RT_NRD_XESS("RT_NRD_XESS", "render_pipeline.preset.rt_nrd_xess"),
+    // The NRD in a preset's name is Radiante PT's: with Radiante Flux the same presets have none (PresetAssembly).
     // DLSS with Ray Reconstruction turned off: NRD denoises and DLSS only upscales. Not a pipeline of its own in the
     // settings, where it is the DLSS pipeline with the Ray Reconstruction option off.
     RT_NRD_DLSS("RT_NRD_DLSS", "render_pipeline.preset.rt_nrd_dlss"),

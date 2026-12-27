@@ -33,7 +33,7 @@ void main() {
         s = phoneLoadSurface(pixel);
         if (!ownColours) {
             direct = phoneSunlight(pixel, size, s, view.travelled);
-            gathered = s.mat.albedo * (1.0 - s.mat.metallic) * phoneSoftLight(pixel, s);
+            gathered = phoneSoftShare(s, -direction) * phoneSoftLight(pixel, s);
             // Bedrock's ambient (world/main/main_compose.glsl): night vision, and a faint floor in the dark.
             if (lightMeter.bedrockMeter.w == 1.0) {
                 float darkFloor = clamp(0.25 * lightMeter.bedrockMeter.x - 2.5, 0.0, 1.0) * 0.05;
@@ -70,7 +70,7 @@ void main() {
         }
     }
     // The alpha tells the upscaler (sgsr2_convert.comp) what it may not carry over from the frames before.
-    bool changes = (view.flags & (PHONE_CHANGES | PHONE_PAST_WATER)) != 0u;
+    bool changes = (view.flags & (PHONE_CHANGES | PHONE_STARTS_OVER | PHONE_PAST_WATER)) != 0u;
     imageStore(outputImage, pixel, vec4(finiteVec3(light) ? storedRadiance(light) : vec3(0.0), changes ? 0.0 : 1.0));
     imageStore(postStarCloudTransmittanceImage, pixel, vec4(seen ? 0.0 : shown.a));
 }

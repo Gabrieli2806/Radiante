@@ -8,6 +8,9 @@ Para saber cuáles cambiar primero, ver [Calidad y rendimiento](../calidad-y-ren
 
 Los valores por defecto son los de radiante-pt, el aspecto Bedrock RTX ([bedrock-rtx.md](../bedrock-rtx.md)).
 
+Rebotes de Luz, Reflejos en Espejos, Caché en Rebotes Profundos y Tablero en vidrio/agua son cómo reparte sus rayos Radiante
+PT: con [Radiante Flux](calidad-y-escalado.md#los-trazadores) no hacen nada, y los ajustes propios de este están en Calidad.
+
 | Control | Rango | Por defecto | Qué hace |
 |---|---|---|---|
 | **Rebotes de Luz** | 1 – 128 | 4 | Cuántas veces rebota la luz. De 4 a 2 ronda +50% FPS, pero la vista desde debajo del agua o a través del vidrio puede verse oscura. Con Caché en Rebotes Profundos activada, la luz difusa pasado el segundo rebote sale de la caché de radiancia, así que 3, 8 o 16 cuestan lo mismo que 4; sin ella, más de 4 cuesta mucho. Espejos y vidrio claro reciben rebotes extra por su cuenta. |
@@ -16,7 +19,7 @@ Los valores por defecto son los de radiante-pt, el aspecto Bedrock RTX ([bedrock
 | **Textura del Agua** | 0% – 100% | 10% | Cuánto de la textura de agua del resource pack se ve sobre la superficie, como la dibuja Bedrock RTX. 0% es agua clara y transparente, sin el patrón. |
 | **Agua Turquesa Clara** | 0% – 100% | 0% | Cuánto se acerca el agua de cada bioma a un agua turquesa y clara: el rojo se absorbe en pocos bloques mientras el verde y el azul llegan a decenas, así que se ve el fondo y los rayos de luz a lo lejos. 0% es el agua del propio pack. |
 | **Caché en Rebotes Profundos** | Activado / Desactivado | Activado | Tras el primer rebote, la luz sale de la caché de radiancia en vez de seguir trazando, y las superficies rebotadas no buscan luces de bloque, como Bedrock RTX. Mucho más rápido con muchas luces; la luz rebotada puede verse algo más suave. En gris cuando la caché de radiancia (Usar SHaRC, Avanzado) está desactivada. |
-| **Tablero en vidrio/agua** | Activado / Desactivado | Desactivado | El agua y el vidrio trazan su reflejo o su refracción por píxel, alternando en tablero de ajedrez, en vez de ambos: un rayo por píxel en lugar de dos, como Bedrock RTX. Apagado por defecto, porque la imagen a resolución completa de Bedrock necesita ambos. |
+| **Agua en Tablero** | Activado / Desactivado | Desactivado | Cada píxel de agua traza su reflejo o lo que hay debajo, alternando en tablero de ajedrez, y toma lo otro de los píxeles vecinos: un rayo por píxel en lugar de dos, como Bedrock RTX. Más rápido con mucha agua a la vista, algo menos nítido. El cristal no cambia, porque ya usa un solo rayo. |
 | **Relieve de Texturas** (parallax) | Activado / Desactivado | Activado | Profundidad en texturas de resource packs con mapas de altura — ladrillos y piedras resaltan. Desactivado: texturas planas y algo más rápido. Sin un pack con mapas de altura, este control no cambia nada visualmente. |
 | **FPS en Segundo Plano** | Desactivado – 60 | 15 | Los fotogramas por segundo como máximo mientras Minecraft está en pantalla pero otra ventana tiene el foco, para que la tarjeta gráfica descanse en vez de trazar a plena carga. Desactivado quita el límite. |
 | **Mantener Fresco el Teléfono** (solo en teléfonos) | Activado / Desactivado | Activado | Los fotogramas por segundo siguen al calor: 60 con el teléfono fresco y 30 cuando este empieza a frenar su GPU. Si ni 30 caben, el mundo se dibuja más pequeño y se estira a la pantalla. Desactivado, el juego va tan rápido como puede hasta que el teléfono se calienta, y entonces el propio teléfono lo frena mucho más que esto. El límite de FPS de Minecraft sigue valiendo si es menor. |

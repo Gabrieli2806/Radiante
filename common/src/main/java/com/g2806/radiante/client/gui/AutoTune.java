@@ -28,6 +28,12 @@ public final class AutoTune {
 
     private static final Pattern LEADING_MS = Pattern.compile("^\\s*([0-9]+(?:\\.[0-9]+)?)\\s*ms\\b");
 
+    /**
+     * What a frame of Flux is taken to cost of one of the path tracer's, where nothing was measured. On an RTX 5070 it was
+     * a fifth to a quarter with fewer rays than High has; no other GPU was measured, so this leaves room.
+     */
+    private static final float FLUX_SHARE = 0.5f;
+
     private AutoTune() {
     }
 
@@ -48,13 +54,15 @@ public final class AutoTune {
         long vramTotalMb,
         float measuredGpuMs,
         double currentLoadFactor,
-        boolean phone
+        boolean phone,
+        boolean flux
     ) {
         Probe(String gpuName, boolean nvidia, boolean intel, boolean dlssRrAvailable, boolean dlssSrAvailable,
             boolean xessAvailable, boolean fsrAvailable, boolean reflexSupported, int windowWidth, int windowHeight,
             long vramUsedMb, long vramBudgetMb, long vramTotalMb, float measuredGpuMs, double currentLoadFactor) {
             this(gpuName, nvidia, intel, dlssRrAvailable, dlssSrAvailable, xessAvailable, fsrAvailable, reflexSupported,
-                windowWidth, windowHeight, vramUsedMb, vramBudgetMb, vramTotalMb, measuredGpuMs, currentLoadFactor, false);
+                windowWidth, windowHeight, vramUsedMb, vramBudgetMb, vramTotalMb, measuredGpuMs, currentLoadFactor, false,
+                false);
         }
     }
 
@@ -80,7 +88,8 @@ public final class AutoTune {
         }
         Presets preset;
         boolean rayReconstruction = false;
-        if (probe.dlssRrAvailable()) {
+        // Flux cleans its own light, so Ray Reconstruction is only for a DLSS that has nothing else.
+        if (probe.dlssRrAvailable() && !(probe.flux() && probe.dlssSrAvailable())) {
             preset = Presets.RT_DLSSRR;
             rayReconstruction = true;
         } else if (probe.dlssSrAvailable()) {
@@ -98,11 +107,12 @@ public final class AutoTune {
         boolean live = probe.measuredGpuMs() > 0.05f;
         double loadFactor = Math.clamp(probe.currentLoadFactor(), 0.30, 3.50);
         // NRD + spatial/temporal upscaler is ~15% heavier at equal internal scale than DLSS Ray Reconstruction.
-        double denoiserAdjust = (!rayReconstruction && probe.dlssRrAvailable()) ? 0.88 : 1.0;
+        double denoiserAdjust = (!rayReconstruction && probe.dlssRrAvailable() && !probe.flux()) ? 0.88 : 1.0;
         float normalizedMs = live
             ? (float) ((probe.measuredGpuMs() / loadFactor) * denoiserAdjust)
             : estimateNormalizedMsFromHardware(probe.gpuName(), probe.nvidia(), probe.intel(),
-                probe.windowWidth(), probe.windowHeight(), probe.vramTotalMb(), probe.vramBudgetMb());
+                probe.windowWidth(), probe.windowHeight(), probe.vramTotalMb(), probe.vramBudgetMb())
+                * (probe.flux() ? FLUX_SHARE : 1.0f);
 
         QualityPreset quality;
         if (normalizedMs <= 7.2f) {
@@ -243,7 +253,8 @@ public final class AutoTune {
             totalMb,
             gpuMs,
             computeActiveLoadFactor(winW, winH),
-            RadianteRenderer.tracesWithRayQueriesOnly()
+            RadianteRenderer.isPhone(),
+            Pipeline.usesFlux()
         );
     }
 
@@ -309,7 +320,8 @@ public final class AutoTune {
 
         int bounces = parsePositiveInt(PipelineSettings.getShaderPackValue(RtAttributes.RAY_BOUNCES_ATTRIBUTE));
         if (bounces <= 0) bounces = 3;
-        double bounceFactor = switch (bounces) {
+        // Flux has no bounces to pay for; what its own settings cost against each other was not measured.
+        double bounceFactor = Pipeline.usesFlux() ? 1.00 : switch (bounces) {
             case 1 -> 0.65;
             case 2 -> 0.82;
             case 3 -> 1.00;

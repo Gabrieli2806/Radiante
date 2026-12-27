@@ -65,7 +65,7 @@ uint32_t tiles(uint32_t pixels) {
 
 // A phone does it with Snapdragon GSR 1, whose one pass sharpens too: FSR 1's two took a tenth of its frame.
 bool inOnePass() {
-    return gpu::Device::tracing() == gpu::TracingSupport::RayQuery;
+    return gpu::Device::mobile();
 }
 
 } // namespace

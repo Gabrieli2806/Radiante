@@ -138,6 +138,9 @@ nrd::RelaxSettings relaxSettings() {
     // A bounce that finds a torch's flame or the sun's reflection by chance is one very bright sample among dark
     // ones; without this RELAX kept such samples as sparks scattered over a lit room, still there once converged.
     settings.enableAntiFirefly = true;
+    // How many frames of history before the spread of the light is judged from them rather than from the pixels round it:
+    // three frames of a dim room say little, and its walls came out in blotches.
+    settings.spatialVarianceEstimationHistoryThreshold = 6;
     return settings;
 }
 
@@ -237,25 +240,16 @@ void clampRelaxSettings(Relax &r) {
     r.atrousIterationNum = std::clamp(r.atrousIterationNum, 2u, 8u);
 }
 
-// The settings as NRD gets them for a picture this high. Its blurs are in pixels, set for a full screen; the light is
-// traced at a third to two thirds of one, where the same pixels span two or three times as much of the picture: the
-// shadow of a post was gone and the light of one wall lay on the next. They shrink with the picture, and the spatial
-// filter does a pass less for each halving, as each reaches twice as far as the one before.
+// The settings as NRD gets them for a picture this high. The blur before it averages frames is in pixels, set for a full
+// screen; the light is traced at a third to two thirds of one, where the same pixels span two or three times as much of
+// the picture: the shadow of a post was gone and the light of one wall lay on the next. It shrinks with the picture.
+// The filters after it do not: they stop at shadows by themselves, and cut down in the same way they left what had just
+// come into view, with a frame or two of history, in blotches as the camera turned, and a dim wall mottled for good.
 nrd::RelaxSettings scaledSettings(nrd::RelaxSettings settings, uint32_t height) {
     constexpr float kFullHeight = 1080.0f;
-    constexpr uint32_t kFewestPasses = 3;
     const float scale = std::clamp(static_cast<float>(height) / kFullHeight, 0.25f, 1.0f);
     settings.diffusePrepassBlurRadius *= scale;
     settings.specularPrepassBlurRadius *= scale;
-    const auto stride = [scale](uint32_t pixels) {
-        return std::max(1u, static_cast<uint32_t>(std::lround(static_cast<float>(pixels) * scale)));
-    };
-    settings.historyFixBasePixelStride = stride(settings.historyFixBasePixelStride);
-    settings.historyFixAlternatePixelStride = stride(settings.historyFixAlternatePixelStride);
-    const auto fewer = static_cast<uint32_t>(std::lround(-std::log2(scale)));
-    if (settings.atrousIterationNum > kFewestPasses) {
-        settings.atrousIterationNum = std::max(kFewestPasses, settings.atrousIterationNum - fewer);
-    }
     return settings;
 }
 

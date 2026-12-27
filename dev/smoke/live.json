@@ -1,0 +1,148 @@
+{
+  "away": {
+    "at": "3300 260 3300 0 -60",
+    "time": 3000,
+    "packs": "vanilla,file/RadianteEspejo"
+  },
+  "room": {
+    "at": "3012.5 200.6 -14.5 140 4",
+    "time": 3000,
+    "packs": "vanilla,file/RadianteEspejo",
+    "wait": 6
+  },
+  "pool": {
+    "at": "3008 202.2 -3.5 10 34",
+    "time": 3000,
+    "packs": "vanilla,file/RadianteEspejo"
+  },
+  "cave": {
+    "at": "3048 200.6 -14 140 -6",
+    "time": 3000,
+    "packs": "vanilla,file/RadianteEspejo"
+  },
+  "night": {
+    "at": "3016 203 -6 -20 18",
+    "time": 18000,
+    "packs": "vanilla,file/RadianteEspejo"
+  },
+  "sunken_lamp": {
+    "at": "3010 203 0 0 40",
+    "time": 18000,
+    "packs": "vanilla,file/RadianteEspejo"
+  },
+  "forest": {
+    "at": "-372.7 72 -319.5 72 0",
+    "time": 3000,
+    "packs": "vanilla",
+    "wait": 7
+  },
+  "dawn": {
+    "at": "-372.7 72 -319.5 -90 -4",
+    "time": 300,
+    "packs": "vanilla",
+    "wait": 5
+  },
+  "gold_lamp": {
+    "at": "3105 233 3343 0 20",
+    "time": 18000,
+    "packs": "vanilla,file/Vanilla-RTX-1.26.310.mcpack",
+    "build": [
+      "/fill 3090 229 3340 3120 229 3360 minecraft:white_concrete",
+      "/fill 3105 229 3340 3120 229 3360 minecraft:gold_block",
+      "/fill 3090 230 3360 3120 236 3360 minecraft:white_concrete",
+      "/fill 3090 230 3340 3120 234 3359 minecraft:air",
+      "/fill 3104 231 3358 3105 232 3358 minecraft:shroomlight"
+    ]
+  },
+  "lamps": {
+    "at": "3105 236 3443 0 25",
+    "time": 18000,
+    "packs": "vanilla",
+    "build": [
+      "/fill 3085 229 3440 3125 229 3462 minecraft:white_concrete",
+      "/fill 3085 230 3440 3125 236 3462 minecraft:air",
+      "/setblock 3090 230 3456 minecraft:sea_lantern",
+      "/setblock 3098 230 3456 minecraft:shroomlight",
+      "/setblock 3106 230 3456 minecraft:glowstone",
+      "/setblock 3113 230 3456 minecraft:soul_lantern",
+      "/setblock 3119 230 3456 minecraft:redstone_torch",
+      "/setblock 3094 230 3448 minecraft:lantern",
+      "/setblock 3102 230 3448 minecraft:torch",
+      "/setblock 3110 230 3448 minecraft:pearlescent_froglight",
+      "/setblock 3116 230 3448 minecraft:magma_block"
+    ]
+  },
+  "corner": {
+    "at": "3206.5 231 3203 -15 12",
+    "time": 3000,
+    "packs": "vanilla",
+    "wait": 8,
+    "build": [
+      "/fill 3199 229 3199 3213 236 3214 minecraft:white_concrete hollow",
+      "/fill 3199 231 3203 3199 233 3206 minecraft:air",
+      "/fill 3200 230 3212 3206 230 3213 minecraft:oak_stairs[facing=south]",
+      "/fill 3207 230 3211 3207 234 3213 minecraft:oak_planks",
+      "/fill 3208 230 3212 3211 230 3212 minecraft:oak_fence",
+      "/fill 3208 231 3212 3211 231 3212 minecraft:oak_pressure_plate",
+      "/setblock 3210 230 3209 minecraft:smooth_stone_slab",
+      "/setblock 3209 230 3210 minecraft:flower_pot",
+      "/setblock 3205 232 3213 minecraft:wall_torch[facing=north]",
+      "/setblock 3202 230 3208 minecraft:chest",
+      "/fill 3203 234 3210 3211 234 3210 minecraft:dark_oak_slab",
+      "/setblock 3211 230 3207 minecraft:lapis_block",
+      "/setblock 3211 231 3207 minecraft:brewing_stand"
+    ]
+  },
+  "gold_sun": {
+    "at": "3105 233 3343 0 20",
+    "time": 6000,
+    "packs": "vanilla,file/Vanilla-RTX-1.26.310.mcpack",
+    "build": [
+      "/fill 3090 229 3340 3120 229 3360 minecraft:white_concrete",
+      "/fill 3105 229 3340 3120 229 3360 minecraft:gold_block",
+      "/fill 3090 230 3360 3120 236 3360 minecraft:white_concrete",
+      "/fill 3090 230 3340 3120 234 3359 minecraft:air"
+    ]
+  },
+  "corner_sky": {
+    "at": "3206.5 231 3203 -15 12",
+    "time": 3000,
+    "packs": "vanilla",
+    "wait": 8,
+    "build": [
+      "/fill 3199 229 3199 3213 236 3214 minecraft:white_concrete hollow",
+      "/fill 3199 231 3203 3199 233 3206 minecraft:air",
+      "/fill 3200 230 3212 3206 230 3213 minecraft:oak_stairs[facing=south]",
+      "/fill 3207 230 3211 3207 234 3213 minecraft:oak_planks",
+      "/fill 3208 230 3212 3211 230 3212 minecraft:oak_fence",
+      "/fill 3208 231 3212 3211 231 3212 minecraft:oak_pressure_plate",
+      "/setblock 3210 230 3209 minecraft:smooth_stone_slab",
+      "/setblock 3209 230 3210 minecraft:flower_pot",
+      "/setblock 3202 230 3208 minecraft:chest",
+      "/fill 3203 234 3210 3211 234 3210 minecraft:dark_oak_slab",
+      "/setblock 3211 230 3207 minecraft:lapis_block",
+      "/setblock 3211 231 3207 minecraft:brewing_stand"
+    ]
+  },
+  "corner_torch": {
+    "at": "3206.5 231 3203 -15 12",
+    "time": 18000,
+    "packs": "vanilla",
+    "wait": 8,
+    "build": [
+      "/fill 3199 229 3199 3213 236 3214 minecraft:white_concrete hollow",
+      "/fill 3199 231 3203 3199 233 3206 minecraft:air",
+      "/fill 3200 230 3212 3206 230 3213 minecraft:oak_stairs[facing=south]",
+      "/fill 3207 230 3211 3207 234 3213 minecraft:oak_planks",
+      "/fill 3208 230 3212 3211 230 3212 minecraft:oak_fence",
+      "/fill 3208 231 3212 3211 231 3212 minecraft:oak_pressure_plate",
+      "/setblock 3210 230 3209 minecraft:smooth_stone_slab",
+      "/setblock 3209 230 3210 minecraft:flower_pot",
+      "/setblock 3205 232 3213 minecraft:wall_torch[facing=north]",
+      "/setblock 3202 230 3208 minecraft:chest",
+      "/fill 3203 234 3210 3211 234 3210 minecraft:dark_oak_slab",
+      "/setblock 3211 230 3207 minecraft:lapis_block",
+      "/setblock 3211 231 3207 minecraft:brewing_stand"
+    ]
+  }
+}

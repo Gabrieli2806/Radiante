@@ -13,6 +13,20 @@ class QualityPresetTest {
         assertTrue(QualityPreset.LOW.chunks(true) < QualityPreset.MEDIUM.chunks(true));
         assertTrue(!QualityPreset.LOW.fog(true) && QualityPreset.MEDIUM.fog(true));
         assertEquals(0, QualityPreset.MEDIUM.upscalerStep(true));
+        assertEquals(4, QualityPreset.LOW.fluxCacheUpdates(true));
+    }
+
+    @Test
+    void aPhonesLevelsOfFluxAreItsLightest() {
+        for (QualityPreset level : QualityPreset.values()) {
+            if (level == QualityPreset.CUSTOM) {
+                continue;
+            }
+            assertEquals(false, level.fluxFullLight(true));
+            assertEquals(false, level.fluxSharpReflections(true));
+            assertEquals(1, level.fluxGatherRays(true));
+            assertTrue(level.fluxCacheUpdates(true) <= 8);
+        }
     }
 
     @Test
@@ -22,6 +36,9 @@ class QualityPresetTest {
             assertEquals(level.volumetricFog, level.fog(false));
             assertEquals(level.cloudMode, level.clouds(false));
             assertEquals(level.dlssMode, level.upscalerStep(false));
+            assertEquals(level.parallax, level.parallax(false));
+            assertEquals(level.fluxFullLight, level.fluxFullLight(false));
+            assertEquals(level.fluxCacheUpdates, level.fluxCacheUpdates(false));
         }
     }
 }

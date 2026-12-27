@@ -4,6 +4,7 @@
 // The camera's ray through each pixel: the first face it meets, glass and water included.
 #include "world/phone/phone_pass.glsl"
 #include "world/phone/phone_trace.glsl"
+#include "util/thin_lens.glsl"
 
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
@@ -28,8 +29,18 @@ void main() {
     uvec4 record = uvec4(0u);
     [[dont_unroll]] for (int turn = hand ? 0 : 1; turn < 2 && record.x == 0u; turn++) {
         vec3 passed;
-        record = phoneTrace(PHONE_FOR_VIEW, turn == 0 ? HAND_MASK : world, phoneEye(),
-                            phoneCameraRay(center, resolution, turn == 0), turn == 0 ? 10.0 : PHONE_FAR, passed);
+        vec3 origin = phoneEye();
+        vec3 direction = phoneCameraRay(center, resolution, turn == 0);
+        if (phoneLens()) {
+            // From a point of the lens by chance towards what the pixel has in focus, as world.rgen does.
+            vec3 from, way;
+            sampleThinLensViewRay(transpose(mat3(worldUBO.cameraEffectedViewMatInv)) * direction, worldUBO.cameraLens,
+                                  uvec2(pixel), worldUBO.seed, worldUBO.frameCounter, from, way);
+            origin = vec3(worldUBO.cameraEffectedViewMatInv * vec4(from, 1.0));
+            direction = normalize(mat3(worldUBO.cameraEffectedViewMatInv) * way);
+            imageStore(phoneStateImage, ivec3(pixel, PHONE_RAY), uvec4(floatBitsToUint(origin), phonePackNormal(direction)));
+        }
+        record = phoneTrace(PHONE_FOR_VIEW, turn == 0 ? HAND_MASK : world, origin, direction, turn == 0 ? 10.0 : PHONE_FAR, passed);
         if (turn == 0 && record.x != 0u) { view.flags |= PHONE_ON_HAND; }
     }
     imageStore(phoneStateImage, ivec3(pixel, PHONE_HIT), record);

@@ -1,7 +1,7 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
 
-// One lamp, or what the player holds, on one pixel of every four.
+// One lamp, or what the player holds, on a pixel of every cell.
 #include "world/phone/phone_pass.glsl"
 #include "world/phone/phone_trace.glsl"
 #include "world/phone/phone_surface.glsl"
@@ -20,7 +20,7 @@ void main() {
         return;
     }
     PhoneSurface s = phoneLoadSurface(pixel);
-    imageStore(phoneSoftImage, ivec3(cell, PHONE_SOFT_PLACE), phonePackPlace(s.position, s.face));
+    imageStore(phoneSoftImage, ivec3(cell, PHONE_SOFT_PLACE), phonePackPlace(s.position, s.face, phoneMetal(s)));
     uint seed = xxhash32(uvec3(uvec2(pixel), worldUBO.seed));
     PhoneRequest request;
     vec3 light = vec3(0.0);
@@ -30,6 +30,7 @@ void main() {
     if (!itself && phoneBlockLight(s, normalize(phoneEye() - s.position), seed, request)) {
         uint mask = WORLD_MASK | (worldUBO.isFirstPerson == 0u && (flags & PHONE_ON_HAND) == 0u ? PLAYER_MASK : 0u);
         vec3 passed;
+        phoneMoveRay(false, vec3(0.0), request.origin, request.direction, request.reach);
         if (phoneTrace(PHONE_FOR_SHADOW, mask, request.origin, request.direction, request.reach, passed).x != 0u) {
             passed = vec3(0.0);
         }

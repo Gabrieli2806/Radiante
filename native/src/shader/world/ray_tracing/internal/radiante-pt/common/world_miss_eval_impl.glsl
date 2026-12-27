@@ -280,6 +280,9 @@ bool missIsSeen() {
 // has no far side: it lets nothing through and only glows with the light scattered in it. The camera's own stretch
 // (bounce zero) is the ray generation's to fog.
 vec3 waterMissRadiance(vec3 backgroundRadiance) {
+#ifdef PT_RAY_QUERY
+    return backgroundRadiance; // the passes before have taken the water (world/phone/wet.comp)
+#endif
     uint bounce = rayBounce(mainRay);
     if (!waterMediumActive() || !rayInWater(mainRay) || bounce == 0u) {
         return backgroundRadiance;

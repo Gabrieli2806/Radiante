@@ -235,8 +235,10 @@ public final class ShaderPacksScreen extends PanelScreen {
         }
         // Said before the pack is used and while it is: with Ray Reconstruction on, DLSS denoises in place of the
         // pack's own denoiser.
-        if (entry.problem() == null && entry.ownDenoiser() && Pipeline.usesRayReconstruction()) {
-            say(Component.translatable("screen.radiante.shader_packs.own_denoiser"), ACCENT);
+        if (entry.problem() == null && entry.ownDenoiser()
+            && (Pipeline.usesRayReconstruction() || Pipeline.usesFlux())) {
+            say(Component.translatable(Pipeline.usesFlux() ? "screen.radiante.shader_packs.own_denoiser.flux"
+                : "screen.radiante.shader_packs.own_denoiser"), ACCENT);
         }
         ShaderPackInfo info = entry.info();
         List<Component> names = new ArrayList<>();

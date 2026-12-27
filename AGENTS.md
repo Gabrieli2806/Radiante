@@ -39,10 +39,10 @@ in `native/src/shader/world/ray_tracing/internal/radiante-pt/`.
 | `native/src/tools/` | Offline checks: `check_shaders.py`, `check_example_packs.py`, `check_v1_layout.py`, `compile_pack.py`, `shader_pack_stage` and the small C++ tests (`native_tests` target, `ctest`) |
 | `native/src/shader/include/radiante/v1/` | The public headers shader packs include (`#include <radiante/v1/surface.glsl>`; `uniforms.glsl`, the per-frame uniforms under names of their own), the same for every pack on this Radiante. Written from scratch, nothing copied, so packs on them can keep their own licence (`LICENSE-EXCEPTION.md`); within v1 functions are only added, never renamed, removed or changed |
 | `examples/shaderpacks/` | Example packs built on radiante-pt (`./gradlew shaderPackExamples`); the design is `docs/dev/shader-packs.md`, the author guide `docs/en/shader-packs.md`, the roadmap issue #55 |
-| `native/src/shader/world/ray_tracing/internal/radiante-pt/world/phone/` | The frame of Android phones (experimental), in small compute passes with ray queries: the `"ray_query"` section of `configs.json`. Java's side is `AndroidSupport`, `PhoneStart` (a phone's first settings), `client/render/PhoneHeat` (frames and size by its heat), `client/pipeline/PhoneSettings` (what it leaves out); the upscalers are `snapdragon_gsr.cpp` and `display/sgsr1.comp`. [docs/dev/android.md](docs/dev/android.md) |
+| `native/src/shader/world/ray_tracing/internal/radiante-pt/world/phone/` | The frame of Android phones (experimental), in small compute passes with ray queries: the `"ray_query"` section of `configs.json`. Java's side is `AndroidSupport`, `PhoneStart` (a phone's first settings), `client/render/PhoneHeat` (frames and size by its heat), `client/pipeline/FluxSettings` (what Flux leaves out, and what starts otherwise on a phone); the upscalers are `snapdragon_gsr.cpp` and `display/sgsr1.comp`. [docs/dev/android.md](docs/dev/android.md) |
 | `docs/en`, `docs/es` | Player documentation (same pages in both languages), one page per settings section in `settings/` (`opciones/`) |
 | `docs/dev` | Developer documentation, English only: building, testing, architecture, shader pack design |
-| `dev/smoke/` | The visual smoke test (`smoke.py`, `scenes.json`), the measurement of what settings cost on the GPU (`bench.py`, `bench.json`) and the settings sweep, which finds settings that change nothing in the picture (`settings.py`, `settings.json`), and a first start without caches, watched for "Not Responding" (`cold_start.py`) |
+| `dev/smoke/` | The visual smoke test (`smoke.py`, `scenes.json`), the measurement of what settings cost on the GPU (`bench.py`, `bench.json`) and the settings sweep, which finds settings that change nothing in the picture (`settings.py`, `settings.json`), a first start without caches, watched for "Not Responding" (`cold_start.py`), and one client that stays open and takes over changed shaders in seconds (`live.py`, `live.json`) |
 | `changelog.md` | What changed per version (open work is in GitHub Issues) |
 
 ## Building
@@ -100,6 +100,9 @@ in `native/src/shader/world/ray_tracing/internal/radiante-pt/`.
 - Measure a performance change with `python dev/smoke/bench.py`, with nothing else using the GPU (check
   `nvidia-smi`): its last variant repeats the default, and a run where that differs from the first is not a
   measurement. Say the numbers, and what the change does to the picture.
+- While working on shaders, use `python dev/smoke/live.py`: `start` once, then `load` after an edit and `see`, `still`,
+  `turn` or `settle` for the numbers of its views against a reference of the path tracer (`ref`). An edit is judged in
+  seconds. Use `--exposure 4` to compare light: with the eye adapting, a floor half as bright looks right.
 - `python dev/smoke/settings.py` is the settings sweep: for each setting listed per view in
   `dev/smoke/settings.json` it compares the picture with the setting changed against the unchanged view before and
   after, and reports the settings that do nothing there (`build/settings-sweep/<time>/report.md`; about an hour,

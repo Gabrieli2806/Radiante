@@ -2,13 +2,16 @@
 """Compiles every example shader pack on top of Radiante PT, without the game.
 
     python native/src/tools/check_example_packs.py --stage <shader_pack_stage> [--glslang <glslangValidator>]
-                                                   [--jobs <n>] [--only <text>]
+                                                   [--jobs <n>] [--only <text>] [--ray-query]
 
 The packs in examples/shaderpacks hold only the hook files they change, so a hook whose signature changes in
 radiante-pt, or a file one of them includes that moves, breaks them without breaking radiante-pt itself; one of them
 ships inside the mod. For each pack this stages radiante-pt as the native build does (check_shaders.py), puts the pack
 over it exactly as the loader does (shader_pack_stage, a target of the native build) and compiles all of it at the
 pack's default settings (compile_pack.py).
+
+--ray-query compiles them in Radiante Flux, the frame under "ray_query" in configs.json, instead: the hooks reach it too, and
+each of its passes must stay as small with a pack's hooks in it as a phone asks (compile_pack.py).
 
 --stage is the shader_pack_stage program: build it with
 
@@ -39,8 +42,9 @@ PACK_BINDINGS = range(64, 120)
 
 
 def bindings(config):
-    """Every runtime binding a configs.json claims, as (number, what claims it)."""
-    claimed = []
+    """Every runtime binding a configs.json claims, as (number, what claims it); Radiante Flux's too, which are there with
+    the rest when that draws."""
+    claimed = bindings(config["ray_query"]) if "ray_query" in config else []
     for texture in config.get("textures", []):
         for key in ("sampled_binding", "storage_binding"):
             if key in texture:
@@ -78,6 +82,7 @@ def main():
     parser.add_argument("--glslang", default=shutil.which("glslangValidator") or "glslangValidator")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
     parser.add_argument("--only")
+    parser.add_argument("--ray-query", action="store_true", help="compile them in Radiante Flux")
     args = parser.parse_args()
     if not shutil.which(args.glslang) and not Path(args.glslang).exists():
         sys.exit("glslangValidator was not found: install the Vulkan SDK, or pass --glslang <path>")
@@ -103,7 +108,8 @@ def main():
             # The pack's own files went in as they are: name the public headers in quotes there too.
             check_shaders.quote_public_includes(staged)
             result = subprocess.run([sys.executable, str(TOOLS / "compile_pack.py"), str(staged), "--quiet",
-                                     "--glslang", args.glslang], capture_output=True, text=True)
+                                     "--glslang", args.glslang, *(["--ray-query"] if args.ray_query else [])],
+                                    capture_output=True, text=True)
             shutil.rmtree(base, ignore_errors=True)
             shutil.rmtree(staged, ignore_errors=True)
             return pack.name, result.returncode, (result.stdout + result.stderr).strip()

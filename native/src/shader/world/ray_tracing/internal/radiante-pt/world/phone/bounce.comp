@@ -1,11 +1,15 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
 
-// The ray that gathers the light other surfaces and the sky send to one pixel of every four.
+// The ray that gathers the light other surfaces and the sky send to a pixel of every cell.
 #include "world/phone/phone_pass.glsl"
 #include "world/phone/phone_trace.glsl"
 #include "world/phone/phone_surface.glsl"
 #include "world/phone/phone_light.glsl"
+
+#ifndef PHONE_TURN
+#    define PHONE_TURN 0
+#endif
 
 void main() {
     ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
@@ -14,8 +18,21 @@ void main() {
     if (lamp.a == 0.0) { return; }
     ivec2 pixel = min(phoneSoftPixel(cell), imageSize(outputImage) - 1);
     PhoneSurface s = phoneLoadSurface(pixel);
-    vec3 way = phoneScatter(s, phoneEvenNoise(cell, 2u));
-    vec3 passed;
+    vec2 xi = phoneEvenNoise(cell, 2u + 7u * uint(PHONE_TURN));
+    vec3 way, passed;
+    bool metal = phoneMetal(s);
+    if (metal) {
+        if (!phoneSheen(s)) {
+            // Its reflection has a ray of its own (surface.comp).
+            imageStore(phoneStateImage, ivec3(cell, PHONE_HIT), uvec4(0u));
+            imageStore(phoneStateImage, ivec3(cell, PHONE_RAY), uvec4(0u, floatBitsToUint(luminance709(lamp.rgb)), 0u, phonePackNormal(s.normal)));
+            return;
+        }
+        vec3 leaning;
+        way = phoneReflected(s, normalize(s.position - phoneEye()), xi, leaning);
+    } else {
+        way = phoneScatter(s, xi);
+    }
     uvec4 record = phoneTrace(PHONE_FOR_LIGHT, WORLD_MASK | (worldUBO.isFirstPerson == 0u ? PLAYER_MASK : 0u),
                               s.position + s.face * 0.0004, way, PHONE_BOUNCE_REACH, passed);
     imageStore(phoneStateImage, ivec3(cell, PHONE_HIT), record);
@@ -27,7 +44,11 @@ void main() {
         wet = record.x == 0u ? 4096.0 : uintBitsToFloat(record.x);
         if (g_waterEnds < wet) { passed *= exp(-2.0 * max(skyUBO.waterExtinction.rgb, vec3(0.0)) * g_waterEnds); }
     }
+    if (metal) { passed *= reflectionAlbedoGuide(s.mat.f0, s.mat.roughness, dot(normalize(phoneEye() - s.position), s.normal)); }
     // With how much of the cell's light a lamp gave, for the light meter (finish.comp).
+    // The second ray finds it noted.
+    uint given = PHONE_TURN == 0 ? floatBitsToUint(luminance709(lamp.rgb)) :
+                                   imageLoad(phoneStateImage, ivec3(cell, PHONE_RAY)).y;
     imageStore(phoneStateImage, ivec3(cell, PHONE_RAY),
-               uvec4(phonePackShare(passed), floatBitsToUint(luminance709(lamp.rgb)), floatBitsToUint(wet), phonePackNormal(way)));
+               uvec4(phonePackShare(passed), given, floatBitsToUint(wet), phonePackNormal(way)));
 }

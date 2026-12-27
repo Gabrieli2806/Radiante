@@ -22,7 +22,7 @@ static_assert(offsetof(gpu::Data::WorldUBO, offHandLightPos) == 704);
 static_assert(offsetof(gpu::Data::WorldUBO, packParams) == 736);
 static_assert(offsetof(gpu::Data::WorldUBO, entityLightPad) == offsetof(gpu::Data::WorldUBO, entityLightCount) + 12);
 static_assert(offsetof(gpu::Data::WorldUBO, cameraPosFloat) == 736 + 16 * PRISM_PACK_PARAM_COUNT + 32);
-static_assert(sizeof(gpu::Data::WorldUBO) == 736 + 16 * PRISM_PACK_PARAM_COUNT + 48);
+static_assert(sizeof(gpu::Data::WorldUBO) == 736 + 16 * PRISM_PACK_PARAM_COUNT + 48 + 64);
 static_assert(offsetof(gpu::Data::SkyUBO, waterRippleControl) == 384);
 static_assert(offsetof(gpu::Data::SkyUBO, snowPrintControl) == 912);
 static_assert(sizeof(gpu::Data::SkyUBO) == 3488);
@@ -267,6 +267,8 @@ void Buffers::setAndUploadWorldUniformBuffer(gpu::Data::WorldUBO &ubo) {
     ubo.seed = static_cast<uint32_t>(seedDistribution_(seedEngine_));
     ubo.frameCounter = frameCounter_++;
     std::copy(packParams_.begin(), packParams_.end(), ubo.packParams);
+    const auto changes = Chunks::lightChanges(glm::dvec3(ubo.cameraPos), framesSinceTimeSet_);
+    std::copy(changes.begin(), changes.end(), ubo.lightChanges);
     ubo.cameraLens = cameraLens_;
     if (photoJitter_) {
         ubo.cameraJitter = r2Jitter(jitterIndex_++) - glm::vec2(0.5f);

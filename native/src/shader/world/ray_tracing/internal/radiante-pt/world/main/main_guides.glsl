@@ -66,17 +66,28 @@
                 reflectionSeen.before * clamp(transparentReflectionRadiance / max(reflectionTraced, vec3(1e-6)), 0.0, 1.0);
             vec3 refractionBefore =
                 refractionSeen.before * clamp(transparentRefractionRadiance / max(refractionTraced, vec3(1e-6)), 0.0, 1.0);
-            if (reflectionSeen.kind == SEEN_SURFACE) {
+            if (reflectionSeen.kind == SEEN_SURFACE || checkerboardLeftOut == 2) {
                 transparentReflectionRadiance = max(transparentReflectionRadiance - reflectionBefore, vec3(0.0));
                 firstHitEmission += reflectionBefore;
             }
-            if (refractionSeen.kind == SEEN_SURFACE) {
+            if (refractionSeen.kind == SEEN_SURFACE || checkerboardLeftOut == 1) {
                 transparentRefractionRadiance = max(transparentRefractionRadiance - refractionBefore, vec3(0.0));
                 firstHitEmission += refractionBefore;
+            }
+            // The view a checkerboard left to the pixels beside this one: what this pixel has of it is not the view's
+            // light but its own surface's, and goes with the emission. The view itself is filled in afterwards.
+            if (checkerboardLeftOut == 1) {
+                firstHitEmission += transparentReflectionRadiance;
+                transparentReflectionRadiance = vec3(0.0);
+            } else if (checkerboardLeftOut == 2) {
+                firstHitEmission += transparentRefractionRadiance;
+                transparentRefractionRadiance = vec3(0.0);
             }
             // 2, plus 1 with a surface in the reflection, plus 2 with one under the water; the sky has no noise.
             float views = 2.0 + (reflectionSeen.kind == SEEN_SURFACE ? 1.0 : 0.0) +
                           (refractionSeen.kind == SEEN_SURFACE ? 2.0 : 0.0);
+            // Read and put back to these by world/checkerboard_fill.comp.
+            if (checkerboardLeftOut != 0) { views += checkerboardLeftOut == 1 ? 14.0 : 18.0; }
             imageStore(diffuseAlbedoImage, pixel, vec4(refractionSeen.albedo, 0.0));
             imageStore(specularAlbedoImage, pixel, vec4(octEncode(mirrored) * 0.5 + 0.5, 0.0, imageLoad(specularAlbedoImage, pixel).a));
             imageStore(firstHitDiffuseDirectLightImage, ivec2(pixel),
@@ -90,12 +101,48 @@
 #else
             imageStore(firstHitDiffuseDirectLightImage, ivec2(pixel), vec4(vec3(0.0), 1.0));
             imageStore(firstHitDiffuseIndirectLightImage, ivec2(pixel), vec4(vec3(0.0), 1.0));
-            imageStore(firstHitSpecularImage, ivec2(pixel), vec4(storedRadiance(transparentReflectionRadiance), 1.0));
+            imageStore(firstHitSpecularImage, ivec2(pixel), vec4(storedRadiance(transparentReflectionRadiance), 1.0 + float(checkerboardLeftOut)));
             imageStore(firstHitClearImage, ivec2(pixel), vec4(vec3(0.0), 0.0));
             imageStore(firstHitRefractionImage, ivec2(pixel),
                        vec4(storedRadiance(transparentRefractionRadiance), hasTransparentRefraction ? 1.0 : -1.0));
 #endif
 #if VPT_NRD_SIGNALS
+        } else if (nrdMirror) {
+            // The same two views as water, for a mirror: what it reflects, and in place of what lies under water the light on the mirror itself.
+            vec3 mirrored = reflect(reflectionSeen.normal, normalize(firstHitNormal));
+            vec3 surfaceAt = origin + orgDirection * selectedFirstHit.tracedDistance;
+            vec3 reflectedAt = surfaceAt + orgDirection * reflectionSeen.distance;
+            float surfaceDepthNow = (worldUBO.cameraEffectedViewMat * vec4(surfaceAt, 1.0)).z;
+            float reflectedDepth = (worldUBO.cameraEffectedViewMat * vec4(reflectedAt, 1.0)).z;
+            // A little further than it is, all of it alike: the floor in front of a mirror and its picture are one plane to
+            // the filter, which then ran the two into each other over the mirror's lower edge.
+            reflectedDepth *= 1.1;
+            vec2 reflectedMotion =
+                computeCameraMotionVector(prevRelativeMVP, pixelCenter, vec4(reflectedAt + cameraDelta, 1.0));
+            vec3 mirrorColour = clamp(firstHitMat.albedoValue.rgb, 0.0, 1.0);
+            // As much of the light as the mirror sends on, not its colour alone: with less divided out than it takes, the
+            // floor in the mirror was darker to NRD than the floor in front of it, one surface to its guides, and the
+            // mirror's lower edge was blurred away.
+            vec3 reflects = clamp(nrdMirrorReflects, 0.0, 1.0);
+            vec3 reflected = max(mainRay.radiance - nrdFirstHitDirect - nrdEmission, vec3(0.0));
+            bool surfaceSeen = reflectionSeen.kind == SEEN_SURFACE;
+            if (surfaceSeen) {
+                vec3 before = min(max(reflectionSeen.before - nrdFirstHitDirect - nrdEmission, vec3(0.0)), reflected);
+                reflected -= before;
+                firstHitEmission += before;
+            }
+            imageStore(diffuseAlbedoImage, pixel, vec4(mirrorColour, 0.0));
+            imageStore(specularAlbedoImage, pixel,
+                       vec4(octEncode(mirrored) * 0.5 + 0.5, 0.0, imageLoad(specularAlbedoImage, pixel).a));
+            imageStore(firstHitDiffuseDirectLightImage, ivec2(pixel),
+                       vec4(octEncode(normalize(firstHitNormal)), surfaceDepthNow, reflectedDepth));
+            imageStore(firstHitDiffuseIndirectLightImage, ivec2(pixel),
+                       vec4(imageLoad(motionVectorImage, pixel).xy, reflectedMotion));
+            imageStore(firstHitSpecularImage, ivec2(pixel), vec4(storedRadiance(reflected), distFirstToSecond));
+            imageStore(firstHitClearImage, ivec2(pixel), vec4(reflectionSeen.albedo * reflects, 0.0));
+            imageStore(firstHitRefractionImage, ivec2(pixel),
+                       vec4(storedRadiance(nrdFirstHitDirect), surfaceSeen ? 5.0 : 4.0));
+            nrdSplit = true;
         } else if (isFirstHitDiffuse || !isFirstHitTransparent) {
             // NRD's signals, apart (see clearNrdRecord): the glow goes to the channel NRD leaves as it is (the emission
             // image, below), where it stays sharp - in the diffuse signal it was blurred into a blob and then added a

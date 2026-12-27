@@ -6,8 +6,12 @@
 #include "world/phone/phone_surface.glsl"
 #include "world/phone/phone_light.glsl"
 #include "world/phone/phone_soft.glsl"
-#include "world/phone/phone_memory.glsl"
-#include "world/phone/phone_known.glsl"
+#include "world/phone/phone_change.glsl"
+#include "world/phone/phone_faces.glsl"
+
+#ifndef PHONE_TURN
+#    define PHONE_TURN 0
+#endif
 
 void main() {
     ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
@@ -41,12 +45,13 @@ void main() {
     } else {
         PhoneHit hit = phoneHitOf(record);
         PhoneSurface s = phoneSurface(hit, way, hit.t * RAY_CONE_DIFFUSE_SPREAD);
-        vec3 from = imageLoad(phoneSoftImage, ivec3(cell, PHONE_SOFT_PLACE)).xyz;
-        found = phoneSentBackKnown(s, from);
+        vec4 from = imageLoad(phoneSoftImage, ivec3(cell, PHONE_SOFT_PLACE));
+        bool metal = phonePlaceMetal(from);
+        found = fluxSentBack(s, way, phoneNoise(cell, 22u + uint(PHONE_TURN)), fluxTurn());
         // A lamp the surface was lit by already is not counted again.
-        if (worldUBO.blockLightSampling == 0u || !vptInNearBlockLightReach(from, s.position)) { found += phoneGlow(s, false); }
+        if (metal || worldUBO.blockLightSampling == 0u || !PHONE_LAMP_REACHES(from.xyz, s.position)) { found += phoneGlow(s, false); }
     }
     found = (found * clear + glow) * phoneUnpackShare(ray.x);
-    light.rgb += finiteVec3(found) ? found : vec3(0.0);
+    light.rgb += finiteVec3(found) ? found / float(FLUX_GATHER_RAYS) : vec3(0.0);
     imageStore(phoneSoftImage, ivec3(cell, PHONE_SOFT_NEW), light);
 }

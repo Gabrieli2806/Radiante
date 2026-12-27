@@ -58,7 +58,7 @@ void aetherWetGround(inout SampledSurface surface, uint surfaceFlags, uint bounc
     // ground gets wetter. The camera's position is folded into the image's period in double precision.
     float puddle = 0.0;
     if (!g_aetherFoliage) {
-        vec2 xz = surface.worldPos.xz + vec2(mod(worldUBO.cameraPos.xz, 1024.0LF));
+        vec2 xz = surface.worldPos.xz + vec2(mod(worldUBO.cameraPos.xz, double(1024.0)));
         float shape = aetherNoiseAt(xz / 64.0).g * 0.6 + aetherNoiseAt(xz / 256.0).r * 0.4;
         float fill = clamp(wet * puddleSetting * 1.25, 0.0, 1.0);
         float threshold = mix(0.92, 0.50, fill);

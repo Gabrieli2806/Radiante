@@ -108,23 +108,6 @@ FSRUpscalerModule::FSRUpscalerModule() = default;
 
 FSRUpscalerModule::~FSRUpscalerModule() = default;
 
-namespace {
-
-// A phone's frame costs about as much as it traces pixels. Past these it neither holds 30 frames a second nor stays cool:
-// at the screen's own size a Galaxy Z Fold 7 made five, and was too hot to go on within a minute. Nor does it trace more
-// than half of the picture's width and height (Performance), so that a smaller picture, which a hot phone is given, costs
-// less at every level. Settings can ask for more all the same: a share code from a PC, a screen that unfolds.
-void holdToPhone(uint32_t displayWidth, uint32_t displayHeight, uint32_t &width, uint32_t &height) {
-    const double most = std::min(700'000.0, 0.25 * displayWidth * displayHeight);
-    const double pixels = static_cast<double>(width) * height;
-    if (pixels <= most) return;
-    const double share = std::sqrt(most / pixels);
-    width = std::max(1u, static_cast<uint32_t>(width * share));
-    height = std::max(1u, static_cast<uint32_t>(height * share));
-}
-
-} // namespace
-
 bool FSRUpscalerModule::isQualityModeAttributeKey(const std::string &key) {
     return key == "render_pipeline.module.fsr_upscaler.attribute.quality_mode";
 }
@@ -316,7 +299,6 @@ void FSRUpscalerModule::resolveRenderResolution() {
     } else {
         getRenderResolution(displayWidth_, displayHeight_, qualityMode_, &renderWidth_, &renderHeight_);
     }
-    if (usesSnapdragonGsr()) holdToPhone(displayWidth_, displayHeight_, renderWidth_, renderHeight_);
 }
 
 bool FSRUpscalerModule::cameraCut(const glm::vec3 &position, const glm::vec3 &direction) {

@@ -141,10 +141,11 @@ manifest, Radiante puts Radiante PT under the pack when it loads it:
 
 The exact rules are in the [design, section 5](../dev/shader-packs.md#5-inheritance-and-hook-points).
 
-On an Android phone (experimental) Radiante PT draws with other, smaller passes, the `"ray_query"` section of its
-`configs.json`. A pack that extends it gets those too, and its hooks count where the phone has what they change: not the frost on
-glass, footprints, volumetric clouds or shafts under water. A pack that does not extend Radiante PT needs a `"ray_query"` section
-of its own there, or it is turned down.
+With [Radiante Flux](settings/quality-and-upscaling.md#the-ray-tracers) (experimental), which is all an Android phone has, the
+world is drawn with other, smaller passes, the `"ray_query"` section of its
+`configs.json`. A pack that extends it gets those too, and its hooks count there as they do in Radiante PT. What a pack
+does to Radiante PT's own files, or to the signals it hands NRD (a denoiser of its own), has nothing to act on there. A pack that does not extend Radiante PT needs a `"ray_query"` section
+of its own for it: without one Radiante PT draws the pack, and a phone turns it down.
 
 ## Hooks
 
@@ -425,7 +426,8 @@ own and not part of `radiante/v1` yet, so a later Radiante may change them.
   under the list. **Copy Error** copies them. An edit to a folder pack that does not compile is not built at all: the
   running pack stays.
 - If the game closes while trying a pack, the next start goes back to Radiante PT and names the pack.
-- Settings are kept per pack, so a pack starts from its own defaults, not from Radiante PT's.
+- Settings are kept per pack. The first time a player uses yours, what they changed in the pack before it comes along
+  (bounces, for example), but not over a setting your pack gives a default of its own.
 - A pack made for another Radiante (`extends` of another base or hook version, a newer `api_version`, or
   `"requires": {"radiante": ">=..."}` this version does not meet) is listed with the reason and cannot be chosen.
 - Better than a version number: name what your pack uses in `"requires": {"features": [...]}`, from `noise`

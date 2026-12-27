@@ -44,7 +44,13 @@ const int PHONE_SUN = 1;    // the sun's light on the surface seen, with its col
                             // off what does is, 0 for nothing, below -1 for glass that colours it; -1 where no surface is
 const int PHONE_WEIGHT = 2; // how much of the mirror ray's light is seen
 
-// Half as wide and as high: the light that takes a denoiser (lamps and one bounce), without the surface's colour.
+// The light that takes a denoiser (lamps and one bounce), without the surface's colour. A cell of it is two by two pixels, or
+// one where the player has it worked out for each (FLUX_FULL_LIGHT).
+#if FLUX_FULL_LIGHT
+#    define PHONE_SOFT_SCALE 1
+#else
+#    define PHONE_SOFT_SCALE 2
+#endif
 layout(set = 5, binding = 59, rgba16f) uniform PHONE_SOFT_ACCESS image2DArray phoneSoftImage;
 const int PHONE_SOFT_NEW = 0;       // this frame's, a: 1 where there is a surface
 const int PHONE_SOFT_PLACE = 1;     // xyz: where it is, from the camera; w: which way its face looks, packed (phonePackPlace)
@@ -52,13 +58,21 @@ const int PHONE_SOFT_A = 2;         // under work: rgb, and over how many frames
 const int PHONE_SOFT_B = 3;
 const int PHONE_SOFT_BEFORE = 4;    // last frame's
 const int PHONE_SOFT_BEFORE_AT = 5; // and its places
+// The last few frames' mean, this frame's and last frame's by turns, a: of the square of its brightness. It tells soon where
+// the light of many frames is not true any more (settle.comp).
+int phoneSoftSoon(uint frame) { return 6 + int(frame & 1u); }
 
-// A quarter as wide and as high: how much of the sun gets to every four by four pixels, this frame's and last frame's by
+// A quarter as wide and as high, or half (PHONE_SHADE_TILE): how much of the sun gets to every four by four pixels, this frame's and last frame's by
 // turns (sun_edge.comp). a: over how many frames, and how far off what stands in it is; -1 where no surface is.
-layout(set = 5, binding = 64, rgba16f) uniform PHONE_SHADE_ACCESS image2DArray phoneShadeImage;
+layout(set = 5, binding = 63, rgba16f) uniform PHONE_SHADE_ACCESS image2DArray phoneShadeImage;
 int phoneShadeTurn(uint frame) { return int(frame & 1u); }
 const int PHONE_SHADE_SMOOTH = 2; // and this frame's as the picture takes it (sun_smooth.comp)
-ivec2 phoneShadePixel(ivec2 tile, ivec2 size) { return min(tile * 4 + 2, size - 1); }
+#if FLUX_FULL_LIGHT
+#    define PHONE_SHADE_TILE 2
+#else
+#    define PHONE_SHADE_TILE 4
+#endif
+ivec2 phoneShadePixel(ivec2 tile, ivec2 size) { return min(tile * PHONE_SHADE_TILE + PHONE_SHADE_TILE / 2, size - 1); }
 // 1 to 16 frames, and in steps of a fourteenth a sixteenth of a block to 512.
 float phonePackShade(float looks, float off) {
     return floor(looks + 0.5) - 1.0 + 16.0 * floor(clamp(log2(max(off, 0.0625)) + 4.0, 0.0, 13.0) * (127.0 / 13.0) + 0.5);
@@ -136,6 +150,7 @@ const uint PHONE_PORTAL = 1024u;     // it ends on an End portal or gateway
 const uint PHONE_WATER_ENDS = 2048u; // the water it is in ends before what it met (PHONE_SURFACE, x: where)
 const uint PHONE_PAST_WATER = 4096u; // it went into water, or through some
 const uint PHONE_CHANGES = 8192u;    // it went through something that is another picture every frame: smoke, rain, a beam
+const uint PHONE_STARTS_OVER = 16384u; // a flame: nothing of the frames before is of any use
 const uint PHONE_PASSES_SHIFT = 16u; // how many faces it went through
 
 struct PhoneView {
@@ -180,9 +195,13 @@ float phoneConeSpread(vec2 resolution) {
     return max(1.0 / (abs(worldUBO.cameraProjMat[0][0]) * resolution.x), 1.0 / (abs(worldUBO.cameraProjMat[1][1]) * resolution.y));
 }
 
+// Whether Photo Mode's lens is on (WorldUBO.cameraLens). camera.comp then sends each pixel's ray from a point of the lens, and
+// writes it down as PHONE_RAY for the passes after it.
+bool phoneLens() { return worldUBO.cameraLens.x > 1e-5; }
+
 // The ray the view is on: the camera's own until water bent it.
 void phoneViewRay(ivec2 pixel, vec2 resolution, uint flags, out vec3 origin, out vec3 direction) {
-    if ((flags >> PHONE_PASSES_SHIFT) == 0u) {
+    if ((flags >> PHONE_PASSES_SHIFT) == 0u && !phoneLens()) {
         origin = phoneEye();
         direction = phoneCameraRay(vec2(pixel) + 0.5 + worldUBO.cameraJitter, resolution, (flags & PHONE_ON_HAND) != 0u);
         return;
@@ -202,6 +221,11 @@ vec2 phoneNoise(ivec2 pixel, uint use) {
 // As above, and any four by four pixels next to each other share the square evenly out among them: what is averaged over
 // them comes out smooth. `use` 0 keeps one order for the whole picture, so that this holds wherever the sixteen start.
 vec2 phoneEvenNoise(ivec2 at, uint use) {
+#if FLUX_RAW_LIGHT
+    // Ray Reconstruction takes any order in the noise for part of the picture: a shadow's soft edge came out in stripes.
+    uint chance = xxhash32(uvec3(uvec2(at), worldUBO.seed + 0x9E3779B9u * use));
+    return vec2(chance & 0xFFFFu, chance >> 16u) / 65536.0;
+#else
     uvec2 place = uvec2(at) & 3u;
     uint apart = place.x ^ place.y;
     // Its turn of sixteen, those side by side far apart (Bayer's order), and that turned round: Hammersley's points.
@@ -212,13 +236,18 @@ vec2 phoneEvenNoise(ivec2 at, uint use) {
         even += vec2(hash & 0xFFFFu, hash >> 16u) / 65536.0;
     }
     return fract(even + float(worldUBO.frameCounter & 1023u) * vec2(0.7548776662, 0.5698402910));
+#endif
 }
 
 // The pixel of a two by two block whose light is worked out this frame: each in its turn.
 ivec2 phoneSoftPixel(ivec2 cell) {
+#if PHONE_SOFT_SCALE == 1
+    return cell;
+#else
     uint turn = (worldUBO.frameCounter + uint(cell.x) + 2u * uint(cell.y)) & 3u;
     return cell * 2 + ivec2(turn & 1u, ((turn >> 1u) ^ turn) & 1u);
+#endif
 }
-ivec2 phoneSoftSize() { return (imageSize(outputImage) + 1) / 2; }
+ivec2 phoneSoftSize() { return (imageSize(outputImage) + PHONE_SOFT_SCALE - 1) / PHONE_SOFT_SCALE; }
 
 #endif // VPT_PHONE_STATE_GLSL

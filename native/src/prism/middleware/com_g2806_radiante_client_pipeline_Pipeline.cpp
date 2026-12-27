@@ -12,6 +12,7 @@
 #include "prism/render/pipeline.hpp"
 #include "prism/render/render_framework.hpp"
 #include "prism/render/scene_stats.hpp"
+#include "prism/render/tracer.hpp"
 
 #include <cstdint>
 #include <mutex>
@@ -83,6 +84,11 @@ Java_com_g2806_radiante_client_pipeline_Pipeline_isDlssSuperResolutionAvailable(
         return Pipeline::worldModuleConstructors.contains(std::string(DLSSModule::NAME)) &&
                DLSSModule::superResolutionAvailable();
     }));
+}
+
+// Whether the device can run Radiante Flux: where it can, the player chooses between it and the path tracer.
+JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isFluxAvailable(JNIEnv *, jclass) {
+    return jni::boolean(jni::guard("[Radiante] isFluxAvailable", false, [] { return tracer::fluxAvailable(); }));
 }
 
 // Which DLSS to start, the graphics driver's or the downloaded one; for the next time it starts.

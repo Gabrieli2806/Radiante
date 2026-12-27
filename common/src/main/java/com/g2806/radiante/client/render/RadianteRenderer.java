@@ -102,11 +102,15 @@ public final class RadianteRenderer {
     }
 
     private static Failure failure = Failure.NOT_VULKAN;
-    private static boolean rayQueriesOnly;
+    private static boolean phone;
 
-    /** Whether the GPU traces with ray queries only, inside compute shaders, as phones do. */
-    public static boolean tracesWithRayQueriesOnly() {
-        return rayQueriesOnly;
+    /**
+     * Whether this is a phone: a GPU that traces with ray queries only, inside compute shaders, or a PC made to pass for
+     * one (RADIANTE_NO_RT_PIPELINE). About heat, memory and where the settings start; which tracer draws is
+     * Pipeline.usesFlux's to say, as other GPUs can run a phone's too.
+     */
+    public static boolean isPhone() {
+        return phone;
     }
 
     public static Failure failure() {
@@ -274,7 +278,7 @@ public final class RadianteRenderer {
 
         startStep("native renderer and its modules");
         active = true;
-        rayQueriesOnly = rayQueries;
+        phone = rayQueries;
         GpuCrashGuard.start(com.g2806.radiante.client.RadianteClient.radianceDir);
         // Safe mode generates no frames either; the option itself is left as saved.
         FrameGeneration.setGeneratedFrames(Options.frameGeneration && !GpuCrashGuard.safeMode()

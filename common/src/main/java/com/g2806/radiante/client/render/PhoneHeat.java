@@ -107,7 +107,7 @@ public final class PhoneHeat {
     }
 
     private static boolean applies() {
-        return RadianteRenderer.tracesWithRayQueriesOnly() && Options.phoneStaysCool
+        return RadianteRenderer.isPhone() && Options.phoneStaysCool
             && RadianteRenderer.isRayTracingEnabled() && (!DevAutomation.isScripted() || ALSO_SCRIPTED);
     }
 

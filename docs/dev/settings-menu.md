@@ -39,7 +39,7 @@ another one therefore needs its case there, and its line in `AFFECTS`.
 
 | Section | What belongs there | Groups |
 |---|---|---|
-| Quality | What decides how the frame is produced: ray tracing, the quality level, upscaling, frame generation | Upscaling, Frame Generation |
+| Quality | What decides how the frame is produced: ray tracing, the quality level, upscaling, frame generation | Ray Tracing (the tracer and Flux's own settings), Upscaling, Frame Generation |
 | Image | How the finished picture looks: style, exposure, tone, HDR, camera effects | Tone & Exposure, HDR, Camera Effects |
 | Lighting | How bright things are and what casts light | Light Sources |
 | Sky & Water | Everything above the ground and in the air, and how the water looks | Sky, Clouds, Fog, Water |

@@ -8,6 +8,14 @@
 #ifndef PHONE_IN_FULL
 #    define PHONE_IN_FULL 0
 #endif
+// Only where it is, how it stands and what kind of surface it is: weather.comp.
+#ifndef PHONE_PLACE_ONLY
+#    define PHONE_PLACE_ONLY 0
+#endif
+// The surface may be water, seen by the camera: every other ray passes its faces by.
+#ifndef PHONE_SEES_WATER
+#    define PHONE_SEES_WATER 0
+#endif
 
 vec3 phoneNormalize(vec3 direction, vec3 fallback) {
     float length2 = dot(direction, direction);
@@ -32,31 +40,123 @@ struct PhoneSurface {
     uint group;
 };
 
+// Of the surface phoneSurface worked out last: its place on its texture, how large that is, and the top and the bottom edge
+// of its triangle.
+vec2 g_phoneUv = vec2(0.0);
+vec2 g_phoneTexels = vec2(1.0);
+vec2 g_phoneEdges = vec2(0.0);
+// And of the one loaded (phoneLoadSurface), whether its own relief stands in the sun.
+bool g_phoneShaded = false;
+
+// What carve.comp found of a surface a height map carves: where on the texture the view meets it, its normal, and whether its
+// own relief stands in the sun.
+struct PhoneCarved {
+    bool met;
+    float t; // how much further along the ray than the face
+    vec2 uv;
+    vec3 normal;
+    bool shaded;
+};
+PhoneCarved g_carved = PhoneCarved(false, 0.0, vec2(0.0), vec3(0.0), false);
+const uint PHONE_NOT_CARVED = 0xFFFFFFFFu;
+
+#include "world/phone/phone_hooks.glsl"
+#if PHONE_IN_FULL
+#    include "world/phone/phone_weather.glsl"
+#    include "pt/pt_reflection_normal.glsl"
+vec3 g_frontNormal = vec3(0.0, 1.0, 0.0);
+float g_textureLodUnclamped = 0.0;
+#    include "common/bedrock_height_normal.glsl"
+#endif
+#if PHONE_SEES_WATER
+#    include "world/phone/phone_water.glsl"
+#endif
+
 // How an instance stands and where, relative to the camera.
 mat4 phoneTransform(uint instance) {
     uint first = entityTransforms.firstEntity.x;
     return instance < first ? lastObjToWorldMats.mat[instance] : entityTransforms.objectToWorld[instance - first];
 }
 
+// What a triangle's corners say, blended where it is met; what is the same all over it, from the first. As loadTriangleMaterial
+// reads them (util/vertex.glsl), without the three written out.
+struct PhoneCorners {
+    vec2 uv[3];
+    vec4 colour;
+    float glow;
+    vec3 emissionTint;
+    vec2 light;
+    vec2 glintUV;
+    ivec2 overlayUV;
+    uint textures; // the texture's number, the glint's above it
+    uint flags;
+};
+PhoneCorners phoneCorners(uint geometry, uvec3 corners, vec3 bary) {
+    PhoneCorners all_;
+    all_.colour = vec4(0.0);
+    all_.glow = 0.0;
+    all_.emissionTint = vec3(0.0);
+    all_.light = all_.glintUV = vec2(0.0);
+    uint64_t address = materialBufferAddrs.addrs[geometry];
+    bool compact = isCompactAddress(address);
+    [[dont_unroll]] for (int k = 2; k >= 0; k--) {
+        PackedMaterialVertex p;
+        if (compact) {
+            CompactWords words = CompactWords(untagAddress(address));
+            uint base = 5u + corners[k] * 5u;
+            p.textures = words.w[0];
+            p.overlay = words.w[1];
+            p.glintUV = words.w[2];
+            p.albedoEmission = uintBitsToFloat(words.w[3]);
+            p.packedData = words.w[4];
+            p.color = words.w[base + 1u];
+            p.u = uintBitsToFloat(words.w[base + 2u]);
+            p.v = uintBitsToFloat(words.w[base + 3u]);
+            p.light = words.w[base + 4u];
+        } else {
+            p = MaterialBuffer(address).vertices[corners[k]];
+        }
+        // A glow of its own takes the upper bytes of the light and of the overlay's place (unpackMaterialVertex).
+        bool own = (p.packedData & EMISSION_OVERRIDE_BIT) != 0u;
+        uint rgb = ((p.light >> 8u) & 255u) | ((p.light >> 24u) << 8u) | (((p.overlay >> 8u) & 255u) << 16u) |
+                   ((p.overlay >> 24u) << 24u);
+        all_.uv[k] = vec2(p.u, p.v);
+        all_.colour += bary[k] * unpackUnorm4x8(p.color);
+        all_.glow += bary[k] * p.albedoEmission;
+        all_.emissionTint += bary[k] * (own ? vec3(rgb & 511u, (rgb >> 9u) & 511u, (rgb >> 18u) & 511u) *
+                                                  exp2(float(rgb >> 27u) - 24.0) :
+                                              vec3(1.0));
+        all_.light += bary[k] * vec2(p.light & (own ? 255u : 65535u), (p.light >> 16u) & (own ? 255u : 65535u));
+        all_.glintUV += bary[k] * unpackHalf2x16(p.glintUV);
+        all_.overlayUV = own ? ivec2(int(p.overlay & 255u), int((p.overlay >> 16u) & 255u)) :
+                               ivec2(int(p.overlay << 16u) >> 16, int(p.overlay) >> 16);
+        all_.textures = p.textures;
+        all_.flags = p.packedData;
+    }
+    if (!hasColorLayer(all_.flags)) { all_.colour = vec4(1.0); }
+    return all_;
+}
+
 PhoneSurface phoneSurface(PhoneHit hit, vec3 direction, float coneRadius) {
     uint i0, i1, i2;
     PositionVertex p0, p1, p2;
-    MaterialVertex m0, m1, m2;
-    loadTriangle(hit.geometry, hit.primitive, i0, i1, i2, p0, p1, p2, m0, m1, m2);
+    loadTriangleIndices(hit.geometry, hit.primitive, i0, i1, i2);
+    loadTrianglePositions(hit.geometry, i0, i1, i2, p0, p1, p2);
+    PhoneCorners corners = phoneCorners(hit.geometry, uvec3(i0, i1, i2), hit.bary);
+    uint textureID = corners.textures & 0xFFFFu;
 
     PhoneSurface s;
     mat4 stands = phoneTransform(hit.instance);
     // On the triangle itself, not along the ray: that one is written down with too few digits for the rays that leave from
     // here not to meet the surface they start on.
     s.position = (stands * vec4(hit.bary.x * p0.pos + hit.bary.y * p1.pos + hit.bary.z * p2.pos, 1.0)).xyz;
-    s.flags = m0.packedData;
+    s.flags = corners.flags;
     s.mode = getAlphaMode(s.flags);
     s.group = hitGroups.groups[hit.geometry];
-    s.vertexGlow = dot(hit.bary, vec3(m0.albedoEmission, m1.albedoEmission, m2.albedoEmission));
-    s.emissionTint = hit.bary.x * m0.emissionTint + hit.bary.y * m1.emissionTint + hit.bary.z * m2.emissionTint;
+    s.vertexGlow = corners.glow;
+    s.emissionTint = corners.emissionTint;
     // 0 to 240, sixteen to a level.
-    s.light = clamp((hit.bary.x * vec2(m0.lightUV) + hit.bary.y * vec2(m1.lightUV) + hit.bary.z * vec2(m2.lightUV)) / 240.0,
-                    0.0, 1.0);
+    s.light = clamp(corners.light / 240.0, 0.0, 1.0);
 
     // The edges turned first and crossed after: right under any scale, too.
     vec3 edge1 = mat3(stands) * (p1.pos - p0.pos);
@@ -65,10 +165,20 @@ PhoneSurface phoneSurface(PhoneHit hit, vec3 direction, float coneRadius) {
     s.behind = dot(wound, direction) > 0.0;
     s.face = s.behind ? -wound : wound;
     s.normal = s.face;
+    vec3 heights = vec3((stands * vec4(p0.pos, 1.0)).y, (stands * vec4(p1.pos, 1.0)).y, (stands * vec4(p2.pos, 1.0)).y);
+    g_phoneEdges = vec2(max(heights.x, max(heights.y, heights.z)), min(heights.x, min(heights.y, heights.z)));
 
-    vec4 colour = hasColorLayer(s.flags) ?
-                      hit.bary.x * m0.colorLayer + hit.bary.y * m1.colorLayer + hit.bary.z * m2.colorLayer :
-                      vec4(1.0);
+    vec4 colour = corners.colour;
+    s.colour = colour.rgb;
+    g_phoneUv = hit.bary.x * corners.uv[0] + hit.bary.y * corners.uv[1] + hit.bary.z * corners.uv[2];
+    g_phoneTexels = hasTexture(s.flags) ? vec2(textureSize(textures[nonuniformEXT(textureID)], 0)) : vec2(1.0);
+#if !PHONE_PLACE_ONLY
+    // Frost on glass is a cut-out over it, and its vertex glow the rank it shows from (phoneStops), not a glow.
+    if (s.mode == ALPHA_MODE_GLASS_FROST) {
+        s.mode = ALPHA_MODE_CUTOUT;
+        s.vertexGlow = 0.0;
+    }
+    vec3 wall = s.face;
     vec4 texel = vec4(1.0);
     vec4 specular = vec4(0.0);
     vec4 normalMap = vec4(0.5, 0.5, 1.0, 1.0);
@@ -78,20 +188,30 @@ PhoneSurface phoneSurface(PhoneHit hit, vec3 direction, float coneRadius) {
     bool textured = hasTexture(s.flags);
     bool mapped = false;
     if (textured) {
-        vec2 uv = hit.bary.x * m0.textureUV + hit.bary.y * m1.textureUV + hit.bary.z * m2.textureUV;
-        computedposduDv(vec3(0.0), edge1, edge2, m0.textureUV, m1.textureUV, m2.textureUV, dPdu, dPdv);
+        vec2 uv = g_phoneUv;
+        // The face's own picture.
+        vec2 least = min(corners.uv[0], min(corners.uv[1], corners.uv[2]));
+        vec2 most = max(corners.uv[0], max(corners.uv[1], corners.uv[2]));
+        computedposduDv(vec3(0.0), edge1, edge2, corners.uv[0], corners.uv[1], corners.uv[2], dPdu, dPdv);
         if (radianteIsGlass(s.flags) && !radianteIsHeld(s.flags)) {
             // Its frames only where it ends (common/seamless_glass.glsl), and half a texel inside its own picture.
-            vec2 least = min(m0.textureUV, min(m1.textureUV, m2.textureUV));
-            vec2 most = max(m0.textureUV, max(m1.textureUV, m2.textureUV));
-            vec2 half_ = 0.5 / vec2(textureSize(textures[nonuniformEXT(m0.textureID)], 0));
+            vec2 half_ = 0.5 / g_phoneTexels;
             uv = seamlessGlassUniform(s.flags) ?
-                     seamlessGlassUniformUV(m0.textureUV, m1.textureUV, m2.textureUV) :
+                     seamlessGlassUniformUV(corners.uv[0], corners.uv[1], corners.uv[2]) :
                      seamlessGlassUV(uv, hit.bary.x * p0.pos + hit.bary.y * p1.pos + hit.bary.z * p2.pos, dPdu, dPdv, s.flags);
             uv = clamp(uv, least + half_, max(most - half_, least + half_));
         }
-        float lod = lodWithCone(textures[nonuniformEXT(m0.textureID)], uv, coneRadius, dPdu, dPdv);
-        TextureMapEntry maps = mapping.entries[m0.textureID];
+#if PHONE_IN_FULL
+        if (g_carved.met) {
+            // The light meets it on the face over the place carved out, and the rays to it leave from there.
+            s.position += (direction - s.face * dot(direction, s.face)) * g_carved.t;
+            uv = g_carved.uv;
+            wall = g_carved.normal;
+        }
+#endif
+        g_phoneUv = uv;
+        float lod = lodWithCone(textures[nonuniformEXT(textureID)], uv, coneRadius, dPdu, dPdv);
+        TextureMapEntry maps = mapping.entries[textureID];
         if (maps.specular >= 0) {
             // At full detail, its glow above all: see sampleSurfaceState (pt/pt_material.glsl).
             specular = textureLod(textures[nonuniformEXT(maps.specular)], uv, 0.0);
@@ -99,15 +219,21 @@ PhoneSurface phoneSurface(PhoneHit hit, vec3 direction, float coneRadius) {
         }
 #if PHONE_IN_FULL
         if (maps.normal >= 0) {
-            normalMap = textureLod(textures[nonuniformEXT(maps.normal)], uv, min(lod, 2.0));
+            normalMap = samplePBRTexture(textures[nonuniformEXT(maps.normal)], uv, least, most, min(lod, 2.0), VPT_PBR_SAMPLING_MODE);
             mapped = true;
         }
 #endif
 #if defined(VPT_BEDROCK_MATERIALS) && VPT_BEDROCK_MATERIALS != 0
-        if (maps.rawMer >= 0) { mer = textureLod(textures[nonuniformEXT(maps.rawMer)], uv, min(lod, 2.0)); }
+        if (maps.rawMer >= 0) {
+#    if PHONE_IN_FULL
+            mer = samplePBRTexture(textures[nonuniformEXT(maps.rawMer)], uv, least, most, min(lod, 2.0), VPT_PBR_SAMPLING_MODE);
+#    else
+            mer = textureLod(textures[nonuniformEXT(maps.rawMer)], uv, min(lod, 2.0));
+#    endif
+        }
 #endif
         // Cut-out and see-through textures keep the texel that was met: averaged, they thin out with the distance.
-        texel = textureLod(textures[nonuniformEXT(m0.textureID)], uv,
+        texel = textureLod(textures[nonuniformEXT(textureID)], uv,
                            s.mode == ALPHA_MODE_OPAQUE || s.mode == ALPHA_MODE_CUTOUT ? lod : 0.0);
     }
     if (s.group == PHONE_GROUP_TEXT) {
@@ -119,17 +245,16 @@ PhoneSurface phoneSurface(PhoneHit hit, vec3 direction, float coneRadius) {
         if (s.mode == ALPHA_MODE_DECAL) { s.alpha = decalAlpha(s.alpha, texel.rgb); }
     }
 
-    s.colour = colour.rgb;
     s.stored = texel.rgb * colour.rgb;
     s.tint = vptSurfaceColour(s.stored);
 #if PHONE_IN_FULL
     if (hasOverlay(s.flags)) {
-        s.tint = mixOverlay(s.tint, texelFetch(textures[nonuniformEXT(worldUBO.overlayTextureID)], m0.overlayUV, 0));
+        s.tint = mixOverlay(s.tint, texelFetch(textures[nonuniformEXT(worldUBO.overlayTextureID)], corners.overlayUV, 0));
     }
     if (hasGlint(s.flags)) {
-        vec2 glintUV = hit.bary.x * m0.glintUV + hit.bary.y * m1.glintUV + hit.bary.z * m2.glintUV;
+        vec2 glintUV = corners.glintUV;
         glintUV = (worldUBO.textureMat * vec4(glintUV, 0.0, 1.0)).xy;
-        vec3 glint = textureLod(textures[nonuniformEXT(m0.glintTexture)], glintUV, 0.0).rgb;
+        vec3 glint = textureLod(textures[nonuniformEXT(corners.textures >> 16u)], glintUV, 0.0).rgb;
         s.tint += glint * glint * GLINT_STRENGTH;
     }
 #endif
@@ -160,14 +285,32 @@ PhoneSurface phoneSurface(PhoneHit hit, vec3 direction, float coneRadius) {
     }
 
 #if PHONE_IN_FULL
-    if (mapped && !radianteIsGlass(s.flags)) {
-        vec3 tangent = phoneNormalize(dPdu - s.face * dot(s.face, dPdu), vec3(1.0, 0.0, 0.0));
-        vec3 bitangent = phoneNormalize(dPdv - s.face * dot(s.face, dPdv), cross(s.face, tangent));
-        vec3 leaning = phoneNormalize(tangent * s.mat.normal.x + bitangent * s.mat.normal.y + s.face * s.mat.normal.z, s.face);
+    // The walls of what a height map carves (carve.comp) have no relief of their own. The face stays the block's in any case:
+    // the rays that leave the surface leave from there.
+    s.normal = wall;
+    if (mapped && !radianteIsGlass(s.flags) && dot(wall, s.face) > 0.5) {
+        vec3 tangent = phoneNormalize(dPdu - wall * dot(wall, dPdu), vec3(1.0, 0.0, 0.0));
+        vec3 bitangent = phoneNormalize(dPdv - wall * dot(wall, dPdv), cross(wall, tangent));
+        vec3 leaning = phoneNormalize(tangent * s.mat.normal.x + bitangent * s.mat.normal.y + wall * s.mat.normal.z, wall);
         // Never turned away from the eye: shaded from behind it would come out black.
         float facing = dot(leaning, -direction);
         s.normal = facing < 0.1 ? phoneNormalize(leaning - direction * (0.1 - facing), s.face) : leaning;
+        s.normal = keepReflectionOutOfFace(s.normal, s.face, -direction);
     }
+    // A Bedrock pack's height map is shaded as Bedrock RTX does, flat texels with a narrow slope at their edges: by the smooth
+    // map the converter makes of it whole texels leaned, and every joint of a floor was drawn in black and white.
+    if (textured && !radianteIsGlass(s.flags) && !radianteIsWater(s.flags) && dot(wall, s.face) > 0.5 &&
+        mapping.entries[textureID].rawMer >= 0) {
+        g_frontNormal = wound;
+        vec2 around = coneRadius / max(vec2(length(dPdu), length(dPdv)), vec2(1e-6)) * g_phoneTexels;
+        g_textureLodUnclamped = log2(max(max(around.x, around.y), 1e-6));
+        vec3 bevelled;
+        if (bedrockHeightMapNormal(mapping.entries[textureID].rawMer, g_phoneUv, min(corners.uv[0], min(corners.uv[1], corners.uv[2])),
+                                   max(corners.uv[0], max(corners.uv[1], corners.uv[2])), dPdu, dPdv, s.face, -direction, bevelled)) {
+            s.normal = bevelled;
+        }
+    }
+    phoneLayWeather(s, direction, coneRadius);
 #endif
     if (phoneIsPortal(s.group)) {
         // Nothing lights it: it shows what is behind it (common/end_portal.glsl).
@@ -181,6 +324,40 @@ PhoneSurface phoneSurface(PhoneHit hit, vec3 direction, float coneRadius) {
         s.normal = normalize(s.face + vec3(0.0, lift, 0.0));
         s.face = s.normal;
     }
+#if PHONE_SEES_WATER
+    float wave = 0.0;
+    if (radianteIsWater(s.flags)) { wave = phoneShapeWater(s, direction, coneRadius); }
+#endif
+#if !defined(RADIANTE_HOOK_SURFACE_DEFAULT) || (PHONE_SEES_WATER && !defined(RADIANTE_HOOK_WATER_SURFACE_DEFAULT))
+    g_phoneOpen = s.face.y > 0.5 ? smoothstep(0.86, 1.0, s.light.y) * clamp(1.0 - skyUBO.biomeClimate.z - skyUBO.biomeClimate.w, 0.0, 1.0) : 0.0;
+    mainRay.direction = g_hit.rayDir = direction;
+    mainRay.coneWidth = coneRadius;
+    mainRay.coneSpread = 0.0;
+    g_hit.rayOrigin = s.position - direction * hit.t;
+    g_hit.hitT = hit.t;
+    g_hit.packedData = s.flags;
+    g_hit.planeHitWorldPos = s.position;
+    g_hookHasTexel = textured;
+    g_hookTexelSize = g_phoneTexels;
+    g_hookPlaneUv = g_phoneUv;
+    g_hookPlanePos = s.position;
+    g_hookDPdu = dPdu;
+    g_hookDPdv = dPdv;
+    g_hookViewDir = -direction;
+    g_hookChangesEveryFrame = false;
+    SampledSurface surface = phoneSampled(s);
+    surface.specularValue = specular;
+    surface.normalValue = normalMap;
+    surface.authoredMer = mer.a > 0.5 / 255.0;
+#    if PHONE_SEES_WATER && !defined(RADIANTE_HOOK_WATER_SURFACE_DEFAULT)
+    if (radianteIsWater(s.flags)) { hookWaterSurface(surface, surface.worldPos + vec3(worldUBO.cameraPos.xyz), wave); }
+#    endif
+#    ifndef RADIANTE_HOOK_SURFACE_DEFAULT
+    hookSurface(surface, s.flags, PHONE_BOUNCE);
+#    endif
+    phoneTakeSampled(surface, s);
+#endif
+#endif // !PHONE_PLACE_ONLY
     return s;
 }
 
@@ -193,20 +370,43 @@ const uint PHONE_KEPT_SOLID = 8u;   // no holes in its texture
 const uint PHONE_KEPT_TINTED = 16u; // coloured by the biome: grass, earth, leaves
 const uint PHONE_KEPT_MOB = 32u;
 const uint PHONE_KEPT_LAMP = 64u;   // the glowing part of a model (vptIsModelGlow)
+const uint PHONE_KEPT_FROST = 128u; // ice and snow, which light shines into
+const uint PHONE_KEPT_SHADED = 256u; // carved, and its own relief stands in the sun (carve.comp)
+
+// How far a pack moves the shadow rays along the face (hooks/ray_origins.glsl), in the fourteen bits that are left; no more
+// than an eighth of a block, half of the largest texel there is. Without such a pack they hold how much light the material
+// lets through from behind.
+const float PHONE_MOST_MOVED = 0.125;
+void phoneFaceAxes(vec3 face, out vec3 along, out vec3 across) {
+    along = normalize(cross(face, abs(face.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+    across = cross(face, along);
+}
 
 #ifndef PHONE_STATE_READ
 void phoneStoreSurface(ivec2 pixel, PhoneSurface s) {
     uint kept = (radianteIsLeaves(s.flags) ? PHONE_KEPT_LEAVES : 0u) | (radianteIsPlant(s.flags) ? PHONE_KEPT_PLANT : 0u) |
                 (radianteIsLava(s.flags) ? PHONE_KEPT_LAVA : 0u) | (s.mode == ALPHA_MODE_OPAQUE ? PHONE_KEPT_SOLID : 0u) |
                 (any(lessThan(s.colour, vec3(0.98))) ? PHONE_KEPT_TINTED : 0u) | (hasOverlay(s.flags) ? PHONE_KEPT_MOB : 0u) |
-                (vptIsModelGlow(s.vertexGlow) ? PHONE_KEPT_LAMP : 0u);
-    float f0 = s.mat.metallic > 0.5 ? 0.0 : max(s.mat.f0.r, max(s.mat.f0.g, s.mat.f0.b));
+                (vptIsModelGlow(s.vertexGlow) ? PHONE_KEPT_LAMP : 0u) | (radianteIsFrost(s.flags) ? PHONE_KEPT_FROST : 0u);
+#if PHONE_IN_FULL
+    if (g_carved.met && g_carved.shaded) { kept |= PHONE_KEPT_SHADED; }
+#endif
+#ifdef RADIANTE_HOOK_RAY_ORIGINS_DEFAULT
+    uint more = uint(clamp(s.mat.subSurface, 0.0, 1.0) * 255.0 + 0.5);
+#else
+    vec3 along, across, offset = hookShadowOffset();
+    phoneFaceAxes(s.face, along, across);
+    ivec2 moved = ivec2(round(clamp(vec2(dot(offset, along), dot(offset, across)) / PHONE_MOST_MOVED, -1.0, 1.0) * 63.0)) + 64;
+    uint more = uint(moved.x) | (uint(moved.y) << 7u);
+#endif
+    // A Bedrock pack's metal may be metal in part: the rest of it reflects as stone does (phoneLoadSurface).
+    float f0 = s.mat.metallic > 0.0 ? 0.04 : max(s.mat.f0.r, max(s.mat.f0.g, s.mat.f0.b));
     imageStore(phoneStateImage, ivec3(pixel, PHONE_SURFACE), uvec4(floatBitsToUint(s.position), phonePackNormal(s.face)));
     // Colours by their roots: in even steps the dark ones would come out in bands.
     imageStore(phoneStateImage, ivec3(pixel, PHONE_MATERIAL),
                uvec4(phonePackNormal(s.normal), packUnorm4x8(vec4(sqrt(clamp(s.mat.albedo, 0.0, 1.0)), s.mat.metallic)),
                      packUnorm4x8(vec4(f0, s.mat.roughness, s.light)),
-                     packUnorm4x8(vec4(clamp(s.mat.emission, 0.0, 1.0), 0.0, 0.0, 0.0)) | (kept << 8u)));
+                     packUnorm4x8(vec4(clamp(s.mat.emission, 0.0, 1.0), 0.0, 0.0, 0.0)) | (kept << 8u) | (more << 18u)));
 }
 #endif
 
@@ -215,24 +415,40 @@ PhoneSurface phoneLoadSurface(ivec2 pixel) {
     uvec4 material = imageLoad(phoneStateImage, ivec3(pixel, PHONE_MATERIAL));
     vec4 colour = unpackUnorm4x8(material.y);
     vec4 more = unpackUnorm4x8(material.z);
-    uint kept = (material.w >> 8u) & 255u;
+    uint kept = (material.w >> 8u) & 1023u;
     PhoneSurface s;
     s.position = uintBitsToFloat(place.xyz);
     s.face = phoneUnpackNormal(place.w);
     s.normal = phoneUnpackNormal(material.x);
     s.mat.albedo = colour.rgb * colour.rgb;
     s.mat.metallic = colour.a;
-    s.mat.f0 = colour.a > 0.5 ? s.mat.albedo : vec3(more.x);
+    s.mat.f0 = mix(vec3(more.x), s.mat.albedo, colour.a);
     s.mat.roughness = more.y;
     s.mat.emission = float(material.w & 255u) / 255.0;
+    s.mat.transmission = 0.0;
+    s.mat.ior = 1.5;
+    s.mat.normal = vec3(0.0, 0.0, 1.0);
+    s.mat.ao = s.mat.height = 1.0;
+    s.alpha = 1.0;
+#ifdef RADIANTE_HOOK_RAY_ORIGINS_DEFAULT
+    s.mat.subSurface = float((material.w >> 18u) & 255u) / 255.0;
+#else
+    s.mat.subSurface = 0.0;
+    vec3 along, across;
+    phoneFaceAxes(s.face, along, across);
+    vec2 moved = (vec2((material.w >> 18u) & 127u, material.w >> 25u) - 64.0) * (PHONE_MOST_MOVED / 63.0);
+    g_phoneShadowOffset = along * moved.x + across * moved.y;
+#endif
     s.light = more.zw;
     s.tint = s.mat.albedo;
     s.flags = ((kept & PHONE_KEPT_LEAVES) != 0u ? LEAVES_SURFACE_BIT : 0u) |
               ((kept & PHONE_KEPT_PLANT) != 0u ? PLANT_SURFACE_BIT : 0u) |
               ((kept & PHONE_KEPT_LAVA) != 0u ? LAVA_SURFACE_BIT : 0u) |
+              ((kept & PHONE_KEPT_FROST) != 0u ? FROST_SURFACE_BIT : 0u) |
               ((kept & PHONE_KEPT_MOB) != 0u ? USE_OVERLAY_BIT : 0u);
     s.mode = (kept & PHONE_KEPT_SOLID) != 0u ? ALPHA_MODE_OPAQUE : ALPHA_MODE_CUTOUT;
     s.colour = vec3((kept & PHONE_KEPT_TINTED) != 0u ? 0.5 : 1.0);
+    g_phoneShaded = (kept & PHONE_KEPT_SHADED) != 0u;
     s.vertexGlow = (kept & PHONE_KEPT_LAMP) != 0u ? 2.0 * VPT_MODEL_GLOW_MARK : 0.0;
     return s;
 }

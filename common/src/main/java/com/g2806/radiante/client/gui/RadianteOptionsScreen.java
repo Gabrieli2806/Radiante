@@ -4,7 +4,6 @@ import com.g2806.radiante.client.download.UpscalerDownloads;
 import com.g2806.radiante.client.render.RadianteRenderer;
 import com.g2806.radiante.client.RadianteClient;
 import com.g2806.radiante.client.option.Options;
-import com.g2806.radiante.client.pipeline.PhoneSettings;
 import com.g2806.radiante.client.pipeline.Pipeline;
 import com.g2806.radiante.client.pipeline.PipelineSettings;
 import com.g2806.radiante.client.pipeline.PipelineShaderPack;
@@ -193,7 +192,7 @@ public class RadianteOptionsScreen extends SettingsRows {
      */
     private void readDefaults() {
         presetOption();
-        String of = this.pendingPreset + "|" + PipelineShaderPack.shaderPackPath();
+        String of = this.pendingPreset + "|" + fluxPicked() + "|" + PipelineShaderPack.shaderPackPath();
         if (of.equals(this.defaultsOf)) {
             return;
         }
@@ -204,6 +203,8 @@ public class RadianteOptionsScreen extends SettingsRows {
             fresh.buildPage();
             fresh.resetToDefaults();
             Presets preset = fresh.pendingPreset;
+            // The tracer chosen here stays as well, and Ray Reconstruction's default is that one's.
+            fresh.setTracer(fluxPicked());
             fresh.pendingPreset = this.pendingPreset;
             fresh.pendingUpscalerMode = fresh.upscalerModes() == null ? null : fresh.upscalerModes().get(0);
             fresh.pendingDebugView = Pipeline.DEBUG_VIEW_OFF;
@@ -221,6 +222,7 @@ public class RadianteOptionsScreen extends SettingsRows {
             fresh.buildPage();
             java.util.Map<String, Object> values = values(fresh);
             values.put(O + "preset", preset);
+            values.computeIfPresent(O + "tracer", (key, value) -> Tracer.PT);
             // Follows from the others, and which level is a machine's is not a default.
             values.remove(O + "quality");
             this.defaultValues = values;
@@ -302,7 +304,7 @@ public class RadianteOptionsScreen extends SettingsRows {
                 RadianteOptionsScreen chosen = new RadianteOptionsScreen(this);
                 chosen.shownPreset = null;
                 chosen.pendingPreset = UpscalerDownloadScreen.presetOf(component);
-                chosen.pendingRayReconstruction = Boolean.TRUE;
+                chosen.pendingRayReconstruction = chosen.rayReconstructionByDefault();
                 chosen.applyAndOpen(() -> new RadianteOptionsScreen(this.lastScreen, this.options));
             })
             .whenDeleted(() -> this.minecraft.gui.setScreen(new RadianteOptionsScreen(this.lastScreen, this.options))));
@@ -398,10 +400,8 @@ public class RadianteOptionsScreen extends SettingsRows {
 
             @Override
             public Component notice(String optionKey) {
-                if (optionKey == null) {
-                    return null;
-                }
-                return null;
+                return optionKey != null && RadianteRenderer.isPhone() && HEAVY_FOR_A_PHONE.contains(optionKey)
+                    ? Component.translatable("options.radiante.heavy_for_a_phone") : null;
             }
 
             @Override
@@ -423,7 +423,10 @@ public class RadianteOptionsScreen extends SettingsRows {
                 }
                 List<Component> names = new ArrayList<>();
                 for (String key : keys) {
-                    names.add(Component.translatable(key));
+                    // Flux's own settings are only there with it.
+                    if (flux() || !FLUX_ROWS.contains(key)) {
+                        names.add(Component.translatable(key));
+                    }
                 }
                 return names;
             }
@@ -487,6 +490,15 @@ public class RadianteOptionsScreen extends SettingsRows {
     private static final String O = "options.radiante.";
     private static final String T = "options.radiante.tunable.";
 
+    private static final List<String> FLUX_ROWS = List.of(O + "flux_full_light", T + "flux_gather_rays",
+        T + "flux_cache_updates", O + "flux_sharp_reflections");
+
+    /** What a phone is offered like any other GPU and starts without, as it soon gets hot with it. */
+    private static final java.util.Set<String> HEAVY_FOR_A_PHONE = java.util.Set.of(O + "flux_full_light",
+        T + "flux_gather_rays", T + "flux_cache_updates", O + "flux_sharp_reflections", O + "upscaler_mode",
+        O + "render_scale", O + "output_resolution", O + "cloud_mode", O + "parallax", T + "water_god_rays",
+        "render_pipeline.module.ray_tracing.attribute.bedrock_caustics");
+
     /** The options an option switches off or takes the place of, named under its description. */
     private static final java.util.Map<String, List<String>> AFFECTS = java.util.Map.ofEntries(
         java.util.Map.entry(O + "volumetric_fog", List.of(O + "fog_style", O + "volumetric_fog_strength",
@@ -513,9 +525,14 @@ public class RadianteOptionsScreen extends SettingsRows {
             T + "cloud_density", T + "cloud_quality")),
         java.util.Map.entry(O + "parallax", List.of(O + "parallax_transparent_edges", T + "parallax_depth")),
         java.util.Map.entry(O + "preset", List.of(T + "fsr_sharpness")),
+        java.util.Map.entry(O + "tracer", List.of(O + "ray_bounces", O + "cache_deep_bounces",
+            O + "transparent_checkerboard", O + "restir", O + "restir_gi")),
+        java.util.Map.entry(O + "ray_reconstruction", List.of(O + "flux_full_light")),
         java.util.Map.entry(O + "quality", List.of(O + "dlss_mode", O + "upscaler_mode", O + "block_light_sampling",
-            O + "volumetric_fog", O + "cloud_mode", O + "ray_bounces", O + "parallax", O + "volumetric_fog_samples")));
+            O + "volumetric_fog", O + "cloud_mode", O + "ray_bounces", O + "parallax", O + "volumetric_fog_samples",
+            O + "flux_full_light", T + "flux_gather_rays", T + "flux_cache_updates", O + "flux_sharp_reflections")));
 
+    private static final String JITTER = "render_pipeline.module.ray_tracing.attribute.use_jitter";
     private static final String TONE = "render_pipeline.module.tone_mapping.attribute.";
     private static final String METERING_MODE = "render_pipeline.module.tone_mapping.attribute.exposure_metering_mode";
     private static final String METERING_BEDROCK = METERING_MODE + ".bedrock_original";
@@ -609,8 +626,12 @@ public class RadianteOptionsScreen extends SettingsRows {
         if (RadianteRenderer.isActive() && !Options.rayTracingEnabled && !key.equals(O + "ray_tracing")) {
             return Component.translatable("options.radiante.blocked.ray_tracing");
         }
-        if (PhoneSettings.doesNothing(ShaderCompileRows.attributeOf(key))) {
-            return Component.translatable("options.radiante.blocked.phone");
+        if (!counts(ShaderCompileRows.attributeOf(key))) {
+            return Component.translatable("options.radiante.blocked.flux");
+        }
+        if (key.equals(JITTER) && flux() && this.pendingPreset == Presets.RT_NRD) {
+            // Nothing gathers the moved camera's frames there, so it holds still (PipelineBuild.valueForBuild).
+            return overriddenBy(O + "preset");
         }
         // Bedrock's fog volume has no use for the air's own controls: with it they do nothing at all.
         boolean bedrock = bedrockFog();
@@ -620,7 +641,8 @@ public class RadianteOptionsScreen extends SettingsRows {
             : packToggleOn(RtAttributes.FROXEL_FOG_ATTRIBUTE));
         boolean depthOfField = Boolean.TRUE.equals(this.pendingDepthOfField);
         boolean blockLights = staged("blockLightSampling", Options.blockLightSampling);
-        boolean volumetricClouds = this.pendingCloudMode != null && this.pendingCloudMode.endsWith(".volumetric");
+        String clouds = chosenClouds();
+        boolean volumetricClouds = clouds != null && clouds.endsWith(".volumetric");
         // Bedrock RTX's light meter (the default) has its own limits and speed; the exposure controls belong to the
         // other meters, which the Advanced exposure settings offer.
         boolean bedrockMeter = METERING_BEDROCK.equals(advancedValue(Pipeline.TONE_MAPPING_MODULE_NAME, METERING_MODE));
@@ -673,8 +695,11 @@ public class RadianteOptionsScreen extends SettingsRows {
             case "biome_ambiance_strength" -> this.pendingBiomeAmbiance ? null : needs(O + "biome_ambiance");
             case "atmosphere_style" -> bedrockFilesPresent("sky.png", "look_up_tables.png") ? null
                 : Component.translatable("options.radiante.blocked.bedrock_files");
-            case "cloud_height", "cloud_thickness" -> this.pendingCloudMode == null
-                || this.pendingCloudMode.equals(PipelineSettings.CLOUD_MODES.get(1)) ? null
+            case "tracer" -> fluxPicked() && !fluxCanDraw()
+                ? Component.translatable("options.radiante.blocked.pack_without_flux") : null;
+            case "flux_full_light" -> cleansWithRayReconstruction() ? overriddenBy(O + "ray_reconstruction") : null;
+            case "cloud_height", "cloud_thickness" -> clouds == null
+                || clouds.equals(PipelineSettings.CLOUD_MODES.get(1)) ? null
                 : needsValue(O + "cloud_mode", PipelineSettings.CLOUD_MODES.get(1));
             case "cloud_shadows", "tunable.cloud_coverage", "tunable.cloud_density", "tunable.cloud_quality" ->
                 volumetricClouds ? null : needsValue(O + "cloud_mode", volumetricCloudMode);

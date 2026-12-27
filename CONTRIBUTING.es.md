@@ -181,5 +181,5 @@ Si tu cambio necesita una versión más nueva de algo, dilo en el pull request.
 Radiante es [GPL-3.0](LICENSE) con [permisos adicionales](LICENSE-EXCEPTION.md) para distribuirlo con las librerías de NVIDIA e
 Intel, y para que los paquetes de shaders que usan solo su interfaz para paquetes (`radiante/v1`, los hooks de
 Radiante PT) conserven su propia licencia. Al contribuir, aceptas que tu contribución tenga la misma licencia. Esa
-interfaz se escribe desde cero: nada copiado de Radiance, MCVR ni otros proyectos, para que el permiso la cubra.
+interfaz se escribe desde cero: nada copiado de ningún otro proyecto, para que el permiso la cubra.
 Indica de dónde sale cualquier cosa que adaptes de otro proyecto.

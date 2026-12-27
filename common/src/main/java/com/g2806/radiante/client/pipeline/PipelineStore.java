@@ -224,6 +224,34 @@ final class PipelineStore {
         }
     }
 
+    /** A module's stored value, of a preset or a pipeline of the player's own; null when there is none. */
+    static String storedValue(PipelineConfigStorage storage, String moduleName, String attributeName) {
+        if (storage == null) {
+            return null;
+        }
+        List<StoredAttribute> attributes = null;
+        if (storage.pipeline != null && PipelineMode.fromString(storage.mode) == PipelineMode.PIPELINE) {
+            for (StoredModule module : storage.pipeline.modules == null ? List.<StoredModule>of()
+                : storage.pipeline.modules) {
+                attributes = module != null && Objects.equals(module.entryName, moduleName) ? module.attributes
+                    : attributes;
+            }
+        } else if (storage.presetModules != null) {
+            for (PresetStoredModule module : storage.presetModules) {
+                attributes = module != null && Objects.equals(module.entryName, moduleName) ? module.attributes
+                    : attributes;
+            }
+        }
+        if (attributes != null) {
+            for (StoredAttribute attribute : attributes) {
+                if (attribute != null && Objects.equals(attribute.name, attributeName)) {
+                    return attribute.value;
+                }
+            }
+        }
+        return null;
+    }
+
     static void applyPresetModuleOverrides(List<PresetStoredModule> storedModules) {
         if (storedModules == null || storedModules.isEmpty()) {
             return;

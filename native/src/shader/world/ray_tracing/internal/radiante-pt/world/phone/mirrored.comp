@@ -1,13 +1,13 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
 
-// What the mirror ray met, in the light it stands in; the sky is left to sky.comp.
+// What the mirror ray met, in the light that is known of there (phone_faces.glsl); the sky is left to sky.comp, and the sun on
+// it to mirror_sun.comp, where the player has that.
 #include "world/phone/phone_pass.glsl"
 #include "world/phone/phone_surface.glsl"
 #include "world/phone/phone_light.glsl"
-#include "world/phone/phone_soft.glsl"
-#include "world/phone/phone_memory.glsl"
-#include "world/phone/phone_known.glsl"
+#include "world/phone/phone_change.glsl"
+#include "world/phone/phone_faces.glsl"
 
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
@@ -24,10 +24,36 @@ void main() {
     phoneLoadFrame();
     vec3 direction = phoneUnpackNormal(imageLoad(phoneStateImage, ivec3(pixel, PHONE_MIRROR)).w);
     PhoneHit hit = phoneHitOf(record);
-    PhoneSurface s = phoneSurface(hit, direction, (uintBitsToFloat(view.y) + hit.t) * phoneConeSpread(vec2(size)));
+    // In a mirror a lamp is seen, with its picture held to what a screen shows; from anything rougher comes its light.
+    // A rough surface shows wide what it reflects: read as fine as a mirror's, a lamp's texels came and went as sparks.
+    float wide = 0.0;
+    bool looked = true;
+    bool lamps = true;
+    if ((view.w & PHONE_SEEN) != 0u && (view.w >> PHONE_PASSES_SHIFT) == 0u) {
+        float rough = unpackUnorm4x8(imageLoad(phoneStateImage, ivec3(pixel, PHONE_MATERIAL)).z).y;
+        wide = 2.0 * rough * rough * hit.t;
+        looked = rough < PHONE_SEEN_UNTIL;
+        // What it gets of a lamp near it lamps.comp has worked out already.
+        lamps = worldUBO.blockLightSampling == 0u || !phoneLampShines(rough);
+    }
+    PhoneSurface s = phoneSurface(hit, direction, (unpackHalf2x16(view.y).x + hit.t) * phoneConeSpread(vec2(size)) + wide);
+    if (!lamps) {
+        vec3 from = uintBitsToFloat(imageLoad(phoneStateImage, ivec3(pixel, PHONE_MIRROR)).xyz);
+        lamps = !PHONE_LAMP_REACHES(from, s.position);
+    }
     vec3 weight = imageLoad(phoneLightImage, ivec3(pixel, PHONE_WEIGHT)).rgb;
     vec4 shown = imageLoad(phoneLightImage, ivec3(pixel, PHONE_SHOWN));
-    vec3 from = uintBitsToFloat(imageLoad(phoneStateImage, ivec3(pixel, PHONE_SURFACE)).xyz);
-    shown.rgb += weight * (phoneSentBackKnown(s, from) + phoneGlow(s, true));
+    vec3 light;
+#if FLUX_SHARP_REFLECTIONS
+    FluxLight known = fluxLight(s, phoneNoise(pixel, 21u), fluxTurn());
+    light = s.mat.albedo * known.soft;
+    // Where it is and what the sun gives there, for the ray that finds what stands in it.
+    // In place of the mirror ray, which is done with; the view's own is still needed where it goes on to the sky.
+    imageStore(phoneStateImage, ivec3(pixel, PHONE_MIRROR), uvec4(floatBitsToUint(s.position + s.face * 0.002), 0u));
+    imageStore(phoneLightImage, ivec3(pixel, PHONE_WEIGHT), vec4(weight * phoneSunSentBack(s, -direction, g_sunDirection, g_sunLight), 0.0));
+#else
+    light = fluxSentBack(s, direction, phoneNoise(pixel, 21u), fluxTurn());
+#endif
+    shown.rgb += weight * (light + (lamps ? phoneGlow(s, looked) : vec3(0.0)));
     imageStore(phoneLightImage, ivec3(pixel, PHONE_SHOWN), shown);
 }
