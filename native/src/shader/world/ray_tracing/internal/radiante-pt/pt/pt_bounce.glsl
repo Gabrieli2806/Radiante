@@ -111,6 +111,11 @@ bool checkerboardCell(ivec2 pixel) {
     return ((pixel.x + pixel.y + int(worldUBO.frameCounter & 1u)) & 1) == 0;
 }
 
+#if VPT_NRD_SIGNALS
+// Metal smoother than this is a mirror to NRD (main_paths.glsl).
+const float NRD_MIRROR_ROUGHNESS = 0.02;
+#endif
+
 // The path being traced is one of the two a water or glass surface splits into (traceTransparent): see where
 // traceSecondary reads it.
 bool g_transparentBranch = false;

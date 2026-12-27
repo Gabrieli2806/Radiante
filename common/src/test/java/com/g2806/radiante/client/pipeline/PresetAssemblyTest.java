@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.g2806.radiante.client.RadianteClient;
+import com.g2806.radiante.client.pipeline.config.AttributeConfig;
 import com.g2806.radiante.client.pipeline.config.ImageConfig;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -110,6 +111,23 @@ class PresetAssemblyTest {
         } finally {
             superResolution = true;
         }
+    }
+
+    @Test
+    void aNewPackKeepsWhatThePlayerChangedAndItsOwnLook() {
+        java.util.function.BiFunction<String, String, AttributeConfig> attribute = (name, value) -> {
+            AttributeConfig config = new AttributeConfig();
+            config.name = name;
+            config.value = value;
+            return config;
+        };
+        List<AttributeConfig> attributes = List.of(attribute.apply("bounces", "4"), attribute.apply("carved", "true"),
+            attribute.apply("fog", "9"), attribute.apply("neon", "1"));
+        ModuleAttributes.carryToNewPack(attributes,
+            Map.of("bounces", "2", "carved", "true", "fog", "3", "gone", "5"),
+            Map.of("bounces", "4", "carved", "true", "fog", "1", "gone", "1"),
+            Map.of("bounces", "4", "carved", "true", "fog", "9", "neon", "1"));
+        assertEquals(List.of("2", "true", "9", "1"), attributes.stream().map(a -> a.value).toList());
     }
 
     @Test

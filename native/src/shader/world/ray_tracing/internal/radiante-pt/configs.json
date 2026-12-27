@@ -1283,6 +1283,9 @@
                 "pass": "world"
             },
             {
+                "pass": "checkerboard_fill"
+            },
+            {
                 "if_else": {
                     "condition": "VPT_ADAPTIVE_LIGHT_GRID != 0",
                     "then": [
@@ -1712,6 +1715,33 @@
                     "shader": "world/world_no_volumetric.rmiss"
                 }
             ]
+        },
+        {
+            "type": "compute",
+            "name": "checkerboard_fill",
+            "inputs": {
+                "images": [
+                    "out:normal_roughness",
+                    "out:linear_depth"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "out:radiance",
+                    "out:diffuse_albedo_metallic",
+                    "out:specular_albedo",
+                    "out:specular_hit_depth",
+                    "out:first_hit_diffuse_direct_light",
+                    "out:first_hit_diffuse_indirect_light",
+                    "out:first_hit_specular",
+                    "out:first_hit_clear",
+                    "out:first_hit_refraction"
+                ]
+            },
+            "compute": "world/checkerboard_fill.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1"
         },
         {
             "type": "compute",

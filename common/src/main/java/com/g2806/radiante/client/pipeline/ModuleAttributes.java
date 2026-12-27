@@ -165,7 +165,12 @@ final class ModuleAttributes {
                 }
             }
 
+            Map<String, String> earlierDefaults = module.packDefaults;
             module.packDefaults = Map.copyOf(packDefaults);
+            if (!preserveCurrentDynamicValues && shaderPackAttributeStoragePath != null
+                && !Files.exists(shaderPackAttributeStoragePath)) {
+                carryToNewPack(mergedAttributeConfigs, currentValues, earlierDefaults, packDefaults);
+            }
 
             if (shaderPackAttributeStoragePath != null && Files.exists(shaderPackAttributeStoragePath)) {
                 Map<String, String> storedValues = new HashMap<>();
@@ -240,6 +245,27 @@ final class ModuleAttributes {
         module.dynamicAttributeStoragePath = shaderPackAttributeStoragePath == null
                 ? null
                 : shaderPackAttributeStoragePath.toAbsolutePath().normalize().toString();
+    }
+
+    /**
+     * A pack used for the first time starts from what the player changed in the pack before it (bounces, carved
+     * surfaces), rather than from the defaults, which put those back with every new pack. Only settings both packs have
+     * with the same default: one the new pack gives a default of its own is part of its look. From then on each pack
+     * keeps its own settings file.
+     */
+    static void carryToNewPack(List<AttributeConfig> attributes, Map<String, String> currentValues,
+        Map<String, String> earlierDefaults, Map<String, String> newDefaults) {
+        if (earlierDefaults == null) {
+            return;
+        }
+        for (AttributeConfig attribute : attributes) {
+            String value = attribute == null ? null : currentValues.get(attribute.name);
+            String before = attribute == null ? null : earlierDefaults.get(attribute.name);
+            if (value != null && before != null && !value.equals(before)
+                && before.equals(newDefaults.get(attribute.name))) {
+                attribute.value = value;
+            }
+        }
     }
 
     static Set<String> collectStaticAttributeNames(Module module) {

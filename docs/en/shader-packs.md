@@ -425,7 +425,8 @@ own and not part of `radiante/v1` yet, so a later Radiante may change them.
   under the list. **Copy Error** copies them. An edit to a folder pack that does not compile is not built at all: the
   running pack stays.
 - If the game closes while trying a pack, the next start goes back to Radiante PT and names the pack.
-- Settings are kept per pack, so a pack starts from its own defaults, not from Radiante PT's.
+- Settings are kept per pack. The first time a player uses yours, what they changed in the pack before it comes along
+  (bounces, for example), but not over a setting your pack gives a default of its own.
 - A pack made for another Radiante (`extends` of another base or hook version, a newer `api_version`, or
   `"requires": {"radiante": ">=..."}` this version does not meet) is listed with the reason and cannot be chosen.
 - Better than a version number: name what your pack uses in `"requires": {"features": [...]}`, from `noise`
