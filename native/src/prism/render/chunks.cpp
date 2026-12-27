@@ -1,5 +1,7 @@
 #include "prism/render/chunks_internal.hpp"
 
+#include <mutex>
+
 // The grid of sections and its slots. Packing a section's geometry is in chunk_geometry.cpp, building the
 // structures in batches in chunk_build_scheduler.cpp, the wind pass in chunks_wind.cpp.
 
@@ -7,6 +9,33 @@ namespace {
 
 std::atomic<uint64_t> g_contentVersion{0};
 std::atomic<uint64_t> g_geometryVersion{0};
+
+// A section that was built anew where one stood.
+struct LightChange {
+    glm::ivec3 section{0};
+    float reach = 0.0f;
+    uint32_t age = 255;
+};
+constexpr uint32_t kChangeForgotten = 255;
+// How far light goes that changed with a section's blocks, and with its lamps.
+constexpr float kBlocksReach = 14.0f;
+constexpr float kLampsReach = 28.0f;
+std::mutex g_lightChangesMutex;
+// The last is kept for the time of day.
+std::array<LightChange, 3> g_lightChanges;
+
+void noteLightChange(const glm::ivec3 &section, bool lamps) {
+    std::scoped_lock lock(g_lightChangesMutex);
+    LightChange *place = &g_lightChanges[0];
+    for (LightChange &change : g_lightChanges) {
+        if (change.age < kChangeForgotten && change.section == section) {
+            place = &change;
+            break;
+        }
+        if (change.age > place->age) place = &change;
+    }
+    *place = {section, lamps ? kLampsReach : kBlocksReach, 0};
+}
 
 } // namespace
 
@@ -44,6 +73,23 @@ uint64_t Chunks::contentVersion() {
 
 void Chunks::bumpContentVersion() {
     g_contentVersion.fetch_add(1, std::memory_order_acq_rel);
+}
+
+std::array<glm::vec4, 4> Chunks::lightChanges(const glm::dvec3 &cameraPos, uint32_t framesSinceTimeSet) {
+    std::array<glm::vec4, 4> result;
+    result.fill(glm::vec4(0.0f, 0.0f, 0.0f, 255.0f));
+    std::scoped_lock lock(g_lightChangesMutex);
+    for (size_t i = 0; i < g_lightChanges.size(); i++) {
+        LightChange &change = g_lightChanges[i];
+        if (change.age >= kChangeForgotten) continue;
+        const glm::dvec3 middle = glm::dvec3(change.section) + 8.0 - cameraPos;
+        result[i] = glm::vec4(glm::vec3(middle), static_cast<float>(change.age) + 256.0f * change.reach);
+        change.age++;
+    }
+    if (framesSinceTimeSet < kChangeForgotten) {
+        result[3] = glm::vec4(0.0f, 0.0f, 0.0f, static_cast<float>(framesSinceTimeSet) + 256.0f * 4096.0f);
+    }
+    return result;
 }
 
 uint64_t Chunks::geometryVersion() {
@@ -469,6 +515,12 @@ bool Chunks::swapIn(ChunkBuildData &data) {
         data.lightCount = 0;
     }
 
+    // Where a section was drawn already its blocks changed; one that only comes into view changes no light seen before.
+    if (slot.blas != nullptr && slot.x == data.x && slot.y == data.y && slot.z == data.z) {
+        const size_t lampsBefore = slot.lightBuffer != nullptr ? slot.lightBuffer->size() : 0;
+        const size_t lampsNow = data.lightBuffer != nullptr ? data.lightBuffer->size() : 0;
+        noteLightChange(glm::ivec3(data.x, data.y, data.z), lampsBefore != lampsNow);
+    }
     retireDrawn(slot);
     slot.blasVersion = data.version;
     slot.x = data.x;

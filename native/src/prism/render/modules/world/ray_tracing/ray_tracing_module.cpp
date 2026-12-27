@@ -40,8 +40,12 @@ bool RayTracingModule::setOrCreateOutputImages(std::vector<std::shared_ptr<gpu::
     auto framework = framework_.lock();
     for (size_t i = 0; i < images.size(); i++) {
         if (images[i] == nullptr) {
+            // Every module that reads an output is built by now and has made it: this one nobody reads. The path tracer
+            // writes it all the same, Flux only what it names, so there it is as small as an image can be.
+            const bool unread = tracer::flux() && i != 0;
             images[i] = gpu::DeviceLocalImage::create(
-                framework->device(), framework->vma(), false, size->width, size->height, 1, formats[i],
+                framework->device(), framework->vma(), false, unread ? 1 : size->width, unread ? 1 : size->height, 1,
+                formats[i],
                 VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
         }
         targets_[frameIndex][i] = images[i];
@@ -167,12 +171,14 @@ ShaderPrewarm::Work RayTracingModule::preparePrewarm(const std::vector<std::stri
     // warmed here use this build's layout, so they only match when neither changes. The defines are worked out as
     // ShaderPack::initialize will, from the same pack's attribute list.
     const ShaderPack::BuildConfig config = ShaderPack::buildConfigFromRayTracingAttributes(attributeKVs);
-    if (config.shaderPackPath != settings_.shaderPackPath || config.shouldUseSharc != settings_.sharc) return {};
+    if (config.shaderPackPath != settings_.shaderPackPath || config.shouldUseSharc != settings_.sharc ||
+        config.flux != shaderPack_->shaderPack().flux) {
+        return {};
+    }
     auto definitions =
         ShaderPackLoader::buildAttributeDefinitions(shaderPack_->shaderPack().attributes, config.staticAttributes);
     ShaderPackLoader::addDebugViewDefinitions(shaderPack_->shaderPack().debugViews, config.debugView, definitions);
-    ShaderPackLoader::addResourceDefinitions(shaderPack_->shaderPack().textures, shaderPack_->shaderPack().buffers,
-                                             definitions);
+    ShaderPackLoader::addResourceDefinitions(shaderPack_->shaderPack(), definitions);
 
     // Fresh passes with only their configuration, so collectShaders asks for exactly what the rebuild's own passes
     // will (the hit groups, SHaRC variants and SER flag included) and nothing built for the frames is shared.
@@ -429,7 +435,7 @@ void RayTracingModule::initPipelines() {
             std::visit([&](auto &pass) { buildPass(entry, *pass, passShaders); }, entry.pass);
             Pipeline::rebuildPassesDone.fetch_add(1);
         },
-        "PRISM_RT_PIPELINE_BUILD_THREADS", rayQueriesOnly() ? 1u : 0u);
+        "PRISM_RT_PIPELINE_BUILD_THREADS", gpu::Device::mobile() ? 1u : 0u);
     uploadStaticSbts();
     timer.step("build all passes");
 }

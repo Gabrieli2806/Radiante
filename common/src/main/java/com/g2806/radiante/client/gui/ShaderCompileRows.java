@@ -18,6 +18,7 @@ final class ShaderCompileRows {
 
     /** Rows whose key is not their attribute's name: the option's key to the attribute it sets. */
     private static final Map<String, String> BY_KEY = new ConcurrentHashMap<>(Map.ofEntries(
+        Map.entry("options.radiante.tracer", RtAttributes.TRACER_ATTRIBUTE),
         Map.entry("options.radiante.ray_bounces", RtAttributes.RAY_BOUNCES_ATTRIBUTE),
         Map.entry("options.radiante.parallax", RtAttributes.PARALLAX_ATTRIBUTE),
         Map.entry("options.radiante.atmosphere_style", RtAttributes.BEDROCK_ATMOSPHERE_ATTRIBUTE),

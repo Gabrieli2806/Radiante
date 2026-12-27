@@ -28,7 +28,7 @@ VMA::VMA(std::shared_ptr<Instance> instance,
 
     // Its own 256 MB a block are for graphics cards. A phone's GPU shares the memory everything else is in, and Android ends
     // the game when that runs out: of the last block of each kind most was reserved for nothing.
-    if (Device::tracing() == TracingSupport::RayQuery) info.preferredLargeHeapBlockSize = kPhoneBlock;
+    if (Device::mobile()) info.preferredLargeHeapBlockSize = kPhoneBlock;
     if (const char *megabytes = std::getenv("RADIANTE_MEMORY_BLOCK"); megabytes != nullptr) {
         info.preferredLargeHeapBlockSize = static_cast<VkDeviceSize>(std::max(1, std::atoi(megabytes))) << 20;
     }
@@ -51,6 +51,21 @@ VMA::VMA(std::shared_ptr<Instance> instance,
 
 VMA::~VMA() {
     vmaDestroyAllocator(allocator_);
+}
+
+float VMA::useOfBudget() const {
+    VmaBudget budgets[VK_MAX_MEMORY_HEAPS]{};
+    vmaGetHeapBudgets(allocator_, budgets);
+    const VkPhysicalDeviceMemoryProperties *memory = nullptr;
+    vmaGetMemoryProperties(allocator_, &memory);
+    float most = 0.0f;
+    for (uint32_t i = 0; memory != nullptr && i < memory->memoryHeapCount; i++) {
+        if ((memory->memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) == 0 || budgets[i].budget == 0) continue;
+        // A small window onto it the CPU writes through is no measure.
+        if (memory->memoryHeaps[i].size < (VkDeviceSize{1} << 30)) continue;
+        most = std::max(most, static_cast<float>(budgets[i].usage) / static_cast<float>(budgets[i].budget));
+    }
+    return most;
 }
 
 void VMA::logUse(const char *when) const {

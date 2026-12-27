@@ -4,6 +4,7 @@
 // ray_tracing_frames.cpp): the attribute names, the descriptor sets' layout, the barriers and the build helpers.
 // Not for the rest of the renderer: that includes ray_tracing_module.hpp.
 
+#include "prism/render/tracer.hpp"
 #include "prism/render/modules/world/ray_tracing/ray_tracing_module.hpp"
 
 #include "prism/gpu/diagnostics.hpp"
@@ -276,12 +277,6 @@ passBufferBarrier(const std::shared_ptr<gpu::DeviceLocalBuffer> &buffer, bool wr
         .dstQueueFamilyIndex = queueIndex,
         .buffer = buffer,
     };
-}
-
-// Whether the device traces with ray queries only (a phone): the frame is then the one the pack lists under "ray_query",
-// of compute passes that trace for themselves.
-inline bool rayQueriesOnly() {
-    return gpu::Device::tracing() == gpu::TracingSupport::RayQuery;
 }
 
 // ---- Build helpers

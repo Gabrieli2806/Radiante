@@ -21,6 +21,10 @@ class VMA : public SharedObject<VMA> {
 
     VmaAllocator &allocator();
 
+    // How much of the GPU's own memory is taken, by every program, of what the driver would let this one have: 0 to 1 and
+    // over. 0 where it does not say.
+    float useOfBudget() const;
+
     // A line in the log: what the renderer uses, and what is reserved from the driver for it.
     void logUse(const char *when) const;
 

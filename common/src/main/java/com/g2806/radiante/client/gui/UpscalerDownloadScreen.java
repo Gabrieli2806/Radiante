@@ -59,7 +59,7 @@ public class UpscalerDownloadScreen extends DialogScreen {
         this.progress = mode == Mode.CONFIRM || mode == Mode.OFFER || mode == Mode.UPDATE
             ? UpscalerDownloads.running(component) : null;
         this.use = () -> {
-            Pipeline.switchToPresetMode(presetOf(this.component).key);
+            Pipeline.switchToPresetMode(Pipeline.byDefault(presetOf(this.component), Pipeline.usesFlux()).key);
             Pipeline.savePipeline();
             BackgroundRebuild.open(this.minecraft, this.parent, true);
         };
@@ -198,7 +198,7 @@ public class UpscalerDownloadScreen extends DialogScreen {
         UpscalerDownloads.delete(this.component);
         if (inUse) {
             // The pipeline of an upscaler that is gone becomes the best one there is without it.
-            Pipeline.switchToPresetMode(presetOf(this.component).key);
+            Pipeline.switchToPresetMode(Pipeline.byDefault(presetOf(this.component), Pipeline.usesFlux()).key);
             Pipeline.savePipeline();
             BackgroundRebuild.start();
         }

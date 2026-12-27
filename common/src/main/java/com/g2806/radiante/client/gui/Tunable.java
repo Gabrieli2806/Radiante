@@ -1,5 +1,6 @@
 package com.g2806.radiante.client.gui;
 
+import com.g2806.radiante.client.pipeline.FluxSettings;
 import com.g2806.radiante.client.pipeline.Pipeline;
 import com.g2806.radiante.client.pipeline.PipelineBuild;
 import com.g2806.radiante.client.pipeline.PipelineSettings;
@@ -136,7 +137,11 @@ enum Tunable {
         Format.PERCENT),
     // Up to how rough a metal is still drawn as a clean mirror.
     MIRROR_SMOOTHNESS(null, "render_pipeline.module.ray_tracing.attribute.mirror_max_roughness", 0.001, 0, 200, 30,
-        Format.PERCENT);
+        Format.PERCENT),
+    // Radiante Flux: rays into the open for each piece of soft light.
+    FLUX_GATHER_RAYS(null, RtAttributes.FLUX_GATHER_RAYS_ATTRIBUTE, 1.0, 1, 2, 1, Format.NUMBER),
+    // Radiante Flux: how many thousand faces of the world have their light worked out again each frame.
+    FLUX_CACHE_UPDATES(null, RtAttributes.FLUX_CACHE_UPDATES_ATTRIBUTE, 1.0, 4, 128, 32, Format.NUMBER);
 
     /** NUMBER is a whole number, written without a decimal point; BLOCKS is a distance in blocks. */
     enum Format { PERCENT, EV, NUMBER, BLOCKS, SECONDS }
@@ -169,6 +174,12 @@ enum Tunable {
 
     String key() {
         return "options.radiante.tunable." + name().toLowerCase(Locale.ROOT);
+    }
+
+    /** The default in slider steps: {@link #defaultSteps}, or a phone's own where it starts otherwise there. */
+    int standardSteps() {
+        String onAPhone = FluxSettings.phoneDefault(this.attribute);
+        return onAPhone == null ? this.defaultSteps : clamp((int) Math.round(Double.parseDouble(onAPhone) / this.unit));
     }
 
     /** The current value in slider steps, or null when the pipeline does not have the setting. */

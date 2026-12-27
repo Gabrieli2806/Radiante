@@ -16,15 +16,16 @@ void main() {
     vec4 layer = vec4(0.0);
     if (skyUBO.rainGradient > 0.01) {
         uint met = imageLoad(phoneStateImage, ivec3(pixel, PHONE_HIT)).x;
-        vec3 direction = phoneCameraRay(vec2(pixel) + 0.5 + worldUBO.cameraJitter, vec2(size), false);
+        vec3 origin, direction;
+        phoneViewRay(pixel, vec2(size), 0u, origin, direction);
         g_fallSpread = phoneConeSpread(vec2(size));
         vec3 passed;
-        phoneTrace(PHONE_FOR_FALL, WEATHER_MASK, phoneEye(), direction, met == 0u ? PHONE_FAR : uintBitsToFloat(met), passed);
+        phoneTrace(PHONE_FOR_FALL, WEATHER_MASK, origin, direction, met == 0u ? PHONE_FAR : uintBitsToFloat(met), passed);
         [[dont_unroll]] for (int i = 0; i < 2; i++) {
             vec3 streak = i == 0 ? g_fallNear : g_fallNext;
             if (streak.x >= PHONE_FAR) { break; }
             vec3 light, tint;
-            vptFallingWeatherLook(streak.y, vec3(streak.z), phoneEye() + direction * streak.x, streak.z > 0.0, light, tint);
+            vptFallingWeatherLook(streak.y, vec3(streak.z), origin + direction * streak.x, streak.z > 0.0, light, tint);
             float behind = 1.0 - layer.a;
             layer.rgb += behind * max(light, vec3(0.0));
             layer.a = 1.0 - behind * clamp((tint.r + tint.g + tint.b) / 3.0, 0.0, 1.0);

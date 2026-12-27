@@ -11,11 +11,11 @@ package com.g2806.radiante.client.gui;
  */
 enum QualityPreset {
     // Two bounces even at Low: with one, rooms lose the light that bounces off walls and ceilings and look flat.
-    LOW("options.radiante.quality.low", 0, false, 0, true, 8, 2, false, 8),
-    MEDIUM("options.radiante.quality.medium", 1, false, 1, true, 12, 2, false, 8),
-    HIGH("options.radiante.quality.high", 2, true, 1, true, 16, 3, true, 16),
-    ULTRA("options.radiante.quality.ultra", 3, true, 2, true, 24, 4, true, 24),
-    CUSTOM("options.radiante.quality.custom", -1, false, 0, false, 0, 0, false, 0);
+    LOW("options.radiante.quality.low", 0, false, 0, true, 8, 2, false, 8, false, 1, 8, false),
+    MEDIUM("options.radiante.quality.medium", 1, false, 1, true, 12, 2, false, 8, false, 1, 32, true),
+    HIGH("options.radiante.quality.high", 2, true, 1, true, 16, 3, true, 16, true, 1, 64, true),
+    ULTRA("options.radiante.quality.ultra", 3, true, 2, true, 24, 4, true, 24, true, 2, 128, true),
+    CUSTOM("options.radiante.quality.custom", -1, false, 0, false, 0, 0, false, 0, false, 0, 0, false);
 
     final String key;
     final int dlssMode;
@@ -26,9 +26,15 @@ enum QualityPreset {
     final int bounces;
     final boolean parallax;
     final int fogSamples;
+    // Radiante Flux's own, in place of the light bounces.
+    final boolean fluxFullLight;
+    final int fluxGatherRays;
+    final int fluxCacheUpdates;
+    final boolean fluxSharpReflections;
 
     QualityPreset(String key, int dlssMode, boolean volumetricFog, int cloudMode, boolean blockLights,
-        int renderDistance, int bounces, boolean parallax, int fogSamples) {
+        int renderDistance, int bounces, boolean parallax, int fogSamples, boolean fluxFullLight, int fluxGatherRays,
+        int fluxCacheUpdates, boolean fluxSharpReflections) {
         this.key = key;
         this.dlssMode = dlssMode;
         this.volumetricFog = volumetricFog;
@@ -38,10 +44,14 @@ enum QualityPreset {
         this.bounces = bounces;
         this.parallax = parallax;
         this.fogSamples = fogSamples;
+        this.fluxFullLight = fluxFullLight;
+        this.fluxGatherRays = fluxGatherRays;
+        this.fluxCacheUpdates = fluxCacheUpdates;
+        this.fluxSharpReflections = fluxSharpReflections;
     }
 
     // A phone's levels are its own: at a computer's, Low gave it more chunks than it starts with. Medium is what it starts
-    // with (PhoneStart), and light bounces, carved surfaces and fog samples are not settings it has.
+    // with (PhoneStart, FluxSettings.phoneDefault). They only set less: everything a computer has can be chosen there too.
 
     int chunks(boolean phone) {
         return phone ? new int[] {4, 6, 8, 10, 0}[ordinal()] : this.renderDistance;
@@ -58,5 +68,25 @@ enum QualityPreset {
     /** The step of the upscaler: on a phone the next one up is more than twice the pixels, so only for the highest. */
     int upscalerStep(boolean phone) {
         return phone ? this == ULTRA ? 1 : 0 : this.dlssMode;
+    }
+
+    boolean parallax(boolean phone) {
+        return phone ? this == ULTRA : this.parallax;
+    }
+
+    boolean fluxFullLight(boolean phone) {
+        return !phone && this.fluxFullLight;
+    }
+
+    int fluxGatherRays(boolean phone) {
+        return phone ? Math.min(this.fluxGatherRays, 1) : this.fluxGatherRays;
+    }
+
+    int fluxCacheUpdates(boolean phone) {
+        return phone ? this == LOW ? 4 : Math.min(this.fluxCacheUpdates, 8) : this.fluxCacheUpdates;
+    }
+
+    boolean fluxSharpReflections(boolean phone) {
+        return !phone && this.fluxSharpReflections;
     }
 }

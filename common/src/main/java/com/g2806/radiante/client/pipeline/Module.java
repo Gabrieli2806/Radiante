@@ -40,6 +40,16 @@ public class Module {
         }
         return copy;
     }
+
+    /** Takes over every value of another instance of the same module, with where its shader pack keeps them. */
+    void takeSettingsOf(Module other) {
+        this.attributeConfigs = other.attributeConfigs;
+        this.staticAttributeConfigs = other.staticAttributeConfigs;
+        this.packDefaults = other.packDefaults;
+        this.dynamicTranslations = other.dynamicTranslations;
+        this.dynamicAttributeStoragePath = other.dynamicAttributeStoragePath;
+    }
+
     public ImageConfig getInputImageConfig(String name) {
         for (ImageConfig imageConfig : inputImageConfigs) {
             if (imageConfig.name.equals(name)) {

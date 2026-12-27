@@ -341,6 +341,23 @@ public final class ShaderPackLibrary {
         }
     }
 
+    /**
+     * Whether the pack at a stored path has a frame for Radiante Flux: one of its own ({@code ray_query}), or Radiante
+     * PT's, which a pack that extends it gets. True for a pack that cannot be read, as the renderer then uses its own.
+     */
+    static boolean hasFluxFrame(String stored) {
+        if (isBuiltIn(stored) || RadianteClient.radianceDir == null) {
+            return true;
+        }
+        try {
+            JsonObject root = readConfig(resolve(stored));
+            JsonObject manifest = object(root, object(root, "radiante") != null ? "radiante" : "radiance");
+            return root == null || root.has("ray_query") || manifest != null && manifest.has("extends");
+        } catch (IOException | RuntimeException e) {
+            return true;
+        }
+    }
+
     /** The names of the attributes a {@code configs.json} declares. */
     private static java.util.Set<String> attributeNames(JsonObject root) {
         java.util.Set<String> names = new java.util.HashSet<>();

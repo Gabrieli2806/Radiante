@@ -6,14 +6,16 @@
 #include "world/phone/phone_pass.glsl"
 #include "world/phone/phone_surface.glsl"
 #include "world/phone/phone_light.glsl"
-#include "world/phone/phone_view.glsl"
-#include "common/end_portal.glsl"
+// Clouds are before the sky, volumetric ones and a pack's own alike: over.comp has laid them on already.
+#include "hooks/clouds.glsl"
+#ifndef RADIANTE_HOOK_CLOUDS_DEFAULT
+#    define RADIANTE_HOOK_CLOUDS_DEFAULT 1
+#endif
 
 vec3 g_skyRay = vec3(0.0, 1.0, 0.0);
 #define main phoneSkyMiss
 #define gl_WorldRayDirectionEXT g_skyRay
 #define gl_WorldRayOriginEXT vec3(0.0)
-// Marched clouds are far beyond a phone: 45 000 instructions.
 #define VPT_ALLOW_VOLUMETRIC_CLOUD_MISS 0
 #include "common/world_miss_eval.glsl"
 #undef main
@@ -25,17 +27,6 @@ void main() {
     ivec2 size = imageSize(outputImage);
     if (any(greaterThanEqual(pixel, size))) { return; }
     PhoneView view = phoneLoadView(pixel);
-    if ((view.flags & PHONE_PORTAL) != 0u) {
-        // As world/end_portal.rchit and world/end_gateway.rchit show it.
-        uvec4 place = imageLoad(phoneStateImage, ivec3(pixel, PHONE_SURFACE));
-        vec3 at = uintBitsToFloat(place.xyz) + vec3(mod(worldUBO.cameraPos.xyz, dvec3(1024.0)));
-        vec3 colour = computeEndPortalColor(endPortalProjection(at, phoneUnpackNormal(place.w)), 15, worldUBO.endSkyTextureID,
-                                            worldUBO.endPortalTextureID, worldUBO.gameTime);
-        vec4 shown = imageLoad(phoneLightImage, ivec3(pixel, PHONE_SHOWN));
-        shown.rgb += view.through * pow(max(colour, vec3(0.0)), vec3(2.2));
-        imageStore(phoneLightImage, ivec3(pixel, PHONE_SHOWN), shown);
-        return;
-    }
     bool seen = (view.flags & PHONE_SEEN) != 0u;
     if (seen && (view.flags & PHONE_MIRROR_SKY) == 0u) { return; }
 
@@ -54,18 +45,16 @@ void main() {
     mainRay.throughput = vec3(1.0);
     mainRay.directLightRadiance = vec3(0.0);
     mainRay.stateBits = 0u;
-    mainRay.pad0 = seen ? RAY_VIEW_BOUNCE_MARK : 0u;
+    // In water, glass and what is smooth the sky is seen, stars and all; on anything rougher it is light.
+    bool looked = (view.flags >> PHONE_PASSES_SHIFT) != 0u ||
+                  unpackUnorm4x8(imageLoad(phoneStateImage, ivec3(pixel, PHONE_MATERIAL)).z).y < PHONE_SEEN_UNTIL;
+    mainRay.pad0 = seen && looked ? RAY_VIEW_BOUNCE_MARK : 0u;
     raySetBounce(mainRay, seen ? 1u : 0u);
     raySetCameraPath(mainRay, !seen);
     raySetCrossedCloud(mainRay, (view.flags & PHONE_CROSSED_CLOUD) != 0u);
     phoneSkyMiss();
 
     vec4 shown = imageLoad(phoneLightImage, ivec3(pixel, PHONE_SHOWN));
-    if (!seen && (view.flags & PHONE_IN_WATER) != 0u) {
-        phoneLoadFrame();
-        phoneWaterStretch(view, origin, g_skyRay, phoneWaterReach(pixel, view.flags, 50.0), shown.rgb);
-        weight = view.through;
-    }
     shown.rgb += weight * mainRay.radiance;
     // How much of the stars gets here, for the pass that draws them over the finished picture.
     if (!seen) { shown.a = clamp(mainRay.directLightRadiance.x, 0.0, 1.0) * clamp(luminance709(view.through), 0.0, 1.0); }

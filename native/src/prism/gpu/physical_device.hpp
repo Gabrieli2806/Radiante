@@ -37,6 +37,8 @@ class PhysicalDevice : public SharedObject<PhysicalDevice> {
     // How a GPU can trace. Either way needs acceleration structures, synchronization2 and buffer device addresses.
     // RADIANTE_NO_RT_PIPELINE leaves ray tracing pipelines out, to try the ray query path on a PC.
     static TracingSupport tracingSupport(VkPhysicalDevice device);
+    // Whether it binds as many descriptor sets at once as a frame traced with ray queries needs.
+    static bool bindsRayQueryFrame(VkPhysicalDevice device);
     // Whether a GPU can run the path tracer. Minecraft passes over GPUs that cannot.
     static bool isRayTracingCapable(VkPhysicalDevice device);
     // Writes what the renderer looks for on a GPU to the log, a line for each thing, with whether it is there.

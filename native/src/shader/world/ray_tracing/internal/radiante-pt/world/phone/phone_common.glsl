@@ -76,6 +76,7 @@ layout(std430, buffer_reference, buffer_reference_align = 4) readonly buffer Ind
 #include "common/block_light_data.glsl"
 #include "common/cast_light.glsl"
 #include "common/light_grid.glsl"
+#include "hooks/water_waves.glsl"
 #include "common/bedrock_water.glsl"
 #include "common/fft_water.glsl"
 #include "common/shadow_miss.glsl"

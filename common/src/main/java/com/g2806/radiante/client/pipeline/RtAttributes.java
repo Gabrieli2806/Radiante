@@ -12,6 +12,29 @@ public final class RtAttributes {
     private RtAttributes() {
     }
 
+    /**
+     * Which ray tracer draws the world: "pt", Radiante PT's path tracer, or "flux", Radiante Flux. An attribute of the
+     * module and not of the pack: the choice stays when the pack changes. A phone always draws with Flux.
+     */
+    public static final String TRACER_ATTRIBUTE = "render_pipeline.module.ray_tracing.attribute.tracer";
+    /** Flux: soft light worked out for every pixel, rather than for one in four. */
+    public static final String FLUX_FULL_LIGHT_ATTRIBUTE =
+        "render_pipeline.module.ray_tracing.attribute.flux_full_light";
+    /** Flux: rays into the open per piece of soft light. */
+    public static final String FLUX_GATHER_RAYS_ATTRIBUTE =
+        "render_pipeline.module.ray_tracing.attribute.flux_gather_rays";
+    /** Flux: faces of the world whose light is worked out again each frame, in thousands (1024). */
+    public static final String FLUX_CACHE_UPDATES_ATTRIBUTE =
+        "render_pipeline.module.ray_tracing.attribute.flux_cache_updates";
+    /** Flux: the sun's shadows in reflections traced at the reflection's own point. */
+    public static final String FLUX_SHARP_REFLECTIONS_ATTRIBUTE =
+        "render_pipeline.module.ray_tracing.attribute.flux_sharp_reflections";
+    /**
+     * Flux hands its light over as traced, for Ray Reconstruction to clean. Not a setting: every build sends whether
+     * that is what the pipeline does (PipelineBuild.valueForBuild).
+     */
+    public static final String FLUX_RAW_LIGHT_ATTRIBUTE =
+        "render_pipeline.module.ray_tracing.attribute.flux_raw_light";
     public static final String MOTION_BLUR_ATTRIBUTE =
         "render_pipeline.module.ray_tracing.attribute.post_enable_motion_blur";
     /**

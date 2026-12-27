@@ -219,8 +219,14 @@ void RayTracingModule::collectShaders(Pass &,
 }
 
 void RayTracingModule::collectShaders(Pass &, ComputePass &pass, std::vector<ShaderPack::ShaderCreateInfo> &requests) {
+    auto definitions = pass.config.definitions;
+    // Flux's passes trace for themselves, through micromaps where there are any.
+    auto owner = framework_.lock();
+    if (tracer::flux() && owner != nullptr && owner->device()->isOpacityMicromapEnabled()) {
+        definitions["VPT_OMM_SUPPORTED"] = "1";
+    }
     requests.push_back(shaderRequest(pass.config.computeShaderPath, VK_SHADER_STAGE_COMPUTE_BIT,
-                                     pass.config.definitions, shaderPack_->executionSet(kRuntimeResourceSet)));
+                                     std::move(definitions), shaderPack_->executionSet(kRuntimeResourceSet)));
 }
 
 void RayTracingModule::buildPass(Pass &entry, FullScreenPass &pass, ShaderList shaders) {

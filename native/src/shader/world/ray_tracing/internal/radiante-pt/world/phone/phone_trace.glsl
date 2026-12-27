@@ -7,15 +7,35 @@
 uint g_viewFlags = 0u;
 // Where the water a ray starts in ends: at the nearest of the faces of water it does not stop at.
 float g_waterEnds = INF_DISTANCE;
+// And which face that is: its geometry and its triangle (phone_caustics.glsl).
+uvec2 g_waterFace = uvec2(0u);
+
+#ifndef VPT_WATER_LIGHT_DEPTH
+#    define VPT_WATER_LIGHT_DEPTH 3.0
+#endif
+
+// How far the frost on glass has grown where a ray meets it, as a pack's hooks/glass_frost.glsl has it. That is written for
+// the hit shaders: the place of the hit is told by the ray.
+vec3 g_frostAt = vec3(0.0);
+#define gl_WorldRayOriginEXT g_frostAt
+#define gl_WorldRayDirectionEXT vec3(0.0)
+#define gl_HitTEXT 0.0
+#include "common/glass_frost.glsl"
+#undef gl_WorldRayOriginEXT
+#undef gl_WorldRayDirectionEXT
+#undef gl_HitTEXT
 
 // What is left of a lamp's or the sun's light at a place under water, after a ray to it that climbs `rise` a block. The
-// sun's is taken all along its way through the water; of a lamp's, the first blocks of water over the place count in full
-// and those above them half (waterSurfaceLight in world/shadow.rahit).
+// sun's is taken all along its way through the water; of a lamp's, the first blocks of water over the place (Water Light
+// Depth) count in full and those above them half (waterSurfaceLight in world/shadow.rahit).
 vec3 phoneThroughWater(float rise, uint water, bool sun) {
     if (g_waterEnds >= INF_DISTANCE) { return vec3(1.0); }
     float depth = sun ? g_waterEnds : g_waterEnds * max(rise, 0.01);
     if (skyUBO.waterExtinction.w > 0.5) {
-        if (!sun) { depth = min(depth, 3.0) + max(depth - 3.0, 0.0) * 0.5; }
+        if (!sun) {
+            float full = float(VPT_WATER_LIGHT_DEPTH);
+            depth = min(depth, full) + max(depth - full, 0.0) * 0.5;
+        }
         return exp(-max(skyUBO.waterExtinction.rgb, vec3(0.0)) * depth);
     }
     return exp(-(vec3(1.0) - unpackUnorm4x8(water).rgb) * (depth * 0.22));
@@ -94,6 +114,30 @@ bool phoneTowards(uint geometry, uint primitive, vec3 along) {
     return dot(cross(p1.pos - p0.pos, p2.pos - p0.pos), along) < 0.0;
 }
 
+// From how far on a pixel of the frost on glass shows: written in its vertex glow (world/default.rahit).
+float phoneFrostRank(uint geometry, uint primitive) {
+    uint i0, i1, i2;
+    loadTriangleIndices(geometry, primitive, i0, i1, i2);
+    uint64_t address = materialBufferAddrs.addrs[geometry];
+    return isCompactAddress(address) ? uintBitsToFloat(CompactWords(untagAddress(address)).w[3]) :
+                                       MaterialBuffer(address).vertices[i0].albedoEmission;
+}
+
+// The two nearest faces of coloured glass a ray that gathers light met, and their colours. It may meet one behind the surface it
+// ends on, so which of them count is known only then. Without them a lamp behind stained glass lit a room as if there were none.
+vec2 g_paneAt = vec2(INF_DISTANCE);
+uvec2 g_paneTint = uvec2(0u);
+void phoneNotePane(float t, vec3 tint) {
+    uint kept = packUnorm4x8(vec4(clamp(tint, vec3(0.0), vec3(1.0)), 0.0));
+    if (t < g_paneAt.x) {
+        g_paneAt = vec2(t, g_paneAt.x);
+        g_paneTint = uvec2(kept, g_paneTint.x);
+    } else if (t < g_paneAt.y) {
+        g_paneAt.y = t;
+        g_paneTint.y = kept;
+    }
+}
+
 // Whether a surface stops a ray. What a light's ray goes through takes its share of the light (passed).
 bool phoneStops(uint kind, uint geometry, uint primitive, vec3 bary, float t, vec3 along, inout vec3 passed) {
     uint flags, textureID;
@@ -110,12 +154,20 @@ bool phoneStops(uint kind, uint geometry, uint primitive, vec3 bary, float t, ve
         if (view) { return (g_viewFlags & PHONE_IN_BOAT) == 0u; }
         // Light on its way to a surface goes through water's faces as if they were not there; the water the surface lies in
         // takes its share of it.
-        g_waterEnds = min(g_waterEnds, t);
+        if (t < g_waterEnds) {
+            g_waterEnds = t;
+            g_waterFace = uvec2(geometry, primitive);
+        }
         return false;
     }
     uint group = hitGroups.groups[geometry];
     if (group == PHONE_GROUP_CLOUDS || group == PHONE_GROUP_WATER_MASK || group == PHONE_GROUP_TRANSPARENT_ONLY) { return view; }
     uint mode = getAlphaMode(flags);
+    if (mode == ALPHA_MODE_GLASS_FROST) {
+        // Seen, and in the light's way, where it has grown that far.
+        return phoneFrostRank(geometry, primitive) <= VPT_GLASS_FROST_GROWTH() &&
+               textureLod(textures[nonuniformEXT(textureID)], uv, 0.0).a * colour.a >= CUTOUT_ALPHA_THRESHOLD;
+    }
     bool glass = radianteIsGlass(flags) || radianteIsBlend(flags);
     if (mode == ALPHA_MODE_OPAQUE && !glass) { return true; }
     if (glass && end) { return false; }
@@ -145,13 +197,17 @@ bool phoneStops(uint kind, uint geometry, uint primitive, vec3 bary, float t, ve
         // The camera sees every texel of glass: the clear ones colour the view and reflect.
         if (view) { return true; }
         if (kind == PHONE_FOR_SHADOW) {
+#if defined(VPT_SHADOW_TINT_MODEL) && VPT_SHADOW_TINT_MODEL != 0
             passed *= clamp(viewGlassTintBedrock(texel.rgb * colour.rgb, alpha), vec3(0.0), vec3(1.0));
+#else
+            passed *= clamp(glassTint(texel.rgb * colour.rgb, alpha), vec3(0.0), vec3(1.0));
+#endif
+        } else if (kind == PHONE_FOR_LIGHT && alpha <= 0.9) {
+            phoneNotePane(t, glassTint(texel.rgb * colour.rgb, alpha));
         }
         return alpha > 0.9;
     } else if (mode == ALPHA_MODE_CUTOUT) {
         return alpha >= CUTOUT_ALPHA_THRESHOLD;
-    } else if (mode == ALPHA_MODE_GLASS_FROST) {
-        return false;
     } else if (mode == ALPHA_MODE_DECAL) {
         alpha = decalAlpha(alpha, texel.rgb);
     }
@@ -174,7 +230,7 @@ bool phoneMayPass(uint geometry, uint primitive) {
     uint flags = phoneFlags(geometry, primitive);
     uint mode = getAlphaMode(flags);
     return radianteIsWater(flags) || radianteIsGlass(flags) || radianteIsBlend(flags) ||
-           (mode != ALPHA_MODE_OPAQUE && mode != ALPHA_MODE_CUTOUT);
+           (mode != ALPHA_MODE_OPAQUE && mode != ALPHA_MODE_CUTOUT && mode != ALPHA_MODE_GLASS_FROST);
 }
 
 // How many holes of leaves, grass and the like a ray that gathers light goes through before one stops it. Each is a turn of
@@ -188,7 +244,7 @@ bool phoneMayPass(uint geometry, uint primitive) {
 uvec4 phoneTrace(const uint kind, uint mask, vec3 origin, vec3 direction, float reach, out vec3 passed) {
     passed = vec3(1.0);
     rayQueryEXT query;
-    rayQueryInitializeEXT(query, topLevelAS, kind == PHONE_FOR_SHADOW ? gl_RayFlagsTerminateOnFirstHitEXT :
+    rayQueryInitializeEXT(query, topLevelAS, kind == PHONE_FOR_SHADOW ? gl_RayFlagsTerminateOnFirstHitEXT | VPT_OMM_2STATE_FLAG :
                                                kind == PHONE_FOR_FALL   ? gl_RayFlagsNoOpaqueEXT :
                                                                           gl_RayFlagsNoneEXT,
                           mask, origin, 0.0002, direction, reach);
@@ -197,6 +253,9 @@ uvec4 phoneTrace(const uint kind, uint mask, vec3 origin, vec3 direction, float 
         uint geometry = getGeometryBufferIndex(uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, false)),
                                                uint(rayQueryGetIntersectionGeometryIndexEXT(query, false)));
         vec2 at = rayQueryGetIntersectionBarycentricsEXT(query, false);
+#ifndef RADIANTE_HOOK_GLASS_FROST_DEFAULT
+        g_frostAt = origin + direction * rayQueryGetIntersectionTEXT(query, false);
+#endif
         vec3 along = kind == PHONE_FOR_VIEW ? rayQueryGetIntersectionObjectRayDirectionEXT(query, false) : direction;
         if (phoneStops(kind, geometry, uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, false)),
                        vec3(1.0 - at.x - at.y, at), rayQueryGetIntersectionTEXT(query, false), along, passed) ||
@@ -204,7 +263,13 @@ uvec4 phoneTrace(const uint kind, uint mask, vec3 origin, vec3 direction, float 
             rayQueryConfirmIntersectionEXT(query);
         }
     }
-    if (rayQueryGetIntersectionTypeEXT(query, true) == gl_RayQueryCommittedIntersectionNoneEXT) { return uvec4(0u); }
+    bool nothing = rayQueryGetIntersectionTypeEXT(query, true) == gl_RayQueryCommittedIntersectionNoneEXT;
+    if (kind == PHONE_FOR_LIGHT) {
+        float end = nothing ? INF_DISTANCE : rayQueryGetIntersectionTEXT(query, true);
+        if (g_paneAt.x < end) { passed *= unpackUnorm4x8(g_paneTint.x).rgb; }
+        if (g_paneAt.y < end) { passed *= unpackUnorm4x8(g_paneTint.y).rgb; }
+    }
+    if (nothing) { return uvec4(0u); }
     if (kind == PHONE_FOR_SHADOW) { return uvec4(floatBitsToUint(max(rayQueryGetIntersectionTEXT(query, true), 1e-6)), 0u, 0u, 0u); }
     uint instance = uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, true));
     uint geometry = uint(rayQueryGetIntersectionGeometryIndexEXT(query, true));

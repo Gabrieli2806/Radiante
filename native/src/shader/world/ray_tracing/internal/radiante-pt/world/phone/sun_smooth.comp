@@ -11,7 +11,7 @@
 void main() {
     ivec2 tile = ivec2(gl_GlobalInvocationID.xy);
     ivec2 size = imageSize(outputImage);
-    ivec2 tiles = (size + 3) / 4;
+    ivec2 tiles = (size + PHONE_SHADE_TILE - 1) / PHONE_SHADE_TILE;
     if (any(greaterThanEqual(tile, tiles))) { return; }
     int turn = phoneShadeTurn(worldUBO.frameCounter);
     vec4 own = imageLoad(phoneShadeImage, ivec3(tile, turn));
@@ -32,8 +32,8 @@ void main() {
         vec3 position = uintBitsToFloat(place.xyz);
         vec3 face = phoneUnpackNormal(place.w);
         // How many tiles the edge is wide (phoneSunlight), and a third of that.
-        float reach = phoneShadeReach(stands, length(position), size) / 4.0;
-        float wide = clamp(reach * 0.35, 0.0, 2.5);
+        float reach = phoneShadeReach(stands, length(position), size) / float(PHONE_SHADE_TILE);
+        float wide = clamp(reach * 0.5, 0.0, 2.5);
         if (wide > 0.5) {
             vec4 sum = vec4(0.0);
             float off = 2.0 * phoneReachOff(position);

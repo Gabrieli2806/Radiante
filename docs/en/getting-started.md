@@ -41,9 +41,9 @@ Galaxy Z Fold 7 (Snapdragon 8 Elite); any other may work or not. You need:
 - A launcher that runs this Minecraft version with Java 25 on the phone's own Vulkan driver. One that goes through OpenGL
   does not do.
 
-Phones upscale with Snapdragon GSR 2, at one of two quality levels, draw the world with fewer pixels than the screen
-([Output Resolution](settings/quality-and-upscaling.md)) and start with 6 chunks. Light patterns under water, frost on glass,
-parallax, footprints and volumetric clouds are only on computers. Once the phone gets hot the game runs at 30 frames a
+Phones draw with [Radiante Flux](settings/quality-and-upscaling.md#the-ray-tracers) and upscale with Snapdragon GSR 2. They
+start light: a small traced size, fewer pixels than the screen ([Output Resolution](settings/quality-and-upscaling.md)), 6
+chunks. Every setting Flux has on a computer can be chosen on a phone too; one that is heavy for it says so. Once the phone gets hot the game runs at 30 frames a
 second instead of 60, and then with a smaller picture, so that it can go on
 ([Keep the Phone Cool](settings/performance.md)). It heats up sooner while it charges.
 

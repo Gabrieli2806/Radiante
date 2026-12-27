@@ -6,18 +6,25 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.g2806.radiante.client.RadianteClient;
+import com.g2806.radiante.client.option.SettingsCode;
 import com.g2806.radiante.client.pipeline.config.AttributeConfig;
 import com.g2806.radiante.client.pipeline.config.ImageConfig;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
+import java.util.zip.Deflater;
+import java.util.zip.DeflaterOutputStream;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -36,6 +43,10 @@ class PresetAssemblyTest {
     private static Path folderBefore;
     private static boolean superResolution = true;
     private static boolean onAPhone;
+    private static boolean rayReconstruction = true;
+    private static boolean nrd = true;
+    /** What a shader pack answers for its attributes, as the renderer's JSON; null for none. */
+    private static String packAttributes;
 
     @BeforeAll
     static void aRendererWithEveryModule() throws IOException {
@@ -50,18 +61,18 @@ class PresetAssemblyTest {
         Pipeline.host = new Pipeline.Host() {
             @Override
             public boolean hasModule(String name) {
-                return true;
+                return nrd || !name.equals(Pipeline.NRD_MODULE_NAME);
             }
 
             @Override
             public String attributes(String name, String[] attributes, String language) {
-                // No attributes of its own beyond the YAML's: what the modules without a shader pack answer.
-                return null;
+                // Without any beyond the YAML's: what the modules without a shader pack answer.
+                return name.equals(Pipeline.RAY_TRACING_MODULE_NAME) ? packAttributes : null;
             }
 
             @Override
             public boolean rayReconstruction() {
-                return true;
+                return rayReconstruction;
             }
 
             @Override
@@ -70,8 +81,18 @@ class PresetAssemblyTest {
             }
 
             @Override
-            public boolean rayQueriesOnly() {
+            public boolean phone() {
                 return onAPhone;
+            }
+
+            @Override
+            public boolean flux() {
+                return true;
+            }
+
+            @Override
+            public boolean packHasFlux(String pack) {
+                return !OTHER_PACK.equals(pack);
             }
 
             @Override
@@ -80,6 +101,19 @@ class PresetAssemblyTest {
             }
         };
         Pipeline.reloadAllModuleEntries();
+    }
+
+    /** A shader pack with a pipeline of its own and nothing for Flux. */
+    private static final String OTHER_PACK = "shaderpacks/other.zip";
+
+    @AfterEach
+    void radiantePtAgain() {
+        onAPhone = false;
+        superResolution = true;
+        rayReconstruction = true;
+        nrd = true;
+        packAttributes = null;
+        Pipeline.switchTracer(false, null);
     }
 
     @AfterAll
@@ -132,10 +166,22 @@ class PresetAssemblyTest {
 
     @Test
     void everyPresetHoldsTogether() {
-        for (Presets preset : Presets.values()) {
+        for (boolean flux : new boolean[] {false, true}) {
+            for (Presets preset : Presets.values()) {
+                if (flux && preset == Presets.RT_GSR) {
+                    continue;
+                }
+                Pipeline.switchTracer(flux, preset.key);
+                holdsTogether(preset, flux);
+            }
+        }
+    }
+
+    private static void holdsTogether(Presets preset, boolean flux) {
+        {
             PresetAssembly.assemblePresetByKeyInternal(preset.key);
             Pipeline pipeline = Pipeline.INSTANCE;
-            String where = preset.name + ": ";
+            String where = preset.name + (flux ? " with Flux: " : ": ");
             assertEquals(preset.key, pipeline.activePresetName, where + "the preset it says it is");
             assertFalse(pipeline.modules.isEmpty(), where + "no modules");
 
@@ -171,6 +217,177 @@ class PresetAssemblyTest {
                 boolean fed = module.inputImageConfigs.stream().anyMatch(sourceOf::containsKey);
                 assertTrue(fed, where + module.name + " takes no image from another module");
             }
+            numbersItsImages(where);
         }
+    }
+
+    /** What the renderer is handed: every image with a number of its own, none left out, and a format for each. */
+    private static void numbersItsImages(String where) {
+        PipelineBuild.connectFogTransmission();
+        PipelineBuild.Layout layout = PipelineBuild.layOut();
+        Set<Integer> used = new HashSet<>();
+        for (Module module : layout.modules()) {
+            for (ImageConfig input : module.inputImageConfigs) {
+                Integer id = layout.imageIds().get(input);
+                assertNotNull(id, where + module.name + " reads " + input.name + ", which has no number");
+                used.add(id);
+            }
+            for (ImageConfig output : module.outputImageConfigs) {
+                used.add(layout.imageIds().get(output));
+            }
+        }
+        for (int id = 0; id < layout.formats().size(); id++) {
+            assertTrue(used.contains(id), where + "no module has image " + id);
+        }
+        assertEquals(layout.formats().size(), used.size(), where + "images without a format");
+    }
+
+    private static boolean has(String module) {
+        return module(module) != null;
+    }
+
+    private static Module module(String name) {
+        return Pipeline.INSTANCE.modules.stream().filter(module -> module.name.equals(name)).findFirst().orElse(null);
+    }
+
+    private static boolean connected(Module module, String input) {
+        ImageConfig image = module.getInputImageConfig(input);
+        return Pipeline.INSTANCE.moduleConnections.values().stream().anyMatch(targets -> targets.contains(image));
+    }
+
+    /** The value the renderer is given, which is not always the one stored. */
+    private static String built(String attribute) {
+        return PipelineBuild.attributesForBuild(Pipeline.getRayTracingModule()).stream()
+            .filter(config -> config.name.equals(attribute)).findFirst().orElseThrow().value;
+    }
+
+    @Test
+    void fluxHasEveryUpscalerWithoutNrd() {
+        nrd = false;
+        assertFalse(Pipeline.isPresetAvailable(Presets.RT_NRD_FSR.key, false), "Radiante PT needs NRD there");
+        for (Presets preset : List.of(Presets.RT_DLSSRR, Presets.RT_NRD_DLSS, Presets.RT_NRD_FSR, Presets.RT_NRD_XESS,
+            Presets.RT_NRD)) {
+            assertTrue(Pipeline.isPresetAvailable(preset.key, true), preset.name);
+            Pipeline.switchTracer(true, preset.key);
+            assertTrue(Pipeline.usesFlux());
+            assertTrue(Pipeline.fluxChosen(), "the choice is in the module the pipeline is saved from");
+            assertEquals(preset.key, Pipeline.INSTANCE.activePresetName);
+            assertFalse(has(Pipeline.NRD_MODULE_NAME) || has(Pipeline.TEMPORAL_ACCUMULATION_MODULE_NAME), preset.name);
+            String upscaler = PresetAssembly.upscalerOf(preset);
+            assertTrue(upscaler == null || has(upscaler), preset.name);
+            assertEquals(upscaler == null ? 3 : 4, Pipeline.INSTANCE.modules.size(), preset.name);
+        }
+    }
+
+    @Test
+    void onlyRayReconstructionGetsItsGuidesFromFlux() {
+        for (boolean on : new boolean[] {false, true}) {
+            Pipeline.switchTracer(true, on ? Presets.RT_DLSSRR.key : Presets.RT_NRD_DLSS.key);
+            Module dlss = module(Pipeline.DLSS_MODULE_NAME);
+            for (String guide : PresetAssembly.RAY_RECONSTRUCTION_GUIDES) {
+                assertEquals(on, connected(dlss, guide), guide);
+            }
+            assertEquals(on ? "render_pipeline.true" : "render_pipeline.false",
+                PipelineSettings.getModuleValue(Pipeline.DLSS_MODULE_NAME, PipelineSettings.RAY_RECONSTRUCTION_ATTRIBUTE));
+        }
+    }
+
+    @Test
+    void rayReconstructionGetsFluxsLightAsTracedAndThePlayersChoiceStays() {
+        packAttributes = """
+            {"attributes": [
+              {"name": "%s", "type": "bool", "default_value": "render_pipeline.false"},
+              {"name": "%s", "type": "bool", "default_value": "render_pipeline.false"}]}
+            """.formatted(RtAttributes.FLUX_FULL_LIGHT_ATTRIBUTE, RtAttributes.FLUX_RAW_LIGHT_ATTRIBUTE);
+        Pipeline.switchTracer(true, Presets.RT_DLSSRR.key);
+        assertEquals("render_pipeline.true", built(RtAttributes.FLUX_RAW_LIGHT_ATTRIBUTE));
+        assertEquals("render_pipeline.true", built(RtAttributes.FLUX_FULL_LIGHT_ATTRIBUTE));
+        assertFalse(PipelineSettings.isShaderPackToggleOn(RtAttributes.FLUX_FULL_LIGHT_ATTRIBUTE));
+        Pipeline.switchTracer(true, Presets.RT_NRD_FSR.key);
+        assertEquals("render_pipeline.false", built(RtAttributes.FLUX_RAW_LIGHT_ATTRIBUTE));
+        assertEquals("render_pipeline.false", built(RtAttributes.FLUX_FULL_LIGHT_ATTRIBUTE));
+    }
+
+    @Test
+    void rayReconstructionStartsOffWithFluxWhereDlssCanDoWithoutIt() {
+        assertEquals(Presets.RT_DLSSRR, Pipeline.byDefault(Presets.RT_DLSSRR, false));
+        assertEquals(Presets.RT_NRD_DLSS, Pipeline.byDefault(Presets.RT_DLSSRR, true));
+        superResolution = false;
+        assertFalse(Pipeline.isPresetAvailable(Presets.RT_NRD_DLSS.key, true));
+        assertEquals(Presets.RT_DLSSRR, Pipeline.byDefault(Presets.RT_NRD_DLSS, true));
+    }
+
+    /** A settings code or a development script only sets the attribute; the build puts the rest right. */
+    @Test
+    void aBuildFollowsTheTracerSetByName() {
+        Pipeline.switchTracer(false, Presets.RT_NRD_FSR.key);
+        assertTrue(has(Pipeline.NRD_MODULE_NAME));
+        PipelineSettings.setModuleValue(PipelineSettings.FSR_MODULE_NAME, PipelineSettings.FSR_MODE_ATTRIBUTE,
+            PipelineSettings.FSR_MODES.get(3));
+        PipelineSettings.setModuleValue(Pipeline.RAY_TRACING_MODULE_NAME, RtAttributes.TRACER_ATTRIBUTE, "flux");
+        Pipeline.followTracer();
+        assertTrue(Pipeline.usesFlux());
+        assertFalse(has(Pipeline.NRD_MODULE_NAME));
+        assertEquals(PipelineSettings.FSR_MODES.get(3), PipelineSettings.getModuleValue(PipelineSettings.FSR_MODULE_NAME,
+            PipelineSettings.FSR_MODE_ATTRIBUTE), "a value not saved yet");
+    }
+
+    @Test
+    void aPackWithNothingForFluxIsDrawnByRadiantePt() {
+        Pipeline.switchTracer(true, Presets.RT_NRD_FSR.key);
+        PipelineShaderPack.selectShaderPack(OTHER_PACK);
+        Pipeline.followTracer();
+        assertFalse(Pipeline.usesFlux());
+        assertTrue(Pipeline.fluxChosen(), "Flux is back with the next pack that has it");
+        assertTrue(has(Pipeline.NRD_MODULE_NAME));
+        PipelineShaderPack.selectShaderPack(PipelineShaderPack.builtInShaderPackPath());
+        Pipeline.followTracer();
+        assertTrue(Pipeline.usesFlux());
+        assertFalse(has(Pipeline.NRD_MODULE_NAME));
+    }
+
+    /** A code from before there were two tracers is a look of Radiante PT; what a build sets by itself is not carried. */
+    @Test
+    void aSettingsCodeSaysWhichTracerItIsFor() throws IOException {
+        assertEquals("pt", tracerOf("{\"rt\":{\"use_sharc\":\"render_pipeline.true\"}}"));
+        assertEquals("flux", tracerOf("{\"rt\":{\"tracer\":\"flux\"}}"));
+        assertEquals("pt", tracerOf("{\"rt\":{\"tracer\":\"another\",\"use_sharc\":\"render_pipeline.true\"}}"));
+        packAttributes = """
+            {"attributes": [{"name": "%s", "type": "bool", "default_value": "render_pipeline.false"}]}
+            """.formatted(RtAttributes.FLUX_RAW_LIGHT_ATTRIBUTE);
+        Pipeline.switchTracer(false, null);
+        assertEquals(null, SettingsCode.parse(code("{\"rt\":{\"flux_raw_light\":\"render_pipeline.true\"}}")));
+    }
+
+    /** What the tracer becomes with the code, the other one being in use. */
+    private static String tracerOf(String json) throws IOException {
+        for (String now : new String[] {"pt", "flux"}) {
+            Pipeline.switchTracer(now.equals("flux"), null);
+            SettingsCode.Parsed parsed = SettingsCode.parse(code(json));
+            assertNotNull(parsed);
+            if (SettingsCode.differences(parsed, new SettingsCode.Now()).contains(RtAttributes.TRACER_ATTRIBUTE)) {
+                return now.equals("flux") ? "pt" : "flux";
+            }
+        }
+        return "none";
+    }
+
+    private static String code(String json) throws IOException {
+        ByteArrayOutputStream packed = new ByteArrayOutputStream();
+        try (DeflaterOutputStream out = new DeflaterOutputStream(packed, new Deflater(Deflater.DEFAULT_COMPRESSION, true))) {
+            out.write(json.getBytes(StandardCharsets.UTF_8));
+        }
+        return "RADIANTE1:" + Base64.getUrlEncoder().withoutPadding().encodeToString(packed.toByteArray());
+    }
+
+    @Test
+    void aPhoneIsOfferedWhatFluxHasOnAComputer() {
+        List<String> clouds = PipelineSettings.offeredCloudModes(true);
+        onAPhone = true;
+        assertTrue(Pipeline.usesFlux());
+        assertEquals(clouds, PipelineSettings.offeredCloudModes(Pipeline.usesFlux()));
+        assertEquals("render_pipeline.false", FluxSettings.phoneDefault(RtAttributes.PARALLAX_ATTRIBUTE));
+        onAPhone = false;
+        assertEquals(null, FluxSettings.phoneDefault(RtAttributes.PARALLAX_ATTRIBUTE));
     }
 }

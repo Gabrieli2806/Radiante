@@ -41,9 +41,10 @@ solo teléfono, un Galaxy Z Fold 7 (Snapdragon 8 Elite); en otro puede ir o no. 
 - Un launcher que ejecute esta versión de Minecraft con Java 25 y el driver de Vulkan del propio teléfono. Uno que pase por
   OpenGL no sirve.
 
-Los teléfonos escalan con Snapdragon GSR 2, en uno de dos niveles de calidad, dibujan el mundo con menos píxeles que la
-pantalla ([Resolución de Salida](opciones/calidad-y-escalado.md)) y empiezan con 6 chunks. Los dibujos de luz bajo el agua,
-la escarcha del cristal, el parallax, las huellas y las nubes volumétricas solo están en los ordenadores. Cuando el teléfono
+Los teléfonos dibujan con [Radiante Flux](opciones/calidad-y-escalado.md#los-trazadores) y escalan con Snapdragon GSR 2.
+Empiezan ligeros: se traza poco tamaño, con menos píxeles que la pantalla
+([Resolución de Salida](opciones/calidad-y-escalado.md)) y 6 chunks. Todo lo que Flux ofrece en un ordenador se puede elegir
+también en un teléfono; lo que allí pesa lo dice. Cuando el teléfono
 se calienta, el juego va a 30 fotogramas por segundo en vez de 60, y después con una imagen más pequeña, para poder
 seguir ([Mantener Fresco el Teléfono](opciones/rendimiento.md)). Se calienta antes si está cargando.
 

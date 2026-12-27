@@ -17,6 +17,7 @@
 #extension GL_EXT_ray_query : require
 
 #define PT_RAY_QUERY 1
+#define RADIANTE_LINEAR_TEXTURES 1
 #define USE_SHARC 0
 #define SHARC_UPDATE 0
 #define SHARC_QUERY 0

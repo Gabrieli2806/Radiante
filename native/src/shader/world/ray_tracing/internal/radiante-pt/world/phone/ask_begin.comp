@@ -1,0 +1,19 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// Empties the list of faces that was taken up last frame, and forgets the light on all of them when it is of another time or
+// place (phone_faces.glsl).
+#define PHONE_GROUP_SIZE 1
+#include "world/phone/phone_pass.glsl"
+#include "world/phone/phone_surface.glsl"
+#include "world/phone/phone_light.glsl"
+#include "world/phone/phone_change.glsl"
+#include "world/phone/phone_faces.glsl"
+
+void main() {
+    fluxAsks.count[1u - fluxTurn()] = 0u;
+    if (phoneTimeSet() || fluxAsks.skyType != uint(worldUBO.skyType)) {
+        fluxAsks.epoch++;
+        fluxAsks.skyType = uint(worldUBO.skyType);
+    }
+}

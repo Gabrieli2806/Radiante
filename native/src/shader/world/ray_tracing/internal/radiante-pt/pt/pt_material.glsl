@@ -7,21 +7,7 @@
 // (glass, view bounce, front face, texture level). Moved out of the default closest-hit shader unchanged, so the
 // raygen can take the same code later; it expects the bindings and payloads pt_shade_default.glsl declares.
 
-struct SampledSurface {
-    vec2 uv;
-    float depth;
-    bool edgeWall;
-    vec3 worldPos;
-    vec3 geometricNormal;
-    vec3 shadingNormal;
-    vec4 albedoValue;
-    vec4 specularValue;
-    vec4 normalValue;
-    vec3 tint;
-    LabPBRMat mat;
-    // The material came from a Bedrock pack's own MER map (see sampleSurfaceState).
-    bool authoredMer;
-};
+#include "pt/pt_sampled_surface.glsl"
 
 #include "common/lava_look.glsl"
 
@@ -40,19 +26,7 @@ void ptShapeLava(inout SampledSurface surface) {
     surface.albedoValue.rgb = surface.tint;
 }
 
-/**
- * A shading normal leaned towards the viewer as far as it takes for the mirror reflection of the view in it to stay
- * out of the face (geometricNormal, facing the viewer): halfway between the viewer and that reflection turned up to
- * just over the face, which keeps the side the normal leans to. A normal steeper than 45 degrees off a face seen
- * straight on reflected into the block itself, and a smooth metal's bevels came out as black lines.
- */
-vec3 keepReflectionOutOfFace(vec3 normal, vec3 geometricNormal, vec3 viewDir) {
-    vec3 mirrored = reflect(-viewDir, normal);
-    float above = dot(mirrored, geometricNormal);
-    if (above >= 0.05) { return normal; }
-    mirrored = normalizeF(mirrored - geometricNormal * (above - 0.05), geometricNormal);
-    return normalizeF(viewDir + mirrored, geometricNormal);
-}
+#include "pt/pt_reflection_normal.glsl"
 
 vec3 applyNormalMapToBasis(vec3 matNormal,
                            vec3 tangent,
@@ -105,90 +79,7 @@ vec3 g_frontNormal = vec3(0.0, 1.0, 0.0);
 /** The texture's level of detail at this hit before it is clamped at the full-size level (see main). */
 float g_textureLodUnclamped = 0.0;
 
-// Bedrock RTX's shading of a texture set's height map, in Radiante PT. Every texel of it stays
-// flat; only across each edge between two texels, a band reaching heightMapPixelEdgeWidth of a texel into both,
-// slopes by how much one stands above the other: the normal there is (h(left) - h(right), h(above) - h(below),
-// recipHeightMapDepth), normalised, in the face's frame (along u, along v, out of the face). The slopes fade out as a
-// texel shrinks to under half a pixel. A smooth normal map made from the heights (the converter's LabPBR one) slopes
-// across every texel instead, and gave each block a rough, hammered look the game does not have.
-// The two constants are run-time values of the game; 1/12 and 1/4 are the ones documented for them (the MIT
-// licensed mcrtx-shader-template). The heights are the converter's copy of the map, in the raw MER's alpha.
-const float BEDROCK_HEIGHT_MAP_EDGE_WIDTH = 1.0 / 12.0;
-const float BEDROCK_HEIGHT_MAP_DEPTH_RECIP = 0.25;
-
-float bedrockHeightAt(int map, ivec2 texel, ivec2 origin, int spriteSize) {
-    // Within the sprite, wrapping at its edges: a block's texture tiles, and the game's atlas repeats each texture
-    // past its edges, so the last texel of one block meets the first of the next.
-    ivec2 local = texel - origin;
-    local -= spriteSize * ivec2(floor(vec2(local) / float(spriteSize)));
-    return (texelFetch(textures[nonuniformEXT(map)], origin + local, 0).a * 255.0 - 1.0) / 253.0;
-}
-
-bool bedrockHeightMapNormal(int map,
-                            vec2 uv,
-                            vec2 atlasUvMin,
-                            vec2 atlasUvMax,
-                            vec3 dPdu,
-                            vec3 dPdv,
-                            vec3 viewNormal,
-                            vec3 viewDir,
-                            out vec3 normal) {
-    normal = viewNormal;
-    ivec2 size = textureSize(textures[nonuniformEXT(map)], 0);
-    if (size.x <= 0 || size.y <= 0) { return false; }
-    vec2 p = uv * vec2(size);
-    ivec2 texel = clampTexelCoord(ivec2(floor(p)), size);
-    // 0: no Bedrock material here; 255: a texture the game shades by a normal map, or by nothing.
-    float own = texelFetch(textures[nonuniformEXT(map)], texel, 0).a;
-    if (own < 0.5 / 255.0 || own > 254.5 / 255.0) { return false; }
-
-    // The sprite the face's texels lie in: the smallest aligned square of 16 texels or more that holds them all.
-    ivec2 lo = ivec2(floor(min(atlasUvMin, atlasUvMax) * vec2(size) + 0.01));
-    ivec2 hi = max(ivec2(ceil(max(atlasUvMin, atlasUvMax) * vec2(size) - 0.01)) - 1, lo);
-    int spriteSize = 16;
-    while (spriteSize < 4096 && (lo.x / spriteSize != hi.x / spriteSize || lo.y / spriteSize != hi.y / spriteSize)) {
-        spriteSize *= 2;
-    }
-    ivec2 origin = (lo / spriteSize) * spriteSize;
-
-    // The nearest edge between texels on each axis, and whether this point lies in the band along it.
-    vec2 edge = floor(p + 0.5);
-    vec2 offset = p - edge;
-    vec2 slope = vec2(0.0);
-    if (offset.x >= -BEDROCK_HEIGHT_MAP_EDGE_WIDTH && offset.x < BEDROCK_HEIGHT_MAP_EDGE_WIDTH) {
-        int e = int(edge.x);
-        slope.x = bedrockHeightAt(map, ivec2(e - 1, texel.y), origin, spriteSize) -
-                  bedrockHeightAt(map, ivec2(e, texel.y), origin, spriteSize);
-    }
-    if (offset.y >= -BEDROCK_HEIGHT_MAP_EDGE_WIDTH && offset.y < BEDROCK_HEIGHT_MAP_EDGE_WIDTH) {
-        int e = int(edge.y);
-        slope.y = bedrockHeightAt(map, ivec2(texel.x, e - 1), origin, spriteSize) -
-                  bedrockHeightAt(map, ivec2(texel.x, e), origin, spriteSize);
-    }
-    if (slope.x == 0.0 && slope.y == 0.0) { return true; }
-
-    vec3 local = normalize(vec3(slope, BEDROCK_HEIGHT_MAP_DEPTH_RECIP));
-    // The game's texture level counts a slanted view as a larger footprint; the slopes are gone at level 2.
-    float level = max(g_textureLodUnclamped - log2(max(abs(dot(viewNormal, viewDir)), 1e-3)), 0.0);
-    local.xy *= clamp(2.0 - level, 0.0, 1.0);
-    local.z = max(sqrt(max(1.0 - dot(local.xy, local.xy), 0.0)), 0.01);
-
-    // The face's frame: along u and along v as the texture runs on it, and out of the face; seen from behind, the
-    // whole normal turns over with the face.
-    vec3 tangent = normalizeF(dPdu - viewNormal * dot(viewNormal, dPdu), vec3(1.0, 0.0, 0.0));
-    vec3 bitangent = dPdv - viewNormal * dot(viewNormal, dPdv);
-    bitangent = normalizeF(bitangent - tangent * dot(tangent, bitangent), cross(viewNormal, tangent));
-    float side = dot(g_frontNormal, viewNormal) < 0.0 ? -1.0 : 1.0;
-    normal = normalizeF(side * (tangent * local.x + bitangent * local.y) + viewNormal * local.z, viewNormal);
-    // A band's slope leans the normal up to about 76 degrees off the face. Seen along the face, the bands on the far
-    // side of every groove then faced away from the camera and drew a black line each, down the whole of a quartz
-    // pillar; seen straight on, a band steeper than 45 degrees reflected into the block itself, and every plate of an
-    // iron block was ringed in black (keepReflectionOutOfFace).
-    normal = keepReflectionOutOfFace(normal, viewNormal, viewDir);
-    float facing = dot(normal, viewDir);
-    if (facing < 0.15) { normal = normalizeF(normal + viewDir * (0.15 - facing), viewNormal); }
-    return true;
-}
+#include "common/bedrock_height_normal.glsl"
 
 #ifndef VPT_PORTAL_TRANSPARENCY
 #    define VPT_PORTAL_TRANSPARENCY 0.5

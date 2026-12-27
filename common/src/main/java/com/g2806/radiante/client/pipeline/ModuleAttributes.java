@@ -133,7 +133,8 @@ final class ModuleAttributes {
                             Object defaultValue = attributeMap.containsKey("default_value")
                                     ? attributeMap.get("default_value")
                                     : attributeMap.get("value");
-                            attributeConfig.value = Objects.toString(defaultValue, "");
+                            String onAPhone = FluxSettings.phoneDefault(attributeConfig.name);
+                            attributeConfig.value = onAPhone != null ? onAPhone : Objects.toString(defaultValue, "");
                             attributeConfig.runtime =
                                     Boolean.parseBoolean(Objects.toString(attributeMap.get("runtime"), "false"));
                             packDefaults.put(attributeConfig.name, attributeConfig.value);

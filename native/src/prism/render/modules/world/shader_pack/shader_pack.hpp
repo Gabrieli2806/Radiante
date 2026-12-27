@@ -245,6 +245,8 @@ class ShaderPackLoader {
     struct ShaderPack {
         fs::path rootPath;
         bool requiresEmission = false;
+        // Read as Radiante Flux's frame (LoadOptions::flux).
+        bool flux = false;
         std::vector<std::string> includeDirectories;
         std::vector<AttributeConfig> attributes;
         std::unordered_map<std::string, std::string> translations;
@@ -359,6 +361,8 @@ class ShaderPackLoader {
         // Under temp/shaders/world/ray_tracing/, where zips are extracted and packs that extend another are staged.
         // A check (shader_pack_check.cpp) uses a folder of its own, so it never rewrites files a build is reading.
         std::string tempFolder;
+        // Which of the pack's two frames to read: the one ray tracing pipelines draw, or Flux's (render/tracer.hpp).
+        bool flux = false;
     };
 
     // Loads the pack at `path` (a relative path is under Renderer::folderPath), or the built-in one when the path is
@@ -377,8 +381,7 @@ class ShaderPackLoader {
     // binding number: RADIANTE_TEXTURE_<NAME> (a texture's sampled binding), RADIANTE_IMAGE_<NAME> (its storage
     // binding) and RADIANTE_BUFFER_<NAME>, the name in capitals with anything but letters and digits as _; and the
     // set those bindings are in for each stage, RADIANTE_PACK_SET_RAY_TRACING and RADIANTE_PACK_SET_POST.
-    static void addResourceDefinitions(const std::vector<TextureConfig> &textures,
-                                       const std::vector<BufferConfig> &buffers,
+    static void addResourceDefinitions(const ShaderPack &pack,
                                        std::unordered_map<std::string, std::string> &definitions);
 
     // The binding numbers a pack's own textures and buffers go on; Radiante PT keeps the others. A texture that
@@ -472,6 +475,8 @@ class ShaderPack {
     struct BuildConfig {
         std::string shaderPackPath;
         bool shouldUseSharc = true;
+        // Radiante Flux draws the world, not the path tracer.
+        bool flux = false;
         std::unordered_map<std::string, std::string> staticAttributes;
         std::string language = "en_us";
         // The debug view asked for (render_pipeline.module.ray_tracing.attribute.debug_view); empty for none.

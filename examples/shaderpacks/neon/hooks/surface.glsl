@@ -50,7 +50,7 @@ float neonNoiseAt(dvec2 position, double scale) {
 float neonPuddle(vec3 worldPos, float amount) {
     if (amount <= 0.0) { return 0.0; }
     dvec2 position = dvec2(worldUBO.cameraPos.xz) + dvec2(worldPos.xz);
-    float n = 0.65 * neonNoiseAt(position, 0.23LF) + 0.35 * neonNoiseAt(position + dvec2(31.7LF, 17.3LF), 0.61LF);
+    float n = 0.65 * neonNoiseAt(position, double(0.23)) + 0.35 * neonNoiseAt(position + dvec2(31.7, 17.3), double(0.61));
     float threshold = mix(0.78, 0.38, clamp(amount, 0.0, 1.0));
     return smoothstep(threshold, threshold + 0.06, n);
 }

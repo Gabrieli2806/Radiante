@@ -1,3 +1,4 @@
+#include "prism/render/tracer.hpp"
 #include "prism/render/pipeline.hpp"
 #include "prism/util/start_timer.hpp"
 
@@ -251,6 +252,8 @@ bool WorldPipelineBlueprint::makePhotoBlueprint(WorldPipelineBlueprint &out) con
         .attributeKVs = *prAttrs,
     });
 
+    // The reference is the path tracer's, whatever draws the game.
+    out.setAttributeValue(RayTracingModule::NAME, "render_pipeline.module.ray_tracing.attribute.tracer", "pt");
     // Reference Photo Mode bypasses NRD signal splitting, post screen-space DoF and post motion blur.
     out.setAttributeValue(RayTracingModule::NAME, "render_pipeline.module.ray_tracing.attribute.nrd_signals",
                           "render_pipeline.false");
@@ -360,6 +363,7 @@ bool WorldPipeline::loadShaderPack(const std::shared_ptr<Framework> &framework,
             throw std::runtime_error("failed to load shared shader pack: " + error);
         }
         shaderPack_ = std::move(shaderPack);
+        tracer::choose(shaderPack_->shaderPack().flux);
         return true;
     }
     return false;
@@ -719,10 +723,11 @@ void Pipeline::recreate(std::shared_ptr<Framework> framework) {
             // one (a profile changing several settings) destroyed a DLSS buffer in use and lost the device.
             framework->waitDeviceIdle();
             for (auto &module : worldPipeline_->worldModules()) module->preClose();
-            if (gpu::Device::tracing() == gpu::TracingSupport::RayQuery) {
-                // Both at once take a third of a gigabyte more for a moment, and Android ends a game that asks for it when
-                // there is little left. Nothing runs that could still read the old one, and a phone has no view that is
-                // recorded and not submitted yet, as VR's.
+            // The old one and the new do not always fit together. A phone has little memory, and Android ends a game that
+            // asks for more than is left; at 4K the two were seven gigabytes, and what the GPU had no room for went to the
+            // computer's memory and stayed there: one frame a second, for minutes. Nothing runs that could still read the
+            // old one but a view that is recorded and not submitted yet, as VR's, so where there is room it waits.
+            if (gpu::Device::mobile() || framework->vma()->useOfBudget() > 0.45f) {
                 worldPipeline_ = nullptr;
                 contexts_ = nullptr;
                 gpu::retire::drain();

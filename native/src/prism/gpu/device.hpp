@@ -59,10 +59,15 @@ class Device : public SharedObject<Device> {
     static bool servesRenderer(VkDevice device);
     // How the device createMerged made can trace.
     static TracingSupport tracing();
-    // The shader stages rays are traced from, for barriers: a device without ray tracing pipelines may not be told of
+    // Whether the device is a phone's: ray queries only. It has little memory and heats up, so more is held down on it.
+    static bool mobile();
+    // Whether it can run a frame of compute passes that trace with ray queries (render/tracer.hpp).
+    static bool fluxCapable();
+    // The shader stages rays are traced from, for barriers: ray tracing's, and compute's, where Flux traces. A device without ray tracing pipelines may not be told of
     // theirs, and would not wait for the compute shaders that trace instead.
     static VkPipelineStageFlags2 tracingStages();
-    // `stages` without those the device does not have: ray tracing's become the compute shaders that trace instead.
+    // `stages` for what is read where rays are traced: with ray tracing's the compute shaders that trace too (Flux's; what
+    // they were not told of was unreadable to them, and hung the GPU), and without ray tracing's where the device has none.
     static VkPipelineStageFlags2 stagesHere(VkPipelineStageFlags2 stages);
     static VkShaderStageFlags shaderStagesHere(VkShaderStageFlags stages);
 

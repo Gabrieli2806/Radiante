@@ -32,7 +32,7 @@ void ShaderPrewarm::start(Work work) {
     auto job = std::make_unique<Job>();
     // The thread gets the job by address: the job outlives it, since it is only dropped once joined.
     Job *running = job.get();
-    job->thread = prism::LargeStackThread(kStackBytes, [running, work = std::move(work)] {
+    job->thread = prism::LargeStackThread(kStackBytes, [running, work = std::move(work)]() mutable {
         prism::enterBackgroundThread();
         const auto started = std::chrono::steady_clock::now();
         State result = State::Done;
@@ -45,6 +45,9 @@ void ShaderPrewarm::start(Work work) {
             radiante::err() << "[Prewarm] failed" << std::endl;
             result = State::Failed;
         }
+        // The job is kept for its state until the next one, and its work holds the shader pack it was made from with every
+        // image of that pipeline: after DLAA at 4K those were gigabytes no frame used.
+        work = nullptr;
         if (running->progress.cancel.load()) result = State::Cancelled;
         const auto milliseconds =
             std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();

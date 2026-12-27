@@ -353,6 +353,13 @@ abstract class SettingsRows extends SettingsUpscalerRows {
                     refreshQualityLater();
                 });
         }
+        group("tracing");
+        addRows(tracerOption());
+        if (flux()) {
+            addAdvanced(fluxToggle(RtAttributes.FLUX_FULL_LIGHT_ATTRIBUTE, "options.radiante.flux_full_light"),
+                tunable(Tunable.FLUX_GATHER_RAYS, true), tunable(Tunable.FLUX_CACHE_UPDATES, true),
+                fluxToggle(RtAttributes.FLUX_SHARP_REFLECTIONS_ATTRIBUTE, "options.radiante.flux_sharp_reflections"));
+        }
         group("upscaling");
         Manage manage = manageUpscaler();
         OptionInstance<Boolean> manageRow = manage == null ? null
@@ -743,6 +750,18 @@ abstract class SettingsRows extends SettingsUpscalerRows {
         });
     }
 
+    /** The same for one the quality level sets, which then shows whether it still is that level. */
+    private OptionInstance<Boolean> fluxToggle(String attribute, String key) {
+        if (!PipelineSettings.supportsShaderPackToggle(attribute)) {
+            return null;
+        }
+        ShaderCompileRows.register(key, attribute);
+        return OptionInstance.createBoolean(key, tooltip(key), packToggleOn(attribute), value -> {
+            this.pendingPackToggles.put(attribute, value);
+            refreshQualityLater();
+        });
+    }
+
     private void addPerformanceOptions() {
         OptionInstance<Integer> bounces = this.pendingBounces == null ? null
             : slider("options.radiante.ray_bounces", 1, 128, this.pendingBounces, value -> {
@@ -766,7 +785,7 @@ abstract class SettingsRows extends SettingsUpscalerRows {
                 Component.translatable("options.off")) : Component.translatable("options.generic_value", caption, value),
             new OptionInstance.IntRange(0, Options.MAX_BACKGROUND_FRAME_RATE, false),
             staged("backgroundFrameRate", Options.backgroundFrameRate), value -> stage("backgroundFrameRate", value));
-        OptionInstance<Boolean> phoneStaysCool = !RadianteRenderer.tracesWithRayQueriesOnly() ? null
+        OptionInstance<Boolean> phoneStaysCool = !RadianteRenderer.isPhone() ? null
             : OptionInstance.createBoolean("options.radiante.phone_stays_cool", tooltip("options.radiante.phone_stays_cool"),
                 staged("phoneStaysCool", Options.phoneStaysCool), value -> stage("phoneStaysCool", value));
         addRows(phoneStaysCool, parallax, textureDetailOption(), backgroundFrameRate);
