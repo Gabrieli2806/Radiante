@@ -15,13 +15,6 @@ vec3 g_skyLight = vec3(0.0);
 // pt/pt_volumetric.glsl): without that the night sky lacked nearly half of its blue.
 vec3 g_airLight = vec3(0.0);
 
-// How many pixels a shadow's soft edge is wide, thrown by something `off` blocks from the surface, seen `travelled` away: a
-// sun of g_sunSpread throws nearly all of its light within twice this angle of its middle.
-float phoneShadeReach(float off, float travelled, ivec2 size) {
-    // A pack may have its shadows harder (hookShadowSoftness): smoothed as wide as ever, they came out as soft as without it.
-    return phoneShadowSoftness() * 1.5 * inversesqrt(g_sunSpread) * off / (2.0 * phoneConeSpread(vec2(size)) * max(travelled, 0.1));
-}
-
 // What the light gathered by a ray that left for the sky is, along its way.
 vec3 phoneSky(vec3 direction) {
     if (worldUBO.skyType == 2) { return dot(max(worldUBO.fogColor.rgb, vec3(0.0)), vec3(0.2126, 0.7152, 0.0722)) * vec3(0.6, 0.4, 0.9); }

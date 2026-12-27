@@ -1,0 +1,72 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// The sun's share over time, a pixel each. A pixel's one ray says all or nothing, which in a shadow's soft edge is a scatter of the
+// two; over sixteen frames its rays go evenly over the sun, and their mean is the edge. Where the pixels around say the same as this
+// one there is no edge, and what was kept goes in a few frames: so a shadow that moves leaves no trail. Not at once: under leaves,
+// where little sun comes through, a dozen pixels are dark by chance now and then. (It went by how far off what throws the
+// shadow is before, which is known in patches: where one ended, the edge was ragged.)
+#include "world/phone/phone_pass.glsl"
+#include "world/phone/phone_surface.glsl"
+#include "world/phone/phone_soft.glsl"
+
+const float SHADE_LOOKS = 16.0;
+
+float keptAt(ivec2 pixel, ivec2 size) { return imageLoad(phoneLightImage, ivec3(clamp(pixel, ivec2(0), size - 1), PHONE_SUN)).a; }
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(outputImage);
+    if (any(greaterThanEqual(pixel, size))) { return; }
+    int turn = phoneShadeTurn(worldUBO.frameCounter);
+    float own = keptAt(pixel, size);
+    if (own == PHONE_NO_SUN) {
+        imageStore(phoneShadeImage, ivec3(pixel, turn), vec4(0.0));
+        return;
+    }
+    vec3 share = phoneSunShare(own);
+    // Sixteen pixels round it, on two rings, tell of an edge.
+    bool edge = false;
+    [[dont_unroll]] for (int i = 0; i < 16 && !edge; i++) {
+        float angle = (float(i) + (i < 8 ? 0.0 : 0.5)) * 0.78539816;
+        ivec2 way = ivec2(round(vec2(cos(angle), sin(angle)) * (i < 8 ? 2.0 : 4.5)));
+        float other = keptAt(pixel + way, size);
+        edge = edge || (other != PHONE_NO_SUN && any(greaterThan(abs(phoneSunShare(other) - share), vec3(0.02))));
+    }
+    vec2 at = vec2(pixel) + worldUBO.cameraJitter + imageLoad(motionVectorImage, pixel).xy;
+    vec4 last = imageLoad(phoneShadeImage, ivec3(clamp(ivec2(round(at)), ivec2(0), size - 1), 1 - turn));
+    if (!edge && all(lessThan(abs(last.rgb - share), vec3(0.02)))) {
+        imageStore(phoneShadeImage, ivec3(pixel, turn), vec4(share, SHADE_LOOKS));
+        return;
+    }
+    // What it had where the surface was last frame, of the four pixels there.
+    uvec4 place = imageLoad(phoneStateImage, ivec3(pixel, PHONE_SURFACE));
+    vec3 position = uintBitsToFloat(place.xyz);
+    vec3 face = phoneUnpackNormal(place.w);
+    float off = 2.0 * phoneReachOff(position);
+    vec3 moved = vec3(lastWorldUBO.cameraPos.xyz - worldUBO.cameraPos.xyz);
+    ivec2 corner = ivec2(floor(at));
+    vec2 part = at - vec2(corner);
+    vec4 known = vec4(0.0);
+    float weights = 0.0;
+    [[dont_unroll]] for (int i = 0; i < 4; i++) {
+        ivec2 step_ = ivec2(i & 1, i >> 1);
+        ivec2 tap = corner + step_;
+        if (any(lessThan(tap, ivec2(0))) || any(greaterThanEqual(tap, size))) { continue; }
+        vec4 before = imageLoad(phoneSoftImage, ivec3(tap / PHONE_SOFT_SCALE, PHONE_SOFT_BEFORE_AT));
+        before.xyz += moved;
+        vec4 other = imageLoad(phoneShadeImage, ivec3(tap, 1 - turn));
+        vec2 near = mix(1.0 - part, part, vec2(step_));
+        float weight = near.x * near.y * phoneSameSurface(position, face, off, before);
+        if (!(other.a >= 1.0 && other.a <= SHADE_LOOKS) || !finiteVec3(other.rgb)) { continue; }
+        known += weight * other;
+        weights += weight;
+    }
+    float looks = 1.0;
+    if (weights > 0.05) {
+        known /= weights;
+        looks = min(known.a + 1.0, edge ? SHADE_LOOKS : 5.0);
+        share = mix(known.rgb, share, 1.0 / looks);
+    }
+    imageStore(phoneShadeImage, ivec3(pixel, turn), vec4(share, looks));
+}

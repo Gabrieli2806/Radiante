@@ -2155,9 +2155,9 @@
                 "shared": true,
                 "dimension": "2d_array",
                 "format": "R16G16B16A16_SFLOAT",
-                "width": "if(FLUX_FULL_LIGHT, floor((RENDER_WIDTH + 1) / 2), floor((RENDER_WIDTH + 3) / 4))",
-                "height": "if(FLUX_FULL_LIGHT, floor((RENDER_HEIGHT + 1) / 2), floor((RENDER_HEIGHT + 3) / 4))",
-                "depth": 3,
+                "width": "if(FLUX_RAW_LIGHT, 1, RENDER_WIDTH)",
+                "height": "if(FLUX_RAW_LIGHT, 1, RENDER_HEIGHT)",
+                "depth": 2,
                 "storage_binding": 63
             },
             {
@@ -2761,7 +2761,7 @@
             },
             {
                 "type": "compute",
-                "name": "phone_sun_edge",
+                "name": "phone_sun_settle",
                 "inputs": {
                     "images": [
                         "out:motion_vector",
@@ -2775,37 +2775,14 @@
                         "phone_shade"
                     ]
                 },
-                "compute": "world/phone/sun_edge.comp",
-                "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 31) / 32",
-                "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 31) / 32",
+                "compute": "world/phone/sun_settle.comp",
+                "gx": "(RENDER_WIDTH + 7) / 8",
+                "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1",
                 "definitions": {
                     "PHONE_STATE_READ": "1",
                     "PHONE_LIGHT_READ": "1",
                     "PHONE_SOFT_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "phone_sun_smooth",
-                "inputs": {
-                    "images": [
-                        "phone_frame",
-                        "phone_state"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "phone_shade"
-                    ]
-                },
-                "compute": "world/phone/sun_smooth.comp",
-                "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 31) / 32",
-                "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 31) / 32",
-                "gz": "1",
-                "definitions": {
-                    "PHONE_FRAME_READ": "1",
-                    "PHONE_STATE_READ": "1"
                 }
             },
             {
@@ -3586,10 +3563,7 @@
                         "condition": "FLUX_RAW_LIGHT == 0",
                         "then": [
                             {
-                                "pass": "phone_sun_edge"
-                            },
-                            {
-                                "pass": "phone_sun_smooth"
+                                "pass": "phone_sun_settle"
                             }
                         ],
                         "else": [

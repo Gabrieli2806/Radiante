@@ -274,6 +274,8 @@ was needed, and none shows in a single screenshot: film a still view (`burst=`) 
 - **Light kept in cells** (the fog's grid, the face cache) cannot be cleaned by an upscaler, which sees a patch and not grain.
   Their rays go by a sequence that covers the cell evenly from look to look, never by `rand`, even with Ray Reconstruction,
   which wants white noise for what is a pixel wide.
+- **A shadow's soft edge** is each pixel's own rays over sixteen frames (`sun_settle.comp`). Choosing how to smooth it by how far off
+  what throws it is does not work: that distance is known in patches, and where one ended the edge was ragged.
 - **Photo Mode's lens** is `camera.comp`'s: it writes the ray down (`PHONE_RAY`) and `phoneViewRay` reads it.
 
 ## Light that agrees with PT's
