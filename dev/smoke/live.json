@@ -159,5 +159,18 @@
       "/setblock 3211 230 3207 minecraft:lapis_block",
       "/setblock 3211 231 3207 minecraft:brewing_stand"
     ]
+  },
+  "under_roof": {
+    "at": "3510 231 3510 0 5",
+    "time": 3000,
+    "packs": "vanilla",
+    "wait": 8,
+    "build": [
+      "/fill 3480 229 3480 3511 229 3540 minecraft:deepslate",
+      "/fill 3512 229 3480 3543 229 3540 minecraft:deepslate",
+      "/fill 3480 245 3480 3511 245 3540 minecraft:deepslate",
+      "/fill 3512 245 3480 3543 245 3540 minecraft:deepslate",
+      "/fill 3500 230 3522 3508 234 3522 minecraft:gold_block"
+    ]
   }
 }
