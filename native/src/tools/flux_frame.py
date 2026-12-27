@@ -74,7 +74,7 @@ passes=[
  P('phone_sky','sky',['trans_lut','sky_cube',F],[S,Li]),
  P('flux_guides','guides',[S,Li],['out:diffuse_albedo_metallic','out:specular_albedo','out:specular_hit_depth']),
  P('phone_sun','sun',[F,S,Cs],[Li]),
- P('phone_sun_settle','sun_settle',['out:motion_vector',S,Li,So],[Sh]),
+ P('phone_sun_settle','sun_settle',['out:motion_vector',F,S,Li,So],[Sh]),
  P('phone_lamps','lamps',[S],[So],half,None,(['light_grid_resolved'],['light_grid_feedback'])),
  P('phone_bounce','bounce',[],[S,So],half),
  P('phone_gather','gather',['sky_cube',F,Cs],[S,So],half,None,ASKS),
@@ -93,6 +93,7 @@ passes=[
  P('phone_air','air',[F,S,Cs],['phone_air_light'],air),
  P('phone_air_sum','air_sum',['sky_cube',F,'phone_air_light'],['phone_air'],air[:2]),
  P('phone_finish','finish',['sky_cube',F,S,Li,So,Sh,'phone_air'],['out:radiance','post_star_cloud_transmittance']),
+ P('flux_debug','debug',['sky_cube',F,S,Li,So,Sh,'phone_air','out:motion_vector'],['radiante_debug_view']),
  P('phone_meter','meter',[F,S,Li,So,Sh],[],('3','2')),
 ]+[{'type':'full_screen','name':f'phone_sky_face_{n}','fragment':'sky_cube/sky_cube.frag','inputs':{'images':['trans_lut']},'outputs':{'images':['sky_cube']},'target':'sky_cube','face':n} for n in range(6)]
 def T(name,fmt,w,h,binding,depth=None):
@@ -136,7 +137,8 @@ frame={
    +[{'pass':'phone_bounce'},{'pass':'phone_gather'},{'if_else':{'condition':'FLUX_GATHER_RAYS > 1','then':[{'pass':'phone_bounce_2'},{'pass':'phone_gather_2'}],'else':[]}}]
    +[{'pass':n} for n in('flux_face_sun','flux_face_lamp','flux_face_bounce','flux_face_gather')]
    +[{'if_else':{'condition':'FLUX_RAW_LIGHT == 0','then':[{'pass':n} for n in('phone_settle','phone_smooth_1','phone_smooth_2','phone_smooth_3')],'else':[]}}]
-   +[{'pass':n} for n in('phone_outline','phone_meter','phone_air','phone_air_sum','phone_finish')]}}
+   +[{'pass':n} for n in('phone_outline','phone_meter','phone_air','phone_air_sum','phone_finish')]
+   +[{'if_else':{'condition':'RADIANTE_DEBUG_VIEW != 0','then':[{'pass':'flux_debug'}],'else':[]}}]}}
 text=json.dumps(frame,indent=4)
 text='\n'.join('    '+l if k else l for k,l in enumerate(text.split('\n')))
 s=s.rstrip(); assert s.endswith('}'); s=s[:-1].rstrip()+',\n    "ray_query": '+text+'\n}\n'

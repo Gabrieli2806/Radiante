@@ -6,7 +6,7 @@
 // beside preparePrimary, as it did in world.rgen. Moved verbatim out of world.rgen.
 
 // Whether a pack moves where the reflections of the surface the camera sees start (hooks/ray_origins.glsl).
-#include "hooks/ray_origins.glsl"
+#include "common/player_shadows.glsl"
 
 struct FirstHitPayload {
     bool hitSky;

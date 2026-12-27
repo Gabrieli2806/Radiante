@@ -2765,6 +2765,7 @@
                 "inputs": {
                     "images": [
                         "out:motion_vector",
+                        "phone_frame",
                         "phone_state",
                         "phone_light",
                         "phone_soft"
@@ -2780,6 +2781,7 @@
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1",
                 "definitions": {
+                    "PHONE_FRAME_READ": "1",
                     "PHONE_STATE_READ": "1",
                     "PHONE_LIGHT_READ": "1",
                     "PHONE_SOFT_READ": "1"
@@ -3204,6 +3206,38 @@
                     ]
                 },
                 "compute": "world/phone/finish.comp",
+                "gx": "(RENDER_WIDTH + 7) / 8",
+                "gy": "(RENDER_HEIGHT + 7) / 8",
+                "gz": "1",
+                "definitions": {
+                    "PHONE_FRAME_READ": "1",
+                    "PHONE_STATE_READ": "1",
+                    "PHONE_LIGHT_READ": "1",
+                    "PHONE_SOFT_READ": "1",
+                    "PHONE_SHADE_READ": "1"
+                }
+            },
+            {
+                "type": "compute",
+                "name": "flux_debug",
+                "inputs": {
+                    "images": [
+                        "sky_cube",
+                        "phone_frame",
+                        "phone_state",
+                        "phone_light",
+                        "phone_soft",
+                        "phone_shade",
+                        "phone_air",
+                        "out:motion_vector"
+                    ]
+                },
+                "outputs": {
+                    "images": [
+                        "radiante_debug_view"
+                    ]
+                },
+                "compute": "world/phone/debug.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1",
@@ -3653,6 +3687,17 @@
                 },
                 {
                     "pass": "phone_finish"
+                },
+                {
+                    "if_else": {
+                        "condition": "RADIANTE_DEBUG_VIEW != 0",
+                        "then": [
+                            {
+                                "pass": "flux_debug"
+                            }
+                        ],
+                        "else": []
+                    }
                 }
             ]
         }

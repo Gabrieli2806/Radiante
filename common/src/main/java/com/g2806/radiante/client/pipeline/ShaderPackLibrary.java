@@ -343,19 +343,39 @@ public final class ShaderPackLibrary {
 
     /**
      * Whether the pack at a stored path has a frame for Radiante Flux: one of its own ({@code ray_query}), or Radiante
-     * PT's, which a pack that extends it gets. True for a pack that cannot be read, as the renderer then uses its own.
+     * PT's, which a pack that extends it gets. Not where such a pack replaces files that only the path tracer reads: in
+     * Flux it would do nothing, without a word, so Radiante PT draws it unless it says it is written for both. True for a
+     * pack that cannot be read, as the renderer then uses its own.
      */
     static boolean hasFluxFrame(String stored) {
         if (isBuiltIn(stored) || RadianteClient.radianceDir == null) {
             return true;
         }
         try {
-            JsonObject root = readConfig(resolve(stored));
+            Path pack = resolve(stored);
+            JsonObject root = readConfig(pack);
             JsonObject manifest = object(root, object(root, "radiante") != null ? "radiante" : "radiance");
-            return root == null || root.has("ray_query") || manifest != null && manifest.has("extends");
+            if (root == null || root.has("ray_query") || ShaderPackManifest.writtenForFlux(manifest)) {
+                return true;
+            }
+            return manifest != null && manifest.has("extends") && !replacesPathTracer(pack);
         } catch (IOException | RuntimeException e) {
             return true;
         }
+    }
+
+    /** Whether a pack brings files of the path tracer proper, which Flux does not read. */
+    static boolean replacesPathTracer(Path pack) throws IOException {
+        try (PackFiles files = PackFiles.open(pack)) {
+            return files.any(4, ShaderPackLibrary::pathTracerFile);
+        }
+    }
+
+    /** By the folders they are in: the hooks are both tracers', and a pack's own passes and folders run with either. */
+    static boolean pathTracerFile(String name) {
+        String file = name.toLowerCase(Locale.ROOT);
+        return !file.endsWith("/") && (file.startsWith("pt/")
+            || file.startsWith("world/") && !file.startsWith("world/phone/") && !file.startsWith("world/upscaler/"));
     }
 
     /** The names of the attributes a {@code configs.json} declares. */
@@ -525,18 +545,23 @@ public final class ShaderPackLibrary {
          * wraps it in, holding their program files ({@code .fsh}, {@code .vsh}...) or {@code shaders.properties}.
          */
         boolean rasterShaderPack() throws IOException {
+            return any(3, PackFiles::rasterShaderFile);
+        }
+
+        /** Whether a file no deeper than this in the pack has such a name, with slashes and from the pack's own folder. */
+        boolean any(int depth, java.util.function.Predicate<String> wanted) throws IOException {
             if (this.zipFile != null) {
                 Enumeration<? extends ZipEntry> entries = this.zipFile.entries();
                 while (entries.hasMoreElements()) {
-                    if (rasterShaderFile(entries.nextElement().getName())) {
+                    if (wanted.test(entries.nextElement().getName())) {
                         return true;
                     }
                 }
                 return false;
             }
-            try (var stream = Files.walk(this.folder, 3)) {
+            try (var stream = Files.walk(this.folder, depth)) {
                 return stream.anyMatch(file -> Files.isRegularFile(file)
-                    && rasterShaderFile(this.folder.relativize(file).toString().replace('\\', '/')));
+                    && wanted.test(this.folder.relativize(file).toString().replace('\\', '/')));
             }
         }
 

@@ -373,7 +373,7 @@ bool TlasBuilder::fitsLastFrame() const {
 }
 
 std::shared_ptr<TLAS> TlasBuilder::record(const std::shared_ptr<CommandBuffer> &commandBuffer) {
-    if (instances_.empty()) return nullptr;
+    // None at all is fine: rays then meet nothing.
     const size_t count = instances_.size();
     const size_t bytes = count * sizeof(VkAccelerationStructureInstanceKHR);
 
@@ -386,7 +386,7 @@ std::shared_ptr<TLAS> TlasBuilder::record(const std::shared_ptr<CommandBuffer> &
                 VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR,
             16);
     }
-    instanceBuffer_->uploadToBuffer(instances_.data(), bytes, 0);
+    if (count > 0) instanceBuffer_->uploadToBuffer(instances_.data(), bytes, 0);
 
     VkAccelerationStructureGeometryKHR geometry{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR};
     geometry.geometryType = VK_GEOMETRY_TYPE_INSTANCES_KHR;
@@ -421,7 +421,7 @@ std::shared_ptr<TLAS> TlasBuilder::record(const std::shared_ptr<CommandBuffer> &
     }
 
     info.dstAccelerationStructure = tlas_->handle();
-    if (phone && fitsLastFrame()) {
+    if (phone && count > 0 && fitsLastFrame()) {
         info.mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_UPDATE_KHR;
         info.srcAccelerationStructure = tlas_->handle();
         fittedFrames_++;

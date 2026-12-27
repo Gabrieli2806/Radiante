@@ -29,6 +29,7 @@ public final class ShaderPackManifest {
 
     /** The feature a pack with a denoiser of its own asks for. */
     private static final String OWN_DENOISER = "denoiser_signals";
+    private static final String FLUX = "flux";
 
     /**
      * The parts of the pack interface a pack can ask for by name in {@code "requires": {"features": [...]}}, each
@@ -58,6 +59,10 @@ public final class ShaderPackManifest {
         "falling_weather",
         // hookChangesEveryFrame() for hookSurface.
         "changes_every_frame",
+        // hookPlayerShadow and hookHeldLightPosition in hooks/ray_origins.glsl.
+        "player_shadows",
+        // Written for Radiante Flux too, although it replaces files of Radiante PT's; see writtenForFlux.
+        FLUX,
         // The noisy light apart, for a denoiser of the pack's own; see ownDenoiser.
         OWN_DENOISER);
 
@@ -67,6 +72,18 @@ public final class ShaderPackManifest {
      * player is told so, and how to use the pack's.
      */
     public static boolean ownDenoiser(JsonObject manifest) {
+        return namesFeature(manifest, OWN_DENOISER);
+    }
+
+    /**
+     * Whether the pack says it is written for Radiante Flux as well: it names {@code flux} ({@code "flux?"} for a Radiante
+     * that does not know the word). Without it a pack that replaces files only Radiante PT reads is drawn by Radiante PT.
+     */
+    static boolean writtenForFlux(JsonObject manifest) {
+        return namesFeature(manifest, FLUX);
+    }
+
+    private static boolean namesFeature(JsonObject manifest, String wanted) {
         JsonElement requires = manifest == null ? null : manifest.get("requires");
         JsonElement features = requires == null || !requires.isJsonObject() ? null
             : requires.getAsJsonObject().get("features");
@@ -76,7 +93,7 @@ public final class ShaderPackManifest {
         for (JsonElement feature : features.getAsJsonArray()) {
             if (feature.isJsonPrimitive()) {
                 String name = feature.getAsString().trim().toLowerCase(Locale.ROOT);
-                if (name.equals(OWN_DENOISER) || name.equals(OWN_DENOISER + "?")) {
+                if (name.equals(wanted) || name.equals(wanted + "?")) {
                     return true;
                 }
             }

@@ -9,6 +9,7 @@ what it did, in seconds and not in a new start of the game each time.
     python dev/smoke/live.py still room                 how much a still view moves
     python dev/smoke/live.py turn room                  what is left of the view before, right after a turn
     python dev/smoke/live.py settle room                how long the light takes in a place just come to
+    python dev/smoke/live.py change room                what a block placed and a lamp put out do to the picture
     python dev/smoke/live.py do "pipe=..." "cmd=/..."   any order of DevAutomation
     python dev/smoke/live.py stop
 
@@ -109,7 +110,11 @@ def stage():
 def load(settings=()):
     began = time.time()
     written = stage()
-    answer = order("vopt=framerateLimit=260", *map(attribute, settings), PRESET, limit=300)
+    place = LOG.stat().st_size
+    order("vopt=framerateLimit=260", *map(attribute, settings), PRESET, limit=300)
+    # The game goes on with the old shaders while the new ones are compiled.
+    wait_for(r"\[compile\] (built|failed)", place, 300)
+    answer = log_from(place)
     bad = [l for l in answer.splitlines() if re.search(r"could not|does not compile|ERROR:|failed", l, re.I)]
     print(f"{written} files changed, loaded in {time.time() - began:.1f} s")
     if bad:
@@ -321,6 +326,34 @@ def settle(views):
         print(v, "  ".join(f"{t:.1f} s: {error(x, last, False)[0]:.1f} off, x{x.mean() / last.mean():.2f}" for t, x in taken_[:-1]))
 
 
+def change(views):
+    """Changes a block nobody sees, and then puts out a lamp: how much noise the first brings, how long the light of the second stays."""
+    grey = lambda x: (x ** (1 / 2.2) * 255).mean(2)
+    for v in views:
+        go(v)
+        order("vopt=framerateLimit=60", "cmd=/execute at @s run setblock ~ ~-9 ~ minecraft:stone")
+        time.sleep(4)
+        rested = np.mean([grey(x) for x in burst("rest_" + v, 8)], 0)
+        still_ = np.abs(grey(burst("rest_" + v, 1)[0]) - rested).mean()
+        order("cmd=/execute at @s run setblock ~ ~-9 ~ minecraft:dirt")
+        after = [np.abs(grey(x) - rested) for x in burst("change_" + v, 70)]
+        off = [x.mean() for x in after]
+        print(f"{v:10s} a buried block: noise {still_:.2f} before, {max(off):.2f} at its worst, {off[-1]:.2f} in the last of 70;"
+              + "  " + " ".join(f"{x:.1f}" for x in off[::4]) +
+              f"  pixels off by 12: {max((x > 12).mean() for x in after) * 100:.2f} %")
+        lamp = "cmd=/execute at @s run setblock ^1 ^1 ^3 minecraft:"
+        order(lamp + "shroomlight")
+        time.sleep(4)
+        order(lamp + "air")
+        first = burst("lamp_" + v, 90)
+        time.sleep(5)
+        dark = coarse(linear(shot("dark")))
+        lit = np.abs(coarse(first[0]) - dark).mean()
+        left = [np.abs(coarse(x) - dark).mean() / max(lit, 1e-9) for x in first]
+        print(f"{'':10s} a lamp put out: " + "  ".join(f"frame {i}: {100 * left[i]:.1f} %" for i in range(0, 90, 8)))
+        order("cmd=/execute at @s run setblock ~ ~-9 ~ minecraft:air")
+
+
 def stop():
     if ORDERS.exists():
         try:
@@ -343,7 +376,7 @@ def stop():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("what", choices=["start", "load", "ref", "see", "still", "turn", "settle", "do", "stop"])
+    parser.add_argument("what", choices=["start", "load", "ref", "see", "still", "turn", "settle", "change", "do", "stop"])
     parser.add_argument("names", nargs="*")
     parser.add_argument("--set", action="append", default=[])
     parser.add_argument("--exposure", type=float, default=0)
@@ -361,7 +394,7 @@ def main():
         else:
             if a.what == "load" or a.set or a.exposure:
                 load([*a.set, *(exposure_settings(a.exposure) if a.exposure or a.what == "load" else [])])
-            {"see": lambda n: see(n, a.exposure, a.set), "still": still, "turn": turn, "settle": settle}.get(a.what, lambda n: None)(names)
+            {"see": lambda n: see(n, a.exposure, a.set), "still": still, "turn": turn, "settle": settle, "change": change}.get(a.what, lambda n: None)(names)
     finally:
         if a.what != "do":
             rest()

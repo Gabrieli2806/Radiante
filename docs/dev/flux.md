@@ -217,7 +217,7 @@ frame (`FluxSettings.java`):
 | Bedrock packs, LabPBR, Distant Horizons, Litematica and other mods | Same scene data. Each needs a look in game |
 | Vivecraft | **Open.** Histories and the cache's requests are per view, and rebuilding drops the old frame first today. A view needs histories of its own; the cache is shared by both eyes |
 | Shared settings codes, profiles | A code says which tracer it is for. Old ones mean PT |
-| Debug views | One for each group of passes, and one for the cache |
+| Debug views | `debug.comp` draws PT's, but for those of what Flux does not do (`FluxSettings.NO_DEBUG_VIEWS`). One for the cache is still to come |
 
 Nothing in these tables is dropped without the owner's word.
 
@@ -235,8 +235,8 @@ Flux reaches 13 of the 23 hook files of `radiante-pt@1` (by its includes; no pac
 | `ray_origins.glsl` | Every pass that starts a ray from a surface |
 
 The signatures stay as they are, so packs keep working with both tracers. A hook that changes light must also change what the
-cache keeps, or a pack's look would end at the first bounce. A pack with passes of its own (`own-denoiser`) names the tracer
-it is for, and choosing the pack chooses the tracer. `check_example_packs.py` compiles every example against both frames.
+cache keeps, or a pack's look would end at the first bounce. A pack that replaces files only PT reads is drawn by PT
+(`ShaderPackLibrary.hasFluxFrame`), unless it names the feature `flux`. `check_example_packs.py` compiles every example against both frames.
 
 ## Platforms
 
@@ -276,6 +276,12 @@ was needed, and none shows in a single screenshot: film a still view (`burst=`) 
   which wants white noise for what is a pixel wide.
 - **A shadow's soft edge** is each pixel's own rays over sixteen frames (`sun_settle.comp`). Choosing how to smooth it by how far off
   what throws it is does not work: that distance is known in patches, and where one ended the edge was ragged.
+- **A block that changes** (`WorldUBO.lightChanges`, `phoneChangedAgo`) throws nothing away: water that runs, a crop or a block
+  placed rebuilds its section, and all the light within 14 blocks started over, with noise and a second of too much light from
+  what stands in for an unknown face. Only a lamp that changes does that, and its faces still count as known. `live.py change`
+  measures both.
+- **Ground new to the picture** has one sun ray a pixel. While it has few, its share is the mean of the four by four pixels
+  around, which have the sun shared out evenly among them, where the shadow's edge is wider than that.
 - **Photo Mode's lens** is `camera.comp`'s: it writes the ray down (`PHONE_RAY`) and `phoneViewRay` reads it.
 
 ## Light that agrees with PT's

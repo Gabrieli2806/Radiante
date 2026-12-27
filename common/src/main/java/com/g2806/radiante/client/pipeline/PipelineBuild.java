@@ -187,8 +187,12 @@ public final class PipelineBuild {
      * pixel; and with no upscaler to gather the moved camera's frames, Flux's picture would only tremble.
      */
     static String valueForBuild(AttributeConfig attribute) {
-        if (attribute.name == null || !usesFlux()) {
+        if (attribute.name == null) {
             return attribute.value;
+        }
+        if (!usesFlux()) {
+            // Chosen, but not with this pack or on this GPU: the renderer is told who draws, not what is stored.
+            return attribute.name.equals(RtAttributes.TRACER_ATTRIBUTE) ? Pipeline.PATH_TRACER : attribute.value;
         }
         boolean rayReconstruction = usesRayReconstruction();
         return switch (attribute.name) {
@@ -213,7 +217,7 @@ public final class PipelineBuild {
             attribute.value = valueForBuild(attribute);
         }
         // The debug view travels with the build only; it is never part of the module's saved values.
-        if (!DEBUG_VIEW_OFF.equals(debugView)) {
+        if (Pipeline.debugViewShown()) {
             AttributeConfig view = new AttributeConfig();
             view.name = DEBUG_VIEW_ATTRIBUTE;
             view.type = "string";

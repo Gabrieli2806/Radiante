@@ -243,6 +243,9 @@ void traceSecondary(inout MainRay rayState,
         // Only a view that was reflected: one that only went through a surface (down into the water the player stands
         // in) is still the player's own straight view, and showed their body under the surface.
         if (viewChain && viewReflected && isHand == 0 && worldUBO.isFirstPerson > 0) { mask |= PLAYER_MASK; }
+#ifdef RADIANTE_HOOK_PLAYER_SHADOWS
+        if (!viewChain && isHand == 0 && worldUBO.isFirstPerson > 0) { mask |= vptOwnBodyMask(RADIANTE_PLAYER_BOUNCE); }
+#endif
         // What such a ray ends in is seen, not gathered as light; see the miss shader and the water medium.
         if (viewChain) { rayState.pad0 = RAY_VIEW_BOUNCE_MARK; }
 

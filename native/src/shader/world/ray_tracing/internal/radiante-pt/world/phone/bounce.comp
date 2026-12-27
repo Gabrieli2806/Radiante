@@ -33,7 +33,9 @@ void main() {
     } else {
         way = phoneScatter(s, xi);
     }
-    uvec4 record = phoneTrace(PHONE_FOR_LIGHT, WORLD_MASK | (worldUBO.isFirstPerson == 0u ? PLAYER_MASK : 0u),
+    bool hand = (imageLoad(phoneStateImage, ivec3(pixel, PHONE_VIEW)).w & PHONE_ON_HAND) != 0u;
+    uint body = worldUBO.isFirstPerson == 0u ? PLAYER_MASK : hand ? 0u : vptOwnBodyMask(RADIANTE_PLAYER_BOUNCE);
+    uvec4 record = phoneTrace(PHONE_FOR_LIGHT, WORLD_MASK | body,
                               s.position + s.face * 0.0004, way, PHONE_BOUNCE_REACH, passed);
     imageStore(phoneStateImage, ivec3(cell, PHONE_HIT), record);
     // Where the surface lies under water, how much of that the ray crossed. Minecraft draws the top of water as two faces at

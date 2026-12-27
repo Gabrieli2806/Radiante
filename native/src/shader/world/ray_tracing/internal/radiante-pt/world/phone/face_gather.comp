@@ -37,11 +37,12 @@ void main() {
     float age = fluxAge(face.point);
     // Out of use for a while, what it had counts for little; from before something changed there, for next to nothing.
     if (age > 100.0) { looks = min(looks, 6.0); }
-    // Not for nothing at all: what stands in for a face nothing is known of is further off, and while blocks were placed one
-    // after the other a room went by that.
-    // For a while after it, what is new counts for more than its share: in an even mean a tenth of a lamp's light was still
-    // about a room, from wall to wall, a second after the lamp was gone.
-    looks = min(looks, 4.0 + phoneChangedAgo(position) / 8.0);
+    // For a while after a lamp changed, what is new counts for more than its share: in an even mean a tenth of a lamp's light was
+    // still about a room, from wall to wall, a second after the lamp was gone. The face still counts as known (over 8 looks,
+    // fluxLight): what stands in for one nothing is known of is further off than what it had.
+    vec2 ago = phoneChangedAgo(position);
+    float quick = min(4.0 + ago.x / 8.0, 32.0 + ago.y / 8.0);
+    looks = min(looks, max(quick, 9.0));
     // Near what the player holds the light goes with the player.
     vec3 off = worldUBO.heldLightPos.xyz - position;
     vec3 offHand = worldUBO.offHandLightPos.xyz - position;
@@ -55,7 +56,7 @@ void main() {
         float level = luminance709(light);
         light *= min(1.0, (64.0 * luminance709(face.light.rgb) + 0.1) / max(level, 1e-6));
     }
-    float share = min(fluxShare(looks), 1.0);
+    float share = min(fluxShare(min(looks, quick + 1.0)), 1.0);
     face.light = vec4(mix(face.light.rgb, light, share), looks);
     if (fluxWork.work[turn].position.a > 0.0) {
         // In eleven bits the last steps of a mean would never be taken; so they are by chance.
