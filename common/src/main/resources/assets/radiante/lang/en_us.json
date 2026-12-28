@@ -404,7 +404,7 @@
   "options.radiante.tunable.water_ripples": "Interactive Water Ripples",
   "options.radiante.tunable.water_ripples.tooltip": "Ripples and wakes from players, boats, mobs and items on water and rain puddles. Higher makes stronger rings; 0% turns them off. Off in Radiante PT; Aether turns them on.",
   "options.radiante.tunable.water_density": "Water Murkiness",
-  "options.radiante.tunable.water_density.tooltip": "How quickly the water fades out with distance, from the inside. Lower is clearer.",
+  "options.radiante.tunable.water_density.tooltip": "How quickly the water fades out with distance, from the inside. Lower is clearer, and lets more light and colour reach the bottom. 100% is Bedrock RTX's.",
   "options.radiante.tunable.water_god_rays": "Underwater Light Rays",
   "options.radiante.tunable.water_god_rays.tooltip": "Shafts of sunlight through the water surface while under water.",
   "options.radiante.apply": "Apply",

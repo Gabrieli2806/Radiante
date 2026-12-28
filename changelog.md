@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file.
 
 - A second ray tracer to choose from, experimental: Radiante Flux. It draws many more frames a second than Radiante PT with nearly the same look, cleans its own light and works with DLSS, FSR, XeSS or no upscaler; DLSS Ray Reconstruction is an option with it. Ray Tracer, in Quality, switches between the two where the graphics card runs both, and Radiante PT stays the default. The quality levels set it too, and with Advanced on it has four settings of its own. What it does not have yet is said on each setting ([what each one is for](docs/en/settings/quality-and-upscaling.md#the-ray-tracers)).
 - A shader pack that changes files only Radiante PT has is drawn by Radiante PT, even with Radiante Flux chosen, and the Shader Packs screen says so. Shader packs can also decide which lights the player's own body stops in first person, with either ray tracer ([guide](docs/en/shader-packs.md#hooks)).
+- Under water you see further and in colour. Water Murkiness is 60% where it was 100%, and lowering it now also lets daylight reach the bottom and takes away the water's own glow, which used to grow as the water cleared. Settings you have saved stay as they are.
+- With Radiante Flux, the texture on top of water takes its light smoothly: a shadow across it showed as squares, a block each.
 - Where no chunks are loaded, or nothing is built, the sky is drawn. The last picture used to stay on screen.
 - The game waits up to half a minute for a graphics card another program keeps busy. Minecraft closed after six seconds.
 - Presets and shared settings codes carry the ray tracer they were made with; those from before mean Radiante PT.

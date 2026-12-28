@@ -404,7 +404,7 @@
   "options.radiante.tunable.water_ripples": "交互式水波纹",
   "options.radiante.tunable.water_ripples.tooltip": "玩家、船只、生物与物品在水面和积水坑中留下的涟漪与尾迹。调高使波纹更明显；0% 关闭。 Radiante PT 中默认关闭；Aether 会开启。",
   "options.radiante.tunable.water_density": "水体浑浊度",
-  "options.radiante.tunable.water_density.tooltip": "水下视线随距离消失的速度。越低越清澈。",
+  "options.radiante.tunable.water_density.tooltip": "水下视线随距离消失的速度。越低越清澈，也有更多光线和色彩到达水底。100% 为 Bedrock RTX 的数值。",
   "options.radiante.tunable.water_god_rays": "水下光束",
   "options.radiante.tunable.water_god_rays.tooltip": "身处水下时穿过水面的阳光光束。",
   "options.radiante.apply": "应用",

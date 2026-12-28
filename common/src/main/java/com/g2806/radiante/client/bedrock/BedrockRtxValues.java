@@ -121,9 +121,9 @@ public final class BedrockRtxValues {
                 + "is a run-time value"),
         new CompatParameter("transmission", null, RT + "bedrock_medium_clamp", TRUE, ParameterStatus.MATCHES_BEDROCK,
             "attenuation inside a medium counts at most 50 blocks of distance"),
-        new CompatParameter("transmission", null, RT + "water_density", "1.0", ParameterStatus.INFERRED,
-            "Bedrock attenuates the camera's view through water with the full extinction of the medium (observed, "
-                + "no thinning factor); needs checking against captures (scene J3)"),
+        new CompatParameter("transmission", null, RT + "water_density", "0.6", ParameterStatus.APPROXIMATE,
+            "clearer than Bedrock on purpose: it attenuates the view under water with the full extinction of the "
+                + "medium (1.0, observed), and nothing past a dozen blocks could be made out"),
 
         // ---- fog: Bedrock's volumetric fog in place of every other fog of the air
         new CompatParameter("fog", null, RT + "volumetric_light_mode", RT + "volumetric_light_mode.volumetric",

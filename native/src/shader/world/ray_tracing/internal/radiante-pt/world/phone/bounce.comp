@@ -44,7 +44,7 @@ void main() {
     float wet = 0.0;
     if ((imageLoad(phoneStateImage, ivec3(pixel, PHONE_VIEW)).w & PHONE_IN_WATER) != 0u && waterMediumActive()) {
         wet = record.x == 0u ? 4096.0 : uintBitsToFloat(record.x);
-        if (g_waterEnds < wet) { passed *= exp(-2.0 * max(skyUBO.waterExtinction.rgb, vec3(0.0)) * g_waterEnds); }
+        if (g_waterEnds < wet) { passed *= exp(-2.0 * waterLightExtinction() * g_waterEnds); }
     }
     if (metal) { passed *= reflectionAlbedoGuide(s.mat.f0, s.mat.roughness, dot(normalize(phoneEye() - s.position), s.normal)); }
     // With how much of the cell's light a lamp gave, for the light meter (finish.comp).

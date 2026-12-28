@@ -65,7 +65,7 @@ vec3 waterGodRays(vec3 origin, vec3 rayDir, float distance) {
     // phase. The fixed 0.12 below, about twelve times that, filled every view under water with streaks of light and
     // a bright teal haze where Bedrock's water is clear and blue.
     float phase = henyeyGreenstein(dot(rayDir, lightDir), 0.4);
-    vec3 scattering = max(skyUBO.waterAlbedo.rgb, vec3(0.0)) * max(skyUBO.waterExtinction.rgb, vec3(0.0));
+    vec3 scattering = max(skyUBO.waterAlbedo.rgb, vec3(0.0)) * waterLightExtinction();
     if (!waterMediumActive()) { scattering = vec3(strength); }
     vec3 sigmaT = waterMediumExtinction(VPT_WATER_DENSITY);
     uint seed = xxhash32(uvec3(uint(gl_LaunchIDEXT.x), uint(gl_LaunchIDEXT.y), worldUBO.seed ^ 0x3C6EF372u));
