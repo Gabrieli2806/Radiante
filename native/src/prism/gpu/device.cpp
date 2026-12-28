@@ -645,9 +645,8 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
         extensions.request(VK_KHR_PRESENT_ID_EXTENSION_NAME);
     }
 
-    // DLSS frame generation, driven through NGX directly. Only asked of a GPU that can run it: on Linux with an
-    // RTX 3090 NGX's own query crashed the process (#75), and before Ada there is nothing for it to find.
-    // RADIANTE_NO_DLSS_FG skips it on any GPU.
+    // DLSS frame generation, driven through NGX directly. Only asked of a GPU that can run it: before Ada there is
+    // nothing for it to find. RADIANTE_NO_DLSS_FG skips it on any GPU.
     // Left unasked, the requirement stays unknown and frame generation is reported as unavailable.
     Requirement dlssFrameGeneration;
     if (mayRunDlssFrameGeneration(physicalDeviceHandle)) {
