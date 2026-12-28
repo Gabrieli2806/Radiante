@@ -88,6 +88,7 @@ public final class RadianteClient {
             return;
         }
         logNativeErrors();
+        com.g2806.radiante.client.render.CameraRoll.tick(minecraft);
         com.g2806.radiante.client.gui.ShaderPackTrial.tick(minecraft);
 
         // The warning has to wait for a screen to exist, so it goes up on the first menu after startup.

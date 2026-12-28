@@ -84,6 +84,8 @@ public final class EntityPbr {
             ATLASES_PENDING.clear();
             ATLASES_PENDING.addAll(ATLASES);
             RaisedPartModels.reload(resources);
+            BakedItems.reload(resources);
+            CameraRoll.reload(resources);
             ModelLights.reload();
             BlockEntityCache.invalidate();
         }

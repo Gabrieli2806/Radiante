@@ -373,7 +373,7 @@ void NativeFrameGeneration::captureWorldFrame(std::shared_ptr<Framework> framewo
 
     // The renderer's view looks down +Z, half a turn round from what the backends take a camera to be; the projection
     // belongs to one down -Z. Its depth terms are those the depth pass writes with (linear_to_device_depth.comp).
-    const glm::mat4 view = glm::scale(glm::mat4(1.0f), glm::vec3(-1.0f, 1.0f, -1.0f)) * ubo.cameraViewMat;
+    const glm::mat4 view = glm::scale(glm::mat4(1.0f), glm::vec3(-1.0f, 1.0f, -1.0f)) * ubo.cameraEffectedViewMat;
     glm::mat4 projection = ubo.cameraProjMat;
     projection[2][2] = -kCameraFar / (kCameraFar - kCameraNear);
     projection[3][2] = -kCameraFar * kCameraNear / (kCameraFar - kCameraNear);
