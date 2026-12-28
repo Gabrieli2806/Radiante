@@ -21,6 +21,7 @@ vec3 g_frostAt = vec3(0.0);
 #define gl_WorldRayDirectionEXT vec3(0.0)
 #define gl_HitTEXT 0.0
 #include "common/glass_frost.glsl"
+#include "common/water_light.glsl"
 #undef gl_WorldRayOriginEXT
 #undef gl_WorldRayDirectionEXT
 #undef gl_HitTEXT
@@ -36,7 +37,7 @@ vec3 phoneThroughWater(float rise, uint water, bool sun) {
             float full = float(VPT_WATER_LIGHT_DEPTH);
             depth = min(depth, full) + max(depth - full, 0.0) * 0.5;
         }
-        return exp(-max(skyUBO.waterExtinction.rgb, vec3(0.0)) * depth);
+        return exp(-waterLightExtinction() * depth);
     }
     return exp(-(vec3(1.0) - unpackUnorm4x8(water).rgb) * (depth * 0.22));
 }

@@ -2,6 +2,7 @@
 #define VPT_WATER_MEDIUM_GLSL
 
 #include "hooks/water.glsl"
+#include "common/water_light.glsl"
 
 // Water as a participating medium, the way Bedrock RTX treats it: along a path through the water light is absorbed and
 // scattered per colour channel, so shallows stay clear and deep water turns blue or green. The coefficients come from a
@@ -24,9 +25,6 @@
 #ifndef VPT_WATER_AMBIENT
 #    define VPT_WATER_AMBIENT 1.0
 #endif
-#ifndef VPT_WATER_DENSITY
-#    define VPT_WATER_DENSITY 0.1
-#endif
 
 // How thick the water is to look through, against its coefficients: Bedrock RTX's water is clear up close and
 // only fogs out far away, while the light through it still takes on its colour. Only the camera's own stretch of
@@ -42,7 +40,7 @@ vec3 waterMediumExtinction(float density) {
 // thinned (VPT_WATER_DENSITY) and not brightened: Bedrock RTX's water is clear and dark from above, and only the
 // light filling it under water glows (VPT_WATER_AMBIENT, when the camera is in it).
 float waterMediumBounceDensity(uint bounce) {
-    return 1.0; // Bedrock applies the medium's extinction (observed) without an above-water density multiplier.
+    return waterLightDensity(); // Bedrock applies the medium's extinction (observed) without an above-water density multiplier.
 }
 
 // How much of the light the water scatters shows from outside it, against from inside (WATER_AMBIENT_FROM_OUTSIDE).
@@ -101,7 +99,7 @@ vec3 waterMediumIncomingLight() {
     // Under water, the light reaching the water around the camera has crossed the water above it: near the surface
     // the water glows as bright as daylight, and it darkens the deeper the camera goes, as in Bedrock RTX. Before,
     // the water at the bottom of a sea glowed as brightly as at its top.
-    vec3 overhead = exp(-max(skyUBO.waterExtinction.rgb, vec3(0.0)) * waterCameraDepth());
+    vec3 overhead = exp(-waterLightExtinction() * waterCameraDepth());
     return max(sky + celestial, vec3(0.0)) * overhead;
 }
 
@@ -185,6 +183,9 @@ void waterMediumSegmentTinted(float distance, float density, vec3 origin, vec3 d
     vec3 waterAlbedo;
     waterMediumOf(tint, sigmaLight, waterAlbedo);
     vec3 sigmaT = sigmaLight * max(density, 0.0);
+    // Clearer water scatters less as well, and the light on its way down loses less in it.
+    vec3 sigmaS = sigmaLight * waterAlbedo * clamp(density, 0.0, 1.0);
+    sigmaLight *= waterLightDensity();
     transmittance = exp(-sigmaT * max(distance, 0.0));
     float startDepth = skyUBO.cameraSubmersionType == 1 ? max(waterCameraDepth() - origin.y, 0.0) : 0.0;
     // Along the stretch the light's own way down through the water grows by how steeply the stretch goes down.
@@ -192,7 +193,6 @@ void waterMediumSegmentTinted(float distance, float density, vec3 origin, vec3 d
     vec3 sigmaCombined = max(sigmaT + sigmaLight * descent, sigmaT * 0.05 + 1e-4);
     float span = min(max(distance, 0.0), 4096.0);
     vec3 along = (vec3(1.0) - exp(-sigmaCombined * span)) / sigmaCombined;
-    vec3 sigmaS = sigmaLight * waterAlbedo;
     vec3 zenith = waterMediumSky(vec3(0.0, 1.0, 0.0));
     vec3 horizon = waterMediumSky(normalize(vec3(0.7, 0.35, 0.6)));
     // The sky's light counts for less than an even phase gives it and the sun's for more: the sky's comes in at a

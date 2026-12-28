@@ -172,5 +172,53 @@
       "/fill 3512 245 3480 3543 245 3540 minecraft:deepslate",
       "/fill 3500 230 3522 3508 234 3522 minecraft:gold_block"
     ]
+  },
+  "river": {
+    "at": "3715.5 233 3706.5 0 32",
+    "time": 1000,
+    "packs": "vanilla",
+    "wait": 8,
+    "build": [
+      "/fill 3700 228 3700 3731 228 3731 minecraft:stone",
+      "/fill 3700 229 3700 3731 231 3731 minecraft:sand",
+      "/fill 3701 230 3701 3730 231 3730 minecraft:water",
+      "/fill 3704 229 3704 3712 229 3720 minecraft:gravel",
+      "/fill 3718 229 3706 3724 229 3714 minecraft:clay",
+      "/fill 3700 232 3700 3731 240 3731 minecraft:air",
+      "/fill 3712 232 3714 3717 232 3714 minecraft:terracotta",
+      "/fill 3713 233 3714 3716 233 3714 minecraft:terracotta",
+      "/fill 3720 232 3710 3720 235 3713 minecraft:terracotta"
+    ]
+  },
+  "underwater": {
+    "at": "3813 222.5 3804 0 2",
+    "time": 3000,
+    "packs": "vanilla",
+    "wait": 9,
+    "build": [
+      "/fill 3800 220 3800 3825 220 3863 minecraft:sand",
+      "/fill 3800 221 3800 3825 229 3863 minecraft:sandstone hollow",
+      "/fill 3801 221 3801 3824 229 3862 minecraft:water",
+      "/fill 3800 230 3800 3825 236 3863 minecraft:air",
+      "/fill 3808 220 3801 3817 220 3862 minecraft:prismarine_bricks",
+      "/fillbiome 3800 218 3800 3825 232 3863 minecraft:beach",
+      "/fill 3807 221 3812 3807 225 3812 minecraft:red_concrete",
+      "/setblock 3807 226 3812 minecraft:sea_lantern",
+      "/fill 3818 221 3812 3818 225 3812 minecraft:red_concrete",
+      "/setblock 3818 226 3812 minecraft:sea_lantern",
+      "/fill 3807 221 3820 3807 225 3820 minecraft:yellow_concrete",
+      "/setblock 3807 226 3820 minecraft:sea_lantern",
+      "/fill 3818 221 3820 3818 225 3820 minecraft:yellow_concrete",
+      "/setblock 3818 226 3820 minecraft:sea_lantern",
+      "/fill 3807 221 3836 3807 225 3836 minecraft:lime_concrete",
+      "/setblock 3807 226 3836 minecraft:sea_lantern",
+      "/fill 3818 221 3836 3818 225 3836 minecraft:lime_concrete",
+      "/setblock 3818 226 3836 minecraft:sea_lantern",
+      "/fill 3807 221 3852 3807 225 3852 minecraft:white_concrete",
+      "/setblock 3807 226 3852 minecraft:sea_lantern",
+      "/fill 3818 221 3852 3818 225 3852 minecraft:white_concrete",
+      "/setblock 3818 226 3852 minecraft:sea_lantern",
+      "/fill 3811 221 3814 3814 222 3816 minecraft:orange_terracotta"
+    ]
   }
 }

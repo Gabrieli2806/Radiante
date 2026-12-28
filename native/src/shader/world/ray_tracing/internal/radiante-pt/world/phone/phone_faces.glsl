@@ -160,6 +160,32 @@ FluxLight fluxLight(PhoneSurface s, vec2 xi, uint turn) {
     return best;
 }
 
+// The light on a level surface the camera sees itself, as the top of water: blended evenly between the middles of the four blocks
+// around, for one light a block shows as squares there, with an edge at every block where a shadow lies across.
+// `own`: its light as fluxLight has it.
+FluxLight fluxLightLevel(PhoneSurface s, FluxLight own) {
+    vec3 place = s.position + fluxCamera();
+    vec2 corner = floor(place.xz - 0.5);
+    vec2 part = place.xz - 0.5 - corner;
+    int way = fluxWay(s.face);
+    ivec3 cell = fluxCell(s.position, s.face, 0);
+    FluxLight sum = FluxLight(vec3(0.0), vec3(0.0), 0.0);
+    [[dont_unroll]] for (int i = 0; i < 4; i++) {
+        ivec2 step_ = ivec2(i & 1, i >> 1);
+        ivec3 beside = ivec3(int(corner.x) + step_.x, cell.y, int(corner.y) + step_.y);
+        vec2 near = mix(1.0 - part, part, vec2(step_));
+        FluxLight here = own;
+        if (beside != cell && fluxReaches(beside, 0)) {
+            FluxLight other = fluxLoad(fluxIndex(beside, way, 0), fluxKey(beside));
+            if (other.looks >= 4.0) { here = other; }
+        }
+        sum.soft += near.x * near.y * here.soft;
+        sum.sun += near.x * near.y * here.sun;
+    }
+    sum.looks = own.looks;
+    return sum;
+}
+
 // What stone and wood throw back of the light all round them besides their own colour, by reflection. Little, but light in a room
 // goes from wall to wall many times: without it whatever only such light reaches was a tenth too dark.
 #ifndef FLUX_SHEEN

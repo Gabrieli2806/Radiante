@@ -128,7 +128,7 @@ enum Tunable {
     // Off in Radiante PT (its water stays as Minecraft's); Aether turns the ripples on.
     WATER_RIPPLES(null, "render_pipeline.module.ray_tracing.attribute.water_ripples", 0.01, 0, 200, 0,
         Format.PERCENT),
-    WATER_DENSITY(null, "render_pipeline.module.ray_tracing.attribute.water_density", 0.01, 0, 400, 100,
+    WATER_DENSITY(null, "render_pipeline.module.ray_tracing.attribute.water_density", 0.01, 0, 400, 60,
         Format.PERCENT),
     WATER_GOD_RAYS(null, "render_pipeline.module.ray_tracing.attribute.water_god_rays", 0.0012, 0, 400, 100,
         Format.PERCENT),

@@ -48,6 +48,7 @@ indexBuffer;
 layout(set = 2, binding = 2) uniform SkyUniform {
     SkyUBO skyUBO;
 };
+#include "common/water_light.glsl"
 
 layout(location = 0) rayPayloadInEXT MainRay mainRay;
 hitAttributeEXT vec2 attribs;
@@ -91,7 +92,7 @@ void main() {
     if (radianteIsWater(packedData) && rayBounce(mainRay) > 0u && !rayCameraPath(mainRay) &&
         mainRay.pad0 != RAY_VIEW_BOUNCE_MARK) {
         if (rayInWater(mainRay) && skyUBO.waterExtinction.w > 0.5) {
-            mainRay.throughput *= exp(-max(skyUBO.waterExtinction.rgb, vec3(0.0)) * max(gl_HitTEXT, 0.0));
+            mainRay.throughput *= exp(-waterLightExtinction() * max(gl_HitTEXT, 0.0));
         }
         raySetInWater(mainRay, !rayInWater(mainRay));
         ignoreIntersectionEXT;
