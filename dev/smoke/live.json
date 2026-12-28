@@ -201,7 +201,7 @@
       "/fill 3801 221 3801 3824 229 3862 minecraft:water",
       "/fill 3800 230 3800 3825 236 3863 minecraft:air",
       "/fill 3808 220 3801 3817 220 3862 minecraft:prismarine_bricks",
-      "/fillbiome 3800 218 3800 3825 232 3863 minecraft:beach",
+      "/fillbiome 3800 218 3800 3825 232 3863 minecraft:warm_ocean",
       "/fill 3807 221 3812 3807 225 3812 minecraft:red_concrete",
       "/setblock 3807 226 3812 minecraft:sea_lantern",
       "/fill 3818 221 3812 3818 225 3812 minecraft:red_concrete",
@@ -218,7 +218,10 @@
       "/setblock 3807 226 3852 minecraft:sea_lantern",
       "/fill 3818 221 3852 3818 225 3852 minecraft:white_concrete",
       "/setblock 3818 226 3852 minecraft:sea_lantern",
-      "/fill 3811 221 3814 3814 222 3816 minecraft:orange_terracotta"
+      "/fill 3811 221 3814 3814 222 3816 minecraft:orange_terracotta",
+      "/fill 3802 220 3801 3805 220 3862 minecraft:terracotta",
+      "/setblock 3803 221 3812 minecraft:fire_coral_block",
+      "/fill 3820 221 3818 3822 223 3818 minecraft:oak_planks"
     ]
   }
 }

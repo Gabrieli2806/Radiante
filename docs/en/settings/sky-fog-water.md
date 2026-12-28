@@ -41,7 +41,7 @@ Defaults are radiante-pt's, the Bedrock RTX look ([bedrock-rtx.md](../bedrock-rt
 | **Volumetric Fog Strength** | 0% – 400% | 60% | How thick the air that shows sunbeams and light shafts is. No effect on performance — only the sample count (in [Performance](performance.md)) does. |
 | **Fog Distance** | 48 – 192 blocks | 128 | How far volumetric fog and light shafts reach. |
 | **Water Waves** | 0% – 400% | 100% | How rough the water surface is. 0% is a flat, mirror-like surface. |
-| **Water Murkiness** | 0% – 400% | 60% | How quickly the view fades out underwater. Lower is clearer, and lets more light and colour reach the bottom. 100% is Bedrock's full extinction. |
+| **Water Murkiness** | 0% – 400% | 15% | How quickly the view fades out underwater. Lower is clearer, and lets more light and colour reach the bottom. 100% is Bedrock's full extinction. |
 | **Underwater Light Rays** | 0% – 400% | 100% | Shafts of sunlight through the water surface while underwater. |
 
 With Bedrock Volumetric Fog on (under Advanced, the default) the air is fogged
