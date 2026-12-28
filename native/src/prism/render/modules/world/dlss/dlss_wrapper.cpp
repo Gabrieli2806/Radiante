@@ -60,6 +60,7 @@
 #include "prism/gpu/image.hpp"
 #include "prism/gpu/instance.hpp"
 #include "prism/gpu/physical_device.hpp"
+#include "prism/util/deep_stack.hpp"
 #include "prism/util/logging.hpp"
 
 namespace {
@@ -124,6 +125,13 @@ std::wstring ngxPath(const std::filesystem::path &path) {
     const std::string &bytes = path.native();
     return std::wstring(bytes.begin(), bytes.end());
 #endif
+}
+
+// An NGX call that may load a feature's library: all but those made each frame. On Linux that takes more stack than
+// Java's threads have (deep_stack.hpp).
+template <typename Call>
+NVSDK_NGX_Result ngxCall(Call &&call) {
+    return prism::onDeepStack(NVSDK_NGX_Result_Fail, std::forward<Call>(call));
 }
 
 // Logs a failed NGX call under its name and the line it was made from.
@@ -196,7 +204,9 @@ NVSDK_NGX_Result appendInstanceExtensions(NVSDK_NGX_Feature feature, std::vector
     uint32_t count = 0;
     VkExtensionProperties *properties = nullptr;
     const NVSDK_NGX_Result result =
-        check(NVSDK_NGX_VULKAN_GetFeatureInstanceExtensionRequirements(&info, &count, &properties),
+        check(ngxCall([&] {
+                  return NVSDK_NGX_VULKAN_GetFeatureInstanceExtensionRequirements(&info, &count, &properties);
+              }),
               "NVSDK_NGX_VULKAN_GetFeatureInstanceExtensionRequirements");
     if (NVSDK_NGX_FAILED(result)) return result;
 
@@ -218,8 +228,10 @@ NVSDK_NGX_Result appendDeviceExtensions(NVSDK_NGX_Feature feature,
 
     uint32_t count = 0;
     VkExtensionProperties *properties = nullptr;
-    const NVSDK_NGX_Result result = NVSDK_NGX_VULKAN_GetFeatureDeviceExtensionRequirements(
-        instance->vkInstance(), physicalDevice->vkPhysicalDevice(), &info, &count, &properties);
+    const NVSDK_NGX_Result result = ngxCall([&] {
+        return NVSDK_NGX_VULKAN_GetFeatureDeviceExtensionRequirements(
+            instance->vkInstance(), physicalDevice->vkPhysicalDevice(), &info, &count, &properties);
+    });
     if (NVSDK_NGX_FAILED(result)) {
         logWarning() << getNGXResultString(result) << failureNote << std::endl;
         return result;
@@ -237,7 +249,7 @@ NVSDK_NGX_Result createOnMainQueue(const std::shared_ptr<gpu::Device> &device,
                                    Record &&record) {
     std::shared_ptr<gpu::CommandBuffer> cmdBuffer = gpu::CommandBuffer::create(device, cmdPool);
     cmdBuffer->begin(VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT);
-    const NVSDK_NGX_Result result = record(cmdBuffer->vkCommandBuffer());
+    const NVSDK_NGX_Result result = ngxCall([&] { return record(cmdBuffer->vkCommandBuffer()); });
     // A failed creation is not submitted: what NGX recorded of it is not known to be complete.
     if (NVSDK_NGX_FAILED(result)) return result;
     cmdBuffer->end()->submitMainQueueIndividual(device);
@@ -287,14 +299,19 @@ NVSDK_NGX_Result NgxContext::init(const NgxInitInfo &initInfo) {
     featureInfo.PathListInfo.Length = static_cast<unsigned int>(searchPathList_.size());
 
     NVSDK_NGX_Result result =
-        check(NVSDK_NGX_VULKAN_Init(kApplicationId, applicationPath_.c_str(), initInfo.instance->vkInstance(),
-                                    initInfo.physicalDevice->vkPhysicalDevice(), initInfo.device->vkDevice(),
-                                    vkGetInstanceProcAddr, vkGetDeviceProcAddr, &featureInfo),
+        check(ngxCall([&] {
+                  return NVSDK_NGX_VULKAN_Init(kApplicationId, applicationPath_.c_str(),
+                                               initInfo.instance->vkInstance(),
+                                               initInfo.physicalDevice->vkPhysicalDevice(),
+                                               initInfo.device->vkDevice(), vkGetInstanceProcAddr, vkGetDeviceProcAddr,
+                                               &featureInfo);
+              }),
               "NVSDK_NGX_VULKAN_Init");
     if (NVSDK_NGX_FAILED(result)) return result;
     device_ = initInfo.device;
 
-    result = check(NVSDK_NGX_VULKAN_GetCapabilityParameters(&ngxParams_), "NVSDK_NGX_VULKAN_GetCapabilityParameters");
+    result = check(ngxCall([&] { return NVSDK_NGX_VULKAN_GetCapabilityParameters(&ngxParams_); }),
+                   "NVSDK_NGX_VULKAN_GetCapabilityParameters");
     if (NVSDK_NGX_FAILED(result)) {
         deinit();
         return result;
@@ -304,7 +321,7 @@ NVSDK_NGX_Result NgxContext::init(const NgxInitInfo &initInfo) {
 
 void NgxContext::deinit() {
     if (ngxParams_ != nullptr) NVSDK_NGX_VULKAN_DestroyParameters(ngxParams_);
-    if (device_ != nullptr) NVSDK_NGX_VULKAN_Shutdown1(device_->vkDevice());
+    if (device_ != nullptr) ngxCall([&] { return NVSDK_NGX_VULKAN_Shutdown1(device_->vkDevice()); });
     ngxParams_ = nullptr;
     device_ = nullptr;
 }

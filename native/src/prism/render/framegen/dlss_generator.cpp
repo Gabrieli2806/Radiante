@@ -4,6 +4,7 @@
 #include "prism/gpu/image.hpp"
 #include "prism/render/modules/world/dlss/dlss_wrapper.hpp"
 #include "prism/render/render_framework.hpp"
+#include "prism/util/deep_stack.hpp"
 
 #include <nvsdk_ngx_defs_dlssg.h>
 #include <nvsdk_ngx_helpers_vk.h>
@@ -145,8 +146,12 @@ class DlssGenerator final : public Generator {
         parameters->Set(NVSDK_NGX_DLSSG_Parameter_InternalHeight, create.RenderHeight);
         parameters->Set(NVSDK_NGX_DLSSG_Parameter_DynamicResolution, 0u);
 
-        const NVSDK_NGX_Result result = checkNgxResult(NGX_VK_CREATE_DLSSG(cmd, 1, 1, &feature_, parameters, &create),
-                                                       "NGX_VK_CREATE_DLSSG", __LINE__);
+        const NVSDK_NGX_Result result =
+            checkNgxResult(prism::onDeepStack(NVSDK_NGX_Result_Fail,
+                                              [&] {
+                                                  return NGX_VK_CREATE_DLSSG(cmd, 1, 1, &feature_, parameters, &create);
+                                              }),
+                           "NGX_VK_CREATE_DLSSG", __LINE__);
         if (NVSDK_NGX_FAILED(result)) {
             feature_ = nullptr;
             return false;
