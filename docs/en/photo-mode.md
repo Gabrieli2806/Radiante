@@ -31,39 +31,43 @@ What happens on the server meanwhile reaches you when you leave Photo Mode or le
 | Hold a mouse button (on viewport) | Aim the camera; the cursor is held in place while it turns, as while playing |
 | Left-click (on viewport) | Focus the lens on the block or entity under the cursor |
 | `H` or `F1` | Hide or show the Photo Mode UI |
-| `F2` | Queue saving a PNG once target samples are reached |
+| `F2` | Save the photo, in the format chosen in Quality |
 | `F` | Freeze the world, or let it go on |
+| `Tab` | Go to the panel's next tab |
 | `R` | Reset camera pose, lens and exposure |
 | `Esc` | Leave Photo Mode and return to normal play |
 
-## Camera and physical thin-lens settings
+## The panel
 
-- **Denoiser (On / Off)**: On, the game's denoiser (DLSS Ray Reconstruction, or the one your upscaler uses) cleans each frame and Photo Mode averages them: clean in a few dozen samples. Off, the raw path tracing is averaged, a reference with no denoiser, which needs thousands of samples. Switching rebuilds the pipeline for a moment.
-- **Target Samples (`64` / `256` / `1024` / `4096`)**: How many path-traced samples per pixel accumulate before ray tracing pauses (and before a queued capture writes to disk).
-- **Aperture**: Physical radius of the camera lens in blocks (`0` = pinhole with infinite depth of field). Higher values produce shallower depth of field and true ray-traced bokeh through glass, water and reflections.
-- **Focus Distance**: Distance in blocks to the sharp focal plane. Click any block or entity directly in the viewport to pull focus onto it.
-- **Blades (`Round` / `5` / `6` / `7` / `8`)** and **Blade Angle**: Switches between a circular iris and a polygonal aperture iris with rotatable bokeh highlights.
-- **Field of View (`15°`–`120°`)** and **Camera Roll (`-45°`–`+45°`)**: Telephoto or wide-angle framing and Dutch-angle camera tilt.
-- **Exposure (`-4` to `+4 EV`)**: Adjusts tone-mapped brightness live **without resetting** your accumulated samples.
-- **Hands**: Hides or shows first-person hands and held items.
+One panel on the right, with a tab for each step (`Tab` goes to the next). It shows only the controls that do something at that moment, and while you drag one the rest hides so you can see the picture. A double-click or a right-click on a slider puts it back, and the wheel moves it a little at a time.
 
-## The photo and camera panels
+### Camera
 
-The panel on the left:
+- **Looks**: Natural, Landscape, Portrait, Macro, Cinematic, Night and Dramatic. Each sets the zoom, the blur and the exposure together and focuses on what is in the middle. **Reset** (`R`) goes back to the camera you started from.
+- **Lens** and **Field of View**: the zoom, by camera lenses (14 to 135 mm) or in degrees.
+- **Camera Roll** and **Exposure**.
+- **Background Blur**: how far the lens opens. At `Off` everything is sharp. It is a lens really traced, through glass, water and reflections too.
+- **Focus Distance**: how far what is sharp is. The easy way is to click what you want in focus in the picture.
+- **Bokeh Shape**: that of the lights out of focus, round or with 5 to 8 sides, and its angle.
 
-- **Frame**: the shape the photo is cut to: the screen, `16:9`, the cinema ratios `2.39:1` and `1.85:1`, `4:3`, `1:1` or `9:16` upright. Bars show what is left out, and the saved PNG and EXR are cut the same way.
-- **Guides**: composition lines over the frame (rule of thirds, golden ratio, centre with a safe area, diagonals). They are never in the saved photo.
-- **Lens**: steps through full-frame lenses (14, 24, 35, 50, 85, 135 mm) by setting the Field of View, which also shows its focal length.
-- **Logo**: Radiante's logo and name in a corner of the photo (top or bottom, left or right), off unless chosen. The screen shows it where it will be, and it is drawn into the saved PNG; the EXR keeps the bare picture.
-- **World**: Frozen or Moving, as `F` does (see [above](#the-world-stands-still)).
-- **Scene**: ready-made times and weathers in turn: Sunrise, Morning, Noon, Golden Hour, Sunset, Blue Hour, Moonlight, Rainy Day, Storm and Stormy Night. Right-click steps back, as on Look, Lens, Frame, Guides and Weather.
-- **Look**: ready-made camera settings in turn, the lens, the depth of field and the exposure together: Natural, Landscape, Portrait, Macro, Cinematic, Night and Dramatic. The sliders fine-tune whichever is set.
-- **Time of Day** and **Weather**: the photo's own time and weather, for golden hour, blue hour, night, rain or a storm. Only you see them, on a server as well as in your own world, and they end with Photo Mode: the world's time and weather are never changed. **World's Own** goes back to the world's. The sky and the wet ground take a moment to follow; everything else stays as it was.
+> [!TIP]
+> While the camera moves the view has no blur, so it stays clean; the blur comes in as soon as you stand still. Other changes fade over from the picture there was instead of starting from nothing.
 
-## Saving PNG and HDR OpenEXR
+### Scene
 
-Captures are written to your game folder's `screenshots/` directory (`radiante_photo_<date>_<time>.png` / `.exr`):
+Ready-made scenes (Sunrise, Morning, Noon, Golden Hour, Sunset, Blue Hour, Moonlight, Rainy Day, Storm and Stormy Night), and the **Time of Day** and the **Weather** on their own. Only you see them, on a server as in your own world, and they end with Photo Mode. **World's Own** goes back to the world's.
 
-- **Save PNG**: Saves the tone-mapped, colour-graded 8-bit PNG image.
-- **Save EXR**: Saves the raw linear 16-bit float (`HALF`) RGB scene radiance accumulated before tone mapping as an OpenEXR 2.0 (`.exr`) file, ready for external grading in Darktable, Blender, DaVinci Resolve or Photoshop.
-- **Save PNG + EXR**: Saves both files from the same converged accumulation buffer.
+### Frame
+
+What the photo is cut to (the screen, `16:9`, `2.39:1`, `1.85:1`, `4:3`, `1:1` or `9:16`), the **Guides** to compose by, which are never in the photo, Radiante's **Logo** in a corner of the PNG, and the **Hands**.
+
+### Quality
+
+- **Draft / Good / High / Best**: how many frames are averaged (64, 256, 1024 or 4096). Good is clean in almost every scene.
+- **Resolution**: **Full to save** (the default) frames at the game's resolution and traces the photo at every pixel of the screen, for finer detail; a quarter of the frames is enough for it. **As in game** is quicker, and **Full** does it all the time. Without enough video memory the photo is saved as in game.
+- **Denoiser**: on, each frame is cleaned and then averaged. Off, the raw rays are averaged: a reference picture that needs the Best quality and minutes.
+- **Format**: PNG, EXR (linear HDR light in 16-bit float, for Blender, Darktable, DaVinci Resolve or Photoshop) or both.
+
+## Saving
+
+**Save photo** (`F2`), in the bar at the bottom, writes the photo to the `screenshots/` folder once it is developed; the bar says how long is left, and the same button **cancels** it. The camera and the controls hold still meanwhile. The files are called `radiante_photo_<date>_<time>.png` / `.exr`.

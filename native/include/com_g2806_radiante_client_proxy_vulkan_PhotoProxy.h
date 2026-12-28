@@ -81,6 +81,22 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_PhotoProxy_re
 
 /*
  * Class:     com_g2806_radiante_client_proxy_vulkan_PhotoProxy
+ * Method:    changePicture
+ * Signature: ()V
+ */
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_PhotoProxy_changePicture
+  (JNIEnv *, jclass);
+
+/*
+ * Class:     com_g2806_radiante_client_proxy_vulkan_PhotoProxy
+ * Method:    setFullDetail
+ * Signature: (Z)V
+ */
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_PhotoProxy_setFullDetail
+  (JNIEnv *, jclass, jboolean);
+
+/*
+ * Class:     com_g2806_radiante_client_proxy_vulkan_PhotoProxy
  * Method:    setExposureBias
  * Signature: (F)V
  */

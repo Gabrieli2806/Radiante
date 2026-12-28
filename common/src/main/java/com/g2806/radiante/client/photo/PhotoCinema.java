@@ -43,9 +43,21 @@ public final class PhotoCinema {
         return FRAMES[frame];
     }
 
-    public static void cycleFrame(int step) {
-        frame = Math.floorMod(frame + step, FRAMES.length);
+    public static int frameCount() {
+        return FRAMES.length;
+    }
+
+    public static Frame frame(int index) {
+        return FRAMES[index];
+    }
+
+    public static void setFrame(int index) {
+        frame = Math.floorMod(index, FRAMES.length);
         push();
+    }
+
+    public static void cycleFrame(int step) {
+        setFrame(frame + step);
     }
 
     public static Guides guides() {
@@ -165,6 +177,7 @@ public final class PhotoCinema {
             return;
         }
         timeOverride = Math.floorMod(ticks, 24000L);
+        scene = -1;
         follow(minecraft, 600L);
     }
 
@@ -182,6 +195,7 @@ public final class PhotoCinema {
             return;
         }
         weatherOverride = Math.floorMod(weatherNow(minecraft) + step, 3);
+        scene = -1;
         // The wet ground and the puddles take a moment of the world running to follow.
         follow(minecraft, 2500L);
     }
@@ -235,8 +249,15 @@ public final class PhotoCinema {
             return;
         }
         int count = Scene.values().length;
-        scene = scene < 0 ? (step > 0 ? 0 : count - 1) : Math.floorMod(scene + step, count);
-        Scene next = Scene.values()[scene];
+        setScene(minecraft, Scene.values()[scene < 0 ? (step > 0 ? 0 : count - 1) : Math.floorMod(scene + step, count)]);
+    }
+
+    /** Sets a scene's time and weather. */
+    public static void setScene(Minecraft minecraft, Scene next) {
+        if (!ownsWorld(minecraft)) {
+            return;
+        }
+        scene = next.ordinal();
         timeOverride = next.time;
         weatherOverride = next.weather;
         follow(minecraft, 2500L);
@@ -244,20 +265,18 @@ public final class PhotoCinema {
 
     /** Ready-made camera looks: the lens, the depth of field and the exposure, set together. */
     public enum Look {
-        // fov in degrees, aperture radius in blocks (0 is a pinhole: everything sharp), focus in blocks, exposure EV.
-        NATURAL(70.0f, 0.0f, 10.0f, 0.0f), LANDSCAPE(85.0f, 0.0f, 32.0f, -0.3f), PORTRAIT(35.0f, 0.12f, 4.0f, 0.2f),
-        MACRO(25.0f, 0.25f, 1.5f, 0.3f), CINEMATIC(45.0f, 0.06f, 8.0f, -0.5f), NIGHT(60.0f, 0.02f, 12.0f, 1.0f),
-        DRAMATIC(30.0f, 0.08f, 6.0f, -1.0f);
+        // fov in degrees, aperture radius in blocks (0 is a pinhole: everything sharp), exposure in EV.
+        NATURAL(70.0f, 0.0f, 0.0f), LANDSCAPE(85.0f, 0.0f, -0.3f), PORTRAIT(35.0f, 0.12f, 0.2f),
+        MACRO(25.0f, 0.25f, 0.3f), CINEMATIC(45.0f, 0.06f, -0.5f), NIGHT(60.0f, 0.02f, 1.0f),
+        DRAMATIC(30.0f, 0.08f, -1.0f);
 
         final float fov;
         final float aperture;
-        final float focus;
         final float exposure;
 
-        Look(float fov, float aperture, float focus, float exposure) {
+        Look(float fov, float aperture, float exposure) {
             this.fov = fov;
             this.aperture = aperture;
-            this.focus = focus;
             this.exposure = exposure;
         }
 
@@ -266,22 +285,32 @@ public final class PhotoCinema {
         }
     }
 
-    private static int look = -1;
-
-    /** The last look set, or null before any. */
+    /** The look the camera has now, or null when its lens, depth of field and exposure are no look's. */
     public static Look look() {
-        return look < 0 ? null : Look.values()[look];
+        for (Look one : Look.values()) {
+            if (Math.abs(PhotoMode.fovDegrees() - one.fov) < 0.05f
+                && Math.abs(PhotoMode.apertureRadius() - one.aperture) < 0.0005f
+                && Math.abs(PhotoMode.exposureBias() - one.exposure) < 0.005f) {
+                return one;
+            }
+        }
+        return null;
     }
 
     /** Sets the next look (the one before, with -1). */
     public static void cycleLook(int step) {
         int count = Look.values().length;
-        look = look < 0 ? (step > 0 ? 0 : count - 1) : Math.floorMod(look + step, count);
-        Look next = Look.values()[look];
+        Look now = look();
+        setLook(Minecraft.getInstance(),
+            Look.values()[now == null ? (step > 0 ? 0 : count - 1) : Math.floorMod(now.ordinal() + step, count)]);
+    }
+
+    /** Sets a look, in focus on what is in the middle of the view: a distance of its own was sharp nowhere. */
+    public static void setLook(Minecraft minecraft, Look next) {
         PhotoMode.setFovDegrees(next.fov);
         PhotoMode.setApertureRadius(next.aperture);
-        PhotoMode.setFocusDistance(next.focus);
         PhotoMode.setExposureBias(next.exposure);
+        PhotoMode.focusOnCentre(minecraft);
     }
 
     public static String weatherKey(Minecraft minecraft) {

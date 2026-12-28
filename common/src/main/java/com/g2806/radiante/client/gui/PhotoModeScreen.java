@@ -5,13 +5,13 @@ import com.g2806.radiante.client.photo.PhotoMode;
 import com.g2806.radiante.client.photo.PhotoWatermark;
 import com.g2806.radiante.compat.VersionCompat;
 import com.mojang.blaze3d.platform.InputConstants;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 import java.util.function.Supplier;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -20,28 +20,52 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /**
- * Interactive Photo Mode overlay screen: the live path-traced view between two panels. The player flies with WASD /
- * Space / Shift, holds a mouse button to look round (the cursor is held where it was pressed, as the game holds it
- * while playing) and clicks in the world to pull focus. The left panel is the photo: its frame, its scene (a time
- * of day and a weather of its own), how it is rendered and saved. The right panel is the camera: the look, the lens,
- * the focus and the exposure. Each panel is in named groups, and a button that steps through choices steps back with
- * the right button.
+ * Photo Mode's screen: the live path-traced view, one panel on the right and a bar at the bottom.
+ *
+ * <p>The panel has a tab for each step of a photo: the camera, the scene, the frame and what is saved. It shows only
+ * the controls that do something now (the blades once the lens is open), and nothing but the slider in hand while one
+ * is dragged, so the picture it changes can be seen. The bar has what every photo needs, whatever the tab: the world
+ * held still or not, how far the picture has come, and Save.
+ *
+ * <p>The player flies with WASD / Space / Shift, holds a mouse button to look round (the cursor is held where it was
+ * pressed, as the game holds it while playing) and clicks in the world to pull focus.
  */
 public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
 
     public static final Component TITLE = Component.translatable("gui.radiante.photo.title");
 
+    private static final String K = "gui.radiante.photo.";
     private static final int ACCENT = Theme.ACCENT;
     private static final int TEXT = Theme.TEXT;
     private static final int TEXT_DIM = Theme.TEXT_DIM;
     private static final int PANEL = Theme.PANEL;
     private static final int PANEL_DARK = Theme.PANEL_DARK;
-    private static final int ROW_HOVER = Theme.ROW_HOVER;
     private static final int DISABLED = Theme.DISABLED;
-    private static final int BAD = Theme.BAD;
+    private static final int BUTTON_FILL = 0x90000000;
+
+    private static final int MARGIN = 6;
     private static final int PAD = 6;
-    private static final int BUTTON_H = 15;
-    private static final int ROW_H = 17;
+    private static final int TAB_H = 17;
+    private static final int CHIP_H = 14;
+    private static final int CHOICE_H = 15;
+    private static final int SLIDER_H = 18;
+    private static final int BAR_H = 16;
+    /** The largest lens opening, in blocks. The slider is finest near zero, where a little changes most. */
+    private static final float MAX_APERTURE = 0.40f;
+    private static final float SHARP = 1.0e-4f;
+    private static final long FOCUS_MARK_MILLIS = 900L;
+    private static final long DOUBLE_CLICK_MILLIS = 300L;
+
+    /** The steps of a photo. The one last open is open again the next time. */
+    public enum Tab {
+        CAMERA, SCENE, FRAME, SAVE;
+
+        Component title() {
+            return Component.translatable(K + "tab." + name().toLowerCase(Locale.ROOT));
+        }
+    }
+
+    private static Tab tab = Tab.CAMERA;
 
     private final Screen parent;
     private boolean hudHidden;
@@ -50,17 +74,17 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
     private int panelY;
     private int panelW;
     private int panelH;
-    // The photo's panel, on the left: framing, the scene, rendering and saving.
-    private int cinemaX;
-    private int cinemaY;
-    private int cinemaW;
-    private int cinemaH;
+    private final List<Control> controls = new ArrayList<>();
+    private final List<BarButton> bar = new ArrayList<>();
+    private int barX;
+    private int barY;
+    private int barW;
+    /** What decides which controls there are; laid out again when it changes. */
+    private String laidOutFor = "";
 
-    private final List<SliderRow> sliders = new ArrayList<>();
-    private final List<ButtonBox> buttons = new ArrayList<>();
-    private SliderRow activeSlider;
-
-    private final List<Header> headers = new ArrayList<>();
+    private Slider activeSlider;
+    private Slider lastPressed;
+    private long lastPressedMillis;
 
     private boolean viewportDragging;
     private boolean viewportMoved;
@@ -69,21 +93,14 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
     private double pressPixelY;
     private double draggedDistance;
 
-    /** A group's name over its controls. */
-    private record Header(String key, int x, int y, int w) {
-    }
+    private double focusMarkX;
+    private double focusMarkY;
+    private long focusMarkMillis;
 
-    private record SliderRow(String labelKey, String tooltipKey, int x, int y, int w,
-                             Supplier<Float> normGetter, Consumer<Float> normSetter,
-                             Supplier<Component> valueText, Supplier<Boolean> enabled) {
-    }
-
-    /** back: what the right button does on a button that steps through choices (the one before), or null. */
-    private record ButtonBox(Supplier<Component> label, String tooltipKey, int x, int y, int w, int h,
-                             Runnable action, Runnable back, Supplier<Boolean> enabled, boolean accent) {
-    }
-
-    private static final int HEADER_H = 11;
+    /** How fast samples come, for the time left. */
+    private int rateSamples;
+    private long rateMillis;
+    private float samplesPerSecond;
 
     public PhotoModeScreen(Screen parent) {
         super(TITLE);
@@ -99,6 +116,12 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
         return true;
     }
 
+    /** Shows a tab; also for scripts. */
+    public void show(Tab chosen) {
+        tab = chosen;
+        this.laidOutFor = "";
+    }
+
     @Override
     public boolean isPauseScreen() {
         // On a server, where Minecraft pauses for no screen, PhotoFreeze holds the world instead.
@@ -111,198 +134,396 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
         return true;
     }
 
-    @Override
-    protected void init() {
-        this.sliders.clear();
-        this.buttons.clear();
-        this.headers.clear();
-        this.activeSlider = null;
+    // ---- the controls ----
 
-        this.panelW = Math.min(212, Math.max(180, this.width / 4));
-        int margin = 6;
-        this.panelX = this.width - this.panelW - margin;
-        this.panelY = margin;
-        // On a short screen the groups lose their names so the panels still fit.
-        boolean named = this.height >= 320;
+    /** One control of the panel: where it is, and what the mouse does on it. */
+    private abstract class Control {
+        final int x;
+        final int y;
+        final int w;
+        final int h;
+        final String tip;
 
-        int innerX = this.panelX + PAD;
-        int innerW = this.panelW - PAD * 2;
-        int halfW = (innerW - 4) / 2;
-        int y = this.panelY + 18;
+        Control(int x, int y, int w, int h, String tip) {
+            this.x = x;
+            this.y = y;
+            this.w = w;
+            this.h = h;
+            this.tip = tip;
+        }
 
-        // The camera: a look sets the lens, the depth of field and the exposure together, and the groups below
-        // fine-tune each.
-        button(() -> Component.translatable("gui.radiante.photo.look", PhotoCinema.look() == null
-                ? Component.translatable("gui.radiante.photo.preset.pick")
-                : Component.translatable(PhotoCinema.look().key())),
-            "gui.radiante.photo.look.tooltip", innerX, y, innerW,
-            () -> PhotoCinema.cycleLook(1), () -> PhotoCinema.cycleLook(-1), () -> true, false);
-        y += BUTTON_H + 4;
+        boolean over(double mx, double my) {
+            return inside(mx, my, this.x, this.y, this.w, this.h);
+        }
 
-        y = header(named, "gui.radiante.photo.group.lens", innerX, y, innerW);
-        button(() -> Component.translatable("gui.radiante.photo.lens", PhotoCinema.focalLabel()),
-            "gui.radiante.photo.lens.tooltip", innerX, y, innerW,
-            () -> PhotoCinema.cycleLens(1), () -> PhotoCinema.cycleLens(-1), () -> true, false);
-        y += BUTTON_H + 4;
-        addSlider("gui.radiante.photo.fov", "gui.radiante.photo.fov.tooltip", innerX, y, innerW,
-            () -> (PhotoMode.fovDegrees() - 15.0f) / (120.0f - 15.0f),
-            t -> PhotoMode.setFovDegrees(15.0f + t * (120.0f - 15.0f)),
-            () -> Component.literal(Math.round(PhotoMode.fovDegrees()) + "° · " + PhotoCinema.focalLabel()),
-            () -> true);
-        y += ROW_H;
-        addSlider("gui.radiante.photo.roll", "gui.radiante.photo.roll.tooltip", innerX, y, innerW,
-            () -> (PhotoMode.rollDegrees() + 45.0f) / 90.0f,
-            t -> PhotoMode.setRollDegrees(-45.0f + t * 90.0f),
-            () -> Component.literal(String.format(Locale.ROOT, "%+.1f°", PhotoMode.rollDegrees())),
-            () -> true);
-        y += ROW_H + 2;
+        abstract void draw(GuiGraphicsExtractor g, boolean hover, int mouseX);
 
-        y = header(named, "gui.radiante.photo.group.focus", innerX, y, innerW);
-        addSlider("gui.radiante.photo.aperture", "gui.radiante.photo.aperture.tooltip", innerX, y, innerW,
-            () -> PhotoMode.apertureRadius() / 0.40f,
-            t -> PhotoMode.setApertureRadius(t * 0.40f),
-            () -> PhotoMode.apertureRadius() < 1.0e-4f
-                ? Component.translatable("gui.radiante.photo.aperture.pinhole")
-                : Component.literal(String.format(Locale.ROOT, "%.3f", PhotoMode.apertureRadius())),
-            () -> true);
-        y += ROW_H;
-        addSlider("gui.radiante.photo.focus_distance", "gui.radiante.photo.focus_distance.tooltip", innerX, y, innerW,
-            () -> focusToNorm(PhotoMode.focusDistance()),
-            t -> PhotoMode.setFocusDistance(normToFocus(t)),
-            () -> Component.translatable("gui.radiante.photo.blocks_value",
-                String.format(Locale.ROOT, "%.2f", PhotoMode.focusDistance())),
-            () -> PhotoMode.apertureRadius() >= 1.0e-4f);
-        y += ROW_H + 2;
-        button(() -> PhotoMode.blades() < 3
-                ? Component.translatable("gui.radiante.photo.blades.round")
-                : Component.translatable("gui.radiante.photo.blades.count", PhotoMode.blades()),
-            "gui.radiante.photo.blades.tooltip", innerX, y, innerW,
-            PhotoMode::cycleBlades, null, () -> true, false);
-        y += BUTTON_H + 4;
-        addSlider("gui.radiante.photo.blade_angle", "gui.radiante.photo.blade_angle.tooltip", innerX, y, innerW,
-            () -> PhotoMode.bladeRotationDegrees() / 180.0f,
-            t -> PhotoMode.setBladeRotationDegrees(t * 180.0f),
-            () -> Component.literal(Math.round(PhotoMode.bladeRotationDegrees()) + "°"),
-            () -> PhotoMode.blades() >= 3 && PhotoMode.apertureRadius() >= 1.0e-4f);
-        y += ROW_H + 2;
+        abstract void press(double mx, boolean right);
 
-        addSlider("gui.radiante.photo.exposure", "gui.radiante.photo.exposure.tooltip", innerX, y, innerW,
-            () -> (PhotoMode.exposureBias() + 4.0f) / 8.0f,
-            t -> PhotoMode.setExposureBias(-4.0f + t * 8.0f),
-            () -> Component.literal(String.format(Locale.ROOT, "%+.2f EV", PhotoMode.exposureBias())),
-            () -> true);
-        y += ROW_H + 4;
-
-        // Reset / Hide UI / Close
-        int thirdW = (innerW - 8) / 3;
-        button(() -> Component.translatable("gui.radiante.photo.reset"), "gui.radiante.photo.reset.tooltip",
-            innerX, y, thirdW, () -> PhotoMode.resetParameters(this.minecraft), null, () -> true, false);
-        button(() -> Component.translatable("gui.radiante.photo.hide_ui"), "gui.radiante.photo.hide_ui.tooltip",
-            innerX + thirdW + 4, y, thirdW, () -> this.hudHidden = true, null, () -> true, false);
-        int closeX = innerX + (thirdW + 4) * 2;
-        button(() -> Component.translatable("gui.done"), null, closeX, y, innerX + innerW - closeX, this::onClose,
-            null, () -> true, false);
-        y += BUTTON_H + PAD;
-
-        this.panelH = y - this.panelY;
-        initCinema(margin, named);
+        void scroll(int step) {
+        }
     }
 
-    /** The photo's panel: the frame, the scene, how it is rendered and where it is saved. */
-    private void initCinema(int margin, boolean named) {
-        this.cinemaW = this.panelW;
-        this.cinemaX = margin;
-        this.cinemaY = margin;
-        int innerX = this.cinemaX + PAD;
-        int innerW = this.cinemaW - PAD * 2;
-        int halfW = (innerW - 4) / 2;
-        // Under the title, the sample count and its bar.
-        int y = this.cinemaY + 36;
-        Supplier<Boolean> inWorld = () -> this.minecraft != null && PhotoCinema.ownsWorld(this.minecraft);
+    private final class Slider extends Control {
+        final Component label;
+        final Supplier<Float> get;
+        final Consumer<Float> set;
+        final Supplier<Component> value;
+        final Runnable standard;
 
-        y = header(named, "gui.radiante.photo.group.framing", innerX, y, innerW);
-        button(() -> Component.translatable("gui.radiante.photo.frame",
-                Component.translatable(PhotoCinema.frame().label())),
-            "gui.radiante.photo.frame.tooltip", innerX, y, halfW,
-            () -> PhotoCinema.cycleFrame(1), () -> PhotoCinema.cycleFrame(-1), () -> true, false);
-        button(() -> Component.translatable("gui.radiante.photo.guides."
-                + PhotoCinema.guides().name().toLowerCase(Locale.ROOT)),
-            "gui.radiante.photo.guides.tooltip", innerX + halfW + 4, y, innerW - halfW - 4,
-            () -> PhotoCinema.cycleGuides(1), () -> PhotoCinema.cycleGuides(-1), () -> true, false);
-        y += BUTTON_H + 4;
-        button(() -> Component.translatable(PhotoWatermark.corner().key()), "gui.radiante.photo.logo.tooltip",
-            innerX, y, innerW, () -> PhotoWatermark.cycle(1), () -> PhotoWatermark.cycle(-1), () -> true, false);
-        y += BUTTON_H + 4;
+        Slider(int x, int y, int w, String key, Supplier<Float> get, Consumer<Float> set, Supplier<Component> value,
+            Runnable standard) {
+            super(x, y, w, SLIDER_H, K + key + ".tooltip");
+            this.label = Component.translatable(K + key);
+            this.get = get;
+            this.set = set;
+            this.value = value;
+            this.standard = standard;
+        }
 
-        // A time of day and a weather for the photo alone, on a server as well (PhotoCinema).
-        y = header(named, "gui.radiante.photo.group.scene", innerX, y, innerW);
-        button(() -> Component.translatable(PhotoMode.isFrozen()
-                ? "gui.radiante.photo.world.frozen" : "gui.radiante.photo.world.moving"),
-            "gui.radiante.photo.world.tooltip", innerX, y, innerW, this::toggleFrozen, null,
-            () -> !PhotoMode.isCapturePending(), false);
-        y += BUTTON_H + 4;
-        button(() -> Component.translatable("gui.radiante.photo.scene", PhotoCinema.scene() == null
-                ? Component.translatable("gui.radiante.photo.preset.pick")
-                : Component.translatable(PhotoCinema.scene().key())),
-            "gui.radiante.photo.scene.tooltip", innerX, y, innerW,
-            () -> PhotoCinema.cycleScene(this.minecraft, 1), () -> PhotoCinema.cycleScene(this.minecraft, -1),
-            inWorld, false);
-        y += BUTTON_H + 4;
-        addSlider("gui.radiante.photo.time", "gui.radiante.photo.time.tooltip", innerX, y, innerW,
-            () -> Math.max(0L, PhotoCinema.dayTime(this.minecraft)) / 24000.0f,
-            t -> {
-                // In quarters of an hour: every step starts the picture over.
-                long ticks = Math.round(t * 24000.0) / 250L * 250L;
-                if (Math.abs(ticks - PhotoCinema.dayTime(this.minecraft)) >= 250L) {
-                    PhotoCinema.setDayTime(this.minecraft, ticks);
-                }
-            },
-            () -> Component.literal(PhotoCinema.clock(Math.max(0L, PhotoCinema.dayTime(this.minecraft)))),
-            inWorld);
-        y += ROW_H + 2;
-        button(() -> Component.translatable(PhotoCinema.weatherKey(this.minecraft)),
-            "gui.radiante.photo.weather.tooltip", innerX, y, halfW,
-            () -> PhotoCinema.cycleWeather(this.minecraft, 1), () -> PhotoCinema.cycleWeather(this.minecraft, -1),
-            inWorld, false);
-        button(() -> Component.translatable("gui.radiante.photo.scene.world"),
-            "gui.radiante.photo.scene.world.tooltip", innerX + halfW + 4, y, innerW - halfW - 4,
-            () -> PhotoCinema.resetScene(this.minecraft), null, PhotoCinema::sceneChanged, false);
-        y += BUTTON_H + 4;
+        @Override
+        void draw(GuiGraphicsExtractor g, boolean hover, int mouseX) {
+            boolean lit = hover || activeSlider == this;
+            Component shown = this.value.get();
+            g.text(font, this.label, this.x, this.y + 2, TEXT);
+            g.text(font, shown, this.x + this.w - font.width(shown), this.y + 2, lit ? ACCENT : TEXT_DIM);
+            int track = this.y + 13;
+            int at = Math.round(this.w * Math.clamp(this.get.get(), 0.0f, 1.0f));
+            g.fill(this.x, track, this.x + this.w, track + 2, PANEL_DARK);
+            g.fill(this.x, track, this.x + at, track + 2, ACCENT);
+            int knob = Math.clamp(this.x + at - 1, this.x, this.x + this.w - 3);
+            g.fill(knob, track - 2, knob + 3, track + 4, lit ? TEXT : ACCENT);
+        }
 
-        y = header(named, "gui.radiante.photo.group.render", innerX, y, innerW);
-        button(() -> Component.translatable("gui.radiante.photo.target_samples", PhotoMode.targetSamples()),
-            "gui.radiante.photo.target_samples.tooltip", innerX, y, halfW,
-            PhotoMode::cycleTargetSamples, null, () -> true, false);
-        button(() -> Component.translatable(PhotoMode.hideHands()
-                ? "gui.radiante.photo.hands.hidden" : "gui.radiante.photo.hands.shown"),
-            "gui.radiante.photo.hands.tooltip", innerX + halfW + 4, y, innerW - halfW - 4,
-            () -> PhotoMode.setHideHands(!PhotoMode.hideHands()), null, () -> true, false);
-        y += BUTTON_H + 4;
-        button(() -> Component.translatable(PhotoMode.denoise()
-                ? "gui.radiante.photo.denoiser.on" : "gui.radiante.photo.denoiser.off"),
-            "gui.radiante.photo.denoiser.tooltip", innerX, y, innerW,
-            () -> PhotoMode.setDenoise(!PhotoMode.denoise()), null, () -> true, false);
-        y += BUTTON_H + 4;
+        void at(double mx) {
+            this.set.accept(Math.clamp((float) ((mx - this.x) / Math.max(1, this.w)), 0.0f, 1.0f));
+        }
 
-        y = header(named, "gui.radiante.photo.group.save", innerX, y, innerW);
-        Supplier<Boolean> idle = () -> !PhotoMode.isCapturePending();
-        button(() -> Component.translatable("gui.radiante.photo.save_png"), "gui.radiante.photo.save_png.tooltip",
-            innerX, y, halfW, () -> save(true, false), null, idle, true);
-        button(() -> Component.translatable("gui.radiante.photo.save_exr"), "gui.radiante.photo.save_exr.tooltip",
-            innerX + halfW + 4, y, innerW - halfW - 4, () -> save(false, true), null, idle, true);
-        y += BUTTON_H + 3;
-        button(() -> Component.translatable("gui.radiante.photo.save_both"), "gui.radiante.photo.save_both.tooltip",
-            innerX, y, halfW, () -> save(true, true), null, idle, true);
-        button(() -> Component.translatable("gui.radiante.photo.open_folder"),
-            "gui.radiante.photo.open_folder.tooltip", innerX + halfW + 4, y, innerW - halfW - 4,
-            () -> {
-                if (this.minecraft != null) {
-                    Path dir = this.minecraft.gameDirectory.toPath().resolve("screenshots");
-                    VersionCompat.openFolder(dir);
-                }
-            }, null, () -> true, false);
-        y += BUTTON_H + PAD;
-        this.cinemaH = y - this.cinemaY;
+        @Override
+        void press(double mx, boolean right) {
+            long now = System.currentTimeMillis();
+            if (right || lastPressed == this && now - lastPressedMillis < DOUBLE_CLICK_MILLIS) {
+                lastPressed = null;
+                this.standard.run();
+                return;
+            }
+            lastPressed = this;
+            lastPressedMillis = now;
+            activeSlider = this;
+            at(mx);
+        }
+
+        @Override
+        void scroll(int step) {
+            this.set.accept(Math.clamp(this.get.get() + step * 0.01f, 0.0f, 1.0f));
+        }
+    }
+
+    /** A value with an arrow on each side, as in the settings. */
+    private final class Choice extends Control {
+        final Component label;
+        final Supplier<Component> value;
+        final IntConsumer step;
+
+        Choice(int x, int y, int w, String key, Supplier<Component> value, IntConsumer step) {
+            super(x, y, w, CHOICE_H, K + key + ".tooltip");
+            this.label = Component.translatable(K + key);
+            this.value = value;
+            this.step = step;
+        }
+
+        private int left() {
+            return this.x + this.w - font.width(this.value.get()) - 18;
+        }
+
+        @Override
+        void draw(GuiGraphicsExtractor g, boolean hover, int mouseX) {
+            Component shown = this.value.get();
+            int left = left();
+            boolean back = hover && mouseX >= left - 2 && mouseX < left + 8;
+            g.text(font, this.label, this.x, this.y + 4, TEXT);
+            g.text(font, "‹", left, this.y + 4, back ? ACCENT : TEXT_DIM);
+            g.text(font, shown, left + 9, this.y + 4, hover ? ACCENT : TEXT_DIM);
+            g.text(font, "›", this.x + this.w - 5, this.y + 4, hover && !back ? ACCENT : TEXT_DIM);
+        }
+
+        @Override
+        void press(double mx, boolean right) {
+            int left = left();
+            this.step.accept(right || mx >= left - 2 && mx < left + 8 ? -1 : 1);
+        }
+
+        @Override
+        void scroll(int step) {
+            this.step.accept(-step);
+        }
+    }
+
+    /** One of a group to pick from, lit while it is the one; or, with nothing to be lit by, a button. */
+    private final class Chip extends Control {
+        final Component label;
+        final BooleanSupplier chosen;
+        final Runnable pick;
+
+        Chip(int x, int y, int w, Component label, String tip, BooleanSupplier chosen, Runnable pick) {
+            super(x, y, w, CHIP_H, tip);
+            this.label = label;
+            this.chosen = chosen;
+            this.pick = pick;
+        }
+
+        @Override
+        void draw(GuiGraphicsExtractor g, boolean hover, int mouseX) {
+            boolean on = this.chosen.getAsBoolean();
+            g.fill(this.x, this.y, this.x + this.w, this.y + this.h, hover ? PANEL_DARK : BUTTON_FILL);
+            if (on) {
+                g.outline(this.x, this.y, this.w, this.h, ACCENT);
+            }
+            g.centeredText(font, fitted(this.label, this.w - 4), this.x + this.w / 2, this.y + 3,
+                on || hover ? ACCENT : TEXT);
+        }
+
+        @Override
+        void press(double mx, boolean right) {
+            this.pick.run();
+        }
+    }
+
+    private record BarButton(Supplier<Component> label, String tip, int x, int w, Runnable action,
+                             BooleanSupplier enabled, boolean main) {
+    }
+
+    private Component fitted(Component text, int width) {
+        if (this.font.width(text) <= width) {
+            return text;
+        }
+        return Component.literal(this.font.plainSubstrByWidth(text.getString(), Math.max(0, width - 5)) + "…");
+    }
+
+    // ---- laying out ----
+
+    @Override
+    protected void init() {
+        this.activeSlider = null;
+        layOut();
+    }
+
+    private String layoutKey() {
+        return tab + " " + (PhotoMode.apertureRadius() > SHARP) + " " + (PhotoMode.blades() >= 3) + " "
+            + PhotoMode.isFrozen() + " " + PhotoMode.isCapturePending() + " " + PhotoMode.denoise();
+    }
+
+    private void layOut() {
+        this.laidOutFor = layoutKey();
+        this.controls.clear();
+        this.panelW = Math.min(212, Math.max(196, this.width / 4));
+        this.panelX = this.width - this.panelW - MARGIN;
+        this.panelY = MARGIN;
+        int x = this.panelX + PAD;
+        int w = this.panelW - PAD * 2;
+        int y = this.panelY + TAB_H + PAD;
+        y = switch (tab) {
+            case CAMERA -> cameraTab(x, y, w);
+            case SCENE -> sceneTab(x, y, w);
+            case FRAME -> frameTab(x, y, w);
+            case SAVE -> saveTab(x, y, w);
+        };
+        this.panelH = y + PAD - 2 - this.panelY;
+        layOutBar();
+    }
+
+    /** Chips in a grid, the last as wide as what is left of its row; the y under it. */
+    private int chips(int x, int y, int w, int columns, List<Chip> made) {
+        Chip last = made.removeLast();
+        made.add(new Chip(last.x, last.y, x + w - last.x, last.label, last.tip, last.chosen, last.pick));
+        this.controls.addAll(made);
+        int rows = (made.size() + columns - 1) / columns;
+        return y + rows * (CHIP_H + 2) + 3;
+    }
+
+    private Chip chip(int index, int columns, int x, int y, int w, Component label, String tip, BooleanSupplier chosen,
+        Runnable pick) {
+        int step = (w + 2) / columns;
+        return new Chip(x + index % columns * step, y + index / columns * (CHIP_H + 2), step - 2, label, tip, chosen, pick);
+    }
+
+    private int cameraTab(int x, int y, int w) {
+        List<Chip> looks = new ArrayList<>();
+        for (PhotoCinema.Look look : PhotoCinema.Look.values()) {
+            looks.add(chip(looks.size(), 3, x, y, w, Component.translatable(look.key()), K + "look.tooltip",
+                () -> PhotoCinema.look() == look, () -> PhotoCinema.setLook(this.minecraft, look)));
+        }
+        looks.add(chip(looks.size(), 3, x, y, w, Component.translatable(K + "reset"), K + "reset.tooltip", () -> false,
+            () -> PhotoMode.resetParameters(this.minecraft)));
+        y = chips(x, y, w, 3, looks);
+
+        this.controls.add(new Choice(x, y, w, "lens", () -> Component.literal(PhotoCinema.focalLabel()),
+            PhotoCinema::cycleLens));
+        y += CHOICE_H;
+        this.controls.add(new Slider(x, y, w, "fov", () -> (PhotoMode.fovDegrees() - 15.0f) / 105.0f,
+            t -> PhotoMode.setFovDegrees(15.0f + t * 105.0f),
+            () -> Component.literal(Math.round(PhotoMode.fovDegrees()) + "°"),
+            () -> PhotoMode.setFovDegrees(PhotoMode.initialFovDegrees())));
+        y += SLIDER_H;
+        this.controls.add(new Slider(x, y, w, "roll", () -> (PhotoMode.rollDegrees() + 45.0f) / 90.0f, t -> {
+            // Level is easy to find again.
+            float degrees = -45.0f + t * 90.0f;
+            PhotoMode.setRollDegrees(Math.abs(degrees) < 0.8f ? 0.0f : degrees);
+        }, () -> Component.literal(String.format(Locale.ROOT, "%+.1f°", PhotoMode.rollDegrees())),
+            () -> PhotoMode.setRollDegrees(0.0f)));
+        y += SLIDER_H;
+        this.controls.add(new Slider(x, y, w, "exposure", () -> (PhotoMode.exposureBias() + 4.0f) / 8.0f,
+            t -> PhotoMode.setExposureBias(-4.0f + t * 8.0f),
+            () -> Component.literal(String.format(Locale.ROOT, "%+.2f EV", PhotoMode.exposureBias())),
+            PhotoMode::resetExposure));
+        y += SLIDER_H;
+        this.controls.add(new Slider(x, y, w, "aperture",
+            () -> (float) Math.sqrt(PhotoMode.apertureRadius() / MAX_APERTURE),
+            t -> PhotoMode.setApertureRadius(t < 0.02f ? 0.0f : t * t * MAX_APERTURE),
+            () -> PhotoMode.apertureRadius() <= SHARP ? Component.translatable(K + "aperture.pinhole")
+                : Component.literal(Math.round(100.0 * Math.sqrt(PhotoMode.apertureRadius() / MAX_APERTURE)) + "%"),
+            () -> PhotoMode.setApertureRadius(0.0f)));
+        y += SLIDER_H;
+        if (PhotoMode.apertureRadius() <= SHARP) {
+            return y;
+        }
+        this.controls.add(new Slider(x, y, w, "focus_distance", () -> focusToNorm(PhotoMode.focusDistance()),
+            t -> PhotoMode.setFocusDistance(normToFocus(t)),
+            () -> Component.translatable(K + "blocks_value",
+                String.format(Locale.ROOT, PhotoMode.focusDistance() < 10.0f ? "%.2f" : "%.1f", PhotoMode.focusDistance())),
+            () -> PhotoMode.focusOnCentre(this.minecraft)));
+        y += SLIDER_H;
+        this.controls.add(new Choice(x, y, w, "blades", () -> PhotoMode.blades() < 3
+            ? Component.translatable(K + "blades.round") : Component.translatable(K + "blades.count", PhotoMode.blades()),
+            PhotoMode::cycleBlades));
+        y += CHOICE_H;
+        if (PhotoMode.blades() >= 3) {
+            this.controls.add(new Slider(x, y, w, "blade_angle", () -> PhotoMode.bladeRotationDegrees() / 180.0f,
+                t -> PhotoMode.setBladeRotationDegrees(t * 180.0f),
+                () -> Component.literal(Math.round(PhotoMode.bladeRotationDegrees()) + "°"),
+                () -> PhotoMode.setBladeRotationDegrees(0.0f)));
+            y += SLIDER_H;
+        }
+        return y;
+    }
+
+    /** A time of day and a weather for the photo alone, on a server as well (PhotoCinema). */
+    private int sceneTab(int x, int y, int w) {
+        Minecraft game = Minecraft.getInstance();
+        List<Chip> scenes = new ArrayList<>();
+        scenes.add(chip(0, 2, x, y, w, Component.translatable(K + "scene.world"), K + "scene.world.tooltip",
+            () -> !PhotoCinema.sceneChanged(), () -> PhotoCinema.resetScene(game)));
+        for (PhotoCinema.Scene scene : PhotoCinema.Scene.values()) {
+            scenes.add(chip(scenes.size(), 2, x, y, w, Component.translatable(scene.key()), K + "scene.tooltip",
+                () -> PhotoCinema.scene() == scene, () -> PhotoCinema.setScene(game, scene)));
+        }
+        y = chips(x, y, w, 2, scenes);
+        this.controls.add(new Slider(x, y, w, "time", () -> Math.max(0L, PhotoCinema.dayTime(game)) / 24000.0f, t -> {
+            long ticks = Math.min(23999L, Math.round(t * 24000.0) / 50L * 50L);
+            if (Math.abs(ticks - PhotoCinema.dayTime(game)) >= 50L) {
+                PhotoCinema.setDayTime(game, ticks);
+            }
+        }, () -> Component.literal(PhotoCinema.clock(Math.max(0L, PhotoCinema.dayTime(game)))),
+            () -> PhotoCinema.resetScene(game)));
+        y += SLIDER_H;
+        this.controls.add(new Choice(x, y, w, "weather", () -> Component.translatable(PhotoCinema.weatherKey(game)),
+            step -> PhotoCinema.cycleWeather(game, step)));
+        return y + CHOICE_H;
+    }
+
+    private int frameTab(int x, int y, int w) {
+        List<Chip> frames = new ArrayList<>();
+        for (int i = 0; i < PhotoCinema.frameCount(); i++) {
+            int index = i;
+            frames.add(chip(i, 4, x, y, w, Component.translatable(PhotoCinema.frame(i).label()), K + "frame.tooltip",
+                () -> PhotoCinema.frame() == PhotoCinema.frame(index), () -> PhotoCinema.setFrame(index)));
+        }
+        y = chips(x, y, w, 4, frames);
+        this.controls.add(new Choice(x, y, w, "guides",
+            () -> Component.translatable(K + "guides." + PhotoCinema.guides().name().toLowerCase(Locale.ROOT)),
+            PhotoCinema::cycleGuides));
+        y += CHOICE_H;
+        this.controls.add(new Choice(x, y, w, "logo", () -> Component.translatable(PhotoWatermark.corner().key()),
+            PhotoWatermark::cycle));
+        y += CHOICE_H;
+        this.controls.add(new Choice(x, y, w, "hands",
+            () -> Component.translatable(K + (PhotoMode.hideHands() ? "hands.hidden" : "hands.shown")),
+            step -> PhotoMode.setHideHands(!PhotoMode.hideHands())));
+        return y + CHOICE_H;
+    }
+
+    private int saveTab(int x, int y, int w) {
+        List<Chip> samples = new ArrayList<>();
+        for (int count : PhotoMode.TARGET_SAMPLE_PRESETS) {
+            samples.add(chip(samples.size(), 4, x, y, w, Component.translatable(K + "samples." + count),
+                K + "target_samples.tooltip", () -> PhotoMode.targetSamples() == count,
+                () -> PhotoMode.setTargetSamples(count)));
+        }
+        y = chips(x, y, w, 4, samples);
+        if (PhotoMode.denoise()) {
+            // Without the denoiser there is no upscaler either: every pixel is traced already.
+            this.controls.add(new Choice(x, y, w, "detail",
+                () -> Component.translatable(K + "detail." + PhotoMode.detail().name().toLowerCase(Locale.ROOT)), step -> {
+                    PhotoMode.Detail[] all = PhotoMode.Detail.values();
+                    PhotoMode.setDetail(all[Math.floorMod(PhotoMode.detail().ordinal() + step, all.length)]);
+                }));
+            y += CHOICE_H;
+        }
+        this.controls.add(new Choice(x, y, w, "denoiser",
+            () -> Component.translatable(K + (PhotoMode.denoise() ? "denoiser.on" : "denoiser.off")),
+            step -> PhotoMode.setDenoise(!PhotoMode.denoise())));
+        y += CHOICE_H;
+        this.controls.add(new Choice(x, y, w, "format",
+            () -> Component.translatable(K + "format." + PhotoMode.format().name().toLowerCase(Locale.ROOT)), step -> {
+                PhotoMode.Format[] all = PhotoMode.Format.values();
+                PhotoMode.setFormat(all[Math.floorMod(PhotoMode.format().ordinal() + step, all.length)]);
+            }));
+        y += CHOICE_H + 2;
+        this.controls.add(new Chip(x, y, w, Component.translatable(K + "open_folder"), K + "open_folder.tooltip",
+            () -> false, () -> VersionCompat.openFolder(
+                Minecraft.getInstance().gameDirectory.toPath().resolve("screenshots"))));
+        return y + CHIP_H + 2;
+    }
+
+    /** What every photo needs, under the view: hold the world, save, hide the controls, leave. */
+    private void layOutBar() {
+        this.bar.clear();
+        int room = this.panelX - MARGIN * 2;
+        List<Object[]> wanted = new ArrayList<>();
+        wanted.add(new Object[] {Component.translatable(K + (PhotoMode.isFrozen() ? "world.frozen" : "world.moving")),
+            K + "world.tooltip", (Runnable) this::toggleFrozen, false});
+        wanted.add(new Object[] {Component.translatable(K + (PhotoMode.isCapturePending() ? "cancel" : "save")),
+            K + (PhotoMode.isCapturePending() ? "cancel.tooltip" : "save.tooltip"), (Runnable) this::save, true});
+        wanted.add(new Object[] {Component.translatable(K + "hide_ui"), K + "hide_ui.tooltip",
+            (Runnable) () -> this.hudHidden = true, false});
+        wanted.add(new Object[] {Component.translatable("gui.done"), K + "done.tooltip", (Runnable) this::onClose, false});
+        int total = total(wanted);
+        if (total > room) {
+            // Hiding the controls has its key, H.
+            wanted.remove(2);
+            total = total(wanted);
+        }
+        this.barW = Math.min(total, room);
+        this.barX = MARGIN + (room - this.barW) / 2;
+        this.barY = this.height - MARGIN - BAR_H;
+        int x = this.barX;
+        for (Object[] one : wanted) {
+            Component label = (Component) one[0];
+            boolean main = (Boolean) one[3];
+            int w = this.font.width(label) + (main ? 24 : 12);
+            BooleanSupplier enabled = one[1].equals(K + "world.tooltip")
+                ? () -> !PhotoMode.isCapturePending() : () -> true;
+            this.bar.add(new BarButton(() -> label, (String) one[1], x, w, (Runnable) one[2], enabled, main));
+            x += w + 3;
+        }
+    }
+
+    private int total(List<Object[]> wanted) {
+        int total = -3;
+        for (Object[] one : wanted) {
+            total += this.font.width((Component) one[0]) + ((Boolean) one[3] ? 24 : 12) + 3;
+        }
+        return total;
     }
 
     private void toggleFrozen() {
@@ -311,25 +532,39 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
         }
     }
 
-    private void save(boolean png, boolean exr) {
-        if (this.minecraft != null) {
-            PhotoMode.requestSave(this.minecraft, png, exr, true);
+    private void save() {
+        if (this.minecraft == null) {
+            return;
+        }
+        if (PhotoMode.isCapturePending()) {
+            PhotoMode.cancelSave();
+        } else {
+            PhotoMode.save(this.minecraft);
         }
     }
 
-    private void button(Supplier<Component> label, String tooltipKey, int x, int y, int w, Runnable action,
-        Runnable back, Supplier<Boolean> enabled, boolean accent) {
-        this.buttons.add(new ButtonBox(label, tooltipKey, x, y, w, BUTTON_H, action, back, enabled, accent));
+    private static float focusToNorm(float dist) {
+        float clamped = Math.clamp(dist, 0.25f, 128.0f);
+        return (float) Math.sqrt((clamped - 0.25f) / (128.0f - 0.25f));
     }
 
-    /** A group's name at y; the y its first control starts at. */
-    private int header(boolean named, String key, int x, int y, int w) {
-        if (!named) {
-            return y;
-        }
-        this.headers.add(new Header(key, x, y, w));
-        return y + HEADER_H;
+    private static float normToFocus(float norm) {
+        float t = Math.clamp(norm, 0.0f, 1.0f);
+        return 0.25f + t * t * (128.0f - 0.25f);
     }
+
+    public boolean allowsKeyboardMove() {
+        // Nor while a photo is taken: the camera would leave it half done.
+        return this.activeSlider == null && !PhotoMode.isCapturePending();
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        PhotoMode.pollStatus();
+    }
+
+    // ---- drawing ----
 
     /** The part of the screen inside the chosen frame (Photo Mode's Frame), as x, y, width, height. */
     private int[] frameRect() {
@@ -349,14 +584,14 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
     /** The frame's bars, as the saved photo is cut, and the composition guides inside it. */
     private void drawFrame(GuiGraphicsExtractor g, boolean guides) {
         int[] r = frameRect();
-        int bar = 0xF0000000;
+        int shade = 0xF0000000;
         if (r[1] > 0) {
-            g.fill(0, 0, this.width, r[1], bar);
-            g.fill(0, r[1] + r[3], this.width, this.height, bar);
+            g.fill(0, 0, this.width, r[1], shade);
+            g.fill(0, r[1] + r[3], this.width, this.height, shade);
         }
         if (r[0] > 0) {
-            g.fill(0, 0, r[0], this.height, bar);
-            g.fill(r[0] + r[2], 0, this.width, this.height, bar);
+            g.fill(0, 0, r[0], this.height, shade);
+            g.fill(r[0] + r[2], 0, this.width, this.height, shade);
         }
         // The logo where the saved photo will have it (PhotoWatermark), with the controls hidden too: it is part of
         // the picture.
@@ -407,187 +642,215 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
         }
     }
 
-    private void addSlider(String labelKey, String tooltipKey, int x, int y, int w,
-        Supplier<Float> normGetter, Consumer<Float> normSetter, Supplier<Component> valueText,
-        Supplier<Boolean> enabled) {
-        this.sliders.add(new SliderRow(labelKey, tooltipKey, x, y, w, normGetter, normSetter, valueText, enabled));
-    }
-
-    private static float focusToNorm(float dist) {
-        float clamped = Math.clamp(dist, 0.25f, 128.0f);
-        return (float) Math.sqrt((clamped - 0.25f) / (128.0f - 0.25f));
-    }
-
-    private static float normToFocus(float norm) {
-        float t = Math.clamp(norm, 0.0f, 1.0f);
-        return 0.25f + t * t * (128.0f - 0.25f);
-    }
-
-    public boolean allowsKeyboardMove() {
-        return this.activeSlider == null;
-    }
-
-    @Override
-    public void tick() {
-        super.tick();
-        PhotoMode.pollStatus();
-    }
-
     @Override
     protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         PhotoMode.pollStatus();
+        measureRate();
         drawFrame(g, !this.hudHidden);
+        drawFocusMark(g);
         if (this.hudHidden) {
             if (PhotoMode.isCapturePending()) {
-                drawProgressPill(g);
+                drawBanner(g, progress(), ACCENT);
             }
+            return;
+        }
+        // Not under a slider in hand: it would jump as controls come and go.
+        if (this.activeSlider == null && !this.laidOutFor.equals(layoutKey())) {
+            layOut();
+        }
+
+        if (this.activeSlider != null) {
+            // Only the slider in hand, so what it does can be seen.
+            Slider s = this.activeSlider;
+            g.fill(this.panelX, s.y - 3, this.panelX + this.panelW, s.y + s.h + 3, PANEL);
+            s.draw(g, true, mouseX);
             return;
         }
 
         g.fill(this.panelX, this.panelY, this.panelX + this.panelW, this.panelY + this.panelH, PANEL);
         g.outline(this.panelX, this.panelY, this.panelW, this.panelH, 0x40FFFFFF);
-        g.fill(this.cinemaX, this.cinemaY, this.cinemaX + this.cinemaW, this.cinemaY + this.cinemaH, PANEL);
-        g.outline(this.cinemaX, this.cinemaY, this.cinemaW, this.cinemaH, 0x40FFFFFF);
-        g.text(this.font, Component.translatable("gui.radiante.photo.camera").withStyle(ChatFormatting.BOLD),
-            this.panelX + PAD, this.panelY + 5, TEXT);
-
-        // The photo's panel carries the title and how far the picture has come.
-        int innerX = this.cinemaX + PAD;
-        int innerW = this.cinemaW - PAD * 2;
-        int headerY = this.cinemaY + 5;
-        g.text(this.font, TITLE.copy().withStyle(ChatFormatting.BOLD), innerX, headerY, TEXT);
-
-        int current = PhotoMode.sampleCount();
-        int target = Math.max(1, PhotoMode.targetSamples());
-        int shownSamples = Math.min(current, target);
-        Component sampleLabel = PhotoMode.isFrozen()
-            ? Component.translatable("gui.radiante.photo.samples", shownSamples, target)
-            : Component.translatable("gui.radiante.photo.live");
-        g.text(this.font, sampleLabel, innerX, headerY + 11, current >= target ? ACCENT : TEXT_DIM);
-
-        // Progress bar
-        int barY = headerY + 22;
-        g.fill(innerX, barY, innerX + innerW, barY + 3, PANEL_DARK);
-        int fillW = Math.round(innerW * Math.clamp((float) shownSamples / (float) target, 0.0f, 1.0f));
-        if (fillW > 0) {
-            g.fill(innerX, barY, innerX + fillW, barY + 3, ACCENT);
-        }
-
-        // The groups' names, each with a line running on to the panel's edge.
-        for (Header header : this.headers) {
-            Component name = Component.translatable(header.key());
-            g.text(this.font, name, header.x(), header.y() + 1, TEXT_DIM);
-            int lineX = header.x() + this.font.width(name) + 4;
-            if (lineX < header.x() + header.w()) {
-                g.fill(lineX, header.y() + 5, header.x() + header.w(), header.y() + 6, 0x30FFFFFF);
-            }
-        }
-
-        Component activeTip = null;
-
-        // Sliders
-        for (SliderRow slider : this.sliders) {
-            boolean enabled = slider.enabled().get();
-            boolean hover = inside(mouseX, mouseY, slider.x(), slider.y(), slider.w(), ROW_H - 1);
+        drawTabs(g, mouseX, mouseY);
+        String tip = null;
+        for (Control control : this.controls) {
+            boolean hover = control.over(mouseX, mouseY);
             if (hover) {
-                g.fill(slider.x() - 2, slider.y(), slider.x() + slider.w() + 2, slider.y() + ROW_H - 1, ROW_HOVER);
-                if (slider.tooltipKey() != null) {
-                    activeTip = Component.translatable(slider.tooltipKey());
-                }
+                tip = control.tip;
             }
-            Component label = Component.translatable(slider.labelKey());
-            Component value = slider.valueText().get();
-            g.text(this.font, label, slider.x(), slider.y() + 1, enabled ? TEXT : DISABLED);
-            g.text(this.font, value, slider.x() + slider.w() - this.font.width(value), slider.y() + 1,
-                enabled ? (hover ? ACCENT : TEXT_DIM) : DISABLED);
-
-            int trackY = slider.y() + 11;
-            g.fill(slider.x(), trackY, slider.x() + slider.w(), trackY + 2, PANEL_DARK);
-            float norm = Math.clamp(slider.normGetter().get(), 0.0f, 1.0f);
-            int filled = Math.round(slider.w() * norm);
-            if (filled > 0) {
-                g.fill(slider.x(), trackY, slider.x() + filled, trackY + 2, enabled ? ACCENT : DISABLED);
-            }
+            control.draw(g, hover, mouseX);
         }
+        String barTip = drawBar(g, mouseX, mouseY);
+        drawTip(g, barTip != null ? barTip : tip, tip != null, mouseX, mouseY);
 
-        // Buttons
-        for (ButtonBox button : this.buttons) {
-            boolean enabled = button.enabled().get();
-            boolean hover = enabled && inside(mouseX, mouseY, button.x(), button.y(), button.w(), button.h());
-            g.fill(button.x(), button.y(), button.x() + button.w(), button.y() + button.h(),
-                hover ? PANEL_DARK : 0x90000000);
-            if (hover) {
-                g.fill(button.x(), button.y() + button.h() - 1, button.x() + button.w(), button.y() + button.h(), ACCENT);
-            }
-            int color = !enabled ? DISABLED : (hover || button.accent()) ? ACCENT : TEXT;
-            g.centeredText(this.font, button.label().get(), button.x() + button.w() / 2, button.y() + 4, color);
-            if (button.tooltipKey() != null && inside(mouseX, mouseY, button.x(), button.y(), button.w(), button.h())) {
-                activeTip = Component.translatable(button.tooltipKey());
-            }
-        }
-
-        // Bottom viewport hint & capture banner
-        int hintLeft = this.cinemaX + this.cinemaW + 6;
-        int maxHintRoom = this.panelX - 6 - hintLeft;
         if (PhotoMode.showsShareNotice()) {
             drawShareNotice(g);
-        } else if (maxHintRoom > 80) {
-            String rawHint = Component.translatable("gui.radiante.photo.controls_hint").getString();
-            if (this.font.width(rawHint) > maxHintRoom - 12) {
-                rawHint = this.font.plainSubstrByWidth(rawHint, Math.max(0, maxHintRoom - 18)) + "…";
-            }
-            int hintW = this.font.width(rawHint) + 12;
-            int hintY = this.height - 18;
-            g.fill(hintLeft, hintY, hintLeft + hintW, hintY + 13, PANEL);
-            g.text(this.font, Component.literal(rawHint), hintLeft + 6, hintY + 3, TEXT_DIM);
         }
-
-        if (PhotoMode.isCapturePending()) {
-            drawBanner(g, Component.translatable("gui.radiante.photo.saving_wait", shownSamples, target), ACCENT);
-        } else {
-            String banner = PhotoMode.activeBannerText();
-            if (!banner.isEmpty()) {
-                boolean failed = PhotoMode.didLastCaptureFail();
-                Component msg = failed
-                    ? Component.translatable("gui.radiante.photo.save_failed", banner)
-                    : Component.translatable("gui.radiante.photo.saved", banner);
-                drawBanner(g, msg, failed ? BAD : ACCENT);
-            }
-        }
-
-        if (activeTip != null) {
-            g.setTooltipForNextFrame(this.font.split(activeTip, 200), mouseX, mouseY);
+        String banner = PhotoMode.isCapturePending() ? "" : PhotoMode.activeBannerText();
+        if (!banner.isEmpty()) {
+            boolean failed = PhotoMode.didLastCaptureFail();
+            drawBanner(g, Component.translatable(K + (failed ? "save_failed" : "saved"), banner),
+                failed ? Theme.BAD : ACCENT);
         }
     }
 
-    private void drawProgressPill(GuiGraphicsExtractor g) {
-        int current = Math.min(PhotoMode.sampleCount(), PhotoMode.targetSamples());
-        Component text = Component.translatable("gui.radiante.photo.saving_wait", current, PhotoMode.targetSamples());
-        drawBanner(g, text, ACCENT);
+    private int tabAt(double mx, double my) {
+        if (!inside(mx, my, this.panelX, this.panelY, this.panelW, TAB_H)) {
+            return -1;
+        }
+        return Math.min(Tab.values().length - 1, (int) ((mx - this.panelX) * Tab.values().length / this.panelW));
+    }
+
+    private void drawTabs(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        int count = Tab.values().length;
+        int hovered = tabAt(mouseX, mouseY);
+        g.fill(this.panelX, this.panelY, this.panelX + this.panelW, this.panelY + TAB_H, PANEL_DARK);
+        for (Tab one : Tab.values()) {
+            int left = this.panelX + one.ordinal() * this.panelW / count;
+            int right = this.panelX + (one.ordinal() + 1) * this.panelW / count;
+            boolean open = one == tab;
+            if (open) {
+                g.fill(left, this.panelY + TAB_H - 1, right, this.panelY + TAB_H, ACCENT);
+            }
+            g.centeredText(this.font, fitted(one.title(), right - left - 4), (left + right) / 2, this.panelY + 5,
+                open ? ACCENT : hovered == one.ordinal() ? TEXT : TEXT_DIM);
+        }
+    }
+
+    /** The bar and, over it, how far the picture has come; the description of the button under the mouse. */
+    private String drawBar(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        int target = Math.max(1, PhotoMode.progressTarget());
+        float done = PhotoMode.isFrozen() ? Math.clamp((float) PhotoMode.sampleCount() / target, 0.0f, 1.0f) : 0.0f;
+        int top = this.barY - 16;
+        g.fill(this.barX - 4, top, this.barX + this.barW + 4, this.barY + BAR_H + 3, PANEL);
+        g.outline(this.barX - 4, top, this.barW + 8, BAR_H + 19, 0x40FFFFFF);
+        g.centeredText(this.font, fitted(progress(), this.barW), this.barX + this.barW / 2, top + 3,
+            done >= 1.0f ? ACCENT : TEXT_DIM);
+        g.fill(this.barX, this.barY - 3, this.barX + this.barW, this.barY - 1, PANEL_DARK);
+        g.fill(this.barX, this.barY - 3, this.barX + Math.round(this.barW * done), this.barY - 1, ACCENT);
+        String tip = null;
+        for (BarButton button : this.bar) {
+            boolean enabled = button.enabled().getAsBoolean();
+            boolean over = inside(mouseX, mouseY, button.x(), this.barY, button.w(), BAR_H);
+            if (over) {
+                tip = button.tip();
+            }
+            boolean lit = over && enabled;
+            int fill = button.main() && enabled ? ACCENT : lit ? PANEL_DARK : BUTTON_FILL;
+            g.fill(button.x(), this.barY, button.x() + button.w(), this.barY + BAR_H, fill);
+            if (lit) {
+                g.outline(button.x(), this.barY, button.w(), BAR_H, button.main() ? TEXT : ACCENT);
+            }
+            Component label = button.label().get();
+            int textX = button.x() + (button.w() - this.font.width(label)) / 2;
+            if (button.main() && enabled) {
+                g.text(this.font, label, textX, this.barY + 4, 0xFF10201A, false);
+            } else {
+                g.text(this.font, label, textX, this.barY + 4, !enabled ? DISABLED : lit ? ACCENT : TEXT);
+            }
+        }
+        return tip;
+    }
+
+    /** How the picture stands, in words. */
+    private Component progress() {
+        if (!PhotoMode.isFrozen()) {
+            return Component.translatable(K + "live");
+        }
+        int target = Math.max(1, PhotoMode.progressTarget());
+        int current = Math.min(PhotoMode.sampleCount(), target);
+        if (current >= target) {
+            return Component.translatable(K + "ready");
+        }
+        int percent = current * 100 / target;
+        if (current < 4 || this.samplesPerSecond < 0.5f) {
+            return Component.translatable(K + "developing", percent);
+        }
+        int seconds = (int) Math.ceil((target - current) / this.samplesPerSecond);
+        return Component.translatable(K + "developing_time", percent,
+            seconds >= 60 ? seconds / 60 + ":" + String.format(Locale.ROOT, "%02d", seconds % 60) : seconds + " s");
+    }
+
+    private void measureRate() {
+        int now = PhotoMode.sampleCount();
+        long millis = System.currentTimeMillis();
+        if (now < this.rateSamples || this.rateMillis == 0L) {
+            this.rateSamples = now;
+            this.rateMillis = millis;
+        } else if (millis - this.rateMillis >= 500L) {
+            float rate = (now - this.rateSamples) * 1000.0f / (millis - this.rateMillis);
+            this.samplesPerSecond = this.samplesPerSecond < 0.5f ? rate : this.samplesPerSecond * 0.6f + rate * 0.4f;
+            this.rateSamples = now;
+            this.rateMillis = millis;
+        }
+    }
+
+    /** What the control under the mouse does: under the panel, off the picture; where there is no room, at the mouse. */
+    private void drawTip(GuiGraphicsExtractor g, String key, boolean ofPanel, int mouseX, int mouseY) {
+        if (key == null) {
+            if (!PhotoMode.showsShareNotice()) {
+                drawHint(g);
+            }
+            return;
+        }
+        Component text = Component.translatable(key);
+        var lines = this.font.split(text, this.panelW - PAD * 2);
+        int h = lines.size() * 10 + 7;
+        int y = this.panelY + this.panelH + 4;
+        if (!ofPanel || y + h > this.height - MARGIN) {
+            g.setTooltipForNextFrame(this.font.split(text, 200), mouseX, mouseY);
+            return;
+        }
+        g.fill(this.panelX, y, this.panelX + this.panelW, y + h, PANEL);
+        for (int i = 0; i < lines.size(); i++) {
+            g.text(this.font, lines.get(i), this.panelX + PAD, y + 4 + i * 10, TEXT_DIM);
+        }
+    }
+
+    /** The keys, under the panel while the mouse is on nothing. */
+    private void drawHint(GuiGraphicsExtractor g) {
+        var lines = this.font.split(Component.translatable(K + "controls_hint"), this.panelW - PAD * 2);
+        int h = lines.size() * 10 + 7;
+        int y = this.panelY + this.panelH + 4;
+        if (y + h > this.height - MARGIN) {
+            return;
+        }
+        g.fill(this.panelX, y, this.panelX + this.panelW, y + h, 0x70101212);
+        for (int i = 0; i < lines.size(); i++) {
+            g.text(this.font, lines.get(i), this.panelX + PAD, y + 4 + i * 10, Theme.HINT);
+        }
+    }
+
+    /** Where the player clicked to focus: a frame that closes in on it, as a camera shows. */
+    private void drawFocusMark(GuiGraphicsExtractor g) {
+        long age = System.currentTimeMillis() - this.focusMarkMillis;
+        if (age >= FOCUS_MARK_MILLIS) {
+            return;
+        }
+        int half = 7 + Math.max(0, Math.round(8.0f * (1.0f - age / 200.0f)));
+        g.outline((int) this.focusMarkX - half, (int) this.focusMarkY - half, half * 2, half * 2, ACCENT);
     }
 
     private void drawBanner(GuiGraphicsExtractor g, Component text, int color) {
-        // Top centre, clear of both panels.
-        int w = this.font.width(text) + 16;
-        int x = (this.width - w) / 2;
+        int room = this.hudHidden ? this.width : this.panelX - MARGIN;
+        Component shown = fitted(text, room - 28);
+        int w = this.font.width(shown) + 16;
+        int x = (room - w) / 2;
         int y = 8;
         g.fill(x, y, x + w, y + 16, PANEL_DARK);
         g.outline(x, y, w, 16, color);
-        g.text(this.font, text, x + 8, y + 4, color);
+        g.text(this.font, shown, x + 8, y + 4, color);
     }
 
     /** On a server, before anything happens to them: the player's character is still in the world. */
     private void drawShareNotice(GuiGraphicsExtractor g) {
-        // Along the bottom, where the controls' hint is otherwise: between the panels there is too little room.
-        var lines = this.font.split(Component.translatable("gui.radiante.photo.share_notice"),
-            Math.min(440, this.width - 28));
+        int room = this.panelX - MARGIN;
+        var lines = this.font.split(Component.translatable(K + "share_notice"), Math.min(440, room - 28));
         int w = 16;
         for (var line : lines) {
             w = Math.max(w, this.font.width(line) + 16);
         }
         int h = lines.size() * 10 + 7;
-        int x = (this.width - w) / 2;
-        int y = this.height - h - 5;
+        int x = (room - w) / 2;
+        int y = this.barY - 20 - h;
         g.fill(x, y, x + w, y + h, PANEL_DARK);
         g.outline(x, y, w, h, ACCENT);
         for (int i = 0; i < lines.size(); i++) {
@@ -595,9 +858,11 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
         }
     }
 
+    // ---- the mouse and the keys ----
+
     private boolean insidePanel(double x, double y) {
         return !this.hudHidden && (inside(x, y, this.panelX, this.panelY, this.panelW, this.panelH)
-            || inside(x, y, this.cinemaX, this.cinemaY, this.cinemaW, this.cinemaH));
+            || inside(x, y, this.barX - 4, this.barY - 16, this.barW + 8, BAR_H + 19));
     }
 
     private static boolean inside(double mx, double my, int x, int y, int w, int h) {
@@ -608,29 +873,30 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x();
         double my = event.y();
-        if (!this.hudHidden && insidePanel(mx, my)) {
-            for (SliderRow slider : this.sliders) {
-                if (slider.enabled().get() && inside(mx, my, slider.x(), slider.y(), slider.w(), ROW_H - 2)) {
-                    this.activeSlider = slider;
-                    applySliderMouse(slider, mx);
+        boolean left = event.button() == InputConstants.MOUSE_BUTTON_LEFT;
+        boolean right = event.button() == InputConstants.MOUSE_BUTTON_RIGHT;
+        if (insidePanel(mx, my)) {
+            int pickedTab = tabAt(mx, my);
+            if (pickedTab >= 0) {
+                show(Tab.values()[pickedTab]);
+                return true;
+            }
+            for (Control control : this.controls) {
+                if ((left || right) && !PhotoMode.isCapturePending() && control.over(mx, my)) {
+                    control.press(mx, right);
                     return true;
                 }
             }
-            for (ButtonBox button : this.buttons) {
-                if (button.enabled().get() && inside(mx, my, button.x(), button.y(), button.w(), button.h())) {
-                    boolean right = event.button() == InputConstants.MOUSE_BUTTON_RIGHT;
-                    if (right && button.back() != null) {
-                        button.back().run();
-                    } else if (!right) {
-                        button.action().run();
-                    }
+            for (BarButton button : this.bar) {
+                if (left && button.enabled().getAsBoolean() && inside(mx, my, button.x(), this.barY, button.w(), BAR_H)) {
+                    button.action().run();
                     return true;
                 }
             }
             return true;
         }
 
-        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT || event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
+        if ((left || right) && !PhotoMode.isCapturePending()) {
             this.viewportDragging = true;
             this.viewportMoved = false;
             this.draggedDistance = 0.0;
@@ -650,7 +916,7 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         if (this.activeSlider != null) {
-            applySliderMouse(this.activeSlider, event.x());
+            this.activeSlider.at(event.x());
             return true;
         }
         if (this.viewportDragging) {
@@ -678,8 +944,11 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
             boolean clickedToFocus = !this.viewportMoved && event.button() == InputConstants.MOUSE_BUTTON_LEFT
                 && this.minecraft != null;
             releaseView();
-            if (clickedToFocus) {
-                PhotoMode.focusAtScreenPoint(this.minecraft, event.x(), event.y(), this.width, this.height);
+            if (clickedToFocus
+                && PhotoMode.focusAtScreenPoint(this.minecraft, event.x(), event.y(), this.width, this.height)) {
+                this.focusMarkX = event.x();
+                this.focusMarkY = event.y();
+                this.focusMarkMillis = System.currentTimeMillis();
             }
             return true;
         }
@@ -688,15 +957,27 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (!insidePanel(mouseX, mouseY) && scrollY != 0.0) {
-            if (VersionCompat.isKeyDown(InputConstants.KEY_LSHIFT) || VersionCompat.isKeyDown(InputConstants.KEY_RSHIFT)) {
-                PhotoMode.setFovDegrees(PhotoMode.fovDegrees() - (float) scrollY * 2.5f);
-            } else {
-                PhotoMode.adjustMoveSpeed((float) scrollY);
+        if (scrollY == 0.0) {
+            return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        }
+        if (PhotoMode.isCapturePending()) {
+            return true;
+        }
+        if (insidePanel(mouseX, mouseY)) {
+            for (Control control : this.controls) {
+                if (control.over(mouseX, mouseY)) {
+                    control.scroll(scrollY > 0.0 ? 1 : -1);
+                    return true;
+                }
             }
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        if (VersionCompat.isKeyDown(InputConstants.KEY_LSHIFT) || VersionCompat.isKeyDown(InputConstants.KEY_RSHIFT)) {
+            PhotoMode.setFovDegrees(PhotoMode.fovDegrees() - (float) scrollY * 2.5f);
+        } else {
+            PhotoMode.adjustMoveSpeed((float) scrollY);
+        }
+        return true;
     }
 
     /** The cursor shown again, where the drag began. */
@@ -705,11 +986,6 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
             this.viewportDragging = false;
             VersionCompat.showCursor(true);
         }
-    }
-
-    private static void applySliderMouse(SliderRow slider, double mouseX) {
-        float norm = Math.clamp((float) ((mouseX - slider.x()) / Math.max(1, slider.w())), 0.0f, 1.0f);
-        slider.normSetter().accept(norm);
     }
 
     @Override
@@ -722,11 +998,16 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
             toggleFrozen();
             return true;
         }
-        if (event.key() == InputConstants.KEY_F2 && this.minecraft != null && !PhotoMode.isCapturePending()) {
-            PhotoMode.requestSave(this.minecraft, true, false, true);
+        if (event.key() == InputConstants.KEY_F2) {
+            save();
             return true;
         }
-        if (event.key() == InputConstants.KEY_R && !VersionCompat.isKeyDown(InputConstants.KEY_LCONTROL)) {
+        if (event.key() == InputConstants.KEY_TAB) {
+            Tab[] all = Tab.values();
+            show(all[(tab.ordinal() + 1) % all.length]);
+            return true;
+        }
+        if (event.key() == InputConstants.KEY_R && !PhotoMode.isCapturePending() && !VersionCompat.isKeyDown(InputConstants.KEY_LCONTROL)) {
             PhotoMode.resetParameters(this.minecraft);
             return true;
         }
