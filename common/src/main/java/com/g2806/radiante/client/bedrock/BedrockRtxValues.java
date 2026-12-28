@@ -121,7 +121,7 @@ public final class BedrockRtxValues {
                 + "is a run-time value"),
         new CompatParameter("transmission", null, RT + "bedrock_medium_clamp", TRUE, ParameterStatus.MATCHES_BEDROCK,
             "attenuation inside a medium counts at most 50 blocks of distance"),
-        new CompatParameter("transmission", null, RT + "water_density", "0.6", ParameterStatus.APPROXIMATE,
+        new CompatParameter("transmission", null, RT + "water_density", "0.15", ParameterStatus.APPROXIMATE,
             "clearer than Bedrock on purpose: it attenuates the view under water with the full extinction of the "
                 + "medium (1.0, observed), and nothing past a dozen blocks could be made out"),
 
