@@ -71,6 +71,16 @@ public final class PhotoMode {
      * goes, and at the default 256 the picture still looked like the game with its denoiser off.
      */
     private static boolean denoise = true;
+    /**
+     * The resolution the photo is traced at: the upscaler's, as in the game, which is quick enough to frame by; every
+     * pixel of the screen, finer and several times slower; or the first while framing and the second to save.
+     */
+    public enum Detail { GAME, ON_SAVE, FULL }
+    private static Detail detail = Detail.ON_SAVE;
+    private static boolean fullNow = false;
+    /** What Save writes. */
+    public enum Format { PNG, EXR, BOTH }
+    private static Format format = Format.PNG;
     private static boolean savedHideGui = false;
     private static float moveSpeed = 6.0f;
 
@@ -134,6 +144,7 @@ public final class PhotoMode {
         statusBannerUntilMillis = 0L;
         lastCaptureStatus = 0;
 
+        lastCaptureStatus = 0;
         PhotoFreeze.set(true);
         shareNoticeUntilMillis = PhotoFreeze.sharesWorld(minecraft) ? Util.getMillis() + SHARE_NOTICE_MILLIS : 0L;
 
@@ -145,6 +156,9 @@ public final class PhotoMode {
         active = true;
         PhotoProxy.setTargetSamples(targetSamples);
         PhotoProxy.setDenoise(denoise);
+        fullNow = detail == Detail.FULL;
+        PhotoProxy.setFullDetail(fullNow);
+        PhotoProxy.setTargetSamples(progressTarget());
         PhotoCinema.push();
         PhotoProxy.setActive(true);
         pushLens();
@@ -349,7 +363,7 @@ public final class PhotoMode {
     }
 
     public static void rotateCamera(float deltaYawDegrees, float deltaPitchDegrees) {
-        if (!active) {
+        if (!active || isCapturePending()) {
             return;
         }
         yaw = Mth.wrapDegrees(yaw + deltaYawDegrees);
@@ -487,15 +501,14 @@ public final class PhotoMode {
         }
     }
 
-    public static void cycleBlades() {
+    public static void cycleBlades(int step) {
         int idx = 0;
         for (int i = 0; i < BLADE_PRESETS.length; i++) {
             if (BLADE_PRESETS[i] == blades) {
-                idx = (i + 1) % BLADE_PRESETS.length;
-                break;
+                idx = i;
             }
         }
-        setBlades(BLADE_PRESETS[idx]);
+        setBlades(BLADE_PRESETS[Math.floorMod(idx + step, BLADE_PRESETS.length)]);
     }
 
     public static float bladeRotationDegrees() {
@@ -516,6 +529,11 @@ public final class PhotoMode {
 
     public static void setFovDegrees(float degrees) {
         fovDegrees = Math.clamp(degrees, 15.0f, 120.0f);
+    }
+
+    /** The player's own field of view, as Photo Mode opened. */
+    public static float initialFovDegrees() {
+        return initialFovDegrees;
     }
 
     public static float rollDegrees() {
@@ -540,6 +558,10 @@ public final class PhotoMode {
         }
     }
 
+    public static void resetExposure() {
+        setExposureBias(initialExposureBias);
+    }
+
     public static int targetSamples() {
         return targetSamples;
     }
@@ -552,25 +574,87 @@ public final class PhotoMode {
         denoise = enabled;
         if (active) {
             PhotoProxy.setDenoise(denoise);
+            PhotoProxy.setTargetSamples(progressTarget());
+        }
+    }
+
+    public static Detail detail() {
+        return detail;
+    }
+
+    public static void setDetail(Detail chosen) {
+        detail = chosen;
+        applyDetail();
+    }
+
+    /** Goes over to the resolution the photo wants now; the pipeline is rebuilt when that is another. */
+    private static void applyDetail() {
+        if (!active) {
+            return;
+        }
+        boolean full = detail == Detail.FULL || detail == Detail.ON_SAVE && isCapturePending() && denoise && hasRoomForFull();
+        if (full != fullNow) {
+            fullNow = full;
+            PhotoProxy.setFullDetail(full);
+            PhotoProxy.setTargetSamples(progressTarget());
+        }
+    }
+
+    /** Whether the graphics card has the memory for every pixel of the screen, with some to spare. */
+    private static boolean hasRoomForFull() {
+        long[] stats = Pipeline.sceneStats();
+        var window = Minecraft.getInstance().getWindow();
+        long needed = (long) window.getWidth() * window.getHeight() * FULL_DETAIL_BYTES >> 20;
+        return stats == null || stats.length < 4 || stats[3] <= 0 || stats[3] - stats[2] > needed;
+    }
+
+    /** What a pixel traced at the screen's resolution takes over one of the upscaler's, about, twice over. */
+    private static final long FULL_DETAIL_BYTES = 1000L;
+
+    /**
+     * The frames averaged before the photo is done. At the screen's resolution each frame holds several times as many
+     * traced pixels, and a quarter of them comes out as clean.
+     */
+    public static int progressTarget() {
+        return fullNow && denoise ? Math.max(32, targetSamples / 4) : targetSamples;
+    }
+
+    /** Calls a photo off that has not been taken yet. */
+    public static void cancelSave() {
+        if (!isCapturePending()) {
+            return;
+        }
+        PhotoProxy.requestCapture("", "", false);
+        lastCaptureStatus = 0;
+        pendingPngPath = "";
+        applyDetail();
+    }
+
+    public static Format format() {
+        return format;
+    }
+
+    public static void setFormat(Format chosen) {
+        format = chosen;
+    }
+
+    /** Saves the photo in the chosen format, once it has its samples. */
+    public static void save(Minecraft minecraft) {
+        requestSave(minecraft, format != Format.EXR, format != Format.PNG, true);
+    }
+
+    /** Pulls focus to what is in the middle of the view. */
+    public static void focusOnCentre(Minecraft minecraft) {
+        if (active && minecraft.level != null) {
+            setFocusDistance(measureRayDistance(minecraft, cameraPos, forwardVector(yaw, pitch), 128.0));
         }
     }
 
     public static void setTargetSamples(int samples) {
         targetSamples = Math.clamp(samples, 1, 16384);
         if (active) {
-            PhotoProxy.setTargetSamples(targetSamples);
+            PhotoProxy.setTargetSamples(progressTarget());
         }
-    }
-
-    public static void cycleTargetSamples() {
-        int idx = 0;
-        for (int i = 0; i < TARGET_SAMPLE_PRESETS.length; i++) {
-            if (TARGET_SAMPLE_PRESETS[i] == targetSamples) {
-                idx = (i + 1) % TARGET_SAMPLE_PRESETS.length;
-                break;
-            }
-        }
-        setTargetSamples(TARGET_SAMPLE_PRESETS[idx]);
     }
 
     public static int sampleCount() {
@@ -585,7 +669,7 @@ public final class PhotoMode {
         if (hideHands != hide) {
             hideHands = hide;
             if (active) {
-                PhotoProxy.resetAccumulation();
+                PhotoProxy.changePicture();
             }
         }
     }
@@ -628,7 +712,7 @@ public final class PhotoMode {
         // alone run on (PhotoFreeze.afterPausedTick, isSkyHeld), then the sky is caught again where it got to.
         followSkyUntil = Math.max(followSkyUntil, Util.getMillis() + millis);
         if (active) {
-            PhotoProxy.resetAccumulation();
+            PhotoProxy.changePicture();
         }
     }
 
@@ -696,9 +780,11 @@ public final class PhotoMode {
 
         String pngPath = savePng ? dir.resolve(stem + ".png").toAbsolutePath().toString() : "";
         String exrPath = saveExr ? dir.resolve(stem + ".exr").toAbsolutePath().toString() : "";
-        PhotoProxy.requestCapture(pngPath, exrPath, waitForTarget);
         pendingPngPath = pngPath;
         lastCaptureStatus = 1;
+        // First, as it starts the picture over: the one there is would be taken otherwise.
+        applyDetail();
+        PhotoProxy.requestCapture(pngPath, exrPath, waitForTarget);
     }
 
     /** The PNG the renderer is writing, for the logo drawn over it once it is there. */
@@ -720,10 +806,12 @@ public final class PhotoMode {
             pendingPngPath = "";
             statusBanner = pollMessageSlot[0] != null ? pollMessageSlot[0] : "";
             statusBannerUntilMillis = Util.getMillis() + 5000L;
+            applyDetail();
         } else if (status < 0) {
             lastCaptureStatus = -1;
             statusBanner = pollMessageSlot[0] != null ? pollMessageSlot[0] : "error";
             statusBannerUntilMillis = Util.getMillis() + 6000L;
+            applyDetail();
         }
     }
 

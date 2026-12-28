@@ -57,7 +57,15 @@ class PhotoMode {
         return sampleCount_.load(std::memory_order_relaxed);
     }
 
+    // Another picture altogether (the camera jumped, the world goes on): nothing of the one before is kept.
     void resetAccumulation();
+    // The same view lit or focused another way (the lens, the time of day): the picture goes over to it.
+    void changePicture();
+    // Traced at the screen's own resolution rather than at the upscaler's. Takes effect with the rebuild it asks for.
+    void setFullDetail(bool fullDetail);
+    bool fullDetail() const {
+        return fullDetail_.load(std::memory_order_relaxed);
+    }
 
     // Queues saving the tone-mapped output to `pngPath` (when non-empty) and/or the linear FP32 HDR accumulated
     // radiance to `exrPath` (when non-empty). With `waitForTarget`, waits until `sampleCount >= targetSamples` first.
@@ -118,7 +126,11 @@ class PhotoMode {
     };
 
     bool ensureResources(Framework &framework, uint32_t width, uint32_t height);
-    bool checkSceneChangedAndUpdate();
+    enum class SceneChange { None, Light, View };
+    SceneChange checkSceneChangedAndUpdate();
+    // How far the lens is open, 0 to 1: closed while the camera moves, opened once it stands.
+    float lensOpening() const;
+    bool settled() const;
     void enqueueSaveJob(SaveJob &&job);
     static void cropToAspect(SaveJob &job);
     void saveWorkerLoop();
@@ -131,10 +143,13 @@ class PhotoMode {
     std::atomic<uint32_t> sampleCount_{0};
     std::atomic<bool> denoise_{true};
     std::atomic<float> captureAspect_{0.0f};
-    // Denoised accumulation: frames shown live after a reset before any is averaged, while the denoiser's own history
-    // still holds the view before (DENOISED_WARMUP_FRAMES); and the count the last frame saw, to tell a reset.
-    uint32_t warmupFrames_ = 0;
-    uint32_t lastSampleCount_ = 0;
+    // The camera held still, and everything else unchanged, for so many frames: what says how a frame goes into the
+    // picture (recordAccumulate).
+    uint32_t stillFrames_ = 0;
+    uint32_t unchangedFrames_ = 0;
+    bool accumFilled_ = false; // whether accumImage_ holds a picture yet
+    std::atomic<bool> changeRequested_{false};
+    std::atomic<bool> fullDetail_{false};
     std::atomic<bool> resetRequested_{true};
 
     mutable std::mutex mutex_;
