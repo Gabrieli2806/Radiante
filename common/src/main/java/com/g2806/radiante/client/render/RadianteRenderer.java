@@ -568,6 +568,11 @@ public final class RadianteRenderer {
         // Primary rays are generated from the effected view, which is the matrix meant to carry camera effects.
         Matrix4f effectedView = photo ? new Matrix4f(view)
             : toRendererView(cameraShake(minecraft, cameraState).mul(cameraState.viewRotationMatrix));
+        Matrix4f tilt = photo ? null : CameraRoll.turn(fog, PlayerFrame.worldPartialTicks());
+        if (tilt != null) {
+            // In front of the shake, as the packs that do it in their shaders have it: projection, tilt, shake, view.
+            effectedView = toRendererView(tilt.mul(cameraShake(minecraft, cameraState)).mul(cameraState.viewRotationMatrix));
+        }
         Matrix4f projection = new Matrix4f(cameraState.projectionMatrix);
         if (!photo) {
             applyScreenWarp(minecraft, levelRenderState, projection);

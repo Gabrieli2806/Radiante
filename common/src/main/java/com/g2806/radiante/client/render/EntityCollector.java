@@ -980,6 +980,10 @@ public class EntityCollector implements SubmitNodeCollector {
             float plain = withModelGlow(writer, material.lightEmission());
             last = writer;
             try {
+                if (this.held && displayContext.firstPerson()
+                    && BakedItems.write(poseStack.last(), quad, tint, lightCoords, overlayCoords, writer)) {
+                    continue;
+                }
                 writer.putBakedQuad(poseStack.last(), quad, this.quadInstance);
             } finally {
                 writer.heldLight(false);
