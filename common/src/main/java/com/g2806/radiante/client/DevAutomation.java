@@ -1248,6 +1248,23 @@ public final class DevAutomation {
             RadianteClient.LOGGER.info("[dev] photo freeze {}", com.g2806.radiante.client.photo.PhotoMode.isFrozen());
             return;
         }
+        if (spec.startsWith("tab:")) {
+            if (minecraft.gui.screen() instanceof com.g2806.radiante.client.gui.PhotoModeScreen screen) {
+                screen.show(com.g2806.radiante.client.gui.PhotoModeScreen.Tab.valueOf(spec.substring(4)));
+            }
+            return;
+        }
+        if (spec.startsWith("look:")) {
+            com.g2806.radiante.client.photo.PhotoCinema.setLook(minecraft,
+                com.g2806.radiante.client.photo.PhotoCinema.Look.valueOf(spec.substring(5)));
+            return;
+        }
+        if (spec.startsWith("detail:")) {
+            com.g2806.radiante.client.photo.PhotoMode.setDetail(
+                com.g2806.radiante.client.photo.PhotoMode.Detail.valueOf(spec.substring(7)));
+            RadianteClient.LOGGER.info("[dev] photo detail {}", spec.substring(7));
+            return;
+        }
         if (spec.startsWith("denoise:")) {
             com.g2806.radiante.client.photo.PhotoMode.setDenoise(Boolean.parseBoolean(spec.substring(8)));
             RadianteClient.LOGGER.info("[dev] photo denoise {}", spec.substring(8));

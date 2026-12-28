@@ -26,7 +26,14 @@ public final class PhotoProxy {
 
     public static native int getSampleCount();
 
+    /** Another picture altogether: nothing of the one before is kept. */
     public static native void resetAccumulation();
+
+    /** The same view lit another way: the picture goes over to it over a moment. */
+    public static native void changePicture();
+
+    /** Traced at the screen's own resolution instead of the upscaler's; rebuilds the pipeline. */
+    public static native void setFullDetail(boolean fullDetail);
 
     public static native void setExposureBias(float exposureBias);
 

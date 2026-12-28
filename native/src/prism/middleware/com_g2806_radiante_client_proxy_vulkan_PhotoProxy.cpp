@@ -49,6 +49,16 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_PhotoProxy_se
     jni::guard("[Radiante] PhotoProxy.setDenoise", [denoise] { PhotoMode::instance().setDenoise(denoise == JNI_TRUE); });
 }
 
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_PhotoProxy_setFullDetail(JNIEnv *, jclass,
+                                                                                            jboolean fullDetail) {
+    jni::guard("[Radiante] PhotoProxy.setFullDetail",
+               [fullDetail] { PhotoMode::instance().setFullDetail(fullDetail == JNI_TRUE); });
+}
+
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_PhotoProxy_changePicture(JNIEnv *, jclass) {
+    jni::guard("[Radiante] PhotoProxy.changePicture", [] { PhotoMode::instance().changePicture(); });
+}
+
 JNIEXPORT jint JNICALL Java_com_g2806_radiante_client_proxy_vulkan_PhotoProxy_getTargetSamples(JNIEnv *, jclass) {
     return static_cast<jint>(
         jni::guard("[Radiante] PhotoProxy.getTargetSamples", 256u, [] { return PhotoMode::instance().targetSamples(); }));

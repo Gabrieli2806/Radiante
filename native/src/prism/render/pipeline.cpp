@@ -199,6 +199,17 @@ bool WorldPipelineBlueprint::makePhotoBlueprint(WorldPipelineBlueprint &out) con
                               "render_pipeline.false");
         out.setAttributeValue(RayTracingModule::NAME, "render_pipeline.module.ray_tracing.attribute.use_jitter",
                               "render_pipeline.true");
+        if (PhotoMode::instance().fullDetail()) {
+            // The upscaler as a denoiser and antialiasing alone, at the screen's own resolution.
+            const auto native = [&out](std::string_view module, const std::string &mode, const std::string &value) {
+                const std::string prefix = std::string(module.substr(0, module.rfind('.'))) + ".attribute.";
+                out.setAttributeValue(module, prefix + mode, prefix + mode + "." + value);
+                out.setAttributeValue(module, prefix + "render_scale", "0.0");
+            };
+            native("render_pipeline.module.dlss.name", "mode", "dlaa");
+            native("render_pipeline.module.fsr_upscaler.name", "quality_mode", "native");
+            native("render_pipeline.module.xess_sr.name", "quality_mode", "native");
+        }
         float bias = 0.0f;
         if (PhotoMode::instance().exposureOverride(bias)) {
             out.setAttributeValue(ToneMappingModule::NAME,

@@ -57,6 +57,21 @@ std::u16string asciiToUtf16(std::string_view text) {
 
 } // namespace
 
+namespace {
+// Moving a control used to throw the picture away and start from one frame, and with the lens open each ray of it left
+// from a random point of the lens: the denoiser was handed another picture every frame, and all of the move was noise.
+// So the lens stays closed while the camera moves, where the denoiser follows the view as it does in the game, and opens
+// over a moment once it stands; and a change of the lens or the light lets the frames before it fade out instead.
+
+// Frames the camera has to stand before the lens opens, and how many it takes to.
+constexpr uint32_t kStandFrames = 3;
+constexpr uint32_t kOpeningFrames = 14;
+// While something changes the picture is the average of about this many frames.
+constexpr uint32_t kFadingFrames = 12;
+// After so many frames nothing worth seeing is left of what was before the change, and the samples start to count.
+constexpr uint32_t kSettleFrames = 2 * kFadingFrames;
+} // namespace
+
 PhotoMode &PhotoMode::instance() {
     static PhotoMode photo;
     return photo;
@@ -85,6 +100,8 @@ void PhotoMode::setActive(bool active) {
         resetRequested_.store(true, std::memory_order_relaxed);
         hasSceneState_ = false;
         convergedSlotFrames_ = 0;
+        stillFrames_ = 0;
+        unchangedFrames_ = 0;
         if (!active) {
             lens_ = glm::vec4(0.0f, 12.0f, 0.0f, 0.0f);
             hasExposureOverride_ = false;
@@ -124,20 +141,13 @@ bool PhotoMode::exposureOverride(float &outBias) const {
 void PhotoMode::setLens(float apertureRadius, float focusDistance, int blades, float bladeRotation) {
     const glm::vec4 next(std::max(0.0f, apertureRadius), std::max(0.05f, focusDistance),
                          blades >= 3 ? static_cast<float>(blades) : 0.0f, bladeRotation);
-    bool changed = false;
     {
         std::scoped_lock lock(mutex_);
-        if (glm::length(next - lens_) > 1e-6f) {
-            lens_ = next;
-            changed = true;
-        }
+        if (glm::length(next - lens_) <= 1e-6f) return;
+        lens_ = next;
     }
-    if (changed) {
-        if (auto buffers = Renderer::instance().buffers(); buffers != nullptr) {
-            buffers->setCameraLens(active() ? next : glm::vec4(0.0f));
-        }
-        resetAccumulation();
-    }
+    // canSkipRayTracing hands it to the camera, as far open as it is.
+    changePicture();
 }
 
 void PhotoMode::setTargetSamples(uint32_t targetSamples) {
@@ -152,6 +162,27 @@ void PhotoMode::setDenoise(bool denoise) {
     if (denoise_.exchange(denoise, std::memory_order_relaxed) == denoise) return;
     resetAccumulation();
     if (active()) Renderer::options.needRecreate = true;
+}
+
+void PhotoMode::setFullDetail(bool fullDetail) {
+    if (fullDetail_.exchange(fullDetail, std::memory_order_relaxed) == fullDetail) return;
+    resetAccumulation();
+    if (active()) Renderer::options.needRecreate = true;
+}
+
+void PhotoMode::changePicture() {
+    changeRequested_.store(true, std::memory_order_relaxed);
+}
+
+float PhotoMode::lensOpening() const {
+    if (stillFrames_ <= kStandFrames) return 0.0f;
+    const float t = std::min(1.0f, static_cast<float>(stillFrames_ - kStandFrames) / static_cast<float>(kOpeningFrames));
+    return t * t * (3.0f - 2.0f * t);
+}
+
+bool PhotoMode::settled() const {
+    const uint32_t opening = lens_.x > 0.0f ? kOpeningFrames : 0;
+    return stillFrames_ >= kStandFrames + opening + kSettleFrames && unchangedFrames_ >= kSettleFrames;
 }
 
 void PhotoMode::resetAccumulation() {
@@ -170,6 +201,9 @@ void PhotoMode::requestCapture(std::filesystem::path pngPath, std::filesystem::p
     if (captureQueued_) {
         captureStatus_ = 1;
         captureMessage_.clear();
+    } else if (captureStatus_ == 1 && pendingReadbacks_.empty()) {
+        // Called off before the picture was taken.
+        captureStatus_ = 0;
     }
 }
 
@@ -184,9 +218,9 @@ int PhotoMode::pollCaptureStatus(std::u16string &outMessage) {
     return status;
 }
 
-bool PhotoMode::checkSceneChangedAndUpdate() {
+PhotoMode::SceneChange PhotoMode::checkSceneChangedAndUpdate() {
     auto buffers = Renderer::instance().buffers();
-    if (buffers == nullptr) return false;
+    if (buffers == nullptr) return SceneChange::None;
     const gpu::Data::WorldUBO ubo = buffers->lastWrittenWorldUniform();
     const gpu::Data::SkyUBO sky = buffers->lastWrittenSkyUniform();
     const glm::dvec3 pos(ubo.cameraPos.x, ubo.cameraPos.y, ubo.cameraPos.z);
@@ -210,7 +244,7 @@ bool PhotoMode::checkSceneChangedAndUpdate() {
 
     if (!hasSceneState_) {
         storeState();
-        return true;
+        return SceneChange::View;
     }
 
     const glm::dvec3 delta = pos - lastCameraPos_;
@@ -225,15 +259,15 @@ bool PhotoMode::checkSceneChangedAndUpdate() {
                            glm::dot(lastSunDirection_, lastSunDirection_) > 0.0f &&
                            glm::dot(sky.sunDirection, lastSunDirection_) < 0.99985f;
 
-    if (glm::dot(delta, delta) > 1e-10 || matricesDiffer(ubo.cameraEffectedViewMat, lastEffectedView_) ||
-        matricesDiffer(ubo.cameraProjMat, lastProj_) || chunkGeoVersion != lastChunkGeometryVersion_ ||
-        ubo.skyType != lastSkyType_ || sunJumped || std::fabs(sky.rainGradient - lastRainGradient_) > 0.05f ||
-        vec4Differ(ubo.heldLightPos, lastHeldMainPos_) || vec4Differ(ubo.offHandLightPos, lastHeldOffPos_) ||
-        vec4Differ(brightness, lastBrightness_) || packChanged) {
-        storeState();
-        return true;
-    }
-    return false;
+    const bool view = glm::dot(delta, delta) > 1e-10 || matricesDiffer(ubo.cameraEffectedViewMat, lastEffectedView_) ||
+                      matricesDiffer(ubo.cameraProjMat, lastProj_) || ubo.skyType != lastSkyType_;
+    const bool light = chunkGeoVersion != lastChunkGeometryVersion_ || sunJumped ||
+                       std::fabs(sky.rainGradient - lastRainGradient_) > 0.05f ||
+                       vec4Differ(ubo.heldLightPos, lastHeldMainPos_) ||
+                       vec4Differ(ubo.offHandLightPos, lastHeldOffPos_) || vec4Differ(brightness, lastBrightness_) ||
+                       packChanged;
+    if (view || light) storeState();
+    return view ? SceneChange::View : light ? SceneChange::Light : SceneChange::None;
 }
 
 bool PhotoMode::canSkipRayTracing(uint32_t frameSlotCount) {
@@ -257,7 +291,19 @@ bool PhotoMode::canSkipRayTracing(uint32_t frameSlotCount) {
     }
 
     std::scoped_lock lock(mutex_);
-    if (resetRequested_.exchange(false, std::memory_order_relaxed) || checkSceneChangedAndUpdate()) {
+    const SceneChange change = checkSceneChangedAndUpdate();
+    const bool reset = resetRequested_.exchange(false, std::memory_order_relaxed);
+    const bool changed = changeRequested_.exchange(false, std::memory_order_relaxed);
+    const bool moved = reset || change == SceneChange::View;
+    stillFrames_ = moved ? 0 : std::min(stillFrames_ + 1, 1u << 20);
+    unchangedFrames_ = moved || changed || change == SceneChange::Light ? 0 : std::min(unchangedFrames_ + 1, 1u << 20);
+    if (auto buffers = Renderer::instance().buffers(); buffers != nullptr) {
+        // From the next frame on.
+        glm::vec4 lens = lens_;
+        lens.x *= lensOpening();
+        buffers->setCameraLens(lens);
+    }
+    if (unchangedFrames_ == 0) {
         sampleCount_.store(0, std::memory_order_relaxed);
         convergedSlotFrames_ = 0;
         return false;
@@ -323,6 +369,7 @@ bool PhotoMode::ensureResources(Framework &framework, uint32_t width, uint32_t h
         accumImage_ = gpu::DeviceLocalImage::create(device_, vma_, desc);
         sampleCount_.store(0, std::memory_order_relaxed);
         convergedSlotFrames_ = 0;
+        accumFilled_ = false;
     }
     return true;
 }
@@ -341,20 +388,20 @@ void PhotoMode::recordAccumulate(Framework &framework,
     const uint32_t target = targetSamples_.load(std::memory_order_relaxed);
     uint32_t current = sampleCount_.load(std::memory_order_relaxed);
     uint32_t shaderSampleIndex = 0;
-    if (current == 0 && lastSampleCount_ > 0) warmupFrames_ = 0;
-    // With the denoiser, the first frames after a reset are shown as they come and not averaged: its history still
-    // holds the view from before the change, and averaged in, that left a ghost of it in the picture.
-    constexpr uint32_t DENOISED_WARMUP_FRAMES = 8;
-    if (tracedNewSample && denoise_.load(std::memory_order_relaxed) && current == 0 &&
-        warmupFrames_ < DENOISED_WARMUP_FRAMES) {
-        warmupFrames_++;
-        shaderSampleIndex = 1;
-    } else if (tracedNewSample && (target == 0 || current < target)) {
-        current++;
-        sampleCount_.store(current, std::memory_order_relaxed);
-        shaderSampleIndex = current;
+    if (tracedNewSample) {
+        if (stillFrames_ < kStandFrames || !accumFilled_) {
+            // The view on the move, as the denoiser gives it.
+            shaderSampleIndex = 1;
+        } else if (!settled()) {
+            shaderSampleIndex = std::min(stillFrames_ - kStandFrames + 2, kFadingFrames);
+        } else if (target == 0 || current < target) {
+            current++;
+            sampleCount_.store(current, std::memory_order_relaxed);
+            // On from the frames that faded in, which are a picture of this view already.
+            shaderSampleIndex = kFadingFrames + current;
+        }
+        accumFilled_ = true;
     }
-    lastSampleCount_ = current;
 
     commandBuffer.sync({
         {rtRadiance, gpu::ImageUsage::StorageRead, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT},
