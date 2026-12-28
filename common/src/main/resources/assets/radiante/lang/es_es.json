@@ -404,7 +404,7 @@
   "options.radiante.tunable.water_ripples": "Ondas Interactivas",
   "options.radiante.tunable.water_ripples.tooltip": "Ondas y estelas que dejan jugadores, botes, mobs y objetos en el agua y en los charcos de lluvia. Más alto marca más los anillos; 0% las apaga. Desactivado en Radiante PT; Aether las activa.",
   "options.radiante.tunable.water_density": "Turbidez del Agua",
-  "options.radiante.tunable.water_density.tooltip": "Qué tan rápido se desvanece la vista bajo el agua. Menos es más claro.",
+  "options.radiante.tunable.water_density.tooltip": "Qué tan rápido se desvanece la vista bajo el agua. Menos es más claro y deja llegar más luz y color al fondo. 100% es la de Bedrock RTX.",
   "options.radiante.tunable.water_god_rays": "Rayos de Luz Bajo el Agua",
   "options.radiante.tunable.water_god_rays.tooltip": "Haces de sol que atraviesan la superficie cuando estás bajo el agua.",
   "options.radiante.apply": "Aplicar",

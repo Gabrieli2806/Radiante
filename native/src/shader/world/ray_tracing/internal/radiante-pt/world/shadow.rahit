@@ -59,6 +59,7 @@ indexBuffer;
 #include "common/lod_coverage.glsl"
 // A pack's waves (hooks/water_waves.glsl) and runtime attributes see this shader's world uniform as worldUBO, as everywhere else.
 #define worldUBO ubo
+#include "common/water_light.glsl"
 #include "hooks/water_waves.glsl"
 #ifndef RADIANTE_HOOK_WATER_WAVES_DEFAULT
 #    include "common/fft_water_shaped.glsl"
@@ -110,7 +111,7 @@ bool waterSurfaceLight(PositionVertex p0, PositionVertex p1, PositionVertex p2,
     // water colour, matching how the vanilla tint reads.
     vec3 absorption;
     if (skyUBO.waterExtinction.w > 0.5) {
-        absorption = exp(-max(skyUBO.waterExtinction.rgb, vec3(0.0)) * absorbDepth);
+        absorption = exp(-waterLightExtinction() * absorbDepth);
     } else {
         absorption = exp(-(vec3(1.0) - clamp(biomeWaterColour, vec3(0.0), vec3(1.0))) * depth * 0.22);
     }

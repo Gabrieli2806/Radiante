@@ -40,7 +40,7 @@ void main() {
     // Under water the sun alone, scattered mostly forwards by what a pack or the biome says of the water.
     bool wet = phoneAirWet();
     vec3 taken = waterMediumExtinction(VPT_WATER_DENSITY);
-    vec3 scattered = (waterMediumActive() ? max(skyUBO.waterAlbedo.rgb, vec3(0.0)) * max(skyUBO.waterExtinction.rgb, vec3(0.0)) :
+    vec3 scattered = (waterMediumActive() ? max(skyUBO.waterAlbedo.rgb, vec3(0.0)) * waterLightExtinction() :
                                             vec3(max(VPT_WATER_GOD_RAYS, 0.0))) *
                      g_airLight * henyeyGreenstein(dot(direction, g_sunDirection), 0.4);
     [[dont_unroll]] for (int slice = 0; slice < PHONE_AIR_SLICES; slice++) {

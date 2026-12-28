@@ -447,7 +447,7 @@
         {
             "name": "render_pipeline.module.ray_tracing.attribute.water_density",
             "type": "float_range:0.0-4.0",
-            "default_value": "1.0",
+            "default_value": "0.6",
             "runtime": true,
             "define": "VPT_WATER_DENSITY"
         },

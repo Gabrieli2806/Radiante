@@ -27,6 +27,7 @@ vec3 phoneVeilLight(PhoneSurface s) {
     // A pane of glass is a face of the world as any other: the light on it is known, lamps and all. Without it stained glass
     // round a lamp was as good as clear.
     FluxLight known = fluxLight(s, vec2(0.5), fluxTurn());
+    if (radianteIsWater(s.flags) && abs(s.face.y) > 0.5) { known = fluxLightLevel(s, known); }
     if (known.looks >= 4.0) { return known.soft + g_sunLight * (INV_PI * max(dot(s.face, g_sunDirection), 0.0)) * known.sun; }
 #endif
     return g_skyLight * (open * open * (0.5 + 0.5 * s.normal.y)) + phoneLampLight(s) * 0.4 + phoneSunGuess(s);
@@ -78,7 +79,7 @@ void phoneWaterStretch(inout PhoneView view, vec3 origin, vec3 direction, float 
         phoneWaterFog(view, distance, water.a, shown);
         return;
     }
-    waterMediumSegmentTinted(distance, own ? VPT_WATER_DENSITY : 1.0, origin, direction, tint, clear, glow);
+    waterMediumSegmentTinted(distance, own ? VPT_WATER_DENSITY : waterLightDensity(), origin, direction, tint, clear, glow);
     // Water Scattering is 2 as it comes.
     glow *= (own ? 1.0 : waterMediumBounceAmbient(1u)) * water.a * (0.5 * max(VPT_WATER_SCATTERING, 0.0));
     shown += view.through * glow;
