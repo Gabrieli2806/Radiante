@@ -18,15 +18,21 @@ void main() {
 #if PHONE_LAST_TURN
     if ((view.w & PHONE_IN_WATER) != 0u) { view.w |= PHONE_WATER_ENDS; }
 #endif
-    imageStore(phoneStateImage, ivec3(pixel, PHONE_VIEW), view);
     g_viewFlags = view.w;
 
     uvec4 ray = imageLoad(phoneStateImage, ivec3(pixel, PHONE_RAY));
     uint world = WORLD_MASK | PARTICLE_MASK | CLOUD_MASK | BOAT_WATER_MASK;
     if (worldUBO.isFirstPerson == 0u) { world |= PLAYER_MASK; }
-    vec3 passed;
-    uvec4 record = phoneTrace(PHONE_LAST_TURN != 0 ? PHONE_FOR_VIEW_END : PHONE_FOR_VIEW, world, uintBitsToFloat(ray.xyz),
-                              phoneUnpackNormal(ray.w), PHONE_FAR, passed);
+    // Behind a clear part of what the hand holds is the rest of it, and past that the world: as in camera.comp, one after the
+    // other, since the hand is drawn over a world it may reach into.
+    uvec4 record = uvec4(0u);
+    [[dont_unroll]] for (int turn = (view.w & PHONE_ON_HAND) != 0u ? 0 : 1; turn < 2 && record.x == 0u; turn++) {
+        vec3 passed;
+        if (turn == 1) { view.w &= ~PHONE_ON_HAND; }
+        record = phoneTrace(PHONE_LAST_TURN != 0 ? PHONE_FOR_VIEW_END : PHONE_FOR_VIEW, turn == 0 ? HAND_MASK : world,
+                            uintBitsToFloat(ray.xyz), phoneUnpackNormal(ray.w), turn == 0 ? 10.0 : PHONE_FAR, passed);
+    }
+    imageStore(phoneStateImage, ivec3(pixel, PHONE_VIEW), view);
     imageStore(phoneStateImage, ivec3(pixel, PHONE_HIT), record);
 #if PHONE_LAST_TURN
     // The faces of water it did not stop at: the nearest is where the water it was in ends.

@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file.
 - On Linux with an NVIDIA card the game no longer closes at start-up, right after `Enabling optional FeatureSet`. NVIDIA's DLSS library needs more stack than Java gives the game on Linux; it is now called with enough. Until you update, the Java argument `-Xss4M` does the same.
 - Items a server's resource pack animates in the player's hands with its shader (guns that are aimed, fired and reloaded) move with ray tracing on; they were still. The pack says how in a small file ([docs/dev/baked-items.md](docs/dev/baked-items.md)).
 - A server can tilt the camera to a side, for a kart on a wall: with a plugin message, or with the angle its pack's shader reads from the fog ([docs/dev/camera-roll.md](docs/dev/camera-roll.md)).
+- With Radiante Flux, a half-clear part of what you hold (the glass of a dial, a flask) shows the rest of the item behind it. It showed the world, as if the item were hollow.
 
 ## [1.4.0] - 2026-12-27
 
