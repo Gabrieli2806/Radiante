@@ -92,16 +92,22 @@ void main() {
         eta = 1.0 / 1.33;
         reflects = !inWater;
         if (!inWater) {
-            view.water = packUnorm4x8(vec4(side ? vec3(0.0) : clamp(s.mat.albedo, vec3(0.0), vec3(1.0)), s.light.y));
+            // The water glows with the sky over it, only where that is in sight straight up (ptWaterMediumAtHit in
+            // pt/pt_media.glsl). By Minecraft's sky light as it stands, which goes some way in under a roof, a pool in the mouth
+            // of a cave was a sheet of turquoise, a shade of it a block, with nothing seen through it. Down the side of a
+            // waterfall that light fades by the water's own depth, which says nothing of a roof.
+            float open = side ? s.light.y : smoothstep(0.86, 1.0, s.light.y);
+            view.water = packUnorm4x8(vec4(side ? vec3(0.0) : clamp(s.mat.albedo, vec3(0.0), vec3(1.0)), open));
             // The water's texture shows faintly where the view goes in, and takes nothing away from what is behind it.
-            // Not on water that stands against glass. The sun behind a sheet of falling water shines through its streaks.
+            // Not on water that stands against glass. The sun behind a sheet of falling water adds nothing to it, as on the PC.
             if (!pastGlass) {
-                vec3 light = lit;
-                if (side) { light += g_sunLight * (INV_PI * max(-dot(s.face, g_sunDirection), 0.0) * s.light.y); }
+                // Lit by the sky and lamps, not by what walls send back (bedrockBlendedFaceLight in pt/pt_direct.glsl): that laid
+                // a pale veil over the pool of a cave, blotched where it is little known.
+                if (!side) { lit *= max(open, smoothstep(0.0, 0.5, s.light.x)); }
                 vec3 texel = s.tint;
-                layer = texel * light * (clamp(s.alpha * 2.0 - 1.0, 0.0, 1.0) * clamp(VPT_WATER_TEXTURE_LAYER, 0.0, 1.0));
+                layer = texel * lit * (clamp(s.alpha * 2.0 - 1.0, 0.0, 1.0) * clamp(VPT_WATER_TEXTURE_LAYER, 0.0, 1.0));
                 // Falling water is told by the bright streaks of its texture, as the PC shows them.
-                if (side) { layer += light * (0.3 * smoothstep(0.45, 0.85, luminance709(texel))); }
+                if (side) { layer += lit * (0.12 * smoothstep(0.45, 0.85, luminance709(texel))); }
             }
         }
     } else if (glass) {

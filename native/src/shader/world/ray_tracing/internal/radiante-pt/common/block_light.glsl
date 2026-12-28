@@ -616,9 +616,8 @@ vec3 sampleOneHeldLight(uint slot, vec4 heldPos, vec4 heldColor, vec3 worldPos, 
     if (diffuseWeight <= 1e-4) { return vec3(0.0); }
 
     float reach = heldPos.w;
-    // A 0.1 block sphere: soft enough shadow edges without looking like a big lamp.
     vec3 jitter = normalize(vec3(rand(mainRay.seed), rand(mainRay.seed), rand(mainRay.seed)) * 2.0 - 1.0 + 1e-4);
-    vec3 lightPos = heldPos.xyz + jitter * 0.1;
+    vec3 lightPos = heldPos.xyz + jitter * VPT_HELD_LIGHT_RADIUS;
     vec3 toLight = lightPos - worldPos;
     float distance2 = max(dot(toLight, toLight), 0.04);
     float lightDistance = sqrt(distance2);

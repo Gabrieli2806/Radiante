@@ -177,10 +177,14 @@ float g_gridIncident = 0.0;
 // Whether the light picked is what the player holds.
 bool g_phoneHeld = false;
 
-// One of what the player holds; as sampleOneHeldLight (common/block_light.glsl), without the ray.
-bool phoneHeldLight(PhoneSurface s, vec4 heldPos, vec4 heldColor, vec3 diffuse, out PhoneRequest request) {
+// One of what the player holds; as sampleOneHeldLight (common/block_light.glsl), without the ray. It is a ball and not a point,
+// which `xi` picks a place on: from a point the shadows of grass and fences round the player had edges as if cut out.
+bool phoneHeldLight(PhoneSurface s, vec4 heldPos, vec4 heldColor, vec3 diffuse, vec2 xi, out PhoneRequest request) {
     if (heldColor.w <= 0.0) { return false; }
-    vec3 toLight = heldPos.xyz - s.position;
+    float height = 1.0 - 2.0 * xi.x;
+    float angle = TWO_PI * xi.y;
+    vec3 ball = vec3(sqrt(max(1.0 - height * height, 0.0)) * vec2(cos(angle), sin(angle)), height).xzy;
+    vec3 toLight = heldPos.xyz + ball * VPT_HELD_LIGHT_RADIUS - s.position;
     float distance2 = max(dot(toLight, toLight), 0.04);
     float lightDistance = sqrt(distance2);
     vec3 direction = toLight / lightDistance;
@@ -220,9 +224,10 @@ bool phoneBlockLight(PhoneSurface s, vec3 view, inout uint seed, out PhoneReques
     float weight = (metal ? 1.0 : 1.0 - s.mat.metallic) * max(1.0 - s.mat.emission, 0.0);
     if (weight <= 1e-3) { return false; }
     vec3 diffuse = vec3(weight / PI);
-    bool found = !metal && phoneHeldLight(s, vptHeldLightFrom(worldUBO.heldLightPos), worldUBO.heldLightColor, diffuse, request);
+    vec2 onBall = vec2(rand(seed), rand(seed));
+    bool found = !metal && phoneHeldLight(s, vptHeldLightFrom(worldUBO.heldLightPos), worldUBO.heldLightColor, diffuse, onBall, request);
     PhoneRequest other;
-    if (!found && !metal) { found = phoneHeldLight(s, vptHeldLightFrom(worldUBO.offHandLightPos), worldUBO.offHandLightColor, diffuse, request); }
+    if (!found && !metal) { found = phoneHeldLight(s, vptHeldLightFrom(worldUBO.offHandLightPos), worldUBO.offHandLightColor, diffuse, onBall, request); }
     g_phoneHeld = found;
     if (worldUBO.blockLightSampling == 0u) { return found; }
 

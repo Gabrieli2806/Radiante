@@ -223,5 +223,57 @@
       "/setblock 3803 221 3812 minecraft:fire_coral_block",
       "/fill 3820 221 3818 3822 223 3818 minecraft:oak_planks"
     ]
+  },
+  "waterfall_shade": {
+    "at": "3907 232 3910 -78 4",
+    "time": 1000,
+    "packs": "vanilla",
+    "wait": 9,
+    "build": [
+      "/fill 3900 229 3895 3930 229 3925 minecraft:grass_block",
+      "/fill 3900 230 3895 3930 245 3925 minecraft:air",
+      "/fill 3922 230 3895 3922 246 3925 minecraft:stone",
+      "/fill 3915 230 3912 3915 233 3912 minecraft:stone",
+      "/setblock 3915 234 3912 minecraft:water"
+    ]
+  },
+  "waterfall_sun": {
+    "at": "3957 232 3910 -78 4",
+    "time": 1000,
+    "packs": "vanilla",
+    "wait": 9,
+    "build": [
+      "/fill 3950 229 3895 3980 229 3925 minecraft:grass_block",
+      "/fill 3950 230 3895 3980 245 3925 minecraft:air",
+      "/fill 3965 230 3912 3965 233 3912 minecraft:stone",
+      "/setblock 3965 234 3912 minecraft:water"
+    ]
+  },
+  "grotto": {
+    "at": "4111 233 4103.5 0 28",
+    "time": 3000,
+    "packs": "vanilla",
+    "wait": 9,
+    "build": [
+      "/fill 4100 226 4100 4122 240 4122 minecraft:stone",
+      "/fill 4102 227 4106 4120 231 4120 minecraft:water",
+      "/fill 4102 232 4102 4120 237 4120 minecraft:air",
+      "/fill 4100 232 4108 4101 236 4116 minecraft:air",
+      "/fill 4106 227 4112 4108 229 4114 minecraft:mossy_cobblestone",
+      "/fill 4113 227 4108 4116 227 4111 minecraft:sand"
+    ]
+  },
+  "held_torch": {
+    "at": "4007.5 230 4004.5 0 40",
+    "time": 18000,
+    "packs": "vanilla",
+    "wait": 6,
+    "build": [
+      "/fill 4000 229 4000 4020 229 4020 minecraft:sandstone",
+      "/fill 4000 230 4000 4020 236 4020 minecraft:air",
+      "/fill 4005 230 4007 4010 230 4007 minecraft:oak_fence",
+      "/fill 4010 230 4004 4010 230 4006 minecraft:oak_fence",
+      "/setblock 4005 230 4005 minecraft:oak_log"
+    ]
   }
 }

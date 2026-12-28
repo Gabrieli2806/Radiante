@@ -8,6 +8,10 @@ All notable changes to this project are documented in this file.
 - Items a server's resource pack animates in the player's hands with its shader (guns that are aimed, fired and reloaded) move with ray tracing on; they were still. The pack says how in a small file ([docs/dev/baked-items.md](docs/dev/baked-items.md)).
 - A server can tilt the camera to a side, for a kart on a wall: with a plugin message, or with the angle its pack's shader reads from the fog ([docs/dev/camera-roll.md](docs/dev/camera-roll.md)).
 - With Radiante Flux, a half-clear part of what you hold (the glass of a dial, a flask) shows the rest of the item behind it. It showed the world, as if the item were hollow.
+- With Radiante Flux, the sides of falling and running water no longer shine white or yellow in the shade: they took the sun's light from behind with whatever stood in its way.
+- With Radiante Flux, water under a roof, in the mouth of a cave or between walls is clear again. It glowed turquoise, in a step a block, under a pale veil.
+- With Radiante Flux, water near you no longer fills with light and dark blotches while you hold a torch or a lantern.
+- With Radiante Flux, the light of what you hold casts soft shadows, as with Radiante PT. Grass and fences round you had shadows with cut-out edges.
 
 ## [1.4.0] - 2026-12-27
 
