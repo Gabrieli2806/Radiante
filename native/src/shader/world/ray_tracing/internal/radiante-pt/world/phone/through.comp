@@ -153,8 +153,8 @@ void main() {
     }
     // A portal bends the view, but for Bedrock's way with clear things (Bedrock Fresnel).
     if (sheet && VPT_FRESNEL_MODEL == 0) { direction = refract(direction, s.face, 1.0 / 1.5); }
-    // Past what the hand holds the view looks into the world.
-    view.flags = (view.flags & ~PHONE_ON_HAND) | PHONE_RAY_WAITS;
+    // From a face of what the hand holds it is looked for in the hand first (trace.comp).
+    view.flags |= PHONE_RAY_WAITS;
 
     imageStore(phoneLightImage, ivec3(pixel, PHONE_SHOWN), vec4(shown, 0.0));
     imageStore(phoneStateImage, ivec3(pixel, PHONE_RAY),
