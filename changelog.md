@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+- On Linux with an NVIDIA card the game no longer closes at start-up, right after `Enabling optional FeatureSet`. NVIDIA's DLSS library needs more stack than Java gives the game on Linux; it is now called with enough. Until you update, the Java argument `-Xss4M` does the same.
+
 ## [1.4.0] - 2026-12-27
 
 - A second ray tracer to choose from, experimental: Radiante Flux. It draws many more frames a second than Radiante PT with nearly the same look, cleans its own light and works with DLSS, FSR, XeSS or no upscaler; DLSS Ray Reconstruction is an option with it. Ray Tracer, in Quality, switches between the two where the graphics card runs both, and Radiante PT stays the default. The quality levels set it too, and with Advanced on it has four settings of its own. What it does not have yet is said on each setting ([what each one is for](docs/en/settings/quality-and-upscaling.md#the-ray-tracers)).
