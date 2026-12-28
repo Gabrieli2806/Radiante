@@ -8,6 +8,17 @@
 #include "world/phone/phone_change.glsl"
 #include "world/phone/phone_faces.glsl"
 
+// The most light a face at `position` can have straight from what the player holds (phoneHeldLight).
+float heldLevel(vec4 place, vec4 colour, vec3 position) {
+    vec3 off = place.xyz - position;
+    float distance2 = dot(off, off);
+    if (colour.w <= 0.0 || distance2 >= place.w * place.w) { return 0.0; }
+    float near = distance2 / (place.w * place.w);
+    float fade = 1.0 - near * near;
+    float falloff = colour.w > 1.5 ? 1.0 / max(distance2, 0.25) : vptFlameFalloff(max(distance2, 0.04));
+    return luminance709(colour.rgb) * (INV_PI * fade * fade * falloff * vptDayLift() * VPT_INDIRECT_LIGHT_STRENGTH * worldUBO.heldLightBrightness);
+}
+
 void main() {
     uint turn = fluxWorkOf(gl_GlobalInvocationID, gl_NumWorkGroups);
     uint index = fluxWork.work[turn].face.x;
@@ -43,12 +54,12 @@ void main() {
     vec2 ago = phoneChangedAgo(position);
     float quick = min(4.0 + ago.x / 8.0, 32.0 + ago.y / 8.0);
     looks = min(looks, max(quick, 9.0));
-    // Near what the player holds the light goes with the player.
-    vec3 off = worldUBO.heldLightPos.xyz - position;
-    vec3 offHand = worldUBO.offHandLightPos.xyz - position;
-    if ((worldUBO.heldLightColor.w > 0.0 && dot(off, off) < worldUBO.heldLightPos.w * worldUBO.heldLightPos.w) ||
-        (worldUBO.offHandLightColor.w > 0.0 && dot(offHand, offHand) < worldUBO.offHandLightPos.w * worldUBO.offHandLightPos.w)) {
-        looks = min(looks, 12.0);
+    // Near what the player holds the light goes with the player: as far as it is of that light. By day a torch in the hand adds next
+    // to nothing, and forgetting all the rest for it left the water round the player in blotches.
+    float held = heldLevel(worldUBO.heldLightPos, worldUBO.heldLightColor, position) +
+                 heldLevel(worldUBO.offHandLightPos, worldUBO.offHandLightColor, position);
+    if (held > 0.0) {
+        looks = min(looks, mix(FLUX_LOOKS, 12.0, smoothstep(0.02, 0.3, held / (held + luminance709(face.light.rgb)))));
     }
     looks = min(looks + 1.0, FLUX_LOOKS);
     if (looks > 8.0) {

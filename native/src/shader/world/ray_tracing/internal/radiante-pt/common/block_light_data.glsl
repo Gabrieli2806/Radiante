@@ -40,6 +40,9 @@ bool vptIsPointLight(VptPackedLight light) {
     return light.radiance.w > 1.5;
 }
 
+// How wide what the player holds is as a light, in blocks: soft enough shadow edges without looking like a big lamp.
+const float VPT_HELD_LIGHT_RADIUS = 0.1;
+
 vec3 vptPointLightSample(VptPackedLight light, vec2 xi, vec3 scenePos) {
     vec3 centre = light.p0Area.xyz - vec3(worldUBO.cameraPos.xyz);
     float z = 1.0 - 2.0 * xi.x;

@@ -160,26 +160,34 @@ FluxLight fluxLight(PhoneSurface s, vec2 xi, uint turn) {
     return best;
 }
 
-// The light on a level surface the camera sees itself, as the top of water: blended evenly between the middles of the four blocks
-// around, for one light a block shows as squares there, with an edge at every block where a shadow lies across.
+// The light on a flat surface the camera sees itself, as the top or a side of water: blended evenly between the middles of the
+// four blocks around, for one light a block shows as squares there, with an edge at every block where a shadow lies across.
 // `own`: its light as fluxLight has it.
 FluxLight fluxLightLevel(PhoneSurface s, FluxLight own) {
-    vec3 place = s.position + fluxCamera();
-    vec2 corner = floor(place.xz - 0.5);
-    vec2 part = place.xz - 0.5 - corner;
-    int way = s.face.y > 0.0 ? 3 : 2;
-    int height = int(floor(place.y + s.face.y * 0.3));
+    // The axis it looks along, 1 there: up or down for the top, however it slopes, and one of the other two for a side.
+    float level = step(0.5, abs(s.face.y));
+    vec3 across = vec3((1.0 - level) * step(0.5, abs(s.face.x)), level, 0.0);
+    across.z = 1.0 - across.x - level;
+    int way = int(2.0 * level + 4.0 * across.z + step(0.0, dot(across, s.face))); // fluxWay
+    // Along the surface half a block back, to the middles; across it the block of air before it, as fluxCell has it.
+    vec3 place = s.position + fluxCamera() + mix(vec3(-0.5), s.face * 0.3, across);
+    ivec3 corner = ivec3(floor(place));
+    vec3 part = fract(place) * (1.0 - across);
+    // Of the number of a block the first bit is a step one way along the surface, the second the other way; none across it.
+    ivec3 shift = ivec3(0, across.z, 1.0 - across.z);
+    ivec3 along = ivec3(1.0 - across);
     vec3 soft = vec3(0.0);
     vec3 sun = vec3(0.0);
     [[dont_unroll]] for (int i = 0; i < 4; i++) {
-        ivec2 step_ = ivec2(i & 1, i >> 1);
-        ivec3 beside = ivec3(int(corner.x) + step_.x, height, int(corner.y) + step_.y);
-        vec2 near = mix(1.0 - part, part, vec2(step_));
+        ivec3 step_ = (ivec3(i) >> shift) & along;
+        ivec3 beside = corner + step_;
+        vec3 near = mix(1.0 - part, part, vec3(step_));
         // One out of the grid's reach has another's key.
         FluxLight here = fluxLoad(fluxIndex(beside, way, 0), fluxKey(beside));
         if (here.looks < 4.0) { here = own; }
-        soft += near.x * near.y * here.soft;
-        sun += near.x * near.y * here.sun;
+        float share = near.x * near.y * near.z;
+        soft += share * here.soft;
+        sun += share * here.sun;
     }
     return FluxLight(soft, sun, own.looks);
 }
