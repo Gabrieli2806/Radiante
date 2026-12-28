@@ -280,6 +280,8 @@ was needed, and none shows in a single screenshot: film a still view (`burst=`) 
   placed rebuilds its section, and all the light within 14 blocks started over, with noise and a second of too much light from
   what stands in for an unknown face. Only a lamp that changes does that, and its faces still count as known. `live.py change`
   measures both.
+- **What the player holds** goes with the player, so faces near it forget fast (`face_gather.comp`), but only as far as it is of
+  the light they have. Forgetting for a torch that adds nothing by day left the water round the player in blotches.
 - **Ground new to the picture** has one sun ray a pixel. While it has few, its share is the mean of the four by four pixels
   around, which have the sun shared out evenly among them, where the shadow's edge is wider than that.
 - **Photo Mode's lens** is `camera.comp`'s: it writes the ray down (`PHONE_RAY`) and `phoneViewRay` reads it.
