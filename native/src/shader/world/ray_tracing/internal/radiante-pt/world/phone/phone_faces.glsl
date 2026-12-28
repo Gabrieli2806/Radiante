@@ -167,23 +167,21 @@ FluxLight fluxLightLevel(PhoneSurface s, FluxLight own) {
     vec3 place = s.position + fluxCamera();
     vec2 corner = floor(place.xz - 0.5);
     vec2 part = place.xz - 0.5 - corner;
-    int way = fluxWay(s.face);
-    ivec3 cell = fluxCell(s.position, s.face, 0);
-    FluxLight sum = FluxLight(vec3(0.0), vec3(0.0), 0.0);
+    int way = s.face.y > 0.0 ? 3 : 2;
+    int height = int(floor(place.y + s.face.y * 0.3));
+    vec3 soft = vec3(0.0);
+    vec3 sun = vec3(0.0);
     [[dont_unroll]] for (int i = 0; i < 4; i++) {
         ivec2 step_ = ivec2(i & 1, i >> 1);
-        ivec3 beside = ivec3(int(corner.x) + step_.x, cell.y, int(corner.y) + step_.y);
+        ivec3 beside = ivec3(int(corner.x) + step_.x, height, int(corner.y) + step_.y);
         vec2 near = mix(1.0 - part, part, vec2(step_));
-        FluxLight here = own;
-        if (beside != cell && fluxReaches(beside, 0)) {
-            FluxLight other = fluxLoad(fluxIndex(beside, way, 0), fluxKey(beside));
-            if (other.looks >= 4.0) { here = other; }
-        }
-        sum.soft += near.x * near.y * here.soft;
-        sum.sun += near.x * near.y * here.sun;
+        // One out of the grid's reach has another's key.
+        FluxLight here = fluxLoad(fluxIndex(beside, way, 0), fluxKey(beside));
+        if (here.looks < 4.0) { here = own; }
+        soft += near.x * near.y * here.soft;
+        sun += near.x * near.y * here.sun;
     }
-    sum.looks = own.looks;
-    return sum;
+    return FluxLight(soft, sun, own.looks);
 }
 
 // What stone and wood throw back of the light all round them besides their own colour, by reflection. Little, but light in a room
