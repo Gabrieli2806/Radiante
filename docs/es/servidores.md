@@ -13,3 +13,5 @@ paquete de recursos se lee de lo que Minecraft y el formato LabPBR ya tienen:
 | Algo medio transparente (un anillo en el suelo, un panel, un efecto) | Dale a su textura la opacidad que quieras: se mezcla con lo que tiene detrás, como en vanilla. A partir del 90% se dibuja sólido. Muchos uno detrás de otro cuestan GPU |
 | Luz sin una lámpara a la vista | El bloque `minecraft:light`, una luz blanca de su nivel |
 | Personajes hechos con cabezas de jugador por el shader del paquete | Un archivo pequeño, ver [raised-parts.md](../dev/raised-parts.md) (en inglés) |
+| Un objeto en la mano animado por el shader del paquete | Un archivo pequeño, ver [baked-items.md](../dev/baked-items.md) (en inglés) |
+| Una cámara inclinada hacia un lado (conducir por una pared) | Un mensaje de plugin o un archivo pequeño en el paquete, ver [camera-roll.md](../dev/camera-roll.md) (en inglés) |

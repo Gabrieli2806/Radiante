@@ -599,7 +599,7 @@ void DLSSModuleContext::render() {
                 dlss.setResource(DlssRR::RESOURCE_LINEARDEPTH, linearDepthImage);
                 dlss.setResource(DlssRR::RESOURCE_SPECULAR_HITDISTANCE, specularHitDepthImage);
                 dlss.setResource(DlssRR::RESOURCE_BIAS_MASK, biasMaskImage);
-                dlss.denoise(cmd, renderSize, ubo->cameraJitter, ubo->cameraViewMat, ubo->cameraProjMat, reset);
+                dlss.denoise(cmd, renderSize, ubo->cameraJitter, ubo->cameraEffectedViewMat, ubo->cameraProjMat, reset);
             }
         } else {
             // Plain upscaling: the colour was already denoised by NRD, and the G-buffer is none of its inputs.

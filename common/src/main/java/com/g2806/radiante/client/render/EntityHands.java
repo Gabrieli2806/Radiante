@@ -88,6 +88,7 @@ public final class EntityHands {
         // Minecraft poses the hands in its view space; rotate them into world orientation around the camera.
         POSE_STACK.mulPose(new Matrix4f(cameraState.viewRotationMatrix).invert());
         COLLECTOR.held(true);
+        BakedItems.begin(cameraState.viewRotationMatrix, levelRenderState);
         // The previous stack is still rendered while its equip animation lowers it after a slot change.
         var hands = playerState.firstPersonHandsAndItems;
         configureHeldLights(minecraft, COLLECTOR, hands.mainHandItem, hands.offHandItem);
