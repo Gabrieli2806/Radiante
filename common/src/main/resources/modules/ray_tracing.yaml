@@ -39,7 +39,7 @@ attributeConfigs:
     value: ""
   - name: "render_pipeline.module.ray_tracing.attribute.tracer"
     type: "enum:pt-flux"
-    value: "pt"
+    value: "flux"
   - name: "render_pipeline.module.ray_tracing.attribute.use_jitter"
     type: "bool"
     value: "render_pipeline.true"

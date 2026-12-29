@@ -141,7 +141,7 @@ manifest, Radiante puts Radiante PT under the pack when it loads it:
 
 The exact rules are in the [design, section 5](../dev/shader-packs.md#5-inheritance-and-hook-points).
 
-With [Radiante Flux](settings/quality-and-upscaling.md#the-ray-tracers) (experimental), which is all an Android phone has, the
+With [Radiante Flux](settings/quality-and-upscaling.md#the-ray-tracers) (the default), which is all an Android phone has, the
 world is drawn with other, smaller passes, the `"ray_query"` section of its
 `configs.json`. A pack that extends it gets those too, and its hooks count there as they do in Radiante PT. What a pack
 does to the signals Radiante PT hands NRD (a denoiser of its own) has nothing to act on there. A pack that replaces files only

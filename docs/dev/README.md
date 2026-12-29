@@ -15,7 +15,7 @@ They are in English only.
 | [Items animated by a pack's shader](baked-items.md) | How a pack whose shader animates the held item, from data in its texture, tells Radiante |
 | [A camera a server tilts](camera-roll.md) | The `radiante:camera_roll` channel, and a pack that hides the angle in its fog |
 | [Android](android.md) | The frame phones trace with ray queries only: its passes, why so many, building it, trying it on a PC |
-| [Radiante Flux: design](flux.md) | A plan, not built: the phone's frame as a second tracer for every platform, its tiers, and what decides each step |
+| [Radiante Flux: design](flux.md) | The default ray tracer: the phone's frame on every platform, its tiers, and what decided each step |
 | [Bedrock RTX defaults](bedrock-defaults.md) | How radiante-pt's defaults were matched to Bedrock RTX, and what still differs |
 
 Also: the [example shader packs](../../examples/shaderpacks/README.md), and [`docs/images/`](../images/README.md) for

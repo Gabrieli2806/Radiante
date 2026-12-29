@@ -144,7 +144,7 @@ el manifiesto, Radiante pone Radiante PT debajo del paquete al cargarlo:
 Las reglas exactas están en el [diseño, sección 5](../dev/shader-packs.md#5-inheritance-and-hook-points) (en
 inglés).
 
-Con [Radiante Flux](opciones/calidad-y-escalado.md#los-trazadores) (experimental), que es lo único que hay en un teléfono
+Con [Radiante Flux](opciones/calidad-y-escalado.md#los-trazadores) (el de por defecto), que es lo único que hay en un teléfono
 Android, el mundo se dibuja con otros pases más pequeños, la sección `"ray_query"` de su
 `configs.json`. Un paquete que lo extiende los recibe también, y sus hooks cuentan ahí igual que en Radiante PT. Lo que
 un paquete cambia en las señales que Radiante PT da a NRD (un limpiador de ruido propio) ahí no tiene sobre qué actuar. Un

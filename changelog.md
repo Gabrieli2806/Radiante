@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Radiante Flux is the ray tracer of a new install, with DLSS Ray Reconstruction on NVIDIA cards that have it. Radiante PT is deprecated: it can still be chosen in Ray Tracer, where its name says so, and new features are made for Flux. Settings you have saved stay as they are, and an install from before Flux keeps Radiante PT.
+- With Radiante Flux and no Ray Reconstruction, rooms and caves have their shade in the corners again, and light from a window is as bright as it should be: cleaning the noise threw part of it away.
+- With Radiante Flux and no Ray Reconstruction, edges inside houses no longer show dotted white lines, and corners no longer glow with daylight from behind the wall.
+- The arrows beside a setting stay in place while you click through its values, in the settings and in Photo Mode. They moved with the length of the text.
 - On Linux with an NVIDIA card the game no longer closes at start-up, right after `Enabling optional FeatureSet`. NVIDIA's DLSS library needs more stack than Java gives the game on Linux; it is now called with enough. Until you update, the Java argument `-Xss4M` does the same.
 - Items a server's resource pack animates in the player's hands with its shader (guns that are aimed, fired and reloaded) move with ray tracing on; they were still. The pack says how in a small file ([docs/dev/baked-items.md](docs/dev/baked-items.md)).
 - A server can tilt the camera to a side, for a kart on a wall: with a plugin message, or with the angle its pack's shader reads from the fog ([docs/dev/camera-roll.md](docs/dev/camera-roll.md)).
