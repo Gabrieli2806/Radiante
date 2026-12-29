@@ -47,9 +47,9 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
         return OptionInstance.cachedConstantTooltip(Component.translatable(key + ".tooltip"));
     }
 
-    /** The ray tracers to choose from, where the GPU runs both. */
+    /** The ray tracers to choose from, where the GPU runs both. Radiante PT is deprecated: it says so in its name. */
     enum Tracer {
-        PT, FLUX;
+        FLUX, PT;
 
         String key() {
             return "options.radiante.tracer." + name().toLowerCase(java.util.Locale.ROOT);

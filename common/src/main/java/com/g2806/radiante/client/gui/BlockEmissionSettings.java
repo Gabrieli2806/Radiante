@@ -28,13 +28,16 @@ final class BlockEmissionSettings {
     private static final Map<net.minecraft.world.item.Item, net.minecraft.world.item.ItemStack> STACKS =
         new java.util.IdentityHashMap<>();
 
+    /** The block of each texture ({@link #blockKey}): the page is put together several times whenever the settings open. */
+    private static final Map<String, String> BLOCK_KEYS = new java.util.HashMap<>();
+
     private BlockEmissionSettings() {
     }
 
     static SettingsLayout.Group group(Map<String, EmissionColor> staged) {
         Map<String, List<String>> byBlock = new java.util.TreeMap<>();
         for (String id : BlockEmissionControls.profiles()) {
-            byBlock.computeIfAbsent(blockKey(id), k -> new ArrayList<>()).add(id);
+            byBlock.computeIfAbsent(BLOCK_KEYS.computeIfAbsent(id, BlockEmissionSettings::blockKey), k -> new ArrayList<>()).add(id);
         }
         List<Map.Entry<String, List<String>>> blocks = new ArrayList<>(byBlock.entrySet());
         blocks.sort(Comparator.comparing(entry -> blockTitle(entry.getKey(), entry.getValue()).getString()));

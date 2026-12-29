@@ -9,7 +9,7 @@
 | **Ray Tracing** | On / Off | On | Switches between Radiante's ray traced renderer and Minecraft's own, at once, like the Toggle Ray Tracing key (unbound by default; set it in Controls). The world is rebuilt for the renderer that takes over. Shown in a world. |
 | **Quality Level** | Low · Medium · High · Ultra · Custom | — | Sets the costliest settings at once. See [Quality and performance](../quality-and-performance.md). |
 | **Automatic Setup** | Start | | Measures your graphics card (in the menus it goes by the model) and chooses the upscaler, quality level, render distance and texture detail for it. Nothing changes until you press Apply. |
-| **Ray Tracer** | Radiante PT · Radiante Flux | Radiante PT | How the light is traced. See [below](#the-ray-tracers). Shown where the graphics card runs both. |
+| **Ray Tracer** | Radiante Flux · Radiante PT (deprecated) | Radiante Flux on a new install | How the light is traced. See [below](#the-ray-tracers). Shown where the graphics card runs both. |
 | **Full-Resolution Light** | On / Off | Off | Advanced, with Radiante Flux. Soft light worked out for every pixel instead of one in four: finer shade in corners and under leaves, fewer FPS. Always on with Ray Reconstruction, and grey then. |
 | **Soft Light Rays** | 1 – 2 | 1 | Advanced, with Radiante Flux. Rays that look for soft light at each point. 2 is cleaner while you move, and slower. |
 | **Light Updates** | 4 – 128 | 32; 8 on a phone | Advanced, with Radiante Flux. How many thousand block faces have their light worked out again each frame. Higher follows a door, a lamp or the sun sooner. |
@@ -17,7 +17,7 @@
 | **Upscaler** | DLSS · Native · FSR · XeSS. Those not installed show as `(Install)` or `(Restart required)` | DLSS when it is installed and the GPU runs it; otherwise XeSS if installed, else FSR | What enlarges the picture, and the denoiser that goes with it. See below and [Upscalers](../upscalers.md). |
 | **DLSS Version** | Driver · Newest | Driver; Newest if DLSS was downloaded | DLSS only, and only where the graphics driver has its own. Newest is downloaded from NVIDIA. Used from the next start. See [Installing DLSS](../upscalers.md#installing-dlss-or-xess). |
 | **DLSS Mode** | Ultra Performance · Performance · Balanced · Quality · DLAA · Custom | Ultra Performance | DLSS only. The resolution DLSS renders at before upscaling. Custom shows Render Resolution. |
-| **Ray Reconstruction** | On / Off | On; Off with Radiante Flux | Advanced. DLSS only. DLSS's own denoiser; off, NRD denoises (or Radiante Flux itself) and DLSS only upscales, which can help against ghosting. Shown only where the GPU can run both. |
+| **Ray Reconstruction** | On / Off | On | Advanced. DLSS only. DLSS's own denoiser; off, NRD denoises (or Radiante Flux itself) and DLSS only upscales, which can help against ghosting. Shown only where the GPU can run both. |
 | **Upscaling Mode** | FSR: Ultra Performance · Performance · Balanced · Quality · Native AA. XeSS adds Ultra Quality and Ultra Quality Plus. Both end with Custom | Ultra Performance | The same as DLSS Mode, for FSR and XeSS. The Quality level sets it too. |
 | **Render Resolution** | 20% – 100% with DLSS, 33% – 100% with FSR and XeSS | 50% | Only in the **Custom** mode: the share of the screen resolution the world is traced at before the upscaler scales it up. Lower is faster and softer. Picking a Quality level or another mode leaves it. |
 | **Output Resolution** | Native · 1440p · 1080p · 900p · 720p · Custom (only the sizes below the window's are listed) | Native; Automatic on a phone, which draws the same number of pixels folded or open | The size the world is rendered and upscaled to before a final upscale (FSR 1, on a phone Snapdragon GSR 1) fills the window. The HUD and text stay sharp. On a 4K screen this saves the most. |
@@ -28,12 +28,15 @@
 
 ## The ray tracers
 
-| | Radiante PT | Radiante Flux (experimental) |
+| | Radiante PT (deprecated) | Radiante Flux |
 |---|---|---|
 | Light | The most accurate | Close to it, with less work per pixel |
 | Speed | The slowest | Much faster |
-| Cleaned of noise by | DLSS Ray Reconstruction, or NRD | Itself; DLSS Ray Reconstruction as an option |
+| Cleaned of noise by | DLSS Ray Reconstruction, or NRD | DLSS Ray Reconstruction, or itself |
 | Runs on | Graphics cards with ray tracing pipelines | Any that has ray queries, phones too |
+
+Radiante Flux is what a new install starts with. **Radiante PT is deprecated:** it still works and can be chosen, but new
+features are made for Flux. An install from before Flux stays with Radiante PT until you change it.
 
 Everything else stays as it is when you change it: the upscalers, frame generation, HDR, resource packs, and the shader
 packs built on Radiante PT. A shader pack with a pipeline of its own that has nothing for Flux is still drawn by Radiante PT.

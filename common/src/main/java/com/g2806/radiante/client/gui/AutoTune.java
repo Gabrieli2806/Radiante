@@ -88,8 +88,7 @@ public final class AutoTune {
         }
         Presets preset;
         boolean rayReconstruction = false;
-        // Flux cleans its own light, so Ray Reconstruction is only for a DLSS that has nothing else.
-        if (probe.dlssRrAvailable() && !(probe.flux() && probe.dlssSrAvailable())) {
+        if (probe.dlssRrAvailable()) {
             preset = Presets.RT_DLSSRR;
             rayReconstruction = true;
         } else if (probe.dlssSrAvailable()) {

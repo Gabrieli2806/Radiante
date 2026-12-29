@@ -291,7 +291,7 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         return appliedPreset() == Presets.RT_DLSSRR;
     }
 
-    /** Chooses the tracer, with Ray Reconstruction as that one starts with it, and Flux at the quality level shown. */
+    /** Chooses the tracer, and Flux at the quality level shown. */
     void pickTracer(boolean toFlux) {
         QualityPreset level = currentQuality();
         setTracer(toFlux);
@@ -303,7 +303,11 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
 
     void setTracer(boolean toFlux) {
         this.pendingFlux = toFlux;
-        this.pendingRayReconstruction = rayReconstructionByDefault();
+        // Ray Reconstruction stays as chosen, unless DLSS cannot run that way with this tracer.
+        if (this.pendingRayReconstruction == null
+            || !presetAvailable(this.pendingRayReconstruction ? Presets.RT_DLSSRR : Presets.RT_NRD_DLSS)) {
+            this.pendingRayReconstruction = rayReconstructionByDefault();
+        }
     }
 
     private boolean fluxAsNew() {
@@ -623,7 +627,7 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         stage("outputResolution", OutputResolution.DEFAULT.name());
         stage("outputResolutionPercent", OutputResolution.DEFAULT_PERCENT);
         this.forgetStoredSettings = true;
-        this.pendingFlux = Boolean.FALSE;
+        this.pendingFlux = offersTracer();
         // DLSS where the GPU has it, otherwise FSR, which every GPU runs: never back to no upscaler at all.
         this.pendingPreset = entryAvailable(Presets.RT_DLSSRR) ? Presets.RT_DLSSRR
             : presetAvailable(Presets.RT_NRD_FSR) ? Presets.RT_NRD_FSR

@@ -37,13 +37,13 @@ class AutoTuneTest {
     }
 
     @Test
-    void withFluxRayReconstructionIsOnlyForADlssWithNothingElse() {
+    void rayReconstructionIsRecommendedWithFluxToo() {
         for (boolean superResolution : new boolean[] {true, false}) {
             AutoTune.Result flux = AutoTune.recommend(new AutoTune.Probe(
                 "NVIDIA GeForce RTX 4070", true, false, true, superResolution, false, true, true,
                 1920, 1080, 1800, 11200, 12288, 6.2f, 1.0, false, true));
-            assertEquals(superResolution ? Presets.RT_NRD_DLSS : Presets.RT_DLSSRR, flux.preset());
-            assertEquals(!superResolution, flux.rayReconstruction());
+            assertEquals(Presets.RT_DLSSRR, flux.preset());
+            assertTrue(flux.rayReconstruction());
         }
     }
 

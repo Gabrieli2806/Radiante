@@ -120,8 +120,8 @@ the name depends on where the game is installed, so the SPIR-V of one computer i
 With `-DPRISM_SPIRV_BUNDLE=ON` the install step runs `spirv_bundle` (`native/src/tools/spirv_bundle.cpp`): it loads
 the renderer library just built and compiles Radiante PT with the renderer's own compile
 (`prismrtCompileSpirvBundle`, `middleware/spirv_bundle_export.cpp`) for each variant of
-`native/src/shader/spirv_bundle_variants.json` (the default pipelines, DLSS Ray Reconstruction and NRD, each with and
-without opacity micromaps), into `shaders/world/ray_tracing/radiante-pt-spirv.zip` (about 3 MB). A compile the cache
+`native/src/shader/spirv_bundle_variants.json` (the default pipelines, of Radiante Flux and of Radiante PT, each with and
+without Ray Reconstruction and opacity micromaps), into `shaders/world/ray_tracing/radiante-pt-spirv.zip` (about 3 MB). A compile the cache
 lacks is looked up there first (`gpu::Shader::setBundle`), so a first start, and the first start after an update,
 compiles nothing at the default settings; the log says how many came from it
 (`[ShaderPack] 38 shaders to SPIR-V in 57 ms (0 from the cache, 38 from the bundle, 0 compiled)`). A setting changed
