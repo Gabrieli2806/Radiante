@@ -173,6 +173,11 @@ PackCheck checkPack(const std::shared_ptr<Framework> &framework,
     PackCheck check;
     ShaderPack::BuildConfig config = ShaderPack::buildConfigFromRayTracingAttributes(attributeKVs);
     config.language = language;
+    if (micromaps.has_value()) {
+        // The bundle is compiled without a device, which could not say that it runs Flux: the variant does.
+        const auto tracer = config.staticAttributes.find("render_pipeline.module.ray_tracing.attribute.tracer");
+        config.flux = tracer != config.staticAttributes.end() && tracer->second == "flux";
+    }
     ShaderPack pack(framework);
     try {
         if (!pack.initialize(config, check.error, {.fallBack = false, .tempFolder = kCheckFolder})) return check;
