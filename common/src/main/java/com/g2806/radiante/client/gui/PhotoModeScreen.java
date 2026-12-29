@@ -232,8 +232,10 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
             this.step = step;
         }
 
+        /** The arrow before the value: in one place for every value that fits in half the row, so it is not chased. */
         private int left() {
-            return this.x + this.w - font.width(this.value.get()) - 18;
+            int half = this.x + Math.max(this.w / 2, font.width(this.label) + 6);
+            return Math.min(half, this.x + this.w - font.width(this.value.get()) - 18);
         }
 
         @Override
@@ -243,7 +245,8 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
             boolean back = hover && mouseX >= left - 2 && mouseX < left + 8;
             g.text(font, this.label, this.x, this.y + 4, TEXT);
             g.text(font, "‹", left, this.y + 4, back ? ACCENT : TEXT_DIM);
-            g.text(font, shown, left + 9, this.y + 4, hover ? ACCENT : TEXT_DIM);
+            int middle = (left + this.x + this.w - font.width(shown)) / 2;
+            g.text(font, shown, middle, this.y + 4, hover ? ACCENT : TEXT_DIM);
             g.text(font, "›", this.x + this.w - 5, this.y + 4, hover && !back ? ACCENT : TEXT_DIM);
         }
 

@@ -273,16 +273,14 @@ public class Pipeline {
     }
 
     /**
-     * The preset that stands for an upscaler before anyone chose about Ray Reconstruction: with it for the path tracer,
-     * whose light it cleans best, and without it for Flux, which cleans its own, unless the GPU's DLSS can do nothing
-     * else (the graphics driver's own).
+     * The preset that stands for an upscaler before anyone chose about Ray Reconstruction: with it wherever it runs, for
+     * either tracer. Flux can clean its own light, but reflections and the shade in corners are finer with it.
      */
     public static Presets byDefault(Presets preset, boolean withFlux) {
         if (!preset.usesDlss()) {
             return preset;
         }
-        boolean superResolution = isPresetAvailable(Presets.RT_NRD_DLSS.key, withFlux);
-        return superResolution && (withFlux || !isPresetAvailable(Presets.RT_DLSSRR.key, false))
+        return isPresetAvailable(Presets.RT_NRD_DLSS.key, withFlux) && !isPresetAvailable(Presets.RT_DLSSRR.key, withFlux)
             ? Presets.RT_NRD_DLSS : Presets.RT_DLSSRR;
     }
 
@@ -771,28 +769,37 @@ public class Pipeline {
     }
 
     public static void loadPipeline() {
+        if (assembleStored()) {
+            build();
+        }
+    }
+
+    /** Puts together what is stored, or a new install's; whether it is to be built now. */
+    static boolean assembleStored() {
         if (com.g2806.radiante.client.render.GpuCrashGuard.safeMode()) {
             // The GPU was lost in the sessions before: a fresh install's pipeline, on the built-in pack at its
             // defaults (PipelineShaderPack.settingsFileOf names no settings file now), without frame generation. Not
             // a plainer preset: its shaders are not in the bundle compiled with Radiante, and building them held the
             // first safe start for minutes with nothing on screen, much like the hang it stands in for.
             INSTANCE.mode = PipelineMode.PRESET;
-            INSTANCE.flux = fluxDraws(false, null);
+            INSTANCE.flux = fluxDraws(true, null);
             assembleDefault();
-            build();
-            return;
+            return true;
         }
         PipelineConfigStorage storage = PipelineStore.loadConfigStorage();
         // Before anything is put together: it says what a preset is made of, and which ones there are.
-        INSTANCE.flux = fluxDraws(
-            FLUX.equals(PipelineStore.storedValue(storage, RAY_TRACING_MODULE_NAME, RtAttributes.TRACER_ATTRIBUTE)),
+        // A new install starts with Flux. One that says nothing of a tracer was saved before there were two: it stays with
+        // the path tracer, which is what it was set up for.
+        String tracer = storage == null ? FLUX
+            : PipelineStore.storedValue(storage, RAY_TRACING_MODULE_NAME, RtAttributes.TRACER_ATTRIBUTE);
+        INSTANCE.flux = fluxDraws(FLUX.equals(tracer),
             PipelineStore.storedValue(storage, RAY_TRACING_MODULE_NAME, RAY_TRACING_SHADER_PACK_PATH_ATTRIBUTE));
 
         if (storage == null) {
             INSTANCE.mode = PipelineMode.PRESET;
             assembleDefault();
             savePipeline();
-            return;
+            return false;
         }
 
         PipelineMode loadedMode = PipelineMode.fromString(storage.mode);
@@ -805,20 +812,29 @@ public class Pipeline {
             assemblePreset(INSTANCE.activePresetName);
             PipelineStore.applyPresetModuleOverrides(storage.presetModules);
             normaliseRayReconstruction();
-            build();
-            return;
+            keepPathTracer(tracer);
+            return true;
         }
 
         if (storage.pipeline != null) {
             PipelineStore.applyPipelineStorage(storage.pipeline);
-            build();
-            return;
+            keepPathTracer(tracer);
+            return true;
         }
 
         // fallback
         assembleDefault();
-        build();
+        keepPathTracer(tracer);
+        return true;
     }
+
+    /** Writes the path tracer down as the choice of an install that never made one, where the module's default is Flux. */
+    private static void keepPathTracer(String stored) {
+        if (stored == null && !host.phone()) {
+            setModuleValue(RAY_TRACING_MODULE_NAME, RtAttributes.TRACER_ATTRIBUTE, PATH_TRACER);
+        }
+    }
+
     public enum PipelineMode {
         PIPELINE,
         PRESET;

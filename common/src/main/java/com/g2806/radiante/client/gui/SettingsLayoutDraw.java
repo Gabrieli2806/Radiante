@@ -364,7 +364,8 @@ final class SettingsLayoutDraw {
         }
         if (layout.picksFromList(option)) {
             // An arrow on each side: the value is one of a list, and a click on either goes that way.
-            textX -= arrow();
+            // In the middle between them, which stay in place whatever is picked.
+            textX = (valueLeft + right - textWidth) / 2;
             boolean previous = hover && mouseX >= valueLeft - 4 && mouseX < valueLeft + arrow();
             boolean next = hover && !previous && mouseX >= valueLeft - 4;
             g.text(layout.font, "‹", valueLeft, textY, blocked ? TEXT_BLOCKED : previous ? ACCENT : TEXT_DIM);

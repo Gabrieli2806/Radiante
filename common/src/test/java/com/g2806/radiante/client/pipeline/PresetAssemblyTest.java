@@ -309,12 +309,40 @@ class PresetAssemblyTest {
     }
 
     @Test
-    void rayReconstructionStartsOffWithFluxWhereDlssCanDoWithoutIt() {
+    void rayReconstructionIsTheDefaultWhereverItRuns() {
         assertEquals(Presets.RT_DLSSRR, Pipeline.byDefault(Presets.RT_DLSSRR, false));
-        assertEquals(Presets.RT_NRD_DLSS, Pipeline.byDefault(Presets.RT_DLSSRR, true));
+        assertEquals(Presets.RT_DLSSRR, Pipeline.byDefault(Presets.RT_DLSSRR, true));
         superResolution = false;
         assertFalse(Pipeline.isPresetAvailable(Presets.RT_NRD_DLSS.key, true));
         assertEquals(Presets.RT_DLSSRR, Pipeline.byDefault(Presets.RT_NRD_DLSS, true));
+        superResolution = true;
+        rayReconstruction = false;
+        assertEquals(Presets.RT_NRD_DLSS, Pipeline.byDefault(Presets.RT_DLSSRR, true));
+        assertEquals(Presets.RT_NRD_DLSS, Pipeline.byDefault(Presets.RT_DLSSRR, false));
+    }
+
+    /** Flux is where a new install starts; one saved before there were two tracers never chose, and keeps the path tracer. */
+    @Test
+    void onlyANewInstallStartsWithFlux() throws IOException {
+        Path before = Pipeline.PIPELINE_CONFIG_PATH;
+        Path file = folder.resolve("pipeline.yaml");
+        Pipeline.PIPELINE_CONFIG_PATH = file;
+        try {
+            Pipeline.assembleStored();
+            assertTrue(Pipeline.usesFlux() && Pipeline.fluxChosen());
+            assertEquals(Presets.RT_DLSSRR.key, Pipeline.INSTANCE.activePresetName);
+
+            Pipeline.switchTracer(false, Presets.RT_DLSSRR.key);
+            Pipeline.savePipeline();
+            String saved = Files.readString(file);
+            Files.writeString(file, saved.replaceAll("(?m)^  - name: \\S+\\.tracer\\R    type: .*\\R    value: .*\\R", ""));
+            assertFalse(Files.readString(file).contains("attribute.tracer"));
+            Pipeline.assembleStored();
+            assertFalse(Pipeline.usesFlux() || Pipeline.fluxChosen());
+        } finally {
+            Pipeline.PIPELINE_CONFIG_PATH = before;
+            Files.deleteIfExists(file);
+        }
     }
 
     /** A settings code or a development script only sets the attribute; the build puts the rest right. */

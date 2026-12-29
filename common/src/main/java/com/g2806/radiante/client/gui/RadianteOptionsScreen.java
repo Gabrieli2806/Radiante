@@ -203,7 +203,7 @@ public class RadianteOptionsScreen extends SettingsRows {
             fresh.buildPage();
             fresh.resetToDefaults();
             Presets preset = fresh.pendingPreset;
-            // The tracer chosen here stays as well, and Ray Reconstruction's default is that one's.
+            // The tracer chosen here stays as well: which rows there are hangs on it.
             fresh.setTracer(fluxPicked());
             fresh.pendingPreset = this.pendingPreset;
             fresh.pendingUpscalerMode = fresh.upscalerModes() == null ? null : fresh.upscalerModes().get(0);
@@ -222,7 +222,7 @@ public class RadianteOptionsScreen extends SettingsRows {
             fresh.buildPage();
             java.util.Map<String, Object> values = values(fresh);
             values.put(O + "preset", preset);
-            values.computeIfPresent(O + "tracer", (key, value) -> Tracer.PT);
+            values.computeIfPresent(O + "tracer", (key, value) -> Tracer.FLUX);
             // Follows from the others, and which level is a machine's is not a default.
             values.remove(O + "quality");
             this.defaultValues = values;
