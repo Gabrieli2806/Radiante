@@ -2,8 +2,8 @@
 
 # Radiante Flux: design
 
-**Status: built, experimental, not the default.** It runs on Windows with an RTX 5070 and is chosen with Ray Tracer, in
-Quality; the default is still PT. This page is the design it was built to, so parts of it still read as a plan. Open: an
+**Status: built, and the default of a new install** since 2026-12-29; PT is deprecated and stays as a choice. It was tried on
+Windows with an RTX 5070; Ray Tracer, in Quality, chooses. This page is the design it was built to, so parts of it still read as a plan. Open: an
 Ultra tier of its own, and everything under [Platforms](#platforms) but Windows on NVIDIA.
 
 ## The goal
@@ -144,10 +144,14 @@ scenes before the gate.
 
 ### Cleaning up
 
-Flux's own passes stay the default on every GPU: they cost little and look alike everywhere. **Ray Reconstruction** is an
-option at High and Ultra on RTX cards. It wants unfiltered light and guides Flux does not fill (diffuse and specular albedo,
-the mirror ray's length), so it is a variant of the passes `settle` and `smooth` and of `surface`'s outputs. It is offered
-only if it wins the comparison at equal GPU time. NRD is not used by Flux.
+**Ray Reconstruction** is the default where DLSS has it; Flux's own passes clean everywhere else, and where it is turned off. It wants unfiltered light and guides Flux does not fill (diffuse and specular albedo,
+the mirror ray's length), so it is a variant of the passes `settle` and `smooth` and of `surface`'s outputs. NRD is not used by Flux.
+
+What smooths must not lose light. `smooth.comp` measures how far apart two cells are by the brighter of them: by its own
+light a dim cell turned away one that had found the window, and a room lit by a window lost half its light. A pixel that is
+turned from the sun is kept as `PHONE_NO_SUN` and not as lit, or the pixels beside it on another face take after it. And a
+face's point (`fluxPackPoint`) stays on its own side of the sixteenths blocks are made of: rounded across one it lies in the
+block beside it, and the corner glows with the daylight behind the wall.
 
 ### Memory
 
