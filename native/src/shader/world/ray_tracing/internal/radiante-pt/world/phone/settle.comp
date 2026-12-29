@@ -82,7 +82,7 @@ void main() {
         frames = min(before + 1.0, PHONE_SOFT_FRAMES);
         // One bright find among dim ones shows as a spark for a second: it counts for no more than so many times them. Not
         // fewer: close to lava and lamps the light is a few bright finds, and at six times the ground there lost half of it.
-        float most = 24.0 * luminance709(known.rgb) + 0.1;
+        float most = 64.0 * luminance709(known.rgb) + 0.1;
         light *= min(1.0, most / max(level, 1e-6));
         level = min(level, most);
         soon = mix(soon, vec4(light, level * level), 1.0 / min(frames, SOON_FRAMES));
