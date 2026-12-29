@@ -22,7 +22,9 @@ void main() {
     phoneLoadFrame();
     PhoneSurface s = phoneLoadSurface(pixel);
     PhoneRequest request;
-    vec4 light = vec4(0.0);
+    // One that is turned from the sun has no share of it to tell the pixels beside it (sun_settle.comp): kept as lit, the floor at the
+    // foot of such a wall took after it, and rooms had a dotted white line along their edges.
+    vec4 light = vec4(0.0, 0.0, 0.0, PHONE_NO_SUN);
     if (phoneSun(s, normalize(phoneEye() - s.position), phoneEvenNoise(pixel, 0u), request)) {
         // The player's own model stops the sun, but not the light on what the player holds.
         vec3 passed;

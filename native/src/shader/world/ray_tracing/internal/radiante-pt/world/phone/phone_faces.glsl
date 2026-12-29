@@ -81,8 +81,25 @@ uint fluxKey(ivec3 cell) { return xxhash32(uvec3(cell) ^ uvec3(0u, fluxAsks.epoc
 uint fluxStamp() { return (worldUBO.frameCounter >> 3u) & 255u; }
 float fluxAge(uint point) { return 8.0 * float((fluxStamp() - (point >> 24u)) & 255u); }
 
-// Asks for light on a face this frame's rays met: for the list of `turn`.
-void fluxAsk(uint index, uint key, vec3 position, ivec3 cell, int level, uint turn) {
+// Where on a face a ray met it, in 256 steps an axis. What blocks are made of lies on sixteenths, which are edges between
+// steps: a point along the face is kept as the middle of its step, so on the side of a wall or a stair it was on. Rounded to
+// the nearest step it could come to lie inside the block beside it, from where a ray sees the daylight on the block's far
+// side: corners glowed, and all that is lit from them. Across the face it is the plane itself, or a little before it; the
+// last step is the far end of the cell.
+uint fluxPackPoint(vec3 along, vec3 axis) {
+    uvec3 steps = uvec3(min(along * 256.0 + 0.5 * abs(axis) + 0.48 * axis, 255.0));
+    return steps.x | (steps.y << 8u) | (steps.z << 16u);
+}
+vec3 fluxUnpackPoint(uint point, int way) {
+    vec3 steps = vec3(point & 255u, (point >> 8u) & 255u, (point >> 16u) & 255u);
+    vec3 along = (steps + 0.5) / 256.0;
+    float plane = steps[way >> 1];
+    along[way >> 1] = plane > 254.5 ? 1.0 : plane / 256.0;
+    return along;
+}
+
+// Asks for light on a face this frame's rays met, one that looks along `axis`: for the list of `turn`.
+void fluxAsk(uint index, uint key, vec3 position, vec3 axis, ivec3 cell, int level, uint turn) {
     if (fluxFaces.faces[index].asked == worldUBO.frameCounter) { return; }
     if (atomicExchange(fluxFaces.faces[index].asked, worldUBO.frameCounter) == worldUBO.frameCounter) { return; }
     float looks = fluxFaces.faces[index].light.a;
@@ -95,8 +112,7 @@ void fluxAsk(uint index, uint key, vec3 position, ivec3 cell, int level, uint tu
         return; // well known: once in a while
     }
     vec3 along = clamp((position + fluxCamera()) * exp2(float(-2 * level)) - vec3(cell), vec3(0.0), vec3(1.0));
-    uvec3 steps = uvec3(along * 255.0 + 0.5);
-    fluxFaces.faces[index].point = (fluxFaces.faces[index].point & 0xFF000000u) | steps.x | (steps.y << 8u) | (steps.z << 16u);
+    fluxFaces.faces[index].point = (fluxFaces.faces[index].point & 0xFF000000u) | fluxPackPoint(along, axis);
     uint place = atomicAdd(fluxAsks.count[turn], 1u);
     if (place < FLUX_LIST) { fluxAsks.list[turn * FLUX_LIST + place] = index; }
 }
@@ -132,7 +148,7 @@ FluxLight fluxLight(PhoneSurface s, vec2 xi, uint turn) {
         if (!fluxReaches(cell, level)) { continue; }
         uint key = fluxKey(cell);
         uint index = fluxIndex(cell, way, level);
-        fluxAsk(index, key, s.position, cell, level, turn);
+        fluxAsk(index, key, s.position, axis, cell, level, turn);
         FluxLight here = fluxLoad(index, key);
         // One beside it, as often as it is near, where there is a face that is as well known.
         vec3 aside = (axis.x != 0.0 ? vec3(0.0, xi - 0.5) : axis.y != 0.0 ? vec3(xi.x - 0.5, 0.0, xi.y - 0.5) : vec3(xi - 0.5, 0.0)) *
@@ -221,8 +237,7 @@ bool fluxPlace(uint index, uint key, uint point, out vec3 position, out vec3 nor
     ivec3 middle = ivec3(floor(camera)) >> (2 * level);
     ivec3 cell = middle + ((at - middle + FLUX_CELLS / 2) & (FLUX_CELLS - 1)) - FLUX_CELLS / 2;
     normal = fluxAxis(way);
-    vec3 along = vec3(point & 255u, (point >> 8u) & 255u, (point >> 16u) & 255u) / 255.0;
-    position = vec3((cell << (2 * level)) - ivec3(floor(camera))) - fract(camera) + along * exp2(float(2 * level));
+    position = vec3((cell << (2 * level)) - ivec3(floor(camera))) - fract(camera) + fluxUnpackPoint(point, way) * exp2(float(2 * level));
     return key == fluxKey(cell);
 }
 

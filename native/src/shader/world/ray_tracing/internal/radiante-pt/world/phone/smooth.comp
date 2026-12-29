@@ -26,8 +26,10 @@ void main() {
         vec3 normal = phonePlaceNormal(place);
         float off = phoneReachOff(place.xyz) * (1.0 + 0.5 * float(PHONE_STEP));
         float level = luminance709(light.rgb);
-        // The fewer frames it was gathered over, the less a difference says.
-        float differs = 1.0 / (level * 4.5 / sqrt(light.a) + 1e-4);
+        // The fewer frames it was gathered over, the less a difference says. It is measured by the brighter of the two, so that
+        // both think the same of each other: measured by its own light, a dim cell turned away one that had found the window,
+        // which took from the dim one all the same, and a room lit by a window lost half its light.
+        float differs = sqrt(light.a) / 4.5;
         vec3 sum = light.rgb;
         float weights = 1.0;
         [[dont_unroll]] for (int i = 0; i < 9; i++) {
@@ -38,7 +40,8 @@ void main() {
             vec4 there = imageLoad(phoneSoftImage, ivec3(tap, PHONE_SOFT_PLACE));
             float weight = (way.x == 0 || way.y == 0 ? 0.6 : 0.36) *
                            phoneSameSurface(place.xyz, normal, off, there) * float(phonePlaceMetal(place) == phonePlaceMetal(there));
-            float apart = abs(luminance709(other.rgb) - level) * differs;
+            float beside = luminance709(other.rgb);
+            float apart = abs(beside - level) / (max(beside, level) + 1e-4) * differs;
             weight *= exp(-apart * apart);
             sum += weight * other.rgb;
             weights += weight;
