@@ -117,6 +117,28 @@ public final class RenderTypeInfo {
         return this.glintTexture != null;
     }
 
+    /**
+     * The glint of armour with a trim, or of a shield with a banner on it: the whole model once more, with nothing but
+     * the moving light on it. Traced as a surface of its own it was a dark box over the armour (#99).
+     */
+    public boolean isGlintAlone() {
+        return this.name.equals("trimmed_armor_glint") || this.name.equals("patterned_shield_glint");
+    }
+
+    /** The same layer with the glint in it, as vanilla draws it when there is no trim or banner; itself if it has none. */
+    public static RenderType withGlint(RenderType renderType) {
+        RenderTypeInfo info = of(renderType);
+        if (info.texture == null) {
+            return renderType;
+        }
+        return switch (info.name) {
+            case "armor_cutout_no_cull" ->
+                net.minecraft.client.renderer.rendertype.RenderTypes.armorCutoutNoCullGlint(info.texture);
+            case "entity_solid" -> net.minecraft.client.renderer.rendertype.RenderTypes.entitySolidGlint(info.texture);
+            default -> renderType;
+        };
+    }
+
     /** The renderer id of the glint texture this layer samples, or 0 when it is not a glint layer. */
     public int glintTextureId() {
         return this.glintTexture == null ? 0 : TextureTracker.idOf(this.glintTexture);
