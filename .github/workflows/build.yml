@@ -137,6 +137,9 @@ jobs:
       - name: Shaders of phones
         # The passes a phone traces with instead, and that the settings screen leaves out what they do not read.
         run: python3 native/src/tools/check_shaders.py --ray-query
+      - name: Player documentation
+        # g2806.net shows docs/en and docs/es as they are: links, pictures, both languages, and the generated page.
+        run: python3 dev/docs.py --check
       - name: Offline checks of the renderer
         # The checks in native/src/tools that need no game and no GPU (pack merge rules, hand bounds, emission).
         run: |

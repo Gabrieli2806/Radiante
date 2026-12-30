@@ -49,6 +49,7 @@ Each section starts with the few settings most players want, then groups under h
 | [Extras](settings/extras.md) | What Radiante adds beyond ray tracing: wet ground, puddles, snow, wind, biome ambiance, water foam and ripples, seamless glass, held light |
 | [Performance](settings/performance.md) | Light bounces, reflections, cache, parallax, chunk building |
 | [Other and Debug](settings/other-and-debug.md) | Block outline, other mods' overlays; debug views and logs (Advanced) |
+| [Advanced reference](settings/advanced-reference.md) | The fine-tuning settings that only show with **Advanced** on, with ranges and defaults |
 | *A shader pack's name* | That pack's own settings, when one other than Radiante PT is in use |
 | Addons | Options of mods built on Radiante ([API](api.md#radianteaddons)) |
 

@@ -20,13 +20,15 @@ work the same.
 | [Gallery](gallery.md) | Eighteen scenes with Radiante off and on |
 | [Bedrock RTX](bedrock-rtx.md) | Bedrock `.mcpack` packs and the Bedrock RTX look |
 | [Distant Horizons](distant-horizons.md) | Far terrain, traced (experimental) |
+| [Commands and keys](commands-and-keys.md) | Every key and every `/radiante` command |
+| [Frequently asked questions](faq.md) | Short answers: hardware, servers, other shaders, noise |
 | [Troubleshooting](troubleshooting.md) | Start-up screens, upscalers, HDR, Linux, slow or wrong picture |
 
 ## Settings by section
 
 [Quality](settings/quality-and-upscaling.md) · [Image](settings/image.md) · [Lighting](settings/lighting.md) ·
 [Sky & Water](settings/sky-fog-water.md) · [Extras](settings/extras.md) · [Performance](settings/performance.md) ·
-[Other and Debug](settings/other-and-debug.md)
+[Other and Debug](settings/other-and-debug.md) · [Advanced reference](settings/advanced-reference.md)
 
 ## Making things for Radiante
 

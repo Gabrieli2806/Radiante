@@ -21,8 +21,7 @@ detail and materials.
 | Vibrant Visuals light colours (`local_lighting.json`) | Torches, lanterns, campfires and other lights take the pack's colour. Candles, amethyst and other listed blocks get a point light in that colour. |
 | Shield attachables (e.g. dynamic light torches) | Drawn on the shield in hand; it glows and lights the world like a held torch. |
 
-<details>
-<summary>Details: add-ons, subpacks and limits</summary>
+### Add-ons, subpacks and limits
 
 - Inside an `.mcaddon`, every resource pack is found (folders with a `manifest.json`, and nested `.mcpack` files).
   Several are layered in the order found, the first on top.
@@ -34,8 +33,6 @@ detail and materials.
 - Only the hue of Vibrant Visuals colours is used; brightness follows Radiante's calibration. Static lights (lava,
   froglights, redstone lamps) keep their texture's glow.
 - Archives inside the file are unpacked up to a size and count limit; anything left out is named in the log.
-
-</details>
 
 ## The Bedrock RTX look
 

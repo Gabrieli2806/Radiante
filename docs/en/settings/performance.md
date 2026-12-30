@@ -11,7 +11,7 @@ Defaults are radiante-pt's, the Bedrock RTX look ([bedrock-rtx.md](../bedrock-rt
 Light Bounces, Mirror Reflections, Cache Deep Bounces and Glass/Water Checkerboard are how Radiante PT shares out its rays:
 with [Radiante Flux](quality-and-upscaling.md#the-ray-tracers) they do nothing, and its own settings are in Quality.
 
-| Control | Range | Default | What it does |
+| Control | Range / Values | Default | What it does |
 |---|---|---|---|
 | **Light Bounces** | 1 – 128 | 4 | How many times light bounces. 4 to 2 is about +50% FPS, but the view from under water or through glass can go dark. With Cache Deep Bounces on, diffuse light past the second bounce comes from the radiance cache, so 3, 8 or 16 cost the same as 4; without it, more than 4 costs a lot. Mirrors and clear glass get extra bounces on their own. |
 | **Mirror Reflections** | 0 – 64 | 8 | How many reflections inside reflections are traced on top of Light Bounces: mirrors facing each other, glass behind glass, water seen in a mirror. Only surfaces that are almost perfectly smooth count, so it needs a PBR resource pack; water and glass always count. Costs frame rate only where mirrors face each other. |

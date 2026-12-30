@@ -11,6 +11,7 @@ of each biome, are in [Extras](extras.md).
 
 **Volumetric fog.** Fog off and on at sunrise.
 
+<!-- compare -->
 | Off | On |
 |---|---|
 | ![Off](../../images/compare/volumetric-fog-off.webp) | ![On](../../images/compare/volumetric-fog-on.webp) |
@@ -55,7 +56,7 @@ With **Advanced** on, the Sun & Moon Path group sets the sky's path by hand. Eve
 follows it at once, without a rebuild: the sky and its glow, shadows, clouds, fog and light shafts, water and the
 Bedrock RTX lighting.
 
-| Control | Range | Default | What it does |
+| Control | Range / Values | Default | What it does |
 |---|---|---|---|
 | **Sun Path Tilt** | -45° – 45° | 0° | How far the sun's path leans from straight overhead: positive south, negative north. The sun still rises and sets at the same times. Tilted is 10°. |
 | **Sun Path Rotation** | -180° – 180° | 0° | Turns the path around the sky; positive turns it clockwise seen from above, moving sunrise from the east towards the south. |

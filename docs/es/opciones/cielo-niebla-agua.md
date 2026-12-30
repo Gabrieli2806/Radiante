@@ -11,6 +11,7 @@ de cada bioma están en [Extras](extras.md).
 
 **Niebla volumétrica.** Niebla apagada y encendida al amanecer.
 
+<!-- compare -->
 | Apagada | Encendida |
 |---|---|
 | ![Apagada](../../images/compare/volumetric-fog-off.webp) | ![Encendida](../../images/compare/volumetric-fog-on.webp) |
@@ -57,7 +58,7 @@ cielo. Todo lo que usa el sol o la luna lo sigue al instante, sin reconstruir: e
 resplandor, las sombras, las nubes, la niebla y los rayos de luz, el agua y la iluminación de
 Bedrock RTX.
 
-| Control | Rango | Por defecto | Qué hace |
+| Control | Rango / Valores | Por defecto | Qué hace |
 |---|---|---|---|
 | **Inclinación del Sol** | -45° – 45° | 0° | Cuánto se inclina la trayectoria del sol respecto a la vertical: positivo al sur, negativo al norte. El sol sigue saliendo y poniéndose a la misma hora. Inclinada es 10°. |
 | **Rotación de la Trayectoria del Sol** | -180° – 180° | 0° | Gira la trayectoria por el cielo; positivo la gira en sentido horario visto desde arriba, moviendo la salida del sol del este hacia el sur. |

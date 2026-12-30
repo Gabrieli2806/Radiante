@@ -52,6 +52,7 @@ qué una fila en gris no hace nada ahora mismo, y qué otros ajustes reemplaza.
 | [Extras](opciones/extras.md) | Lo que Radiante añade aparte del trazado de rayos: suelo mojado, charcos, nieve, viento, ambiente de bioma, espuma y ondas del agua, vidrio sin bordes, luz en la mano |
 | [Rendimiento](opciones/rendimiento.md) | Rebotes de luz, reflejos, caché, parallax, construcción de chunks |
 | [Otros y Depuración](opciones/otros-y-depuracion.md) | Contorno de bloque, overlays de otros mods; vistas de depuración y logs (Avanzado) |
+| [Referencia avanzada](opciones/referencia-avanzada.md) | Los ajustes finos que solo aparecen con **Avanzado** activado, con rangos y valores por defecto |
 | *El nombre de un paquete de shaders* | Los ajustes propios de ese paquete, cuando se usa uno que no es Radiante PT |
 | Complementos | Opciones de mods hechos sobre Radiante ([API](api.md#radianteaddons)) |
 

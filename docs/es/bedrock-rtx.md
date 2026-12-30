@@ -22,8 +22,7 @@ añade más detalle y materiales.
 | Colores de luz de Vibrant Visuals (`local_lighting.json`) | Antorchas, faroles, fogatas y otras luces toman el color del pack. Velas, amatista y otros bloques de la lista reciben una luz puntual de ese color. |
 | Attachables de escudo (p. ej. antorchas de luces dinámicas) | Se dibujan en el escudo en la mano; brilla e ilumina el mundo como una antorcha en la mano. |
 
-<details>
-<summary>Detalles: add-ons, subpacks y límites</summary>
+### Add-ons, subpacks y límites
 
 - Dentro de un `.mcaddon` se encuentran todos los resource packs (carpetas con `manifest.json` y archivos `.mcpack`
   anidados). Si hay varios, se apilan en el orden encontrado, el primero arriba.
@@ -36,8 +35,6 @@ añade más detalle y materiales.
   estáticas (lava, froglights, lámparas de redstone) conservan el brillo de su textura.
 - Los archivos comprimidos dentro del pack se desempaquetan hasta un límite de tamaño y cantidad; lo que quede fuera
   sale en el log.
-
-</details>
 
 ## El aspecto de Bedrock RTX
 

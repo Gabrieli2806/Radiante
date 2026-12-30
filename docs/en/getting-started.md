@@ -117,6 +117,8 @@ If something else shows up instead:
 | Toggle Ray Tracing (unbound) | Turns ray tracing on or off at once. Give it a key in Minecraft's controls. |
 | Toggle Held Item Light (unbound) | Turns the light of a torch or lantern in your hand on or off. |
 
+The rest of the keys and the `/radiante` commands are in [Commands and keys](commands-and-keys.md).
+
 ## Next
 
 - [Settings](settings.md): how the settings screen works.

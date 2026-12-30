@@ -4,12 +4,13 @@
 
 ![Radiante settings: Other](../../images/ui/settings-other.png)
 
-| Control | Values | Default | What it does |
+| Control | Range / Values | Default | What it does |
 |---|---|---|---|
 | **Block Outline** | On/Off | Off | The outline around the block under the crosshair. |
 | **Other Mods' Overlays** | On / Off | On | Lets other mods draw into the traced world: Litematica schematics and selection boxes, MiniHUD shapes, waypoint beams, guides and markers. They are drawn Minecraft's way on top of the traced picture, hidden behind the world where they should be. Turn it off if a mod draws something wrong over the world. |
 | **Text Display Backgrounds** | On / Off | On | Draws the translucent plate behind text displays (leaderboards, holograms, server signs) as Minecraft does, so the text is easier to read. Off shows only the letters. |
 | **See-through Parallax Edges** | On/Off | Off | With resource packs that carve their textures (parallax), the carved part at the outer edges of a block becomes see-through, as if it were really cut away. Off, those edges show the border's colour instead of transparency. |
+| **Touch-Friendly Menu** | On / Off | Off; On on a phone | Larger rows, arrows and sliders in Radiante's menus, for a finger. Drag to scroll; press and hold a setting to read about it without changing it. |
 
 None of these costs performance. The top left of the screen shows the Radiante version and the Bedrock pack
 converter's, for bug reports.
@@ -19,7 +20,7 @@ converter's, for bug reports.
 Tools for finding out what the renderer is doing and for reporting problems. The section is only
 there while **Advanced** is on.
 
-| Control | Values | Default | What it does |
+| Control | Range / Values | Default | What it does |
 |---|---|---|---|
 | **Debug View** | Off, and the views of the pack in use | Off (not saved) | Shows one of the renderer's inner images instead of the picture, the same as `/radiante debug view <view>`. Changing it rebuilds the shaders. |
 | **SHaRC Debug Mode** | Off, and the cache's views | Off | Shows the light cache's internal views instead of the picture. |

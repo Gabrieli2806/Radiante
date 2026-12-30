@@ -120,6 +120,8 @@ Si en vez de eso aparece otra pantalla:
 | Alternar Trazado de Rayos (sin asignar) | Activa o desactiva el trazado de rayos al instante. Asígnale una tecla en los controles de Minecraft. |
 | Alternar Luz del Objeto en Mano (sin asignar) | Enciende o apaga la luz de la antorcha o el farol que llevas en la mano. |
 
+El resto de las teclas y los comandos `/radiante` están en [Comandos y teclas](comandos-y-teclas.md).
+
 ## Siguiente
 
 - [Ajustes](opciones.md): cómo funciona la pantalla de ajustes.

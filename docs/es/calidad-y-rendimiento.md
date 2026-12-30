@@ -35,6 +35,7 @@ El Muestreo de Luz de Bloques queda activado en todos los niveles. El modo se ap
 o Modo de Escalado con FSR y XeSS). Cambiar uno de estos controles a mano muestra **Personalizada**; una instalación
 nueva también puede mostrarlo, porque los valores por defecto no coinciden con ningún nivel.
 
+<!-- compare -->
 | Baja | Ultra |
 |---|---|
 | ![Baja](../images/compare/quality-low.webp) | ![Ultra](../images/compare/quality-ultra.webp) |

@@ -20,13 +20,15 @@ Radiante es un mod de path tracing para Minecraft Java. Estas páginas describen
 | [Galería](galeria.md) | Dieciocho escenas con Radiante apagado y encendido |
 | [Bedrock RTX](bedrock-rtx.md) | Packs `.mcpack` de Bedrock y el aspecto de Bedrock RTX |
 | [Distant Horizons](distant-horizons.md) | Terreno lejano, también trazado (experimental) |
+| [Comandos y teclas](comandos-y-teclas.md) | Todas las teclas y todos los comandos `/radiante` |
+| [Preguntas frecuentes](preguntas-frecuentes.md) | Respuestas cortas: hardware, servidores, otros shaders, grano |
 | [Solución de problemas](solucion-de-problemas.md) | Pantallas al arrancar, escaladores, HDR, Linux, imagen lenta o mal |
 
 ## Ajustes por sección
 
 [Calidad](opciones/calidad-y-escalado.md) · [Imagen](opciones/imagen.md) · [Iluminación](opciones/iluminacion.md) ·
 [Cielo y Agua](opciones/cielo-niebla-agua.md) · [Extras](opciones/extras.md) · [Rendimiento](opciones/rendimiento.md) ·
-[Otros y Depuración](opciones/otros-y-depuracion.md)
+[Otros y Depuración](opciones/otros-y-depuracion.md) · [Referencia avanzada](opciones/referencia-avanzada.md)
 
 ## Crear cosas para Radiante
 

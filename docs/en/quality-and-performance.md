@@ -35,6 +35,7 @@ Block Light Sampling stays on at every level. The mode applies to whichever upsc
 Upscaling Mode with FSR and XeSS). Changing one of these controls by hand shows **Custom**; a fresh install may show
 Custom too, because the defaults match no level exactly.
 
+<!-- compare -->
 | Low | Ultra |
 |---|---|
 | ![Low](../images/compare/quality-low.webp) | ![Ultra](../images/compare/quality-ultra.webp) |
