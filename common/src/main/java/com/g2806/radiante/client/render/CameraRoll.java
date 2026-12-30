@@ -37,7 +37,7 @@ public final class CameraRoll {
     }
 
     /** Where a pack's shaders read the angle: {@code (distance - centre)} radians, with the other fog distance apart. */
-    record Fog(boolean clouds, float centre, float limit, float lean) {
+    record Fog(boolean clouds, float centre, float min, float max, float lean) {
 
         static Fog parse(JsonObject json) {
             if (!json.has("format") || json.get("format").getAsInt() != 1) {
@@ -47,11 +47,16 @@ public final class CameraRoll {
             if (!fog.equals("clouds_end") && !fog.equals("sky_end")) {
                 throw new IllegalArgumentException("fog must be clouds_end or sky_end");
             }
+            // As far to one side as to the other, unless each is named: a track over the ceiling goes further one way.
+            float limit = json.has("limit") ? json.get("limit").getAsFloat() : 1.7f;
             Fog read = new Fog(fog.equals("clouds_end"), json.get("centre").getAsFloat(),
-                json.has("limit") ? json.get("limit").getAsFloat() : 1.7f,
+                json.has("min") ? json.get("min").getAsFloat() : -limit,
+                json.has("max") ? json.get("max").getAsFloat() : limit,
                 json.has("lean") ? json.get("lean").getAsFloat() : 0.0f);
-            if (!Float.isFinite(read.centre) || !(read.limit > 0.0f && read.limit <= MOST) || !(Math.abs(read.lean) <= 1.0f)) {
-                throw new IllegalArgumentException("centre, limit or lean is out of range");
+            if (!Float.isFinite(read.centre) || !(read.min >= -2.0f * MOST && read.min <= 0.0f)
+                || !(read.max >= 0.0f && read.max <= 2.0f * MOST) || !(read.min < read.max)
+                || !(Math.abs(read.lean) <= 1.0f)) {
+                throw new IllegalArgumentException("centre, limit, min, max or lean is out of range");
             }
             return read;
         }
@@ -59,7 +64,7 @@ public final class CameraRoll {
         Angle angle(float skyEnd, float cloudEnd) {
             float roll = (this.clouds ? cloudEnd : skyEnd) - this.centre;
             // Water, lava and blindness write the same distance in both: fog, not an angle.
-            if (!(Math.abs(roll) <= this.limit) || Math.abs(skyEnd - cloudEnd) < 0.01f) {
+            if (!(roll >= this.min && roll <= this.max) || Math.abs(skyEnd - cloudEnd) < 0.01f) {
                 return Angle.LEVEL;
             }
             return new Angle(roll, this.lean * Math.abs((float) Math.sin(roll)));
