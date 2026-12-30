@@ -25,6 +25,7 @@ vec3 g_frostAt = vec3(0.0);
 #undef gl_WorldRayOriginEXT
 #undef gl_WorldRayDirectionEXT
 #undef gl_HitTEXT
+#include "common/lod_coverage.glsl"
 
 // What is left of a lamp's or the sun's light at a place under water, after a ray to it that climbs `rise` a block. The
 // sun's is taken all along its way through the water; of a lamp's, the first blocks of water over the place (Water Light
@@ -250,13 +251,27 @@ uvec4 fluxTrace(const uint kind, uint mask, vec3 origin, vec3 direction, float r
                                                                           gl_RayFlagsNoneEXT,
                           mask, origin, 0.0002, direction, reach);
     int holes = 0;
+    VptLodWindow far = vptLodWindow(worldUBO.lodCoverageAddressLo, worldUBO.lodCoverageAddressHi, worldUBO.cameraPos.xyz);
     while (rayQueryProceedEXT(query)) {
-        uint geometry = getGeometryBufferIndex(uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, false)),
+        uint instance = uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, false));
+        // Distant Horizons' terrain is not there where the world's own is built (world/default.rahit): drawn over it, whole
+        // sections of it came and went as the player walked.
+        bool distant = vptLodInWindow(far, instance);
+        if (distant && vptLodHidden(far, worldUBO.lodCoverageAddressLo, worldUBO.lodCoverageAddressHi,
+                                    origin.xz + direction.xz * (rayQueryGetIntersectionTEXT(query, false) + 0.01))) {
+            continue;
+        }
+        uint geometry = getGeometryBufferIndex(instance,
                                                uint(rayQueryGetIntersectionGeometryIndexEXT(query, false)));
         vec2 at = rayQueryGetIntersectionBarycentricsEXT(query, false);
 #ifndef RADIANTE_HOOK_GLASS_FROST_DEFAULT
         g_frostAt = origin + direction * rayQueryGetIntersectionTEXT(query, false);
 #endif
+        // Nor is its water for a view that is in the water: it lies a little lower than the near one's.
+        if (distant && kind == FLUX_FOR_VIEW && (g_viewFlags & FLUX_IN_WATER) != 0u &&
+            radianteIsWater(fluxFlags(geometry, uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, false))))) {
+            continue;
+        }
         vec3 along = kind == FLUX_FOR_VIEW ? rayQueryGetIntersectionObjectRayDirectionEXT(query, false) : direction;
         if (fluxStops(kind, geometry, uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, false)),
                        vec3(1.0 - at.x - at.y, at), rayQueryGetIntersectionTEXT(query, false), along, passed) ||
