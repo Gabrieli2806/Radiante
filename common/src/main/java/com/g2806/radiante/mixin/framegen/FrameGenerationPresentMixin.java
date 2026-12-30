@@ -57,8 +57,8 @@ public abstract class FrameGenerationPresentMixin {
 
     @Inject(method = "present", at = @At("TAIL"))
     private void radiante$presentGenerated(CallbackInfo ci) {
-        if (FrameGeneration.needsReconfigure()) {
-            // Switched on or off: have Minecraft rebuild the swapchain.
+        if (FrameGeneration.needsReconfigure() || com.g2806.radiante.client.hdr.HdrDisplay.needsReconfigure()) {
+            // Switched on or off, or HDR was: have Minecraft rebuild the swapchain.
             this.swapchainSuboptimal = true;
         }
         if (!FrameGeneration.isActive() || this.swapchain == 0L || this.swapchainOutOfDate) {

@@ -685,6 +685,12 @@ public final class DevAutomation {
             RadianteClient.LOGGER.info("[dev] hdrmode {}", com.g2806.radiante.client.hdr.HdrDisplay.devOverrideActive);
             return;
         }
+        if (action.startsWith("hdrdisplay=")) {
+            // hdrdisplay=1: as if Windows said the display is in HDR, to go over to it on a desktop in SDR; -1 asks again.
+            com.g2806.radiante.client.hdr.HdrDisplay.devDisplayState = Integer.parseInt(action.substring(11));
+            RadianteClient.LOGGER.info("[dev] hdrdisplay {}", action.substring(11));
+            return;
+        }
         if (action.startsWith("emfetf=")) {
             com.g2806.radiante.client.compat.emfetf.EmfEtfCompat.devForcePipeline =
                 Boolean.parseBoolean(action.substring(7));
@@ -1067,6 +1073,11 @@ public final class DevAutomation {
                 for (String pack : value.split(",")) {
                     selected.add(pack);
                 }
+            }
+            // NeoForge lays the mods' own resources over everything when the list does not name them; in a player's list they
+            // are right after vanilla's, under the packs.
+            if (!selected.contains("mod_resources") && repository.getAvailableIds().contains("mod_resources")) {
+                selected.add(selected.isEmpty() || !selected.getFirst().equals("vanilla") ? 0 : 1, "mod_resources");
             }
             repository.setSelected(selected);
             minecraft.options.updateResourcePacks(repository);

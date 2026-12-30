@@ -24,6 +24,12 @@ public final class HdrProxy {
     public static native void setTarget(boolean active, float paperWhiteNits, float peakNits);
 
     /**
+     * Whether the display with this point of the desktop is in HDR as Windows runs it: 1 yes, 0 no, -1 where that cannot be
+     * told. Takes some milliseconds.
+     */
+    public static native int displayState(int x, int y);
+
+    /**
      * Development: runs the HDR composition on Minecraft's presented image, logs the scRGB luminance statistics and
      * writes a preview PNG to {@code path} so HDR changes can be verified on any display.
      */

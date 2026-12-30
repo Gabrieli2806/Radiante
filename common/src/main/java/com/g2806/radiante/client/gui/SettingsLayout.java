@@ -233,28 +233,6 @@ final class SettingsLayout {
     static final Component COMPARE_ICON = Component.literal("");
     static final int COMPARE_ICON_W = 22;
 
-    interface RestartInfo {
-        boolean needsRestart(OptionInstance<?> option);
-
-        boolean pending(OptionInstance<?> option);
-    }
-
-    RestartInfo restart = new RestartInfo() {
-        @Override
-        public boolean needsRestart(OptionInstance<?> option) {
-            return false;
-        }
-
-        @Override
-        public boolean pending(OptionInstance<?> option) {
-            return false;
-        }
-    };
-
-    void restartInfo(RestartInfo info) {
-        this.restart = info;
-    }
-
     interface Availability {
         Component blocked(String optionKey);
 

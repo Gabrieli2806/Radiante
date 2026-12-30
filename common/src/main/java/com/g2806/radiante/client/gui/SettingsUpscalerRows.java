@@ -334,8 +334,8 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
      * switches on and off without a restart. Not offered with HDR output, which presents its own way.
      */
     /**
-     * Whether HDR output keeps frame generation off: while HDR runs, or once it is turned on here (it runs from the
-     * next start). HDR Output left on with the display in SDR does not: frame generation then runs and is offered.
+     * Whether HDR output keeps frame generation off: while HDR runs, or once it is turned on here (it runs from
+     * Apply on). HDR Output left on with the display in SDR does not: frame generation then runs and is offered.
      */
     private boolean hdrTakesFrameGeneration() {
         boolean turnedOnHere = staged("hdrOutput", Options.hdrOutput) && !Options.hdrOutput;
