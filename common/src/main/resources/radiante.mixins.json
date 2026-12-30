@@ -38,6 +38,7 @@
     "framegen.FrameGenerationMarkerMixins$TickMixin",
     "gui.MouseHandlerAccessor",
     "gui.OptionInstanceAccessor",
+    "gui.ScreenBackgroundMixin",
     "gui.ShowcaseCommandMixin",
     "gui.VideoSettingsScreenMixin",
     "render.EntityRenderStateMixin",
