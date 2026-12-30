@@ -936,10 +936,63 @@ VkShaderModule &Shader::vkShaderModule() {
     return module_;
 }
 
+namespace {
+std::atomic<int> &chosenPointerForm() {
+    static std::atomic<int> form = [] {
+        const char *asked = std::getenv("RADIANTE_POINTER_FORM");
+        const int value = asked != nullptr ? std::atoi(asked) : 0;
+        return value == 1 || value == 2 ? value : 0;
+    }();
+    return form;
+}
+
+bool playsRefusal() {
+    static const bool plays = [] {
+        const char *asked = std::getenv("RADIANTE_POINTER_FORM");
+        return asked != nullptr && std::string_view(asked) == "refuse";
+    }();
+    return plays;
+}
+
+// Whether a module's SPIR-V is kept, for the driver that may refuse it.
+bool keepsPointerSpirv() {
+#ifdef __ANDROID__
+    return true;
+#else
+    return playsRefusal();
+#endif
+}
+} // namespace
+
+bool Shader::playedRefusal() const {
+    return playsRefusal() && !pointerSpirv_.empty();
+}
+
+PointerForm Shader::pointerForm() {
+    return static_cast<PointerForm>(chosenPointerForm().load(std::memory_order_relaxed));
+}
+
+void Shader::setPointerForm(PointerForm form) {
+    chosenPointerForm().store(static_cast<int>(form), std::memory_order_relaxed);
+}
+
+std::shared_ptr<Shader> Shader::withPointers(PointerForm form) const {
+    CompileResult changed;
+    changed.sourcePath = name_;
+    changed.spirv = withPointerForm(pointerSpirv_, form);
+    return changed.spirv.empty() ? nullptr : Shader::create(device_, std::move(changed));
+}
+
 void Shader::createModule(std::span<const uint32_t> spirv, const std::string &name) {
     if (spirv.empty() || spirv.front() != kSpirvMagic) {
         shaderErr() << name << " is not SPIR-V" << std::endl;
         throw std::runtime_error("shader " + name + " is not SPIR-V");
+    }
+    const std::vector<uint32_t> changed = withPointerForm(spirv, pointerForm());
+    if (!changed.empty()) { spirv = changed; }
+    if (changed.empty() && keepsPointerSpirv() && !withPointerForm(spirv, PointerForm::Whole).empty()) {
+        pointerSpirv_.assign(spirv.begin(), spirv.end());
+        name_ = name;
     }
     label_ = name.substr(name.find_last_of("/\\") + 1) + " (" + std::to_string(spirv.size_bytes() / 1024) + " KB)";
     VkShaderModuleCreateInfo createInfo{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};

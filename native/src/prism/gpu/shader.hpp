@@ -1,6 +1,7 @@
 #pragma once
 
 #include "prism/all_extern.hpp"
+#include "prism/gpu/spirv_pointers.hpp"
 
 #include <cstdint>
 #include <filesystem>
@@ -121,11 +122,24 @@ class Shader : public SharedObject<Shader> {
     // Its file and the size of its SPIR-V, for the log.
     const std::string &label() const { return label_; }
 
+    // The form every module made from now on has its pointers in. Set once a driver has refused OpConvertUToPtr and taken
+    // another (ComputePipelineBuilder::build); RADIANTE_POINTER_FORM=1 or 2 sets it from the start, to try one on a PC,
+    // and RADIANTE_POINTER_FORM=refuse plays a driver that has no OpConvertUToPtr.
+    static PointerForm pointerForm();
+    static void setPointerForm(PointerForm form);
+    // This shader with its pointers in another form; null when it makes none, or off Android, where no SPIR-V is kept.
+    std::shared_ptr<Shader> withPointers(PointerForm form) const;
+    // Whether the driver being played (above) would refuse this shader.
+    bool playedRefusal() const;
+
   private:
     void createModule(std::span<const uint32_t> spirv, const std::string &name);
 
     std::shared_ptr<Device> device_;
     VkShaderModule module_ = VK_NULL_HANDLE;
     std::string label_;
+    // The SPIR-V and its name, kept on Android where the module has pointers a driver may refuse (withPointers).
+    std::vector<uint32_t> pointerSpirv_;
+    std::string name_;
 };
 } // namespace gpu
