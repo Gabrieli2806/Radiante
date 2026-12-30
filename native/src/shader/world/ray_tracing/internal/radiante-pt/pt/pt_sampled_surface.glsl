@@ -2,7 +2,7 @@
 #define VPT_PT_SAMPLED_SURFACE_GLSL
 
 // The surface a hit shows, as the path tracer shades it and as a pack's hooks see it (hooks/surface.glsl and others). Radiante
-// Flux keeps its own (world/phone/phone_surface.glsl) and fills this one in for them.
+// Flux keeps its own (world/flux/flux_surface.glsl) and fills this one in for them.
 
 struct SampledSurface {
     vec2 uv;

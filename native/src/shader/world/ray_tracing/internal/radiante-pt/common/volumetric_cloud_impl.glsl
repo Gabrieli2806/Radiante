@@ -486,7 +486,7 @@ void vclFinishContext(inout VolumetricCloudSampleContext context, float normaliz
 
 #ifdef VPT_COMPACT_CLOUDS
 // The three layers below in one, by the numbers that tell them apart: the path tracer has them written out one by one, which
-// is more than a phone's shader may hold.
+// is more than one of Flux's shaders may hold.
 VolumetricCloudSampleContext sampleCloudContext(vec3 sampleWorldPos) {
     float h = cloudHeight01(cloudPlanetPos(sampleWorldPos));
     if (h <= 0.0 || h >= 1.0) { return invalidCloudSampleContext(); }
@@ -871,7 +871,7 @@ void vclBlendBelowHorizon(inout VolumetricCloudResult result, vec3 rayDir) {
 
 #ifdef VPT_COMPACT_CLOUDS
 // vclSunTransport below, and the transport upwards for the light of the sky (applyVolumetricCloudBudgeted), with the march
-// written once for the four rays: each copy of it is a sixth of what a phone's shader may hold.
+// written once for the four rays: each copy of it is a sixth of what one of Flux's shaders may hold.
 void vclTransports(vec3 samplePos, vec3 up, vec3 lightDir, int lightStepCount, int ambientStepCount, float shadowWeight,
                    float softness, bool sun, bool ambient, inout vec2 sunTransport, inout vec2 ambientTransport) {
     vec3 start = samplePos + lightDir * 5.0;

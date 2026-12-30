@@ -1,0 +1,89 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// What the upscaler and the passes after it are told of the pixel: how far off what it shows is and where that was last
+// frame, its normal and how rough it is.
+#include "world/flux/flux_pass.glsl"
+#include "world/flux/flux_surface.glsl"
+#define vptLastWorldUBO lastWorldUBO
+#include "common/wind_motion.glsl"
+
+// Where a point of the foliage the wind moves was last frame; false for what stands still. Told that swaying leaves were at
+// rest, the upscaler laid their old places over the new, and the picture trembled with the camera still.
+bool fluxBlown(FluxHit hit, vec3 at, out vec3 was) {
+    was = at;
+    if (worldUBO.windStrength <= 0.0 && lastWorldUBO.windStrength <= 0.0) { return false; }
+    uint i0, i1, i2;
+    PositionVertex p0, p1, p2;
+    loadTriangleIndices(hit.geometry, hit.primitive, i0, i1, i2);
+    loadTrianglePositions(hit.geometry, i0, i1, i2, p0, p1, p2);
+    // Only sections carry a wind code, in the w of their positions.
+    float code = dot(hit.bary, vec3(uintBitsToFloat(p0.pad0), uintBitsToFloat(p1.pad0), uintBitsToFloat(p2.pad0)));
+    if (!(code > 0.0)) { return false; }
+    was = at + vec3(worldUBO.cameraPos.xyz - lastWorldUBO.cameraPos.xyz) - ptWindMotion(at, code);
+    return true;
+}
+
+vec2 fluxOnScreen(vec4 clip, vec2 resolution) { return (clip.xy / clip.w * 0.5 + 0.5) * resolution; }
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(outputImage);
+    if (any(greaterThanEqual(pixel, size))) { return; }
+    vec2 resolution = vec2(size);
+    vec2 center = vec2(pixel) + 0.5 + worldUBO.cameraJitter;
+    mat4 before = lastWorldUBO.cameraProjMat * lastWorldUBO.cameraEffectedViewMat;
+    FluxView view = fluxLoadView(pixel);
+    if ((view.flags & FLUX_SEEN) == 0u) {
+        // The sky.
+        imageStore(normalRoughnessImage, pixel, vec4(0.0));
+        imageStore(linearDepthImage, pixel, vec4(INF_DISTANCE));
+        imageStore(firstHitDepthImage, pixel, vec4(INF_DISTANCE));
+        imageStore(motionVectorImage, pixel,
+                   vec4(computeCameraMotionVector(before, center, vec4(fluxCameraRay(center, resolution, false), 0.0)), 0.0, 0.0));
+        return;
+    }
+    FluxSurface s = fluxLoadSurface(pixel);
+    FluxHit hit = fluxHitOf(imageLoad(fluxStateImage, ivec3(pixel, FLUX_HIT)));
+    bool hand = (view.flags & FLUX_ON_HAND) != 0u;
+    bool direct = (view.flags >> FLUX_PASSES_SHIFT) == 0u;
+    // Glass and smoke in front bend nothing: what is behind them moves on the picture as it would without.
+    bool straight = direct || (view.flags & (FLUX_PAST_WATER | FLUX_PORTAL)) == 0u;
+    // Carved, it is further along the ray than its face (carve.comp).
+    float carved = direct ? view.travelled - hit.t : 0.0;
+    vec3 origin, direction;
+    if (direct) {
+        fluxViewRay(pixel, resolution, view.flags, origin, direction);
+    } else {
+        origin = fluxEye();
+        direction = fluxCameraRay(center, resolution, hand);
+    }
+    vec3 at = direct && carved < 1e-4 ? s.position : origin + direction * view.travelled;
+    imageStore(normalRoughnessImage, pixel, vec4(s.normal, s.mat.roughness));
+    imageStore(linearDepthImage, pixel, vec4((worldUBO.cameraEffectedViewMat * vec4(at, 1.0)).z));
+    imageStore(firstHitDepthImage, pixel, vec4((mat3(worldUBO.cameraEffectedViewMat) * (at - worldUBO.cameraViewMatInv[3].xyz)).z));
+    vec3 was = at + vec3(worldUBO.cameraPos.xyz - lastWorldUBO.cameraPos.xyz);
+    vec4 clip = before * vec4(was, 1.0);
+    vec3 previous;
+    if (hand) {
+        // Fixed to the camera, not to the world, and drawn with its own field of view (main_paths.glsl). It moves by itself as
+        // well, in a swing: followed where that is more than its vertices tell of a hand held still.
+        clip = before * vec4(transpose(mat3(lastWorldUBO.cameraViewMat)) * (mat3(worldUBO.cameraViewMat) * at), 1.0);
+        float scale = lastWorldUBO.handFovScale > 0.0 ? lastWorldUBO.handFovScale : 1.0;
+        clip.xy /= scale;
+        if (direct && fluxPrevious(hit, previous)) {
+            vec4 swung = before * vec4(previous, 1.0);
+            swung.xy /= scale;
+            float moved = distance(fluxOnScreen(swung, resolution), fluxOnScreen(clip, resolution));
+            float screen = max(resolution.x, resolution.y);
+            if (moved > max(3.0, screen * 0.004) && moved < screen * 0.15) { clip = swung; }
+        }
+    } else if (straight && fluxPrevious(hit, previous)) {
+        clip = before * vec4(previous + direction * carved, 1.0);
+    } else if (straight && fluxBlown(hit, at, previous)) {
+        clip = before * vec4(previous, 1.0);
+    }
+    // With Photo Mode's lens what a pixel shows lies beside it where it is out of focus, and the way there is part of the motion:
+    // told that it stood still, Ray Reconstruction kept a grain like rough glass in the blur.
+    imageStore(motionVectorImage, pixel, vec4(fluxOnScreen(clip, resolution) - center, 0.0, 0.0));
+}

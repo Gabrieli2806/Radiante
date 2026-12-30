@@ -11,7 +11,7 @@ Seen working on one phone, a Galaxy Z Fold 7 (Snapdragon 8 Elite, Adreno 830). A
 
 ## The frame
 
-It lives in `native/src/shader/world/ray_tracing/internal/radiante-pt/world/phone/`, and its passes, images and order in the
+It lives in `native/src/shader/world/ray_tracing/internal/radiante-pt/world/flux/`, and its passes, images and order in the
 `"ray_query"` section of `configs.json`, which takes the place of the rest where it applies (`takeRayQueryFrame` in
 `shader_pack_loader.cpp`). A pixel each at the traced size, unless it says otherwise:
 
@@ -34,7 +34,7 @@ It lives in `native/src/shader/world/ray_tracing/internal/radiante-pt/world/phon
 | `sun_settle` | How much of the sun gets to each pixel, over sixteen frames where a shadow's edge is and a few where there is none |
 | `lamps`, `bounce`, `gather` | One block light, one bounce and what that met, for one pixel of every four in turn |
 | `settle`, `smooth` (three times) | That light over time, then over the surface |
-| `ask_begin`, `face_sun`, `face_lamp`, `face_bounce`, `face_gather` | The light on the faces of the world, kept where they are and worked out by rays of their own (`phone_faces.glsl`, [flux.md](flux.md#the-face-cache)) |
+| `ask_begin`, `face_sun`, `face_lamp`, `face_bounce`, `face_gather` | The light on the faces of the world, kept where they are and worked out by rays of their own (`flux_faces.glsl`, [flux.md](flux.md#the-face-cache)) |
 | `mirror_sun` | The sun on what a mirror shows, with a ray of its own |
 | `guides` | What DLSS Ray Reconstruction is told of a pixel, where that does the cleaning |
 | `outline` | The shapes of glowing entities, when there are any |
@@ -42,10 +42,10 @@ It lives in `native/src/shader/world/ray_tracing/internal/radiante-pt/world/phon
 | `air`, `air_sum` | The sun in the air, in a grid of cells 12 pixels wide and 16 deep: one ray each, kept over time, then added up along each column. Light shafts come out of it, under water too |
 | `finish` | All of it put together, the soft edges of shadows, fog, the outlines |
 
-What a pass finds the next one reads from images (`phone_state.glsl`). A bounce that meets something that is in the picture
-takes the light already known there (`phone_known.glsl`), so light goes on from surface to surface over the frames with no
+What a pass finds the next one reads from images (`flux_state.glsl`). A bounce that meets something that is in the picture
+takes the light already known there (`flux_known.glsl`), so light goes on from surface to surface over the frames with no
 more rays. What is not in the picture gets what it had when it was, kept for every face of every block near and for rooms of
-four blocks (`phone_memory.glsl`), as a share of what Minecraft's own light says there. By that light alone the corners of a
+four blocks (`flux_memory.glsl`), as a share of what Minecraft's own light says there. By that light alone the corners of a
 room with a window came out eight times too bright. The look comes from the PC's own functions: the sun, the block lights
 and their grid, glow, lava, water, rain and snow, sky and fog are the same files. SHaRC, NRD and ray reconstruction are not
 there. Tone mapping and the post pass are the PC's.
@@ -60,7 +60,7 @@ Qualcomm's:
 - Where nothing moves and enough was gathered, the picture so far counts for 95 %.
 - The nine samples are worked out in 16 bit numbers, of which an Adreno does two at a time.
 
-The hook points of shader packs that see a surface or the light on it are called from `phone_hooks.glsl`, which says how what a
+The hook points of shader packs that see a surface or the light on it are called from `flux_hooks.glsl`, which says how what a
 pack keeps from one hook to the next gets from pass to pass. `check_example_packs.py --ray-query` compiles every example pack in
 these passes, under the same limit. A pack must not write 64 bit numbers as `1.0LF`: `double(1.0)` is a 32 bit one here.
 
@@ -80,7 +80,7 @@ A phone's compiler and its registers decide what is possible, more than the numb
   can load, and nothing assumed of what the driver made: `RADIANTE_PIPELINE_STATS` reads it.
 
 `check_shaders.py --ray-query` compiles the passes under every setting, for Vulkan 1.3, and keeps each under
-`PHONE_MAX_EXPANDED` instructions with its calls written out in place. It also reads from the compiled shaders which
+`FLUX_MAX_EXPANDED` instructions with its calls written out in place. It also reads from the compiled shaders which
 settings no pass uses. The settings screen leaves those out on a phone, by the list in `FluxSettings.java`: a pass that
 starts or stops reading a setting changes the list, and the check says how.
 
@@ -90,6 +90,10 @@ starts or stops reading a setting changes the list, and the check says how.
   for phones defines `RADIANTE_NO_FLOAT64` before including `common/shared.hpp`.
 - **SPIR-V 1.3 rules.** The NDK's glslang writes `LocalSizeId` for some targets, which the driver takes for a group of
   nothing: a black picture (`gpu/shader.cpp`).
+- **`OpConvertUToPtr`** is an instruction Qualcomm's driver for the Adreno 740 does not have, and every shader that reads a
+  vertex or a light by its address had it. Where a compute pipeline fails, the shader is tried again with its pointers made
+  by `OpBitcast` (`gpu/spirv_pointers.hpp`); a `[Build]` line says which form the driver took. On a PC,
+  `RADIANTE_POINTER_FORM=refuse` plays such a driver, `1` or `2` picks a form.
 - **Barriers** take their tracing stages from `gpu::Device::tracingStages()`, never the ray tracing stage by name.
 - **Full screen passes at 2520x1080 cost as much as rays.** The tone curve's histogram and the local tone read one pixel of
   several there (`sampleStep` in `tone_mapping_module.cpp`), and the guides nobody reads are not upscaled.

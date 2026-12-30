@@ -1,0 +1,19 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// Empties the list of faces that was taken up last frame, and forgets the light on all of them when it is of another time or
+// place (flux_faces.glsl).
+#define FLUX_GROUP_SIZE 1
+#include "world/flux/flux_pass.glsl"
+#include "world/flux/flux_surface.glsl"
+#include "world/flux/flux_light.glsl"
+#include "world/flux/flux_change.glsl"
+#include "world/flux/flux_faces.glsl"
+
+void main() {
+    fluxAsks.count[1u - fluxTurn()] = 0u;
+    if (fluxTimeSet() || fluxAsks.skyType != uint(worldUBO.skyType)) {
+        fluxAsks.epoch++;
+        fluxAsks.skyType = uint(worldUBO.skyType);
+    }
+}

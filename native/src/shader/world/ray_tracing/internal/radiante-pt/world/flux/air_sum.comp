@@ -1,0 +1,67 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// What the light in the air comes to on the way out from the camera, a column of the grid at a time (flux_air.glsl).
+#include "world/flux/flux_pass.glsl"
+#include "world/flux/flux_surface.glsl"
+#include "world/flux/flux_light.glsl"
+#include "world/flux/flux_air.glsl"
+
+layout(set = 5, binding = 61, rgba16f) uniform writeonly image3D fluxAirImage;
+
+// The sun in a cell and in those beside it, each for as much as it was looked at: a cell that has just come into view knows
+// one ray, all or nothing, and takes after its neighbours.
+vec3 sunIn(ivec3 cell, ivec2 cells) {
+    vec4 sum = vec4(0.0);
+    int turn = fluxAirTurn(worldUBO.frameCounter);
+    [[dont_unroll]] for (int i = 0; i < 9; i++) {
+        ivec2 way = ivec2(i % 3, i / 3) - 1;
+        ivec2 at = clamp(cell.xy + way, ivec2(0), cells - 1);
+        float weight = (way.x == 0 ? 3.0 : 1.0) * (way.y == 0 ? 3.0 : 1.0);
+        vec4 light = imageLoad(fluxAirLightImage, ivec3(at, cell.z + turn));
+        sum += weight * light.a * vec4(light.rgb, 1.0);
+    }
+    return sum.rgb / max(sum.a, 1e-4);
+}
+
+void main() {
+    ivec2 column = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 cells = fluxAirCells();
+    if (any(greaterThanEqual(column, cells)) || !fluxAirLit()) { return; }
+    fluxLoadFrame();
+    vec2 size = vec2(imageSize(outputImage));
+    vec3 direction = fluxCameraRay(min((vec2(column) + 0.5) * float(FLUX_AIR_CELL), size), size, false);
+    FogMedium medium = fogMedium(direction);
+    float reach = fluxAirReach();
+    float veil = fogVeilExtinction();
+    vec4 sun = vec4(0.0);
+    vec3 sky = vec3(0.0);
+    float near = 0.0;
+    // Under water the sun alone, scattered mostly forwards by what a pack or the biome says of the water.
+    bool wet = fluxAirWet();
+    vec3 taken = waterMediumExtinction(VPT_WATER_DENSITY);
+    vec3 scattered = (waterMediumActive() ? max(skyUBO.waterAlbedo.rgb, vec3(0.0)) * waterLightExtinction() :
+                                            vec3(max(VPT_WATER_GOD_RAYS, 0.0))) *
+                     g_airLight * henyeyGreenstein(dot(direction, g_sunDirection), 0.4);
+    [[dont_unroll]] for (int slice = 0; slice < FLUX_AIR_SLICES; slice++) {
+        float far = fluxAirDistance(float(slice + 1) / float(FLUX_AIR_SLICES), reach);
+        float stretch = far - near;
+        float at = 0.5 * (near + far);
+        if (wet) {
+            sun.rgb += exp(-taken * at) * stretch * scattered * sunIn(ivec3(column, slice), cells);
+            near = far;
+            imageStore(fluxAirImage, ivec3(column, slice), sun);
+            imageStore(fluxAirImage, ivec3(column, slice + FLUX_AIR_SLICES), vec4(0.0));
+            continue;
+        }
+        float fog = fluxAirThickness(direction.y * at) * stretch;
+        vec3 left = exp(-(fluxAirHue() * (sun.a + 0.5 * fog) + veil * fluxShaftLength(at))) * stretch;
+        vec3 position = direction * at;
+        sun.rgb += left * max(fogMediumSource(medium, position, at, vec4(g_airLight * sunIn(ivec3(column, slice), cells), 0.0), vec3(0.0)), vec3(0.0));
+        sky += left * max(fogMediumSource(medium, position, at, vec4(0.0, 0.0, 0.0, 1.0), vec3(0.0)), vec3(0.0));
+        sun.a += fog;
+        near = far;
+        imageStore(fluxAirImage, ivec3(column, slice), sun);
+        imageStore(fluxAirImage, ivec3(column, slice + FLUX_AIR_SLICES), vec4(sky, 0.0));
+    }
+}

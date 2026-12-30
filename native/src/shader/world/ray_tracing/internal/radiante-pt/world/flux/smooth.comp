@@ -1,0 +1,56 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// The soft light over the surface: each cell takes from those around it that are on the same one, further out in every
+// pass. The first pass's result is what the next frame starts from.
+#include "world/flux/flux_pass.glsl"
+#include "world/flux/flux_soft.glsl"
+
+#ifndef FLUX_STEP
+#    define FLUX_STEP 1
+#endif
+#ifndef FLUX_FROM
+#    define FLUX_FROM FLUX_SOFT_A
+#endif
+#ifndef FLUX_TO
+#    define FLUX_TO FLUX_SOFT_B
+#endif
+
+void main() {
+    ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 cells = fluxSoftSize();
+    if (any(greaterThanEqual(cell, cells))) { return; }
+    vec4 light = imageLoad(fluxSoftImage, ivec3(cell, FLUX_FROM));
+    vec4 place = imageLoad(fluxSoftImage, ivec3(cell, FLUX_SOFT_PLACE));
+    if (light.a > 0.0) {
+        vec3 normal = fluxPlaceNormal(place);
+        float off = fluxReachOff(place.xyz) * (1.0 + 0.5 * float(FLUX_STEP));
+        float level = luminance709(light.rgb);
+        // The fewer frames it was gathered over, the less a difference says. It is measured by the brighter of the two, so that
+        // both think the same of each other: measured by its own light, a dim cell turned away one that had found the window,
+        // which took from the dim one all the same, and a room lit by a window lost half its light.
+        float differs = sqrt(light.a) / 4.5;
+        vec3 sum = light.rgb;
+        float weights = 1.0;
+        [[dont_unroll]] for (int i = 0; i < 9; i++) {
+            ivec2 way = ivec2(i % 3, i / 3) - 1;
+            ivec2 tap = cell + way * FLUX_STEP;
+            if (i == 4 || any(lessThan(tap, ivec2(0))) || any(greaterThanEqual(tap, cells))) { continue; }
+            vec4 other = imageLoad(fluxSoftImage, ivec3(tap, FLUX_FROM));
+            vec4 there = imageLoad(fluxSoftImage, ivec3(tap, FLUX_SOFT_PLACE));
+            float weight = (way.x == 0 || way.y == 0 ? 0.6 : 0.36) *
+                           fluxSameSurface(place.xyz, normal, off, there) * float(fluxPlaceMetal(place) == fluxPlaceMetal(there));
+            float beside = luminance709(other.rgb);
+            float apart = abs(beside - level) / (max(beside, level) + 1e-4) * differs;
+            weight *= exp(-apart * apart);
+            sum += weight * other.rgb;
+            weights += weight;
+        }
+        light.rgb = sum / weights;
+    }
+    imageStore(fluxSoftImage, ivec3(cell, FLUX_TO), light);
+#if FLUX_STEP == 1
+    imageStore(fluxSoftImage, ivec3(cell, FLUX_SOFT_BEFORE), light);
+    imageStore(fluxSoftImage, ivec3(cell, FLUX_SOFT_BEFORE_AT), light.a > 0.0 ? place : FLUX_NOWHERE);
+#endif
+}

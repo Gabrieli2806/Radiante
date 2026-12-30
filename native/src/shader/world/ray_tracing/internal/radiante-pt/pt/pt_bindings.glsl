@@ -56,7 +56,7 @@ layout(set = 2, binding = 2) uniform SkyUniform {
 #include "common/biome_fog_light.glsl"
 #include "common/bedrock_atmosphere.glsl"
 
-#ifndef PT_RAY_QUERY // world/phone/phone_pass.glsl has it already
+#ifndef PT_RAY_QUERY // world/flux/flux_pass.glsl has it already
 layout(set = 3, binding = 0, rgba16f) uniform image2D outputImage;
 #endif
 layout(set = 3, binding = 1, rgba8) uniform image2D diffuseAlbedoImage;

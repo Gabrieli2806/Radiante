@@ -1,0 +1,107 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// The soft light over time: this frame's laid onto what the same surface had in the frames before.
+//
+// Two means are kept, of many frames and of a few. The long one is what is shown. Where the two are further apart than chance
+// makes them, what lights the surface has changed, and the long one goes over to the short: so there is no trail behind what
+// moves, and a lamp that goes out is out. Ground that comes into the picture starts from what is known of its face in the
+// world (flux_faces.glsl) rather than from one ray.
+#include "world/flux/flux_pass.glsl"
+#include "world/flux/flux_surface.glsl"
+#include "world/flux/flux_light.glsl"
+#include "world/flux/flux_soft.glsl"
+#include "world/flux/flux_change.glsl"
+#include "world/flux/flux_faces.glsl"
+
+#ifndef FLUX_SOFT_FRAMES
+#    define FLUX_SOFT_FRAMES 48.0
+#endif
+// How many frames the short mean is made of, at the most.
+const float SOON_FRAMES = 6.0;
+// How many frames still count where a block has changed: whether that did anything to the light is for the two means to say.
+const float BLOCK_FRAMES = 16.0;
+
+void main() {
+    ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 cells = fluxSoftSize();
+    if (any(greaterThanEqual(cell, cells))) { return; }
+    int soonNow = fluxSoftSoon(worldUBO.frameCounter);
+    int soonBefore = fluxSoftSoon(worldUBO.frameCounter + 1u);
+    vec4 now = imageLoad(fluxSoftImage, ivec3(cell, FLUX_SOFT_NEW));
+    if (now.a == 0.0) {
+        imageStore(fluxSoftImage, ivec3(cell, FLUX_SOFT_A), vec4(0.0));
+        imageStore(fluxSoftImage, ivec3(cell, soonNow), vec4(0.0));
+        return;
+    }
+    vec4 place = imageLoad(fluxSoftImage, ivec3(cell, FLUX_SOFT_PLACE));
+    vec3 normal = fluxPlaceNormal(place);
+    ivec2 pixel = min(fluxSoftPixel(cell), imageSize(outputImage) - 1);
+    vec2 was = vec2(pixel) + 0.5 + worldUBO.cameraJitter + imageLoad(motionVectorImage, pixel).xy;
+    vec2 at = was / float(FLUX_SOFT_SCALE) - 0.5;
+    ivec2 corner = ivec2(floor(at));
+    vec2 part = at - vec2(corner);
+    // Last frame's places are written from where the camera stood then.
+    vec3 moved = vec3(lastWorldUBO.cameraPos.xyz - worldUBO.cameraPos.xyz);
+    float off = 2.0 * fluxReachOff(place.xyz);
+
+    vec4 known = vec4(0.0);
+    vec4 soon = vec4(0.0);
+    float weights = 0.0;
+    [[dont_unroll]] for (int i = 0; i < 4; i++) {
+        ivec2 step_ = ivec2(i & 1, i >> 1);
+        ivec2 tap = corner + step_;
+        if (any(lessThan(tap, ivec2(0))) || any(greaterThanEqual(tap, cells))) { continue; }
+        vec4 other = imageLoad(fluxSoftImage, ivec3(tap, FLUX_SOFT_BEFORE_AT));
+        other.xyz += moved;
+        vec2 share = mix(1.0 - part, part, vec2(step_));
+        float weight = share.x * share.y * fluxSameSurface(place.xyz, normal, off, other) *
+                       float(fluxPlaceMetal(place) == fluxPlaceMetal(other));
+        known += weight * imageLoad(fluxSoftImage, ivec3(tap, FLUX_SOFT_BEFORE));
+        soon += weight * imageLoad(fluxSoftImage, ivec3(tap, soonBefore));
+        weights += weight;
+    }
+    vec3 light = now.rgb;
+    float level = luminance709(light);
+    float frames = 1.0;
+    if (weights > 0.02 && finiteVec3(known.rgb) && finiteVec3(soon.rgb)) {
+        known /= weights;
+        soon /= weights;
+        // Since a lamp here changed, no more than the frames after it; since a block did, somewhat fewer.
+        vec2 ago = fluxChangedAgo(place.xyz);
+        float before = min(known.a, min(ago.x + (fluxTimeSet() ? 0.0 : 1.0), ago.y + BLOCK_FRAMES));
+        float shortly = luminance709(soon.rgb);
+        float long_ = luminance709(known.rgb);
+        // How far apart chance puts them: the spread of single frames, less by how many the short one is made of.
+        float chance = sqrt(max(soon.a - shortly * shortly, 0.0) / SOON_FRAMES);
+        float apart = abs(shortly - long_) / (2.5 * chance + 0.08 * long_ + 1e-4);
+        float changed = before > SOON_FRAMES ? smoothstep(1.0, 2.0, apart) : 0.0;
+        known.rgb = mix(known.rgb, soon.rgb, changed);
+        before = mix(before, min(before, SOON_FRAMES), changed);
+
+        frames = min(before + 1.0, FLUX_SOFT_FRAMES);
+        // One bright find among dim ones shows as a spark for a second: it counts for no more than so many times them. Not
+        // fewer: close to lava and lamps the light is a few bright finds, and at six times the ground there lost half of it.
+        float most = 64.0 * luminance709(known.rgb) + 0.1;
+        light *= min(1.0, most / max(level, 1e-6));
+        level = min(level, most);
+        soon = mix(soon, vec4(light, level * level), 1.0 / min(frames, SOON_FRAMES));
+        light = mix(known.rgb, light, 1.0 / frames);
+    } else {
+        soon = vec4(light, level * level);
+        uint flags = imageLoad(fluxStateImage, ivec3(pixel, FLUX_VIEW)).w;
+        if ((flags & (FLUX_IN_WATER | FLUX_ON_HAND)) == 0u) {
+            fluxLoadFrame();
+            FluxSurface s = fluxLoadSurface(pixel);
+            FluxLight face = fluxLight(s, fluxNoise(cell, 24u), 1u - fluxTurn());
+            if (fluxPlaceMetal(place)) { face.soft *= s.mat.albedo; }
+            // As good as a handful of rays, and less where little is known.
+            float worth = min(face.looks * 0.25, 7.0);
+            light = mix(face.soft, light, 1.0 / (1.0 + worth));
+            soon = vec4(light, 2.0 * level * level);
+            frames = 1.0 + worth;
+        }
+    }
+    imageStore(fluxSoftImage, ivec3(cell, FLUX_SOFT_A), vec4(light, frames));
+    imageStore(fluxSoftImage, ivec3(cell, soonNow), soon);
+}

@@ -1,0 +1,82 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// The light meter: it reads the light on the surfaces seen in the middle of each of 16 by 16 cells, as the PC's does
+// (world/main/main_light_meter.glsl, there part of the ray generation). One invocation a cell, and one more for what it notes
+// once a frame.
+#include "world/flux/flux_pass.glsl"
+#include "world/flux/flux_surface.glsl"
+#include "world/flux/flux_light.glsl"
+#include "world/flux/flux_soft.glsl"
+#include "world/flux/flux_lit.glsl"
+
+void main() {
+    ivec2 size = imageSize(outputImage);
+    ivec2 meterCell = max(size / 16, ivec2(1));
+    ivec2 index = ivec2(gl_GlobalInvocationID.xy);
+    bool once = index == ivec2(16, 0); // the pixel at the corner stands for the frame
+    if (any(greaterThanEqual(index, ivec2(16))) && !once) { return; }
+    ivec2 pixel = once ? ivec2(0) : index * meterCell + meterCell / 2;
+    if (any(greaterThanEqual(pixel, size))) { return; }
+    // Of the four pixels there, the one this frame's soft light was gathered at: the PC's meter reads one path a frame and
+    // keeps its own history (main_light_meter.glsl). That is a surface's light where the surface stays, and among leaves in
+    // the wind a single find, often a dark one: a wood opens the eye. The light smoothed for the picture closed it by a stop.
+    ivec2 cell = pixel / FLUX_SOFT_SCALE;
+    if (!once) { pixel = min(fluxSoftPixel(cell), size - 1); }
+    vec4 newLight = imageLoad(fluxSoftImage, ivec3(cell, FLUX_SOFT_NEW));
+    fluxLoadFrame();
+    FluxView view = fluxLoadView(pixel);
+    bool seen = (view.flags & FLUX_SEEN) != 0u;
+    bool ownColours = (view.flags & FLUX_OWN_COLOURS) != 0u;
+    int isHand = (view.flags & FLUX_ON_HAND) != 0u ? 1 : 0;
+    vec3 direction = fluxCameraRay(vec2(pixel) + 0.5 + worldUBO.cameraJitter, vec2(size), false);
+    float surfaceDepth = seen ? view.travelled : INF_DISTANCE;
+    FluxSurface s;
+    vec3 direct = vec3(0.0);
+    vec3 gathered = vec3(0.0);
+    if (seen) {
+        s = fluxLoadSurface(pixel);
+        if (!ownColours) {
+            direct = fluxSunlight(pixel, size, s, view.travelled);
+            gathered = s.mat.albedo * (1.0 - s.mat.metallic) * newLight.rgb;
+        }
+    }
+
+    bool psrHitSky = !seen;
+    // What is seen through water counts nothing there, and through glass as much as that lets by.
+    bool isFirstHitNoisy = seen && !ownColours && (view.flags & FLUX_PAST_WATER) == 0u;
+    bool isFirstHitDiffuse = isFirstHitNoisy && s.mat.metallic <= 0.5 && newLight.a > 0.0;
+    const bool useTransparentSplit = false;
+    const vec3 firstHitEmission = vec3(0.0);
+    MaterialInfo firstHitMat;
+    // By the texture's whole colour, as there: what glows takes only a share of the light on it (flux_surface.glsl), and
+    // read by that share a view full of lava closed the eye by stops.
+    firstHitMat.albedoValue = vec4(0.0, 0.0, 0.0, 1.0);
+    if (seen) {
+        float taken = radianteIsLava(s.flags) ? LAVA_LIT_SHARE : s.mat.emission > 0.0 ? GLOW_LIT_SHARE : 1.0;
+        firstHitMat.albedoValue.rgb = min(s.mat.albedo / taken, vec3(1.0));
+    }
+    vec3 firstHitNormal = seen ? s.normal : vec3(0.0);
+    vec3 firstHitWorldPos = seen ? s.position : vec3(0.0);
+    // The water round a camera under it is laid over the picture after the meter's reading.
+    vec3 metered = (view.flags & FLUX_IN_WATER) != 0u ? vec3(1.0) : view.through;
+    vec3 firstHitDirectRadiance = metered * direct;
+    vec3 firstHitIndirectRadiance = metered * gathered;
+    if (seen) {
+        // The PC's meter counts a surface when its path leaves it by the diffuse lobe, and the light of such a path stands
+        // for the shiny one's share as well (DisneySampleXi): most on dark ground and at a flat angle, and less the rougher
+        // the surface, as its shine then goes the same ways. The formula is that share's average within a tenth of a stop.
+        // Not what lamps give, which it samples apart.
+        float body = max(luminance709(s.mat.albedo) * max(1.0 - s.mat.emission, 0.0), 1e-3);
+        float shine = luminance709(mix(s.mat.f0, vec3(1.0), SchlickWeight(abs(dot(direction, s.normal)))));
+        float rough = 10.8 * smoothstep(0.16, 0.92, s.mat.roughness);
+        float both = 1.0 + shine / ((1.0 + rough * shine) * body + 0.015 * shine);
+        float lamp = uintBitsToFloat(imageLoad(fluxStateImage, ivec3(cell, FLUX_RAY)).y);
+        firstHitIndirectRadiance *= mix(both, 1.0, clamp(lamp / max(luminance709(newLight.rgb), 1e-9), 0.0, 1.0));
+    }
+    vec3 cameraDelta = vec3(worldUBO.cameraPos.xyz - lastWorldUBO.cameraPos.xyz);
+    bool cameraInMedium = skyUBO.cameraSubmersionType == 0 || skyUBO.cameraSubmersionType == 2;
+    vec3 cameraMediumMeter = skyUBO.cameraSubmersionType == 0 ? LAVA_GLOW : g_skyLight;
+    float cameraMediumExposure = skyUBO.cameraSubmersionType == 0 ? LAVA_EXPOSURE_SCALE : 1.0;
+#include "world/main/main_light_meter.glsl"
+}

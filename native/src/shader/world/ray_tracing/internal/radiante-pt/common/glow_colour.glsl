@@ -1,7 +1,7 @@
 #ifndef VPT_GLOW_COLOUR_GLSL
 #define VPT_GLOW_COLOUR_GLSL
 
-// The colours glowing surfaces show and cast, for the ray generation and hit shaders and for the phone's tracer.
+// The colours glowing surfaces show and cast, for the ray generation and hit shaders and for Radiante Flux.
 
 // The colour of the light a block casts, from its glowing texels. Bedrock RTX takes it a tenth of the way to grey
 // (its emissive desaturation); vanilla's glowing textures are pale, though, and at that a room lit by glowstone was a

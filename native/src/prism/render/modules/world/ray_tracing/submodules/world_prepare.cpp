@@ -34,7 +34,7 @@ using Clock = std::chrono::steady_clock;
 const std::string kShadowGroup = "shadow";
 const std::string kDefaultGroup = "default";
 
-// The hit groups as the phone's shaders number them (PHONE_GROUP_, world/phone/), which pick a geometry's group
+// The hit groups as Radiante Flux's shaders number them (FLUX_GROUP_, world/flux/), which pick a geometry's group
 // themselves. A name it does not know is shaded as the default group, as the hit records do.
 constexpr std::string_view kRayQueryGroups[] = {"default",    "clouds",           "end_gateway", "end_portal",
                                                 "water_mask", "world_no_reflect", "text",        "transparent_only"};

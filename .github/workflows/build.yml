@@ -134,8 +134,8 @@ jobs:
       - name: Shaders under every setting
         # The path tracer is compiled in game with the player's settings: this compiles it under each of them.
         run: python3 native/src/tools/check_shaders.py
-      - name: Shaders of phones
-        # The passes a phone traces with instead, and that the settings screen leaves out what they do not read.
+      - name: Shaders of Radiante Flux
+        # Flux's passes, within what the smallest GPUs take, and that the settings screen leaves out what they do not read.
         run: python3 native/src/tools/check_shaders.py --ray-query
       - name: Offline checks of the renderer
         # The checks in native/src/tools that need no game and no GPU (pack merge rules, hand bounds, emission).

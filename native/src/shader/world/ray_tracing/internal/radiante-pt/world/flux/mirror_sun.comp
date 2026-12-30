@@ -1,0 +1,25 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// The sun on what a mirror shows (mirrored.comp): a ray of its own, as the shadows in a reflection are as sharp as any.
+#include "world/flux/flux_pass.glsl"
+#include "world/flux/flux_trace.glsl"
+#include "world/flux/flux_surface.glsl"
+#include "world/flux/flux_light.glsl"
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(pixel, imageSize(outputImage)))) { return; }
+    uint flags = imageLoad(fluxStateImage, ivec3(pixel, FLUX_VIEW)).w;
+    if ((flags & (FLUX_MIRRORS | FLUX_MIRROR_SKY)) != FLUX_MIRRORS) { return; }
+    vec3 light = imageLoad(fluxLightImage, ivec3(pixel, FLUX_WEIGHT)).rgb;
+    if (light.r + light.g + light.b <= 1e-6) { return; }
+    fluxLoadFrame();
+    vec3 passed;
+    vec3 from = uintBitsToFloat(imageLoad(fluxStateImage, ivec3(pixel, FLUX_MIRROR)).xyz);
+    vec3 direction = SampleVMFXi(fluxNoise(pixel, 23u), g_sunDirection, g_sunSpread);
+    if (fluxTrace(FLUX_FOR_SHADOW, WORLD_MASK | PLAYER_MASK, from, direction, 512.0, passed).x != 0u) { return; }
+    vec4 shown = imageLoad(fluxLightImage, ivec3(pixel, FLUX_SHOWN));
+    shown.rgb += light * passed * fluxThroughWater(direction.y, 0u, true);
+    imageStore(fluxLightImage, ivec3(pixel, FLUX_SHOWN), shown);
+}

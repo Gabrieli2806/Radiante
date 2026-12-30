@@ -137,7 +137,7 @@ class PhoneHeatTest {
 
     @Test
     void theTimeOfAFrameIsReadFromTheSummary() {
-        assertEquals(25.5, PhoneHeat.frameMs("25.5 ms (prepare 1.2, phone_sun 0.4)"));
+        assertEquals(25.5, PhoneHeat.frameMs("25.5 ms (prepare 1.2, flux_sun 0.4)"));
         assertEquals(0.0, PhoneHeat.frameMs(""));
         assertEquals(0.0, PhoneHeat.frameMs(null));
     }

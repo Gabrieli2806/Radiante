@@ -329,15 +329,15 @@ def collect(root, config):
 
 
 # What the phones Radiante is tried on do not have (Adreno 830).
-PHONE_LACKS = {"Float64", "RayTracingKHR", "RayTracingOpacityMicromapEXT", "StoragePushConstant16",
+FLUX_LACKS = {"Float64", "RayTracingKHR", "RayTracingOpacityMicromapEXT", "StoragePushConstant16",
                "StoragePushConstant8", "StorageInputOutput16", "ShaderInvocationReorderNV"}
 
 
 # How large a phone's shader may be once every call in it is written out in place, as drivers do. Size is not the harm in
 # itself: a large shader keeps more at hand than the GPU has registers for and spills the rest to memory, which is what a
-# phone is slow at (world/phone/phone_pass.glsl). The largest of radiante-pt's is 8000; what the driver makes of one is read
+# phone is slow at (world/flux/flux_pass.glsl). The largest of radiante-pt's is 8000; what the driver makes of one is read
 # on the phone (RADIANTE_PIPELINE_STATS, docs/dev/android.md).
-PHONE_MAX_EXPANDED = 12_000
+FLUX_MAX_EXPANDED = 12_000
 
 
 def expanded_size(text):
@@ -367,7 +367,7 @@ def expanded_size(text):
     return size(entry)
 
 
-def phone_problem(spv):
+def flux_problem(spv):
     """What keeps a compiled shader from a phone: not valid for Vulkan 1.3, or asking for something it lacks."""
     validate, disassemble = shutil.which("spirv-val"), shutil.which("spirv-dis")
     if validate:
@@ -377,7 +377,7 @@ def phone_problem(spv):
             return (check.stdout + check.stderr).strip()
     if disassemble:
         text = subprocess.run([disassemble, "--no-color", str(spv)], capture_output=True, text=True).stdout
-        lacks = PHONE_LACKS & set(re.findall(r"OpCapability (\w+)", text))
+        lacks = FLUX_LACKS & set(re.findall(r"OpCapability (\w+)", text))
         if lacks:
             return "asks the GPU for " + ", ".join(sorted(lacks))
     optimizer = shutil.which("spirv-opt")
@@ -390,8 +390,8 @@ def phone_problem(spv):
         size = expanded_size(subprocess.run([disassemble, "--no-color", str(trimmed)], capture_output=True,
                                             text=True).stdout)
         trimmed.unlink()
-        if size > PHONE_MAX_EXPANDED:
-            return f"{size} instructions with its calls in place, {PHONE_MAX_EXPANDED} at most"
+        if size > FLUX_MAX_EXPANDED:
+            return f"{size} instructions with its calls in place, {FLUX_MAX_EXPANDED} at most"
     return None
 
 
@@ -455,8 +455,8 @@ def main():
         tag = "_".join(f"{k}" for k in ("USE_SHARC", "SHARC_QUERY", "SHARC_UPDATE") if own.get(k) == "1")
         if own.get("VPT_RAY_QUERY_SUPPORTED") == "0":
             tag = "_".join(t for t in (tag, "NO_RAY_QUERY") if t)
-        # A phone's pass can be one shader compiled twice (world/phone/weather.comp for rain and for snow).
-        tag = "_".join([t for t in (tag,) if t] + sorted(k for k in own if k.startswith("PHONE_")))
+        # A phone's pass can be one shader compiled twice (world/flux/weather.comp for rain and for snow).
+        tag = "_".join([t for t in (tag,) if t] + sorted(k for k in own if k.startswith("FLUX_")))
         name = str(path.relative_to(root)).replace(os.sep, "_").replace("/", "_") + (f".{tag}" if tag else "") + ".spv"
         spv = (out / name) if out else Path(temp + ".spv")
         command = [args.glslang, "-V", "--target-env", vulkan, f"-I{PUBLIC_INCLUDE}", f"-I{root}", "-o", str(spv),
@@ -469,7 +469,7 @@ def main():
             failures += 1
             print(f"FAIL {label}")
             print((result.stdout + result.stderr).replace(temp, str(path)).strip())
-        elif args.ray_query and (problem := phone_problem(spv)):
+        elif args.ray_query and (problem := flux_problem(spv)):
             failures += 1
             print(f"FAIL {label}\n{problem}")
         else:
