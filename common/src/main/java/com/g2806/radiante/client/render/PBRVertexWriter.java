@@ -450,11 +450,6 @@ public final class PBRVertexWriter implements VertexConsumer, AutoCloseable {
         boolean test(float x, float y, float z);
     }
 
-    /**
-     * Marks the quads whose texture lies in one of these atlas rectangles ({u0, v0, u1, v1} after one another) as
-     * rain. On a particle (which is thin) the shaders read the pair as a drop of water: the splashes rain throws up,
-     * seen through and bent like a small lens. Says how many quads it marked.
-     */
     /** Gives the last quad written one texture coordinate at all four corners: it shows that texel alone. */
     public void setLastQuadUv(float u, float v) {
         if (this.vertexCount < 4) {
@@ -467,6 +462,11 @@ public final class PBRVertexWriter implements VertexConsumer, AutoCloseable {
         }
     }
 
+    /**
+     * Marks the quads whose texture lies in one of these atlas rectangles ({u0, v0, u1, v1} after one another) as
+     * rain. On a particle (which is thin) the shaders read the pair as a drop of water: the splashes rain throws up,
+     * seen through and bent like a small lens. Says how many quads it marked.
+     */
     public int markRainQuads(float[] rects) {
         int marked = 0;
         long quadBytes = 4L * STRIDE;

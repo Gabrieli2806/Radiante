@@ -103,6 +103,13 @@ public class EntityCollector implements SubmitNodeCollector {
     private final java.util.Map<Object, Integer> modelOrder = new java.util.IdentityHashMap<>();
     private record DeferredModel<S>(ModelFeatureRenderer.Submit<S> submit, int layer, boolean hasUvMapping,
                                     boolean waterMask, boolean nameTag) {
+
+        DeferredModel<S> withGlint() {
+            ModelFeatureRenderer.Submit<S> from = this.submit;
+            return new DeferredModel<>(new ModelFeatureRenderer.Submit<>(RenderTypeInfo.withGlint(from.renderType()),
+                from.pose(), from.model(), from.state(), from.lightCoords(), from.overlayCoords(), from.tintedColor(),
+                from.uvMapping(), from.sheetedDecalPose()), this.layer, this.hasUvMapping, this.waterMask, this.nameTag);
+        }
     }
     private final List<DeferredModel<?>> deferredModels = new ArrayList<>();
     private final PoseStack deferredPoseStack = new PoseStack();
@@ -389,6 +396,17 @@ public class EntityCollector implements SubmitNodeCollector {
         // A model submitted after another is on top of it as well: horse armor is a model of its own whose body is
         // the horse's body exactly (AbstractEquineModel.createBodyMesh inflates the body by its own 0.05 whatever
         // the armor asks for), and level with it the horse's body showed instead of the armor (#80).
+        if (RenderTypeInfo.of(renderType).isGlintAlone()) {
+            // Minecraft lays this light over what it drew of the same model just before; here those layers take it on.
+            for (int i = this.deferredModels.size() - 1; i >= 0; i--) {
+                DeferredModel<?> below = this.deferredModels.get(i);
+                if (below.submit().model() != model || !below.submit().pose().pose().equals(poseStack.last().pose())) {
+                    break;
+                }
+                this.deferredModels.set(i, below.withGlint());
+            }
+            return;
+        }
         Object layerKey = model instanceof Model.Simple ? model.root() : model;
         Integer order = this.modelOrder.get(layerKey);
         if (order == null) {
