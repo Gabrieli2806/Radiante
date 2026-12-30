@@ -28,7 +28,10 @@
 
 ## The ray tracers
 
-| | Radiante PT | Radiante Flux (experimental) |
+**Radiante Flux** is the current one and the one to play with. **Radiante PT is deprecated:** it still works, but new features are
+made for Flux. [Radiante Flux and Radiante PT](../ray-tracers.md) shows the same places with each.
+
+| | Radiante PT (deprecated) | Radiante Flux |
 |---|---|---|
 | Light | The most accurate | Close to it, with less work per pixel |
 | Speed | The slowest | Much faster |

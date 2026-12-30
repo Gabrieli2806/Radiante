@@ -34,6 +34,11 @@ mientras **Avanzado** está activado.
 
 ### Vistas de depuración
 
+<!-- compare -->
+| Albedo | Normales |
+|---|---|
+| ![La vista Albedo: el color de cada superficie, sin luz](../../images/compare/debug-albedo.webp) | ![La vista Normales: hacia dónde mira cada superficie, en colores](../../images/compare/debug-normals.webp) |
+
 | Vista | Muestra |
 |---|---|
 | Albedo, Normales, Rugosidad, Metálico, Emisión, Profundidad | La imagen del fotograma con ese nombre. |

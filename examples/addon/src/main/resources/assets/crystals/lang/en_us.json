@@ -1,0 +1,12 @@
+{
+  "crystals.name": "Crystals",
+  "crystals.show": "Show Crystals",
+  "crystals.show.tooltip": "A ring of crystals that turns around you. See it in third person (F5).",
+  "crystals.count": "How Many",
+  "crystals.count.tooltip": "Crystals in the ring.",
+  "crystals.look": "Look",
+  "crystals.look.tooltip": "Solid stone, glass you can see through, or a faint ghost.",
+  "crystals.look.solid": "Solid",
+  "crystals.look.glass": "Glass",
+  "crystals.look.ghost": "Ghost"
+}

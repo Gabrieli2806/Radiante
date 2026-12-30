@@ -28,6 +28,9 @@ Se abren con `F6` dentro de un mundo, o desde Opciones → Ajustes de vídeo →
   El divisor se arrastra, se mueve con la rueda o con Izquierda / Derecha (Inicio / Fin para los bordes), el icono del
   marco partido de arriba lo centra y manteniendo **Espacio** se ve el lado izquierdo en toda la pantalla. **Esc** o
   el icono de la flecha vuelve.
+
+  ![Antes / Después: la mitad izquierda es Minecraft sin Radiante y la derecha está trazada](../images/ui/before-after.png)
+
 - **Buscar** encuentra un ajuste en cualquier sección, también los avanzados: por su nombre, o por su descripción si
   ningún nombre lleva esas palabras. No importan las mayúsculas ni los acentos.
 - **Avanzado** (abajo) muestra los controles finos de cada sección en grupos plegables, y añade la sección
@@ -94,7 +97,7 @@ Selecciona un paquete y pulsa **Usar**. Si no carga o no compila, Radiante vuelv
 Radiante PT añade una sección con su nombre, con sus presets y ajustes. **Ajustes**, en el paquete en uso,
 la abre.
 
-<!-- Captura pendiente: la pantalla de Paquetes de shaders y la página de ajustes de un paquete -->
+![La sección propia de un paquete de shaders en los ajustes: la de Aether](../images/ui/pack-settings.png)
 
 Para hacer el tuyo: [Crear un paquete de shaders](paquetes-de-shaders.md).
 

@@ -28,7 +28,10 @@
 
 ## Los trazadores
 
-| | Radiante PT | Radiante Flux (experimental) |
+**Radiante Flux** es el actual y con el que conviene jugar. **Radiante PT está obsoleto:** sigue funcionando, pero las funciones
+nuevas se hacen para Flux. En [Radiante Flux y Radiante PT](../trazadores.md) están los mismos sitios con cada uno.
+
+| | Radiante PT (obsoleto) | Radiante Flux |
 |---|---|---|
 | Luz | La más precisa | Cercana, con menos trabajo por píxel |
 | Velocidad | El más lento | Mucho más rápido |

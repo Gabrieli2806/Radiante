@@ -15,6 +15,12 @@
           "icon": "rocket"
         },
         {
+          "id": "android",
+          "en": "android.md",
+          "es": "android.md",
+          "icon": "phone"
+        },
+        {
           "id": "faq",
           "en": "faq.md",
           "es": "preguntas-frecuentes.md",
@@ -41,6 +47,12 @@
         "es": "Jugar"
       },
       "pages": [
+        {
+          "id": "ray-tracers",
+          "en": "ray-tracers.md",
+          "es": "trazadores.md",
+          "icon": "rays"
+        },
         {
           "id": "quality-and-performance",
           "en": "quality-and-performance.md",

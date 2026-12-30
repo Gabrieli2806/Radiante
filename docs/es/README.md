@@ -12,6 +12,7 @@ Radiante es un mod de path tracing para Minecraft Java. Estas páginas describen
 | Página | Qué cubre |
 |---|---|
 | [Primeros pasos](primeros-pasos.md) | Requisitos, instalación, la primera vez, teclas |
+| [Radiante Flux y Radiante PT](trazadores.md) | Los dos trazadores, comparados, y cuál usar |
 | [Ajustes](opciones.md) | La pantalla de ajustes, presets y paquetes de shaders, con una página por sección |
 | [Calidad y rendimiento](calidad-y-rendimiento.md) | Niveles de calidad, lo que más FPS cuesta, tirones y VRAM |
 | [Escaladores, generación de fotogramas y Reflex](escaladores.md) | FSR, DLSS y XeSS, cómo instalarlos, generación de fotogramas, Reflex |
@@ -19,6 +20,7 @@ Radiante es un mod de path tracing para Minecraft Java. Estas páginas describen
 | [Modo foto](modo-foto.md) | Trazado de referencia progresivo, bokeh con lente física y exportación PNG / OpenEXR HDR |
 | [Galería](galeria.md) | Dieciocho escenas con Radiante apagado y encendido |
 | [Bedrock RTX](bedrock-rtx.md) | Packs `.mcpack` de Bedrock y el aspecto de Bedrock RTX |
+| [Android](android.md) | Radiante en un teléfono (experimental), con imágenes hechas en uno |
 | [Distant Horizons](distant-horizons.md) | Terreno lejano, también trazado (experimental) |
 | [Comandos y teclas](comandos-y-teclas.md) | Todas las teclas y todos los comandos `/radiante` |
 | [Preguntas frecuentes](preguntas-frecuentes.md) | Respuestas cortas: hardware, servidores, otros shaders, grano |
@@ -35,7 +37,7 @@ Radiante es un mod de path tracing para Minecraft Java. Estas páginas describen
 | Página | Qué cubre |
 |---|---|
 | [Para servidores y paquetes de recursos](servidores.md) | Luces en modelos, textos y menús, luz sin lámpara: lo que un servidor puede hacer para Radiante con lo que Minecraft ya tiene |
-| [Hacer mods para Radiante](api.md) | La API pública: estado del trazado, el sol, tu propia geometría, tus opciones en los ajustes |
+| [Hacer mods para Radiante](api.md) | La API pública, con un ejemplo completo: estado del trazado, el sol, tu propia geometría, tus opciones en los ajustes |
 | [Crear un paquete de shaders](paquetes-de-shaders.md) | Tu propio aspecto con path tracing sobre Radiante PT |
 | [Contribuir](../../CONTRIBUTING.es.md) | Compilar Radiante, probar un cambio, abrir un pull request |
 

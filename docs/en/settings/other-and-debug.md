@@ -34,6 +34,11 @@ there while **Advanced** is on.
 
 ### Debug views
 
+<!-- compare -->
+| Albedo | Normals |
+|---|---|
+| ![The Albedo view: the colour of each surface with no light](../../images/compare/debug-albedo.webp) | ![The Normals view: which way each surface faces, in colours](../../images/compare/debug-normals.webp) |
+
 | View | Shows |
 |---|---|
 | Albedo, Normals, Roughness, Metallic, Emission, Depth | The frame's image of that name. |

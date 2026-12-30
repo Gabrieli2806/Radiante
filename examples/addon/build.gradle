@@ -1,0 +1,17 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version '1.19.7'
+}
+
+version = '1.0.0'
+group = 'com.example'
+
+java {
+	toolchain.languageVersion = JavaLanguageVersion.of(25)
+}
+
+dependencies {
+	minecraft 'com.mojang:minecraft:26.4.1'
+	implementation 'net.fabricmc:fabric-loader:0.20.1'
+	// Every jar in libs/: put Radiante's there, from https://github.com/Gabrieli2806/Radiante/releases
+	implementation fileTree(dir: 'libs', include: 'radiante-fabric-*.jar')
+}

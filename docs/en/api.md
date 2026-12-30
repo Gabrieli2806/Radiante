@@ -1,9 +1,31 @@
+[← Back to index](README.md)
+
 # Making mods for Radiante
 
-Languages: [ES](../es/api.md) · **EN**
+Radiante has a small public API for other mods. With it your mod can put its own shapes in the ray traced world, know where
+Radiante's sun is, and show its options in Radiante's settings.
 
-Radiante has a small public API for other mods: everything in the package `com.g2806.radiante.api`.
-The rest of Radiante is internal and can change in any version; build only on this package.
+![Two skeletons in the morning: the one in the sun burns, and the one in the shadow of a wall does not](../images/api/deathlight-burn.webp)
+
+*A mod made with it, **Radiante Death Light**: undead burn only where the sun's light really reaches them. In Minecraft both
+skeletons would burn, as both have the sky over their heads.*
+
+## What do you want to do?
+
+| I want to... | Use |
+|---|---|
+| Know whether the world is ray traced right now | [`RadianteApi.isRayTracingEnabled()`](#radianteapi) |
+| Know where the sun or the moon is, as the player sees it | [`RadianteApi.sunDirection`, `moonDirection`](#radianteapi) |
+| Draw my own shapes in the world | [`RadianteGeometry.register`](#radiantegeometry) |
+| Have what I already submit to Minecraft's renderer show up | [`RadianteGeometry.registerSubmitter`](#radiantegeometry) |
+| Put my options in Radiante's settings | [`RadianteAddons`](#radianteaddons) |
+| Change how the light, the sky or the water look | Not a mod: a [shader pack](shader-packs.md) |
+| Make a server or a resource pack look good | Nothing to program: [For servers and resource packs](servers.md) |
+
+Entities, block entities, particles, items and blocks of your mod need nothing: Radiante traces them by itself.
+
+Everything is in the package `com.g2806.radiante.api`. The rest of Radiante is internal and can change in any version; build
+only on this package.
 
 | Class | What it is for |
 |---|---|
@@ -27,13 +49,13 @@ a class you only load when Radiante is present (for example after
 
 Download the Radiante jar for your Minecraft version and loader from the
 [GitHub releases](https://github.com/Gabrieli2806/Radiante/releases) (for example
-`radiante-fabric-1.1.0+26.3.jar`), put it in a `libs/` folder of your project and add it in
+`radiante-fabric-1.4.0+26.4.1.jar`), put it in a `libs/` folder of your project and add it in
 `build.gradle`:
 
 ```gradle
 dependencies {
     // Compile against Radiante and run it in the dev client; players install Radiante themselves.
-    implementation files("libs/radiante-fabric-1.1.0+26.3.jar")
+    implementation files("libs/radiante-fabric-1.4.0+26.4.1.jar")
 }
 ```
 
@@ -45,13 +67,65 @@ Then declare the dependency, so a player without Radiante gets a clear message i
 ```json
 // fabric.mod.json
 "depends": {
-  "radiante": ">=1.1.0"
+  "radiante": ">=1.4.0"
 }
 ```
 
 On NeoForge and Forge, add a `[[dependencies.yourmod]]` entry with `modId="radiante"` to your
-`neoforge.mods.toml` or `mods.toml`. Ask for the first Radiante version that has every API call you
-use: `RadianteAddons` is newer than 1.1.0 (see the changelog).
+`neoforge.mods.toml` or `mods.toml`.
+
+## A complete example
+
+[`examples/addon`](../../examples/addon) is a whole Fabric mod to copy and start from. It draws a ring of crystals around the
+player, some hundred lines in all, with three options in Radiante's settings:
+
+![A player in a forest with a ring of amethyst crystals around them, lit by the sun and casting shadows](../images/api/addon-crystals.webp)
+
+To try it:
+
+1. Copy the folder and put Radiante's jar in its `libs/`.
+2. With Java 25, run `gradle build` in it, or `./gradlew -p examples/addon build` from a copy of the repository. The mod comes
+   out in `build/libs/`.
+3. Put it in your `mods` folder with Radiante, enter a world and press `F5` to see yourself.
+
+Everything is in one class,
+[`Crystals.java`](../../examples/addon/src/main/java/com/example/crystals/Crystals.java), with a comment on each step. It is
+the shortest way to start: change its name and its shapes.
+
+## A real mod: Radiante Death Light
+
+Minecraft burns a zombie or a skeleton when there is open sky right above it, wherever the sun is. With ray tracing the shadows are
+real, and that looks wrong: a mob in the shade of a wall burns, and one under a small roof with the sun in its face does not.
+
+Death Light asks Radiante where the sun is and traces rays towards it from the mob's head, waist and feet. If one gets through,
+it burns. The mod can draw those rays: yellow for the ones that reach the sun, red for the ones something stops.
+
+![The same skeletons with their rays drawn: three yellow ones up to the sun, and red ones that end at the wall](../images/api/deathlight-rays.webp)
+
+The part that uses Radiante is this short:
+
+```java
+// The sun that lights the world, with the lean and turn the player gave it.
+float radians = level.environmentAttributes().getDimensionValue(EnvironmentAttributes.SUN_ANGLE)
+    * (float) (Math.PI / 180.0);
+Vec3 toSun = RadianteApi.sunDirection(radians);
+
+// From the head, the waist and the feet.
+for (double height : new double[] {0.9, 0.5, 0.1}) {
+    Vec3 from = mob.position().add(0.0, mob.getBbHeight() * height, 0.0);
+    if (blocker(level, from, toSun) == null) {
+        return true; // The sun reaches it: burn.
+    }
+}
+return false; // In the shade.
+```
+
+`blocker` is the mod's own: Minecraft's ray cast against the blocks, letting glass and ice through. It uses two of the three parts
+of the API: [`RadianteApi`](#radianteapi) for the sun and [`RadianteAddons`](#radianteaddons) for its four options.
+
+> [!TIP]
+> Do not work out the sun from the time of day yourself. The player can lean and turn its path in Radiante's settings, and the
+> shadows on screen would not match your mod.
 
 ## RadianteApi
 
@@ -77,7 +151,17 @@ Vec3 toMoon = RadianteApi.moonDirection(sunAngle * (float) (Math.PI / 180.0));
 - `celestialTransform(angle)` and `moonTransform(angle)`: the same as a rotation matrix, for drawing
   things that move with the sky.
 
-*Radiante Death Light* uses `sunDirection` to burn undead only where the traced sun reaches them.
+| Call | Gives back |
+|---|---|
+| `isRayTracingEnabled()` | `boolean` |
+| `sunDirection(float sunAngleRadians)`, `moonDirection(...)` | `Vec3` of length 1, from the world to the sun or the moon |
+| `celestialTransform(float sunAngleRadians)` | `Matrix4f`: the sun is on its +y, and the sky turns around its x |
+| `moonTransform(float sunAngleRadians)` | `Matrix4f`: the moon is on its -y |
+
+> [!WARNING]
+> The angle is in **radians** and Minecraft's `SUN_ANGLE` is in degrees: multiply it as in the example.
+
+[Radiante Death Light](#a-real-mod-radiante-death-light) uses `sunDirection`.
 
 ## RadianteGeometry
 
@@ -113,7 +197,38 @@ RadianteGeometry.registerSubmitter("mymod:holograms", collector -> MyMod.submitH
 - `register(name, provider, castsShadows)`: pass `false` for previews, guides and markers.
 - A second registration with the same name replaces the first; `unregister(name)` removes it.
 
+What the provider is given each frame, the `sink`:
+
+| Call | What it is |
+|---|---|
+| `camera()` | Where the camera is, a `Vec3`. **Give your positions relative to it:** take it away from the world position |
+| `partialTick()` | From 0 to 1, how far the frame is between two ticks. Use it so that movement is smooth |
+| `quads(texture, alpha)` | A `VertexConsumer` for one texture, by its `Identifier` or its `GpuTexture`. Good for this frame only |
+
+For each corner call `addVertex(x, y, z)`, `setColor(r, g, b, a)` and `setUv(u, v)`; four corners make a face, and a triangle
+repeats the last one. Normals are worked out by themselves.
+
+| `Alpha` | For | Cost |
+|---|---|---|
+| `OPAQUE` | Solid things; the texture's alpha is ignored | The lowest |
+| `CUTOUT` | Leaves, grates: each texel is there or not | Low |
+| `TRANSLUCENT` | Glass, ice: you see through it | Higher |
+| `DITHERED` | Ghosts, previews. The colour's alpha says how solid it looks | Low |
+
+If something does not show:
+
+| What happens | Why |
+|---|---|
+| It is far away or shakes as you walk | The camera's position was not taken away from the vertices |
+| Nothing at all | The texture has to be one the game has loaded, and ray tracing has to be on |
+| It is there with ray tracing off and not with it on | It is drawn in Minecraft's level render: draw it with a provider while `isRayTracingEnabled()` |
+| It moves in jumps | `partialTick()` is not used |
+
 ## RadianteAddons
+
+![Radiante's settings with the Addons section open: Death Light, with its icon and four checkboxes](../images/api/deathlight-settings.webp)
+
+*Death Light's options, with its icon and version. The mod has no screen or file of its own for them.*
 
 A mod built on Radiante (an *addon*) can put its options in Radiante's own settings screen instead of
 writing a config screen and config file of its own. When at least one addon registers, the settings
@@ -166,6 +281,15 @@ included): `if (MyAddonClient.debugRays.get()) { ... }`.
 | `toggle(key, title, tooltip, default)` | a checkbox |
 | `cycle(key, title, tooltip, values, default)` (optionally a `label` function) | a value that steps through `values` on click |
 | `slider(key, title, tooltip, min, max, step, default)` | a slider of whole numbers |
+
+Each of them gives back a `Setting`:
+
+| Call | What it does |
+|---|---|
+| `get()` | The value in use. From any thread, as often as you like |
+| `defaultValue()` | The default you gave |
+| `key()` | The key you gave |
+| `onChange(listener)` | Calls you with the new value when the player applies a change. Gives back the setting, to chain it |
 
 - `id` is your mod id: Radiante shows the mod's version beside the title and keeps the values in
   `radiante/addons/<id>.properties`. Ids and keys use lowercase letters, digits, `_`, `-` and `.`.

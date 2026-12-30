@@ -22,10 +22,10 @@ Mientras haya un paquete de Iris activado, Radiante se aparta y no traza.
 No. Radiante trae sus propios mapas para 159 texturas vanilla. Los paquetes LabPBR y los de Bedrock RTX (`.mcpack`) añaden
 más detalle: mira [Bedrock RTX](bedrock-rtx.md).
 
-## ¿Radiante PT o Radiante Flux?
+## ¿Radiante Flux o Radiante PT?
 
-Son los dos trazadores. Flux da muchos más fotogramas por segundo con casi el mismo aspecto y funciona en cualquier GPU con
-ray queries. La [comparación](opciones/calidad-y-escalado.md#los-trazadores) dice qué tiene cada uno.
+Flux. Es el trazador actual: muchos más fotogramas por segundo con casi el mismo aspecto. Radiante PT sigue funcionando, pero
+está obsoleto. [Aquí](trazadores.md) se ven los mismos sitios con cada uno.
 
 ## ¿Cómo consigo más FPS?
 
@@ -46,7 +46,7 @@ driver. Mientras tanto puedes usar los menús.
 ## ¿Funciona en Android?
 
 De forma experimental, en teléfonos con trazado de rayos por hardware: mira
-[Android](primeros-pasos.md#android-experimental).
+[Radiante en Android](android.md).
 
 ## ¿Funciona en Mac?
 

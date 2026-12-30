@@ -12,7 +12,9 @@ detail and materials.
 2. Enable it in the resource pack list, like any other pack. No unzipping or renaming.
 3. The first time, Radiante converts it to a LabPBR pack in `radiante/bedrock_packs/`. Later starts reuse that copy.
 
-<!-- Screenshot pending: the resource pack list with a .mcpack visible and enable-able -->
+![Minecraft's resource pack screen with a .mcpack selected, converted by Radiante](../images/ui/resource-packs.png)
+
+Minecraft paints it red, as it is not made for this version: it works all the same.
 
 | What | How it is used |
 |---|---|
@@ -61,7 +63,20 @@ A few parts of the look use files that come with Minecraft Bedrock itself. Radia
 Without Bedrock on this PC, copy those files from another source into `<game folder>/radiante/bedrock/` with these
 exact names.
 
-<!-- Screenshot pending: the sky with Atmosphere set to Java and to Bedrock, same time of day -->
-<!-- Screenshot pending: the same scene with a .mcpack enabled and disabled -->
+## See the difference
+
+The same blocks without a pack and with Vanilla RTX, a Bedrock pack:
+
+<!-- compare -->
+| Without a pack | With Vanilla RTX |
+|---|---|
+| ![Blocks of metal with Minecraft's textures alone](../images/compare/mcpack-off.webp) | ![The same blocks with the Vanilla RTX pack](../images/compare/mcpack-on.webp) |
+
+The same evening with Radiante's own sky and with Bedrock's, in **Atmosphere**:
+
+<!-- compare -->
+| Atmosphere: Java | Atmosphere: Bedrock |
+|---|---|
+| ![A river at dusk under Radiante's own sky](../images/compare/atmosphere-java.webp) | ![The same river under Bedrock RTX's sky](../images/compare/atmosphere-bedrock.webp) |
 
 Visual parity with Bedrock RTX is tracked in [issue #19](https://github.com/Gabrieli2806/Radiante/issues/19).

@@ -22,10 +22,10 @@ shader pack is on, Radiante steps aside and does not trace.
 No. Radiante brings its own maps for 159 vanilla textures. LabPBR packs and Bedrock RTX packs (`.mcpack`) add more detail:
 see [Bedrock RTX](bedrock-rtx.md).
 
-## Radiante PT or Radiante Flux?
+## Radiante Flux or Radiante PT?
 
-They are the two ray tracers. Flux draws many more frames a second with nearly the same look and runs on any GPU with ray
-queries. The [comparison](settings/quality-and-upscaling.md#the-ray-tracers) says what each one has.
+Flux. It is the current ray tracer: many more frames a second with nearly the same look. Radiante PT still works, but it is
+deprecated. [Here](ray-tracers.md) you can see the same places with each one.
 
 ## How do I get more FPS?
 
@@ -44,7 +44,7 @@ driver. You can use the menus meanwhile.
 
 ## Does it work on Android?
 
-Experimentally, on phones with hardware ray tracing: see [Android](getting-started.md#android-experimental).
+Experimentally, on phones with hardware ray tracing: see [Radiante on Android](android.md).
 
 ## Does it work on a Mac?
 

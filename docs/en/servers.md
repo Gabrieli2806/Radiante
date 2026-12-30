@@ -3,6 +3,11 @@
 Radiante is client-only, and a server needs nothing for it. What a server draws with display entities and its resource
 pack is read from what Minecraft and the LabPBR format already have:
 
+![A forest at night with two signs, a lantern and a patch of ground lit by a light with no lamp](../images/api/server-displays.webp)
+
+*Two `text_display`: the upper one with `brightness` 15, always readable, and the lower one lit by the world. The ground on the
+right is lit by a `minecraft:light` block, which has no lamp to be seen.*
+
 | What you want | How |
 |---|---|
 | An object that casts light (headlights, a lamp on a hat) | `light_emission` on the glowing element of its model, or emission in its texture's `_s` map. The light leaves from the front of the glowing faces. A level 15 face of four by four pixels of a block lights like a torch; smaller or dimmer ones less. A model casts four lights at most |
