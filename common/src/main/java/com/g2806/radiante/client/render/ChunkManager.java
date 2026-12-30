@@ -150,7 +150,16 @@ public final class ChunkManager {
         }
         forceAllDirty = true;
         executor = Executors.newFixedThreadPool(Math.max(1, Options.chunkBuildingThreads), runnable -> {
-            Thread thread = new Thread(runnable, "Radiante Section Builder");
+            Thread thread = new Thread(() -> {
+                try {
+                    runnable.run();
+                } finally {
+                    // Its writers hold native memory, some megabytes a thread. A new set of threads comes with every
+                    // resource reload, dimension and world, and what the old ones held was never given back.
+                    SCRATCH.get().close();
+                    SCRATCH.remove();
+                }
+            }, "Radiante Section Builder");
             thread.setDaemon(true);
             // Below the render thread, so a burst of loading chunks costs load time rather than frame rate.
             thread.setPriority(Thread.NORM_PRIORITY - 2);
@@ -1116,6 +1125,18 @@ public final class ChunkManager {
             if (this.pointLightWriter != null) {
                 this.pointLightWriter.reset();
             }
+        }
+
+        void close() {
+            for (var kind : List.of(this.writers, this.unlitWriters, this.glowWriters)) {
+                kind.values().forEach(PBRVertexWriter::close);
+                kind.clear();
+            }
+            if (this.pointLightWriter != null) {
+                this.pointLightWriter.close();
+                this.pointLightWriter = null;
+            }
+            this.current = null;
         }
 
         PBRVertexWriter pointLightWriter(int atlasId) {
