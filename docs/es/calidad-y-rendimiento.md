@@ -29,7 +29,8 @@ Luz:
 | **Alta** | Sí | 1 | 64 | Sí |
 | **Ultra** | Sí | 2 | 128 | Sí |
 
-Un teléfono tiene niveles propios, más ligeros, y todo lo que queda por encima se puede elegir a mano.
+Un nivel se ve igual en todos los sistemas. Un teléfono pone más bajas dos cosas, por su memoria y su calor: la distancia
+de render (4, 6, 8 y 10 chunks) y el modo del escalador (Ultra Performance, y Performance en Ultra).
 
 Un nivel decide lo bien que se dibuja la imagen, nunca su estilo: hasta Ultra conserva las nubes y el agua de Minecraft.
 Las nubes volumétricas y las olas realistas son un extra, [Nubes y Agua Realistas](opciones/extras.md#mundo), que ningún

@@ -127,8 +127,9 @@ its width and height, 6 at half. Warm, it allows 832 or 525 MHz; on its charger 
   nothing: a rested GPU's clock made a frame look twice as dear. A phone that does not tell its clock starts at 30, and is
   judged by the frames it makes with its GPU busy. Keep the Phone Cool turns all of it off.
 - `PhoneStart.java` brings Minecraft's own settings down once, at the first start: 6 chunks, 5 simulated, 60 frames a
-  second. Its graphics preset gives a phone 16 chunks. `QualityPreset` has levels of their own for phones; at a computer's,
-  Low meant more chunks than that. Try a change with these, not with settings of your own, and on both screens.
+  second. Its graphics preset gives a phone 16 chunks. A level of `QualityPreset` sets the same look on a phone as on a computer; only its chunks and
+  the upscaler's step are a phone's own, as a computer's Low meant more chunks than that. A phone starts at Medium
+  (`FluxSettings.ON_A_PHONE`). Try a change with these, not with settings of your own, and on both screens.
 - **Memory** (`PhoneMemory.java`, told by the launcher): the picture is made smaller only where it has been short for six
   seconds, as a world that loads takes the last of it for a moment: to 70 % of its pixels, and to 45 % with less than 1000 MB
   left. It grows back once there has been some to spare for a minute.

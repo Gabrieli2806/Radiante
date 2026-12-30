@@ -12,8 +12,8 @@
 | **Ray Tracer** | Radiante Flux · Radiante PT (deprecated) | Radiante Flux on a new install | How the light is traced. See [below](#the-ray-tracers). Shown where the graphics card runs both. |
 | **Full-Resolution Light** | On / Off | Off | Advanced, with Radiante Flux. Soft light worked out for every pixel instead of one in four: finer shade in corners and under leaves, fewer FPS. Always on with Ray Reconstruction, and grey then. |
 | **Soft Light Rays** | 1 – 2 | 1 | Advanced, with Radiante Flux. Rays that look for soft light at each point. 2 is cleaner while you move, and slower. |
-| **Light Updates** | 4 – 128 | 32; 8 on a phone | Advanced, with Radiante Flux. How many thousand block faces have their light worked out again each frame. Higher follows a door, a lamp or the sun sooner. |
-| **Sharp Shadows in Reflections** | On / Off | On; Off on a phone | Advanced, with Radiante Flux. The sun's shadows traced in mirrors and water. Off is faster, and those shadows turn blocky. |
+| **Light Updates** | 4 – 128 | 32 | Advanced, with Radiante Flux. How many thousand block faces have their light worked out again each frame. Higher follows a door, a lamp or the sun sooner. |
+| **Sharp Shadows in Reflections** | On / Off | On | Advanced, with Radiante Flux. The sun's shadows traced in mirrors and water. Off is faster, and those shadows turn blocky. |
 | **Upscaler** | DLSS · Native · FSR · XeSS. Those not installed show as `(Install)` or `(Restart required)` | DLSS when it is installed and the GPU runs it; otherwise XeSS if installed, else FSR | What enlarges the picture, and the denoiser that goes with it. See below and [Upscalers](../upscalers.md). |
 | **DLSS Version** | Driver · Newest | Driver; Newest if DLSS was downloaded | DLSS only, and only where the graphics driver has its own. Newest is downloaded from NVIDIA. Used from the next start. See [Installing DLSS](../upscalers.md#installing-dlss-or-xess). |
 | **DLSS Mode** | Ultra Performance · Performance · Balanced · Quality · DLAA · Custom | Ultra Performance | DLSS only. The resolution DLSS renders at before upscaling. Custom shows Render Resolution. |
@@ -44,8 +44,7 @@ What Flux does not have yet shows in grey under Advanced and says so (without Ad
 Radiante PT. Photo Mode's reference picture, with its Denoiser off, is always Radiante PT's.
 
 The Quality Level sets Flux's own settings in place of Light Bounces
-([levels](../quality-and-performance.md)). A phone always draws with Flux and is offered all of it; what is heavy
-there starts off or low.
+([levels](../quality-and-performance.md)). A phone always draws with Flux and is offered all of it.
 
 ## The upscalers
 
