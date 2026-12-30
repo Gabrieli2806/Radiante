@@ -18,6 +18,7 @@ work the same.
 | [HDR](hdr.md) | Turning HDR on and calibrating it |
 | [Photo Mode](photo-mode.md) | Progressive reference path tracing, physical thin-lens bokeh and PNG / HDR OpenEXR export |
 | [Gallery](gallery.md) | Eighteen scenes with Radiante off and on |
+| [A sky of your own](atmosphere.md) | Painting the sky as a picture, without a shader pack |
 | [Bedrock RTX](bedrock-rtx.md) | Bedrock `.mcpack` packs and the Bedrock RTX look |
 | [Distant Horizons](distant-horizons.md) | Far terrain, traced (experimental) |
 | [Troubleshooting](troubleshooting.md) | Start-up screens, upscalers, HDR, Linux, slow or wrong picture |

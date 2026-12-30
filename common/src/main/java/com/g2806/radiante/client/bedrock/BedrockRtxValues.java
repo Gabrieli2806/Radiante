@@ -36,7 +36,7 @@ public final class BedrockRtxValues {
             "the pack's own metalness and roughness, which its specular response is made for"),
         new CompatParameter("mode", null, RtAttributes.BEDROCK_ATMOSPHERE_ATTRIBUTE, TRUE,
             ParameterStatus.MATCHES_BEDROCK,
-            "Bedrock's sky and sunlight"),
+            "a sky and sunlight looked up by the hour, as Bedrock does; the colours are Radiante's own"),
         new CompatParameter("mode", null, RtAttributes.TRANSPARENT_CHECKERBOARD_ATTRIBUTE, FALSE,
             ParameterStatus.INFERRED,
             "both branches of water and glass traced: full-resolution DLSS guides do not describe alternating "
@@ -106,19 +106,15 @@ public final class BedrockRtxValues {
             "the view through glass is coloured by colour x (1 - saturate(2 alpha - 1)), the rule Bedrock's sun "
                 + "shadow uses (observed)"),
         new CompatParameter("transmission", null, RT + "water_surface_mode", RT + "water_surface_mode.bedrock",
-            ParameterStatus.MATCHES_BEDROCK,
-            "Bedrock's water normal: three scrolling layers of its water_n texture, faded with the pixel footprint; "
-                + "needs a Bedrock install or radiante/bedrock/water_n.tga"),
+            ParameterStatus.APPROXIMATE,
+            "three scrolling layers of ripples, faded with the pixel footprint, as Bedrock's; the ripples are "
+                + "Radiante's own"),
         new CompatParameter("transmission", null, RT + "bedrock_fresnel", TRUE, ParameterStatus.MATCHES_BEDROCK,
             "glass and water reflectance is Schlick with the cosine remapped to the critical angle; the "
                 + "critical-angle cosine is derived from the indices (INFERRED), Bedrock reads it from a table"),
         new CompatParameter("transmission", null, RT + "bedrock_shadow_tint", TRUE, ParameterStatus.MATCHES_BEDROCK,
             "sunlight through a see-through surface = texture colour x (1 - saturate(2 alpha - 1)), shadow when the "
                 + "remainder is nearly nothing"),
-        // Off: it needs the caustics texture from a Bedrock install, and is subtle at best.
-        new CompatParameter("transmission", null, RT + "bedrock_caustics", FALSE, ParameterStatus.MATCHES_BEDROCK,
-            "sunlight under water is scaled by 1 + exp(-0.1 depth) (7 c + 0.8 - 1); the repeat size of the pattern "
-                + "is a run-time value"),
         new CompatParameter("transmission", null, RT + "bedrock_medium_clamp", TRUE, ParameterStatus.MATCHES_BEDROCK,
             "attenuation inside a medium counts at most 50 blocks of distance"),
         new CompatParameter("transmission", null, RT + "water_density", "0.15", ParameterStatus.APPROXIMATE,

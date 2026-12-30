@@ -1,29 +1,29 @@
 #ifndef VPT_BEDROCK_WATER_GLSL
 #define VPT_BEDROCK_WATER_GLSL
 
-// Bedrock RTX's water surface (water surface mode "bedrock"), an independent approximation of its observed
-// behaviour. Its normal texture is Bedrock's own
-// water_n.tga, read from a Bedrock install or radiante/bedrock/ (configs.json, bedrock_water_normals; it cannot ship
-// in the pack). Without it the texture is a 1 x 1 stand-in and the surface stays flat.
+// Water that moves as Bedrock RTX's does (water surface mode "bedrock"), an independent approximation of its observed
+// behaviour: three layers of ripples that drift over each other. The ripples are Radiante's own (water_ripples.png, made by
+// dev/atmosphere.py): red and green hold their slope, WATER_RIPPLE_GAIN times as steep so that eight bits carry it.
 #ifndef VPT_BEDROCK_WATER_FOOTPRINT_SCALE
 #    define VPT_BEDROCK_WATER_FOOTPRINT_SCALE 0.15
 #endif
 
 layout(set = 5, binding = 44) uniform sampler2D bedrockWaterNormalTexture;
 
-bool bedrockWaterAvailable() {
-    return textureSize(bedrockWaterNormalTexture, 0).x > 1;
-}
+const float WATER_RIPPLE_GAIN = 6.0;
+
+// Always: shader packs ask for it, from when the ripples were read from a Bedrock install.
+bool bedrockWaterAvailable() { return true; }
 
 // The world's clock in seconds, as the wave animation runs on it (twenty game ticks a second).
 float bedrockWaterSeconds() {
     return worldUBO.gameTime * 1200.0;
 }
 
-// One layer of ripples: the texture's red and green as a slope, scaled, its blue as the up component.
+// One layer of ripples: the texture's red and green as a slope, scaled, over an up of one.
 vec3 bedrockWaterLayer(vec2 coord, float scale, vec2 drift, float slopeWeight, float seconds) {
-    vec3 texel = textureLod(bedrockWaterNormalTexture, coord * scale + drift * seconds, 0.0).rgb;
-    return vec3((texel.rg * 2.0 - 1.0) * slopeWeight, texel.b);
+    vec2 slope = textureLod(bedrockWaterNormalTexture, coord * scale + drift * seconds, 0.0).rg * 2.0 - 1.0;
+    return vec3(slope * (slopeWeight / WATER_RIPPLE_GAIN), 1.0);
 }
 
 // The bent normal of a water surface at absolute world position pos with geometric normal n. footprint is the width

@@ -19,7 +19,7 @@ Defaults are radiante-pt's, the Bedrock RTX look ([bedrock-rtx.md](../bedrock-rt
 
 | Control | Range / Values | Default | What it does |
 |---|---|---|---|
-| **Atmosphere** | Java · Bedrock | Bedrock | Bedrock: Bedrock RTX's sky and sunlight colours, read from a Bedrock install on this PC (or from `radiante/bedrock/sky.png` and `look_up_tables.png`). Java: Radiante's own sky. Without those files the option is grey, shows Java (Bedrock not available) and the Java sky is used. Full detail in [bedrock-rtx.md](../bedrock-rtx.md). |
+| **Atmosphere** | Java · Bedrock | Bedrock | Bedrock: a sky painted for every hour, in the style of Bedrock RTX; you can [put your own](../atmosphere.md). Java: a sky worked out from the air, whose colours follow the atmosphere settings under Advanced. |
 | **Clouds** | Off · Vanilla · Volumetric | Vanilla | How clouds are drawn. Volumetric are real 3D clouds that can cast shadows and cost the most GPU time; Vanilla is cheaper (the usual flat cloud mesh, but traced and lit); Off is fastest. |
 | **Cloud Height** | -96 – +320 blocks | 0 | Raises or lowers the Vanilla clouds above their usual height. Vanilla clouds only. |
 | **Cloud Thickness** | 25% – 400% | 100% | How tall the Vanilla clouds are, against Minecraft's 4 blocks: thinner sheets or towering blocks of cloud, still in Minecraft's cells. |

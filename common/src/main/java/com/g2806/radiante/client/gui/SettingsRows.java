@@ -484,20 +484,12 @@ abstract class SettingsRows extends SettingsUpscalerRows {
     }
 
     private void addSkyOptions(OptionInstance<String> clouds) {
-        // Without Bedrock's sky tables the renderer draws the Java sky whatever this says: shown as Java, greyed,
-        // with the reason, and the stored choice left alone for when the files turn up.
-        boolean bedrockSky = bedrockFilesPresent("sky.png", "look_up_tables.png");
         OptionInstance<Boolean> atmosphere = this.pendingBedrockAtmosphere == null ? null
             : OptionInstance.createBoolean("options.radiante.atmosphere_style",
                 tooltip("options.radiante.atmosphere_style"),
-                (caption, value) -> Component.translatable(!bedrockSky ? "options.radiante.atmosphere_style.java_fallback"
-                    : value ? "options.radiante.atmosphere_style.bedrock" : "options.radiante.atmosphere_style.java"),
-                bedrockSky && this.pendingBedrockAtmosphere, value -> {
-                    if (!bedrockSky) {
-                        return;
-                    }
-                    this.pendingBedrockAtmosphere = value;
-                });
+                (caption, value) -> Component.translatable(value ? "options.radiante.atmosphere_style.bedrock"
+                    : "options.radiante.atmosphere_style.java"),
+                this.pendingBedrockAtmosphere, value -> this.pendingBedrockAtmosphere = value);
         OptionInstance<Integer> cloudHeight = new OptionInstance<Integer>("options.radiante.cloud_height",
             SettingsRows.<Integer>tooltip("options.radiante.cloud_height"),
             (caption, value) -> Component.translatable("options.radiante.blocks_value", caption,

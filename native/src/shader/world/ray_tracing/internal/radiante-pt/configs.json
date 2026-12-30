@@ -672,12 +672,6 @@
             "define": "VPT_EMISSION_MODEL"
         },
         {
-            "name": "render_pipeline.module.ray_tracing.attribute.bedrock_caustics",
-            "type": "bool",
-            "default_value": "render_pipeline.false",
-            "define": "VPT_CAUSTIC_MODEL"
-        },
-        {
             "name": "render_pipeline.module.ray_tracing.attribute.bedrock_medium_clamp",
             "type": "bool",
             "default_value": "render_pipeline.true",
@@ -1018,60 +1012,30 @@
             "address_mode": "repeat"
         },
         {
-            "name": "bedrock_wibbly",
+            "name": "sky_table",
             "type": "file",
-            "path": "textures/caustics_fallback.png",
+            "path": "textures/sky.png",
             "external_paths": [
-                "radiante/bedrock/wibbly.png",
-                "C:/XboxGames/Minecraft for Windows/Content/data/ray_tracing/wibbly.png"
-            ],
-            "sampled_binding": 45,
-            "filter": "linear",
-            "address_mode": "repeat"
-        },
-        {
-            "name": "water_caustics",
-            "type": "file",
-            "path": "textures/caustics_fallback.png",
-            "external_paths": [
-                "radiante/bedrock/caustics.png",
-                "C:/XboxGames/Minecraft for Windows/Content/data/ray_tracing/caustics.png"
-            ],
-            "sampled_binding": 36,
-            "filter": "linear",
-            "address_mode": "repeat"
-        },
-        {
-            "name": "bedrock_sky",
-            "type": "file",
-            "path": "textures/caustics_fallback.png",
-            "external_paths": [
-                "radiante/bedrock/sky.png",
-                "C:/XboxGames/Minecraft for Windows/Content/data/ray_tracing/sky.png"
+                "radiante/atmosphere/sky.png"
             ],
             "sampled_binding": 37,
             "filter": "linear",
             "address_mode": "clamp_to_edge"
         },
         {
-            "name": "bedrock_water_normals",
+            "name": "water_ripples",
             "type": "file",
-            "path": "textures/caustics_fallback.png",
-            "external_paths": [
-                "radiante/bedrock/water_n.tga",
-                "C:/XboxGames/Minecraft for Windows/Content/data/ray_tracing/water_n.tga"
-            ],
+            "path": "textures/water_ripples.png",
             "sampled_binding": 44,
             "filter": "linear",
             "address_mode": "repeat"
         },
         {
-            "name": "bedrock_luts",
+            "name": "sky_light_table",
             "type": "file",
-            "path": "textures/caustics_fallback.png",
+            "path": "textures/sky_light.png",
             "external_paths": [
-                "radiante/bedrock/look_up_tables.png",
-                "C:/XboxGames/Minecraft for Windows/Content/data/ray_tracing/look_up_tables.png"
+                "radiante/atmosphere/sky_light.png"
             ],
             "sampled_binding": 38,
             "filter": "linear",

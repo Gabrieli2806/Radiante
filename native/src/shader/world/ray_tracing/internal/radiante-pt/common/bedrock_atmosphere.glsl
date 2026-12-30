@@ -4,22 +4,16 @@
 // The moon's own direction for the glow it gives the sky by night.
 #include "common/celestial.glsl"
 
-// The Bedrock style atmosphere (VPT_BEDROCK_ATMOSPHERE): Bedrock RTX does not scatter light through an atmosphere, it
-// looks its sky and its sunlight up in two small tables, and these are them, read from the player's own Bedrock
-// install (configs.json, bedrock_sky and bedrock_luts; they cannot ship in the pack). Without them the textures are
-// 1 x 1 stand-ins and the Java style sky is used.
+// The Bedrock style atmosphere (VPT_BEDROCK_ATMOSPHERE): like Bedrock RTX it does not scatter light through an atmosphere, it
+// looks its sky and its sunlight up in two small pictures. They are Radiante's own, made by dev/atmosphere.py; nothing is
+// read from a Bedrock install. A player puts others in radiante/atmosphere/, a shader pack replaces the textures sky_table
+// and sky_light_table (docs/en/atmosphere.md).
 //
-// sky.png, 64 x 256: eight strips of 32 rows, one per sun height (0 the sun overhead, 3 on the horizon, 7 midnight).
-// Across a strip, the direction's angle from the sun's around the horizon (left towards the sun); down it, the
-// direction's height from the zenith to straight down, the horizon at the middle.
-// look_up_tables.png, 128 x 4: across, the sun's angle from the zenith (the horizon at the middle); row 0 the colour
-// of the sunlight, row 1 its strength.
-//
-// Radiante PT reads them as Bedrock RTX itself does, with the values the
-// game hands its shaders each frame (calibrated to Bedrock RTX at every hour of the day): both tables are looked up
-// at w = acos(sun height) / pi, the lookup table end to end over its 128 texels; the sky takes strip 7w, blending the
-// two nearest; the light of the sun is 2 x row 0 squared, and by night, past the table's middle, the same row gives
-// the moon's; the sky is scaled by 0.85^2 x row 1 squared (0.72 by day, 0.018 at night).
+// sky.png, of any size: SKY_STRIPS strips from top to bottom, one for every hour and a half from noon to midnight, the fifth
+// at the moment the sun sets. In a strip the top row is the zenith and the bottom one the horizon; on the left is the side
+// of the sun, on the right the one opposite. Colours as they are seen, at the brightness of the day: the shader dims the
+// evening and the night (bedrockSkyScale), as a picture has too few steps for a dark sky.
+// sky_light.png: one row, the colour of the sun's light from noon to sunset in its left half and of the moon's in its right.
 layout(set = 5, binding = 37) uniform sampler2D bedrockSkyTexture;
 layout(set = 5, binding = 38) uniform sampler2D bedrockLutTexture;
 
@@ -30,46 +24,52 @@ layout(set = 5, binding = 38) uniform sampler2D bedrockLutTexture;
 #    define VPT_BEDROCK_SKY_INTENSITY 1.0
 #endif
 
-bool bedrockAtmosphereActive() {
-    return VPT_BEDROCK_ATMOSPHERE != 0 && textureSize(bedrockSkyTexture, 0) == ivec2(64, 256) &&
-           textureSize(bedrockLutTexture, 0).x == 128;
-}
+const float SKY_STRIPS = 9.0;
+// The light of the sun at noon and of the full moon at its highest, on a surface facing them.
+const float SKY_SUNLIGHT = 2.0;
+const float SKY_MOONLIGHT = 0.0025;
+
+bool bedrockAtmosphereActive() { return VPT_BEDROCK_ATMOSPHERE != 0; }
 
 vec3 bedrockSrgbToLinear(vec3 c) {
     return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
 }
 
-// Where the time of day is in both tables: 0 with the sun overhead, a half on the horizon, 1 at midnight.
+// Where the time of day is in both pictures: 0 with the sun overhead, a half on the horizon, 1 at midnight.
 float bedrockDayCoord(float sunHeight) {
     return acos(clamp(sunHeight, -1.0, 1.0)) / PI;
 }
 
-// Which strip, fractional, for a sun this high.
-float bedrockSkyStrip(float sunHeight) {
-    return 7.0 * bedrockDayCoord(sunHeight);
+// How much of the noon sun is left with it this high; none on the horizon, so that nothing jumps as the moon takes over.
+float bedrockSunShare(float sunHeight) { return smoothstep(0.0, 0.32, sunHeight); }
+
+// The colour of the light at this time of day.
+vec3 bedrockLightColour(float sunHeight) {
+    float width = float(textureSize(bedrockLutTexture, 0).x);
+    // The sun's half and the moon's do not blend into each other.
+    float at = bedrockDayCoord(sunHeight) * width;
+    at = sunHeight >= 0.0 ? clamp(at, 0.5, 0.5 * width - 0.5) : clamp(at, 0.5 * width + 0.5, width - 0.5);
+    return bedrockSrgbToLinear(textureLod(bedrockLutTexture, vec2(at / width, 0.5), 0.0).rgb);
 }
 
-// One row of the lookup table at this time of day, as the texture holds it.
-vec4 bedrockLutRow(float sunHeight, int row) {
-    return texture(bedrockLutTexture, vec2((bedrockDayCoord(sunHeight) * 127.0 + 0.5) / 128.0, (float(row) + 0.5) / 4.0));
-}
-
-// Bedrock RTX's light of the sun, or by night of the moon, on a surface facing it: 2 x row 0 squared (2 at noon,
-// about 0.0005, 0.0011, 0.0025 at midnight).
+// The light of the sun, or by night of the moon, on a surface facing it.
 vec3 bedrockCelestialLight(float sunHeight) {
-    vec3 colour = bedrockLutRow(sunHeight, 0).rgb;
-    return 2.0 * colour * colour;
+    float strength = sunHeight >= 0.0 ? SKY_SUNLIGHT * bedrockSunShare(sunHeight)
+                                      : SKY_MOONLIGHT * smoothstep(0.0, 0.2, -sunHeight);
+    return bedrockLightColour(sunHeight) * strength;
 }
 
-// Bedrock RTX's scale on its sky: 0.85^2 x row 1 squared.
-float bedrockSkyIntensityAdjustment(float sunHeight) {
-    float strength = bedrockLutRow(sunHeight, 1).r;
-    return 0.7225 * strength * strength;
+// How bright the sky's picture stands for: from the day's to the night's, a fortieth of it, evenly by stops.
+float bedrockSkyScale(float sunHeight) {
+    return 0.72 * exp2(-5.17 * (1.0 - smoothstep(-0.35, 0.3, sunHeight)));
 }
 
 vec3 bedrockSkyStripSample(float strip, float across, float down) {
-    vec2 uv = vec2((across * 63.0 + 0.5) / 64.0, (strip * 32.0 + down * 31.0 + 0.5) / 256.0);
-    return textureLod(bedrockSkyTexture, uv, 0.0).rgb;
+    vec2 size = vec2(textureSize(bedrockSkyTexture, 0));
+    float height = size.y / SKY_STRIPS;
+    // Half a texel in from the strips beside it.
+    vec2 at = vec2(0.5 + across * (size.x - 1.0), strip * height + 0.5 + down * (height - 1.0));
+    return bedrockSrgbToLinear(textureLod(bedrockSkyTexture, at / size, 0.0).rgb);
 }
 
 // The sky's radiance in this direction, in the units of the Java sky (VPT_BEDROCK_SKY_INTENSITY scales it).
@@ -77,35 +77,28 @@ vec3 bedrockSkyRadiance(vec3 dir, vec3 sunDir) {
     dir = normalize(dir);
     vec2 flatDir = dir.xz;
     vec2 flatSun = sunDir.xz;
-    float across = 0.0;
+    float across = 0.5;
     if (dot(flatDir, flatDir) > 1e-8 && dot(flatSun, flatSun) > 1e-8) {
         across = acos(clamp(dot(normalize(flatDir), normalize(flatSun)), -1.0, 1.0)) / PI;
     }
-    float azimuth = dot(flatDir, flatDir) > 1e-8 ? atan(dir.z, dir.x) : 0.0;
-    float sunAzimuth = dot(flatSun, flatSun) > 1e-8 ? atan(sunDir.z, sunDir.x) : 0.0;
-    across = abs(2.0 * fract((azimuth - sunAzimuth) / (2.0 * PI)) - 1.0);
-    float down = 0.5 - asin(clamp(dir.y, -1.0, 1.0)) / PI;
-    float strip = bedrockSkyStrip(sunDir.y);
-    float first = floor(strip);
-    vec3 a = bedrockSkyStripSample(min(first, 7.0), across, down);
-    vec3 b = bedrockSkyStripSample(min(first + 1.0, 7.0), across, down);
+    // Below the horizon the horizon goes on.
+    float down = 1.0 - 2.0 * asin(clamp(dir.y, 0.0, 1.0)) / PI;
+    float strip = (SKY_STRIPS - 1.0) * bedrockDayCoord(sunDir.y);
+    float first = min(floor(strip), SKY_STRIPS - 2.0);
+    vec3 table = mix(bedrockSkyStripSample(first, across, down), bedrockSkyStripSample(first + 1.0, across, down),
+                     strip - first);
     // And the glow around the sun (the moon by night): 0.05 x max(cos, 0)^7 of the light's colour, part of the sky
     // that lights the world as much as of the one the camera sees.
     vec3 toLight = sunDir.y >= 0.0 ? sunDir : celestialMoonDirection();
     // By night the glow is the moon's, and it follows its phase as its light does (celestialMoonLitFraction).
     float glowPhase = sunDir.y >= 0.0 ? 1.0 : celestialMoonLitFraction();
     vec3 glow = 0.05 * pow(max(dot(dir, normalize(toLight)), 0.0), 7.0) * bedrockCelestialLight(sunDir.y) * glowPhase;
-    return (mix(a * a, b * b, strip - first) + glow) * bedrockSkyIntensityAdjustment(sunDir.y) *
-           VPT_BEDROCK_SKY_INTENSITY;
+    return (table + glow) * bedrockSkyScale(sunDir.y) * VPT_BEDROCK_SKY_INTENSITY;
 }
 
 // The sunlight's colour and strength for a sun this high, as a factor on the sun's radiance.
 vec3 bedrockSunlight(float sunHeight) {
-    float x = acos(clamp(sunHeight, -1.0, 1.0)) / PI;
-    float u = (x * 127.0 + 0.5) / 128.0;
-    vec3 colour = bedrockSrgbToLinear(texture(bedrockLutTexture, vec2(u, 0.125)).rgb);
-    float strength = texture(bedrockLutTexture, vec2(u, 0.375)).r;
-    return colour * strength;
+    return bedrockLightColour(sunHeight) * bedrockSunShare(sunHeight);
 }
 
 #endif
