@@ -23,6 +23,9 @@ public final class AnimationMirror {
     private static Field animationRowSize;
     private static Method frameIndex;
     private static boolean unavailable;
+    /** Atlases whose sprites moved on while ray tracing was off: all of them are copied once it is back. */
+    private static final java.util.Set<TextureAtlas> BEHIND =
+        java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
     private AnimationMirror() {
     }
@@ -34,6 +37,12 @@ public final class AnimationMirror {
             || !resolve(states)) {
             return;
         }
+        if (!RadianteRenderer.isRayTracingEnabled()) {
+            // Nobody sees the mirror now, and with large animated textures copying them all is gigabytes a minute.
+            BEHIND.add(atlas);
+            return;
+        }
+        boolean behind = BEHIND.remove(atlas);
 
         int stateIndex = 0;
         for (TextureAtlasSprite sprite : sprites) {
@@ -46,7 +55,7 @@ public final class AnimationMirror {
 
             Object state = states.get(stateIndex++);
             try {
-                if (!stateDirty.getBoolean(state)) {
+                if (!behind && !stateDirty.getBoolean(state)) {
                     continue;
                 }
                 Object animation = stateAnimation.get(state);

@@ -24,6 +24,7 @@
 #include <sstream>
 #include <string>
 #include <thread>
+#include <utility>
 
 namespace {
 
@@ -326,6 +327,7 @@ std::vector<VkCommandBuffer> Framework::renderFrame(VkImage target,
     std::unique_lock<std::recursive_mutex> lock(recreateMtx_);
     FrameTimer timer;
     if (!running_) return {};
+    recordedSinceIdle_ = true;
 
     const VkExtent2D extent = swapchain_->vkExtent();
     if (extent.width != traceWidth || extent.height != traceHeight || pipeline_->isRecreationNeeded ||
@@ -545,6 +547,23 @@ void Framework::waitDeviceIdle() {
 void Framework::waitRenderQueueIdle() {
     gpu::diagnostics::onResult(vkQueueWaitIdle(device_->mainVkQueue()), device_->mainVkQueue(),
                                device_->secondaryQueue());
+}
+
+void Framework::idle() {
+    // A build on a worker holds the lock throughout: the next call is as good.
+    std::unique_lock<std::recursive_mutex> lock(recreateMtx_, std::try_to_lock);
+    if (!lock.owns_lock() || !running_) return;
+    if (std::exchange(recordedSinceIdle_, false)) return;
+    for (const auto &context : contexts_) {
+        if (context->submitTimeline == VK_NULL_HANDLE || context->submitTimelineValue == 0) continue;
+        uint64_t reached = 0;
+        if (vkGetSemaphoreCounterValue(device_->vkDevice(), context->submitTimeline, &reached) != VK_SUCCESS ||
+            reached < context->submitTimelineValue) {
+            return;
+        }
+    }
+    Renderer::instance().textures()->performQueuedUpload();
+    gpu::retire::idle();
 }
 
 void Framework::close() {
