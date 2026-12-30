@@ -2,6 +2,7 @@
 // spirv_pointers_test <1|2> <in.spv> <out.spv>, it rewrites a file, for spirv-val to check a real shader.
 #include "prism/gpu/spirv_pointers.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
