@@ -55,6 +55,35 @@ layout(push_constant) uniform Params
     uint                 reset;
 } params;
 
+// How much of what was gathered counts at the least while the picture moves, and how many deviations of the pixels round it the
+// history may lie apart from them then.
+const float MOVING_SHARE = 0.4;
+const float MOVING_BOX = 1.75;
+
+// The history between its pixels, by Catmull and Rom's cubic in five reads. Read straight, each frame of a moving picture
+// took a little of its sharpness, and a wall one walks along went soft.
+vec3 historyAt(vec2 uv)
+{
+    vec2 size = vec2(params.displaySize);
+    vec2 at = uv * size;
+    vec2 middle = floor(at - 0.5) + 0.5;
+    vec2 f = at - middle;
+    vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+    vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+    vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+    vec2 w3 = f * f * (-0.5 + 0.5 * f);
+    vec2 w12 = w1 + w2;
+    vec2 near = (middle - 1.0) * params.displaySizeRcp;
+    vec2 between = (middle + w2 / w12) * params.displaySizeRcp;
+    vec2 far = (middle + 2.0) * params.displaySizeRcp;
+    vec4 sum = vec4(textureLod(PrevHistoryOutput, between, 0.0).xyz, 1.0) * (w12.x * w12.y);
+    sum += vec4(textureLod(PrevHistoryOutput, vec2(between.x, near.y), 0.0).xyz, 1.0) * (w12.x * w0.y);
+    sum += vec4(textureLod(PrevHistoryOutput, vec2(near.x, between.y), 0.0).xyz, 1.0) * (w0.x * w12.y);
+    sum += vec4(textureLod(PrevHistoryOutput, vec2(far.x, between.y), 0.0).xyz, 1.0) * (w3.x * w12.y);
+    sum += vec4(textureLod(PrevHistoryOutput, vec2(between.x, far.y), 0.0).xyz, 1.0) * (w12.x * w3.y);
+    return sum.xyz / sum.w;
+}
+
 void main()
 {
     if (any(greaterThanEqual(gl_GlobalInvocationID.xy, params.displaySize))) { return; }
@@ -87,6 +116,7 @@ void main()
     float ColorMax = mda.w;
 
     vec4 History = textureLod(PrevHistoryOutput, PrevUV, 0.0);
+    if (abs(Motion.x) + abs(Motion.y) > 1.0e-6) { History.xyz = historyAt(PrevUV); }
     // A new history holds whatever was in its memory, and what is not a number would stay in the picture for good.
     if (params.reset != 0u || any(isnan(History)) || any(isinf(History))) { History = vec4(0.0); }
     // Its alpha is how much of the picture was gathered here, in the weights of the samples below, 1 at the most. Qualcomm's
@@ -199,11 +229,14 @@ void main()
     float baseupdate = gathered;
     baseupdate = min(baseupdate, mix(baseupdate, Upsampledcw.w *10.0f, clamp(10.0f* motion_viewport_len, 0.0, 1.0)));
     baseupdate = min(baseupdate, mix(baseupdate, Upsampledcw.w, clamp(motion_viewport_len *0.05f, 0.0, 1.0)));
+    // Qualcomm's lets the history of a moving picture count no more than the frame's own samples. Between those there is next
+    // to nothing to go by, and half of it was shown all the same: leaves and stone turned into a grid of dots.
+    baseupdate = max(baseupdate, MOVING_SHARE * gathered);
     float basealpha = baseupdate;
 
     const float EPSILON = 1.192e-07f;
     float boxscale = max(depthfactor, clamp(motion_viewport_len * 0.05f, 0.0, 1.0));
-    float boxsize = mix(scalefactor, 1.0f, boxscale);
+    float boxsize = mix(scalefactor, depthfactor > 0.0 ? 1.0 : MOVING_BOX, boxscale);
     vec3 sboxvar = rectboxvar * boxsize;
     vec3 boxmin = rectboxcenter - sboxvar;
     vec3 boxmax = rectboxcenter + sboxvar;
