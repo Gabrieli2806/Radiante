@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 - The Ultra quality level keeps Minecraft's clouds. Volumetric clouds and realistic waves are an extra of their own now, Realistic Clouds and Water in Extras, off by default, and no quality level turns it on or off. If you had Ultra, its volumetric clouds stay until you choose a level again.
-- With Radiante Flux, volumetric clouds no longer flicker, the small ones near the horizon above all, and they are smoother and cost a little less. What they looked like in the frame before was thrown away every time.
+- With Radiante Flux, volumetric clouds no longer flicker, the small ones near the horizon above all, and they are smoother and cost a little less. What they looked like in the frame before was thrown away every time. The bright line they drew along the horizon is gone, and the pale band there in rain.
 - On Android the renderer loads in launchers that keep the game in shared storage (Zalith Launcher, FoldCraft Launcher), where it said `renderer not loaded`: Android only loads code from a launcher's own folder, and Radiante now puts its library there.
 - On Android the ray tracing shaders compile on phones whose driver lacks an instruction for addresses in memory (seen on an Adreno 740, Galaxy S23 Ultra), where it said `the pipeline could not be built`: Radiante writes it in another way there.
 - Loading resource packs again, changing dimension or going from world to world no longer leaves memory behind: some 15 to 35 MB each time.
