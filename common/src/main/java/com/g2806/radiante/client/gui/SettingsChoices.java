@@ -331,12 +331,11 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
     }
 
     private void applyFluxQuality(QualityPreset quality) {
-        boolean phone = onPhone();
-        setToggle(RtAttributes.FLUX_FULL_LIGHT_ATTRIBUTE, quality.fluxFullLight(phone));
-        setToggle(RtAttributes.FLUX_SHARP_REFLECTIONS_ATTRIBUTE, quality.fluxSharpReflections(phone));
+        setToggle(RtAttributes.FLUX_FULL_LIGHT_ATTRIBUTE, quality.fluxFullLight);
+        setToggle(RtAttributes.FLUX_SHARP_REFLECTIONS_ATTRIBUTE, quality.fluxSharpReflections);
         if (this.pendingTunables != null) {
-            this.pendingTunables.computeIfPresent(Tunable.FLUX_GATHER_RAYS, (k, v) -> quality.fluxGatherRays(phone));
-            this.pendingTunables.computeIfPresent(Tunable.FLUX_CACHE_UPDATES, (k, v) -> quality.fluxCacheUpdates(phone));
+            this.pendingTunables.computeIfPresent(Tunable.FLUX_GATHER_RAYS, (k, v) -> quality.fluxGatherRays);
+            this.pendingTunables.computeIfPresent(Tunable.FLUX_CACHE_UPDATES, (k, v) -> quality.fluxCacheUpdates);
         }
     }
 
@@ -494,7 +493,7 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         // Off, the clouds are those of the quality level again, which is asked for while the switch still stands.
         QualityPreset level = currentQuality();
         this.pendingCloudMode = PipelineSettings.CLOUD_MODES.get(on ? 2
-            : level == QualityPreset.CUSTOM ? 1 : level.clouds(onPhone()));
+            : level == QualityPreset.CUSTOM ? 1 : level.cloudMode);
         this.pendingAdvanced.put(AdvancedOptions.key(Pipeline.RAY_TRACING_MODULE_NAME, WATER_SURFACE), on ? WATER_REALISTIC
             : PipelineSettings.moduleDefaults(Pipeline.RAY_TRACING_MODULE_NAME)
                 .getOrDefault(WATER_SURFACE, WATER_SURFACE + ".bedrock"));
@@ -510,19 +509,18 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
                 PipelineSettings.DLSS_MODES.get(quality.dlssMode)));
             dlssMatches &= upscalerModes() == null || this.pendingUpscalerMode == null
                 || Objects.equals(this.pendingUpscalerMode, upscalerModeFor(quality));
-            boolean fogMatches = this.pendingVolumetricFog == null || this.pendingVolumetricFog == quality.fog(onPhone());
+            boolean fogMatches = this.pendingVolumetricFog == null || this.pendingVolumetricFog == quality.volumetricFog;
             boolean cloudsMatch = this.pendingCloudMode == null || realisticLook() || Objects.equals(chosenClouds(),
-                PipelineSettings.shownCloudMode(PipelineSettings.CLOUD_MODES.get(quality.clouds(onPhone())), flux()));
-            // What the tracer chosen does not read says nothing about the level. A phone's levels leave the fog alone.
+                PipelineSettings.shownCloudMode(PipelineSettings.CLOUD_MODES.get(quality.cloudMode), flux()));
+            // What the tracer chosen does not read says nothing about the level.
             boolean shaderMatches = (this.pendingBounces == null || !counts(RtAttributes.RAY_BOUNCES_ATTRIBUTE)
                     || this.pendingBounces == quality.bounces)
                 && (this.pendingParallax == null || !counts(RtAttributes.PARALLAX_ATTRIBUTE)
-                    || this.pendingParallax == quality.parallax(onPhone()))
-                && (this.pendingFogSamples == null || onPhone() || !counts(RtAttributes.VOLUMETRIC_SAMPLES_ATTRIBUTE)
+                    || this.pendingParallax == quality.parallax)
+                && (this.pendingFogSamples == null || !counts(RtAttributes.VOLUMETRIC_SAMPLES_ATTRIBUTE)
                     || this.pendingFogSamples == quality.fogSamples);
-            boolean fluxMatches = !flux() || fluxSettings(quality.fluxFullLight(onPhone()),
-                quality.fluxGatherRays(onPhone()), quality.fluxCacheUpdates(onPhone()),
-                quality.fluxSharpReflections(onPhone()));
+            boolean fluxMatches = !flux() || fluxSettings(quality.fluxFullLight, quality.fluxGatherRays,
+                quality.fluxCacheUpdates, quality.fluxSharpReflections);
             if (dlssMatches && fogMatches && cloudsMatch && shaderMatches && fluxMatches
                 && staged("blockLightSampling", Options.blockLightSampling) == quality.blockLights
                 && staged("renderDistance", this.options.renderDistance().get()) == quality.chunks(onPhone())) {
@@ -545,10 +543,10 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         // A quality level picks the upscaler's mode; the Custom mode would hide that.
         this.pendingCustomScale = false;
         if (PipelineSettings.supportsVolumetricFog()) {
-            this.pendingVolumetricFog = quality.fog(onPhone());
+            this.pendingVolumetricFog = quality.volumetricFog;
         }
         if (PipelineSettings.supportsClouds() && !realisticLook()) {
-            this.pendingCloudMode = PipelineSettings.CLOUD_MODES.get(quality.clouds(onPhone()));
+            this.pendingCloudMode = PipelineSettings.CLOUD_MODES.get(quality.cloudMode);
         }
         stage("blockLightSampling", quality.blockLights);
         stage("renderDistance", quality.chunks(onPhone()));
@@ -556,9 +554,9 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
             this.pendingBounces = quality.bounces;
         }
         if (this.pendingParallax != null) {
-            this.pendingParallax = quality.parallax(onPhone());
+            this.pendingParallax = quality.parallax;
         }
-        if (this.pendingFogSamples != null && !onPhone()) {
+        if (this.pendingFogSamples != null) {
             this.pendingFogSamples = quality.fogSamples;
         }
         if (flux()) {
@@ -663,7 +661,7 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         this.pendingEntityLightReach = 64;
         this.pendingFrameGenerationBackend = 0;
         this.pendingBiomeAmbianceStrength = 100;
-        this.pendingVolumetricFog = PipelineSettings.supportsVolumetricFog() ? Boolean.TRUE : null;
+        this.pendingVolumetricFog = PipelineSettings.supportsVolumetricFog() ? PipelineSettings.volumetricFogByDefault() : null;
         this.pendingMotionBlur = Boolean.FALSE;
         this.pendingCloudShadows = Boolean.FALSE;
         // radiante-pt's default (configs.json). Off: the plain sampler's four lights a pixel are quicker and keep the

@@ -223,6 +223,11 @@ public final class PipelineSettings {
         return true;
     }
 
+    /** On, but for a phone, which starts at the Medium level. */
+    public static boolean volumetricFogByDefault() {
+        return !VOLUMETRIC_LIGHT_OFF.equals(FluxSettings.phoneDefault(VOLUMETRIC_LIGHT_ATTRIBUTE));
+    }
+
     public static boolean isVolumetricFog() {
         AttributeConfig attribute = findAttribute(getRayTracingModule(), VOLUMETRIC_LIGHT_ATTRIBUTE);
         return attribute != null && Objects.equals(attribute.value, VOLUMETRIC_LIGHT_ON);

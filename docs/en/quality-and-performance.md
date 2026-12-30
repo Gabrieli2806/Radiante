@@ -29,7 +29,8 @@ Bounces:
 | **High** | On | 1 | 64 | On |
 | **Ultra** | On | 2 | 128 | On |
 
-A phone has lighter levels of its own, and everything above them can still be chosen by hand.
+A level looks the same on every system. A phone sets two things lower, for its memory and its heat: the render distance
+(4, 6, 8 and 10 chunks) and the upscaler mode (Ultra Performance, and Performance at Ultra).
 
 A level sets how well the picture is drawn, never its style: even Ultra keeps Minecraft's own clouds and water. Volumetric
 clouds and realistic waves are an extra, [Realistic Clouds and Water](settings/extras.md#world), which no level turns on

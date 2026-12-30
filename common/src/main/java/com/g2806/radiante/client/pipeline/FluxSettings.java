@@ -27,10 +27,12 @@ public final class FluxSettings {
     /** The debug views of what only the path tracer has; world/flux/debug.comp draws the others. */
     static final Set<String> NO_DEBUG_VIEWS = Set.of("anyhit", "bounces", "sharc", "raw_specular", "rain");
 
-    /** What starts otherwise on a phone, where the pack's default is too heavy to play with. */
+    /**
+     * What starts otherwise on a phone, where the pack's default is too heavy to play with: with these it starts at the
+     * Medium level (gui.QualityPreset; a test checks it).
+     */
     private static final Map<String, String> ON_A_PHONE = Map.of(
-        "flux_cache_updates", "8",
-        "flux_sharp_reflections", "render_pipeline.false",
+        "volumetric_light_mode", PipelineSettings.VOLUMETRIC_LIGHT_OFF,
         "enable_parallax", "render_pipeline.false",
         "water_god_rays", "0.0");
 

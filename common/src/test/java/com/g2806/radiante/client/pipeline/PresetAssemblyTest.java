@@ -430,4 +430,17 @@ class PresetAssemblyTest {
         onAPhone = false;
         assertEquals(null, FluxSettings.phoneDefault(RtAttributes.PARALLAX_ATTRIBUTE));
     }
+
+    /** The Medium level's own (gui.QualityPreset): no fog, no carved surfaces, and the rest as the pack has it. */
+    @Test
+    void aPhoneStartsAtTheMediumLevel() {
+        assertTrue(PipelineSettings.volumetricFogByDefault());
+        onAPhone = true;
+        assertFalse(PipelineSettings.volumetricFogByDefault());
+        assertEquals("render_pipeline.false", FluxSettings.phoneDefault(RtAttributes.PARALLAX_ATTRIBUTE));
+        for (String same : List.of(RtAttributes.FLUX_SHARP_REFLECTIONS_ATTRIBUTE, RtAttributes.FLUX_FULL_LIGHT_ATTRIBUTE)) {
+            assertEquals(null, FluxSettings.phoneDefault(same), same);
+        }
+        onAPhone = false;
+    }
 }

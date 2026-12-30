@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- A quality level looks the same on a phone as on a computer: fog, clouds, reflections, textures and light are set alike. Medium kept the Volumetric Fog on Android and turned it off on a computer. Only the render distance and the size the picture is drawn at stay lower on a phone. To get it, choose your level again.
 - The Ultra quality level keeps Minecraft's clouds. Volumetric clouds and realistic waves are an extra of their own now, Realistic Clouds and Water in Extras, off by default, and no quality level turns it on or off. If you had Ultra, its volumetric clouds stay until you choose a level again.
 - The glow of water fades smoothly where less of the sky reaches it: at the bottom of a pit, under the edge of a roof. It went down in steps, a block each.
 - With Radiante Flux, volumetric clouds no longer flicker, the small ones near the horizon above all, and they are smoother and cost a little less. What they looked like in the frame before was thrown away every time. The bright line they drew along the horizon is gone, and the pale band there in rain.

@@ -12,8 +12,8 @@
 | **Trazador** | Radiante Flux · Radiante PT (obsoleto) | Radiante Flux en una instalación nueva | Cómo se traza la luz. Ver [abajo](#los-trazadores). Aparece donde la tarjeta gráfica puede con los dos. |
 | **Luz a Resolución Completa** | Activado / Desactivado | Desactivado | Avanzado, con Radiante Flux. Calcula la luz suave en cada píxel y no en uno de cada cuatro: sombras más finas en las esquinas y bajo las hojas, menos FPS. Siempre activada con Reconstrucción de Rayos, y entonces en gris. |
 | **Rayos de Luz Suave** | 1 – 2 | 1 | Avanzado, con Radiante Flux. Rayos que buscan luz suave en cada punto. Con 2 se ve más limpio en movimiento, y va más lento. |
-| **Actualizaciones de Luz** | 4 – 128 | 32; 8 en un teléfono | Avanzado, con Radiante Flux. Cuántos miles de caras de bloques recalculan su luz en cada fotograma. Más alto sigue antes a una puerta, una lámpara o el sol. |
-| **Sombras Nítidas en Reflejos** | Activado / Desactivado | Activado; Desactivado en un teléfono | Avanzado, con Radiante Flux. Traza las sombras del sol en espejos y agua. Desactivado es más rápido, y esas sombras se ven a bloques. |
+| **Actualizaciones de Luz** | 4 – 128 | 32 | Avanzado, con Radiante Flux. Cuántos miles de caras de bloques recalculan su luz en cada fotograma. Más alto sigue antes a una puerta, una lámpara o el sol. |
+| **Sombras Nítidas en Reflejos** | Activado / Desactivado | Activado | Avanzado, con Radiante Flux. Traza las sombras del sol en espejos y agua. Desactivado es más rápido, y esas sombras se ven a bloques. |
 | **Escalador** | DLSS · Nativo · FSR · XeSS. Los no instalados salen como `(Instalar)` o `(Requiere reinicio)` | DLSS si está instalado y la GPU lo soporta; si no, XeSS si está instalado, y si no FSR | Lo que amplía la imagen, y el denoiser que va con él. Ver abajo y [Escaladores](../escaladores.md). |
 | **Versión de DLSS** | Controlador · Más nueva | Controlador; Más nueva si DLSS se había descargado | Solo con DLSS, y solo si el controlador gráfico trae el suyo. La más nueva se descarga de NVIDIA. Se usa desde el próximo inicio. Ver [Instalar DLSS](../escaladores.md#instalar-dlss-o-xess). |
 | **Modo DLSS** | Rendimiento Ultra · Rendimiento · Equilibrado · Calidad · DLAA · Personalizado | Rendimiento Ultra | Solo con DLSS. La resolución a la que DLSS renderiza antes de escalar. Personalizado muestra Resolución de Render. |
@@ -47,8 +47,7 @@ dibujando Radiante PT. Lo que Flux aún no tiene sale en gris en Avanzado y lo d
 Radiante PT. La imagen de referencia del Modo Foto, con su Denoiser desactivado, es siempre la de Radiante PT.
 
 El nivel de calidad ajusta los controles propios de Flux en lugar de los Rebotes de Luz
-([niveles](../calidad-y-rendimiento.md)). Un teléfono siempre dibuja con Flux y tiene todo a su alcance; lo que allí pesa
-empieza desactivado o bajo.
+([niveles](../calidad-y-rendimiento.md)). Un teléfono siempre dibuja con Flux y tiene todo a su alcance.
 
 ## Los escaladores
 

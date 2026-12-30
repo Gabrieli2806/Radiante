@@ -53,43 +53,16 @@ enum QualityPreset {
         this.fluxSharpReflections = fluxSharpReflections;
     }
 
-    // A phone's levels are its own: at a computer's, Low gave it more chunks than it starts with. Medium is what it starts
-    // with (PhoneStart, FluxSettings.phoneDefault). They only set less: everything a computer has can be chosen there too.
+    // A level draws the same picture on a phone as on a computer: the settings above are one list for both. Two are a
+    // phone's own, for what it can hold and not for how it looks: how far it sees, as a computer's chunks do not fit in its
+    // memory (Medium is what it starts with, PhoneStart), and how many pixels are traced.
 
     int chunks(boolean phone) {
         return phone ? new int[] {4, 6, 8, 10, 0}[ordinal()] : this.renderDistance;
     }
 
-    boolean fog(boolean phone) {
-        return phone ? this != LOW : this.volumetricFog;
-    }
-
-    int clouds(boolean phone) {
-        return phone ? Math.min(ordinal(), 1) : this.cloudMode;
-    }
-
     /** The step of the upscaler: on a phone the next one up is more than twice the pixels, so only for the highest. */
     int upscalerStep(boolean phone) {
         return phone ? this == ULTRA ? 1 : 0 : this.dlssMode;
-    }
-
-    boolean parallax(boolean phone) {
-        return phone ? this == ULTRA : this.parallax;
-    }
-
-    boolean fluxFullLight(boolean phone) {
-        return !phone && this.fluxFullLight;
-    }
-
-    int fluxGatherRays(boolean phone) {
-        return phone ? Math.min(this.fluxGatherRays, 1) : this.fluxGatherRays;
-    }
-
-    int fluxCacheUpdates(boolean phone) {
-        return phone ? this == LOW ? 4 : Math.min(this.fluxCacheUpdates, 8) : this.fluxCacheUpdates;
-    }
-
-    boolean fluxSharpReflections(boolean phone) {
-        return !phone && this.fluxSharpReflections;
     }
 }
