@@ -203,24 +203,6 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
         return component != UpscalerDownloads.Component.DLSS || RadianteRenderer.isNvidiaGpu();
     }
 
-    /**
-     * Whether Bedrock's own data files (Content/data/ray_tracing) can be found, where the renderer looks for them: in
-     * radiante/bedrock, or in the Bedrock install. The Bedrock atmosphere and caustics need them and fall back
-     * without.
-     */
-    static boolean bedrockFilesPresent(String... names) {
-        java.nio.file.Path local = RadianteClient.radianceDir == null ? null : RadianteClient.radianceDir.resolve("bedrock");
-        java.nio.file.Path install = java.nio.file.Path.of("C:/XboxGames/Minecraft for Windows/Content/data/ray_tracing");
-        for (String name : names) {
-            boolean found = (local != null && java.nio.file.Files.isRegularFile(local.resolve(name)))
-                || java.nio.file.Files.isRegularFile(install.resolve(name));
-            if (!found) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     /** Clouds come from the shader pack, which ray marches them, so nothing has to be submitted for them. */
     OptionInstance<String> cloudModeOption() {
         if (!PipelineSettings.supportsClouds()) {

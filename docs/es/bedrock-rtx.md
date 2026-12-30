@@ -51,20 +51,11 @@ bloque de luz. Cualquier pack de Bedrock que actives los reemplaza.
 
 Otros aspectos son [paquetes de shaders](opciones.md#paquetes-de-shaders).
 
-## Archivos de una instalación de Bedrock
+## Nada de una instalación de Bedrock
 
-Algunas partes del aspecto usan archivos que vienen con el propio Minecraft Bedrock. Radiante los busca en
-`radiante/bedrock/` dentro de la carpeta del juego, y luego en la carpeta de instalación de Bedrock
-(`C:/XboxGames/Minecraft for Windows/Content/data/ray_tracing/`).
-
-| Archivo | Para qué | Sin él |
-|---|---|---|
-| `sky.png`, `look_up_tables.png` | **Atmósfera: Bedrock**: los colores del cielo y la luz del sol de Bedrock RTX | La opción sale en gris y se usa el cielo propio de Radiante. |
-| `water_n.tga` | La superficie del agua de Bedrock | La superficie del agua propia de Radiante. |
-| `caustics.png`, `wibbly.png` | **Bedrock Water Caustics** (Avanzado, desactivadas por defecto) | Las cáusticas propias de Radiante. |
-
-Sin Bedrock en este PC, copia esos archivos de otra fuente a `<carpeta del juego>/radiante/bedrock/` con esos nombres
-exactos.
+Radiante no lee ni necesita Minecraft Bedrock. El cielo, la luz del sol y las olas de las opciones **Bedrock** son propios de
+Radiante, hechos para parecerse a los de Bedrock RTX, y vienen en el mod: la imagen es la misma en Windows, Linux y Android.
+También puedes [pintar un cielo propio](atmosfera.md).
 
 <!-- Captura pendiente: el cielo con Atmósfera en Java y en Bedrock, a la misma hora -->
 <!-- Captura pendiente: la misma escena con un .mcpack activado y desactivado -->

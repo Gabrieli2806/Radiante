@@ -2,7 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 
 // Renders one face (FACE, 0..5 in +x, -x, +y, -y, +z, -z order) of the sky cube map. With the Bedrock-style
-// atmosphere active it defers to that model; otherwise it integrates single Rayleigh + Mie scattering along the view
+// atmosphere active it defers to that one; otherwise it integrates single Rayleigh + Mie scattering along the view
 // ray for the sun and the moon, using the transmittance LUT for the light's path to each sample point.
 
 #include "common/shared.hpp"
@@ -134,7 +134,8 @@ void main() {
     vec3 sunDir = celestialSunDirection();
     vec3 moonDir = celestialMoonDirection();
     vec3 sunLight = VPT_SUN_RADIANCE * worldUBO.sunBrightness;
-    vec3 moonLight = VPT_MOON_RADIANCE * worldUBO.moonBrightness * celestialMoonLitFraction();
+    // The night is never without light: at new moon the sky went black, and all under it.
+    vec3 moonLight = VPT_MOON_RADIANCE * worldUBO.moonBrightness * max(celestialMoonLitFraction(), 0.12);
 
     // Twilight. Plain single scattering goes black as soon as the sun sets, while the moon is still too low to light
     // anything, which left a grey-black gap darker than midnight before the night blue appeared. Real skies (and

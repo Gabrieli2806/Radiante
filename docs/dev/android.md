@@ -171,9 +171,6 @@ do not have, and `RADIANTE_SGSR2=1` upscales with GSR 2. `RADIANTE_PACK_FOLDER=<
 the jar's own, so a shader can be tried without a build. For the picture, that is nearly the phone; for the time it says
 nothing.
 
-Compare the two paths without the pictures of an installed Bedrock (`external_paths` in `configs.json`): a phone has none,
-and the sky, the moonlight and the water then are others.
-
 What the log says, on a phone and on a PC:
 
 | Setting | What it gives |
