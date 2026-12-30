@@ -21,6 +21,11 @@ void later(std::function<void()> destroy);
 // Called when a frame slot opens, after waiting for the GPU work it last held: runs what was retired in that slot.
 void openSlot(uint32_t slot);
 
+// Called about once a second while no frame is recorded (ray tracing off, a menu), after checking that the GPU is done with
+// the last ones: no slot opens then, and what other calls retire would pile up without end. Destroys what was waiting at
+// the call before this one, so that everything still waits a second.
+void idle();
+
 // Runs everything still waiting. Only once the device is idle (rebuilds that wait for it, shutdown).
 void drain();
 

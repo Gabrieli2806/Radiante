@@ -179,6 +179,12 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy
     });
 }
 
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy_idle(JNIEnv *, jclass) {
+    jni::guard("[Radiante] idle", [] {
+        if (auto framework = jni::framework()) framework->idle();
+    });
+}
+
 // Minecraft's own queue operations take the lock every native one takes, and name themselves for the watchdog's
 // report. These two are left unguarded on purpose: after a failed lock, going on would run the queue unlocked and then
 // release a lock this thread does not hold.
