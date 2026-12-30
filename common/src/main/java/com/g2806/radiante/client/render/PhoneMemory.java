@@ -20,6 +20,59 @@ final class PhoneMemory {
     private PhoneMemory() {
     }
 
+    /**
+     * Whether the picture gives up memory. A world that loads takes the last of it for a moment, and drawn smaller for that
+     * alone it stayed so for the whole game; what lasts does not. Once there has been memory to spare for a minute it grows
+     * back, but only the once: short of it again, the room is needed for good.
+     */
+    static final class Watch {
+        static final int LOOKS_BEFORE_SHORT = 3;
+        static final int LOOKS_BEFORE_SPARE = 30;
+        /** Megabytes left under which the picture gives up all it can; above, only what is hardly seen. */
+        static final int NEXT_TO_NOTHING = 1000;
+        private boolean isShort;
+        private boolean mustGiveAll;
+        private boolean grewBack;
+        private int looks;
+
+        boolean isShort() {
+            return this.isShort;
+        }
+
+        /** The most of a phone's usual pixels that memory allows. */
+        double pixels() {
+            return !this.isShort ? Double.MAX_VALUE : this.mustGiveAll ? 0.45 : 0.7;
+        }
+
+        /** A look at the level and the megabytes left, one every two seconds; true when that changes what is allowed. */
+        boolean look(int level, int left) {
+            if (this.isShort && !this.mustGiveAll && level >= CRITICAL && left < NEXT_TO_NOTHING) {
+                this.mustGiveAll = true;
+                this.looks = 0;
+                return true;
+            }
+            boolean turns = this.isShort ? level == 0 && !this.grewBack : level >= CRITICAL;
+            this.looks = turns ? this.looks + 1 : 0;
+            if (this.looks < (this.isShort ? LOOKS_BEFORE_SPARE : LOOKS_BEFORE_SHORT)) {
+                return false;
+            }
+            this.looks = 0;
+            this.grewBack |= this.isShort;
+            this.mustGiveAll = false;
+            this.isShort = !this.isShort;
+            return true;
+        }
+    }
+
+    /** The megabytes left, as last told; plenty where nothing was. */
+    static int left() {
+        try {
+            return Files.exists(TOLD) ? Integer.parseInt(Files.readString(TOLD).trim().split("\\s+")[1]) : Integer.MAX_VALUE;
+        } catch (IOException | RuntimeException untold) {
+            return Integer.MAX_VALUE;
+        }
+    }
+
     static int level() {
         try {
             return Files.exists(TOLD) ? level(Files.readString(TOLD), System.currentTimeMillis()) : 0;

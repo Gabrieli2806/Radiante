@@ -2,6 +2,7 @@ package com.g2806.radiante.mixin.framegen;
 
 import com.g2806.radiante.client.RadianteClient;
 import com.g2806.radiante.client.proxy.vulkan.RendererProxy;
+import com.g2806.radiante.client.render.FramePace;
 import com.mojang.renderpearl.api.device.GpuSurface;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuSurface;
 import org.lwjgl.vulkan.VkPresentInfoKHR;
@@ -53,6 +54,7 @@ public abstract class ReflexSurfaceMixin {
     private VkPresentInfoKHR radiante$reflexPresent(VkPresentInfoKHR presentInfo) {
         if (RadianteClient.isNativeLoaded()) {
             RendererProxy.reflexChainPresent(presentInfo.address());
+            FramePace.beforePresent(presentInfo.address());
         }
         return presentInfo;
     }

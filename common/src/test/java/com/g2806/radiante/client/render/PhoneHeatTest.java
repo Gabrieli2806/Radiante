@@ -1,6 +1,7 @@
 package com.g2806.radiante.client.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.g2806.radiante.client.render.PhoneHeat.Pace;
@@ -140,5 +141,14 @@ class PhoneHeatTest {
         assertEquals(25.5, PhoneHeat.frameMs("25.5 ms (prepare 1.2, flux_sun 0.4)"));
         assertEquals(0.0, PhoneHeat.frameMs(""));
         assertEquals(0.0, PhoneHeat.frameMs(null));
+    }
+
+    @Test
+    void framesHeldBackByOthersSayNothingOfTheirCost() {
+        // Ten frames a second of 35 ms, as a game taken for minimized: the GPU rests two thirds of the time.
+        assertTrue(PhoneHeat.slowedByOthers(10, 30, 35.0));
+        // Ten because each takes a tenth of a second: that is the phone.
+        assertFalse(PhoneHeat.slowedByOthers(10, 30, 95.0));
+        assertFalse(PhoneHeat.slowedByOthers(29, 30, 14.0));
     }
 }
