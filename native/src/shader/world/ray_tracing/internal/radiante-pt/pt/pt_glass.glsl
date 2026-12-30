@@ -258,7 +258,7 @@ bool ptSplashPassThrough(uint textureID, vec2 textureUV, vec4 colorLayerValue, v
         outgoing = normalize(incident + VPT_SPLASH_REFRACTION * 0.5 * (du * tangentU + dv * tangentV));
     }
     vec3 skyUp = texture(skyFull, vec3(0.0, 1.0, 0.0)).rgb;
-    vec3 overcast = vec3(0.1) * smoothstep(-0.3, 0.3, celestialSunDirection().y);
+    vec3 overcast = vec3(celestialOvercastLevel());
     mainRay.radiance += mainRay.throughput * mix(skyUp, overcast, skyUBO.rainGradient) * SPLASH_GLINT * coverage;
     mainRay.throughput *= mix(vec3(1.0), vec3(0.88, 0.94, 1.0), coverage);
     mainRay.hitT = g_hit.hitT;

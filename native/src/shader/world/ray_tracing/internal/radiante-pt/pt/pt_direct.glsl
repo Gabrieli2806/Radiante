@@ -347,7 +347,7 @@ vec3 bedrockFaceSkyLight(vec3 position, vec3 normal, vec3 scale) {
                (texture(skyFull, normalize(towards + side)).rgb + texture(skyFull, normalize(towards - side)).rgb +
                 texture(skyFull, normalize(towards + other)).rgb + texture(skyFull, normalize(towards - other)).rgb) *
                    0.15;
-    vec3 rainy = vec3(0.1) * smoothstep(-0.3, 0.3, celestialSunDirection().y);
+    vec3 rainy = vec3(celestialOvercastLevel());
     // The sky as it is, as the bounced light sees it there (world_miss_eval_impl.glsl).
     vec3 light = mix(sky, rainy, skyUBO.rainGradient) * scale;
     if (g_deferShadowRays) {
