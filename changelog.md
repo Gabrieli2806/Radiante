@@ -4,13 +4,18 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- On Android the renderer loads in launchers that keep the game in shared storage (Zalith Launcher, FoldCraft Launcher), where it said `renderer not loaded`: Android only loads code from a launcher's own folder, and Radiante now puts its library there.
+- On Android the ray tracing shaders compile on phones whose driver lacks an instruction for addresses in memory (seen on an Adreno 740, Galaxy S23 Ultra), where it said `the pipeline could not be built`: Radiante writes it in another way there.
+- With ray tracing off, or in the menus, memory no longer grows for as long as the game is open. With a resource pack or a server of large animated textures it could reach tens of gigabytes. Animated textures are no longer copied for the ray tracer while it is off either.
+- The GPU times on the F3 screen say which ray tracer draws, once, and then what each step does: `Radiante GPU: 2.54 ms · Flux (camera 0.18, sun 0.11, ...)`. Radiante Flux's shaders moved from `world/phone/` to `world/flux/`: a shader pack that brought files of that folder (not hooks) has to rename them.
 - Radiante Flux is the ray tracer of a new install, with DLSS Ray Reconstruction on NVIDIA cards that have it. Radiante PT is deprecated: it can still be chosen in Ray Tracer, where its name says so, and new features are made for Flux. Settings you have saved stay as they are, and an install from before Flux keeps Radiante PT.
 - With Radiante Flux and no Ray Reconstruction, rooms and caves have their shade in the corners again, and light from a window is as bright as it should be: cleaning the noise threw part of it away.
 - With Radiante Flux and no Ray Reconstruction, edges inside houses no longer show dotted white lines, and corners no longer glow with daylight from behind the wall.
 - The arrows beside a setting stay in place while you click through its values, in the settings and in Photo Mode. They moved with the length of the text.
 - On Linux with an NVIDIA card the game no longer closes at start-up, right after `Enabling optional FeatureSet`. NVIDIA's DLSS library needs more stack than Java gives the game on Linux; it is now called with enough. Until you update, the Java argument `-Xss4M` does the same.
 - Items a server's resource pack animates in the player's hands with its shader (guns that are aimed, fired and reloaded) move with ray tracing on; they were still. The pack says how in a small file ([docs/dev/baked-items.md](docs/dev/baked-items.md)).
-- A server can tilt the camera to a side, for a kart on a wall: with a plugin message, or with the angle its pack's shader reads from the fog ([docs/dev/camera-roll.md](docs/dev/camera-roll.md)).
+- A server can tilt the camera to a side, for a kart on a wall: with a plugin message, or with the angle its pack's shader reads from the fog, as far as upside down ([docs/dev/camera-roll.md](docs/dev/camera-roll.md)).
+- With Radiante Flux and Distant Horizons, the far terrain no longer shows through the chunks round you, nor flickers in whole sections as you move: strips and squares over the sea, above all.
 - With Radiante Flux, a half-clear part of what you hold (the glass of a dial, a flask) shows the rest of the item behind it. It showed the world, as if the item were hollow.
 - With Radiante Flux, the sides of falling and running water no longer shine white or yellow in the shade: they took the sun's light from behind with whatever stood in its way.
 - With Radiante Flux, water under a roof, in the mouth of a cave or between walls is clear again. It glowed turquoise, in a step a block, under a pale veil.

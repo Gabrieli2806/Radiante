@@ -218,7 +218,7 @@ frame (`FluxSettings.java`):
 | DLSS, FSR, XeSS, GSR 2, output resolution, HDR | Shared modules. DLSS and GSR 2 tried with Flux; FSR 3, XeSS and HDR not |
 | Frame generation | Shared; needs Flux's depth and motion only. Not tried |
 | Photo Mode | PT where the GPU has it. Elsewhere Flux gathers over time, saved with a note that it is not the reference |
-| Bedrock packs, LabPBR, Distant Horizons, Litematica and other mods | Same scene data. Each needs a look in game. |
+| Bedrock packs, LabPBR, Distant Horizons, Litematica and other mods | Same scene data. Each needs a look in game. Of Distant Horizons, `fluxTrace` hides what stands where the near terrain is built, as `default.rahit` does for PT (`common/lod_coverage.glsl`) |
 | Vivecraft | **Open.** Histories and the cache's requests are per view, and rebuilding drops the old frame first today. A view needs histories of its own; the cache is shared by both eyes |
 | Shared settings codes, profiles | A code says which tracer it is for. Old ones mean PT |
 | Debug views | `debug.comp` draws PT's, but for those of what Flux does not do (`FluxSettings.NO_DEBUG_VIEWS`). One for the cache is still to come |
