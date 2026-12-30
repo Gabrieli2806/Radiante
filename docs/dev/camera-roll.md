@@ -43,7 +43,8 @@ timeline or a dimension sets. Radiante runs no core shaders, so the pack says wh
 | `format` | `1` |
 | `fog` | `clouds_end` (`FogCloudsEnd`, `minecraft:visual/cloud_fog_end_distance`) or `sky_end` (`FogSkyEnd`) |
 | `centre` | The distance of a level camera. The roll, in radians, is the distance less this |
-| `limit` | The largest roll, `1.7` if left out. A distance further from the centre is fog and not an angle |
+| `limit` | The largest roll to either side, `1.7` if left out. A distance further from the centre is fog and not an angle |
+| `min`, `max` | In place of `limit`, the largest roll to each side, for a track that goes over the ceiling: `"min": -1.7, "max": 3.9`. From `-6.28` to `0` and from `0` to `6.28` |
 | `lean` | How far up the view is turned with the world on its side, in radians: `lean * abs(sin(roll))`. `0` if left out |
 
 Water, lava, powder snow and blindness write the same distance for the sky and the clouds: when the two are equal, the
