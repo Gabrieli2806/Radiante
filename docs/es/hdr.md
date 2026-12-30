@@ -34,11 +34,14 @@ quedarse en un blanco plano.
 **Calibrar HDR**, bajo Salida HDR cuando HDR ya funciona, ajusta los mismos dos valores con imágenes en vez de
 números:
 
-1. Sube el máximo hasta que desaparezcan las marcas del cuadrado.
-2. Elige el blanco de papel sobre dos capturas.
-3. Revisa el resultado, luego **Listo** y **Aplicar**.
+1. Baja el máximo hasta que se vean las marcas del cuadrado y luego súbelo hasta que apenas desaparezcan.
+2. Elige el blanco de papel sobre dos imágenes del juego: en la oscura deben distinguirse apenas los árboles del fondo, y
+   en la clara el hielo no debe verse lavado.
+3. Revisa el resultado: el sol está justo en el máximo que elegiste. Si su centro más pálido y las nubes finas que lo
+   cruzan se pierden en un blanco liso, el máximo es mayor de lo que da tu pantalla: vuelve atrás y bájalo. Luego **Listo**
+   y **Aplicar**.
 
-<!-- Captura pendiente: las tres páginas de Calibrar HDR -->
+![Calibración HDR: elegir el blanco de papel y revisar el resultado](../images/ui/hdr-calibration.png)
 
 ## Comprobar que HDR funciona de verdad
 

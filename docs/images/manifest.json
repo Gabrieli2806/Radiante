@@ -19,6 +19,14 @@
       }
     },
     {
+      "id": "hdr-calibration",
+      "file": "ui/hdr-calibration.png",
+      "alt": {
+        "en": "HDR Calibration: choosing paper white and checking the result",
+        "es": "Calibración HDR: elegir el blanco de papel y revisar el resultado"
+      }
+    },
+    {
       "id": "settings-lighting",
       "file": "ui/settings-lighting.png",
       "alt": {

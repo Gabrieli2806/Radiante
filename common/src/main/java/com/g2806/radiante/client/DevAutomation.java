@@ -229,7 +229,9 @@ public final class DevAutomation {
     }
 
     private static void captureHdrPreview(Minecraft minecraft, String shotName) {
-        java.nio.file.Path outPath = minecraft.gameDirectory.toPath().resolve("screenshots").resolve(shotName + ".png");
+        // hdrshot=name.hdr keeps the light itself (dev/hdr_calibration.py), any other name a preview of it.
+        java.nio.file.Path outPath = minecraft.gameDirectory.toPath().resolve("screenshots").resolve(
+            shotName.endsWith(".hdr") ? shotName : shotName + ".png");
         try {
             java.nio.file.Files.createDirectories(outPath.getParent());
         } catch (java.io.IOException ignored) {

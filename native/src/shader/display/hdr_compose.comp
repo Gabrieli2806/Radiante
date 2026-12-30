@@ -113,18 +113,20 @@ vec3 peakPattern(vec2 uv) {
     return vec3(mark ? params.testLevel : BACKGROUND);
 }
 
-// A screenshot's highlights back above SDR white for the calibration preview images.
-vec3 pictureToScRgb(vec3 encoded) {
-    const float shoulderStart = 0.76;
-    const float headroom = 1.0 - shoulderStart;
-    vec3 color = encodedToLinear(min(encoded, vec3(1.0)));
+// The calibration screen's pictures hold what the game showed at a peak of twenty paper whites: up to white in the lower 0.7 of
+// their codes, by the sRGB curve, and the light over it in the rest, evenly by stops (dev/hdr_calibration.py writes them).
+const float PICTURE_WHITE = 0.7;
+const float PICTURE_STOPS = 4.321928; // log2(20)
+
+// A picture as this display would show the game: what is over white has its stops drawn together to end at the display's peak,
+// as the tone mapper's highlights do (HDR_PEAK_STOPS in tone_mapping.frag).
+vec3 pictureToScRgb(vec3 code) {
+    vec3 color = mix(encodedToLinear(code / PICTURE_WHITE),
+                     exp2((code - PICTURE_WHITE) / (1.0 - PICTURE_WHITE) * PICTURE_STOPS),
+                     greaterThan(code, vec3(PICTURE_WHITE)));
     float top = largest(color);
-    if (top < shoulderStart) { return color * params.paperWhite; }
-    float radiance = headroom * headroom / (1.0 - min(top, 0.995)) - headroom + shoulderStart;
-    float peak = max(params.peak, 1.0);
-    float peakRoom = peak - shoulderStart;
-    float newTop = peak - peakRoom * peakRoom / (radiance + peakRoom - shoulderStart);
-    return color * (newTop / top) * params.paperWhite;
+    if (top > 1.0) { color *= pow(top, min(log2(max(params.peak, 1.0)) / PICTURE_STOPS, 1.0) - 1.0); }
+    return color * params.paperWhite;
 }
 
 void main() {
