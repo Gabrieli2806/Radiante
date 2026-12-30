@@ -101,13 +101,13 @@ vec3 fluxUnpackPoint(uint point, int way) {
 // Asks for light on a face this frame's rays met, one that looks along `axis`: for the list of `turn`.
 void fluxAsk(uint index, uint key, vec3 position, vec3 axis, ivec3 cell, int level, uint turn) {
     if (fluxFaces.faces[index].asked == worldUBO.frameCounter) { return; }
+    if (atomicExchange(fluxFaces.faces[index].asked, worldUBO.frameCounter) == worldUBO.frameCounter) { return; }
     vec3 along = (position + fluxCamera()) * exp2(float(-2 * level)) - vec3(cell);
     // Not from the very edge of a cell. Where a floor meets a wall the last of the floor may count as the cell beside it, which
     // is inside the wall: from in there nothing hides the lava buried behind, and that face, lit by it, lent its light to the
     // half block around (fluxLight). Every edge of a dark room over lava glowed (#98).
     vec3 inside = min(along, 1.0 - along) + abs(axis);
     if (min(inside.x, min(inside.y, inside.z)) < 0.002) { return; }
-    if (atomicExchange(fluxFaces.faces[index].asked, worldUBO.frameCounter) == worldUBO.frameCounter) { return; }
     float looks = fluxFaces.faces[index].light.a;
     if (fluxFaces.faces[index].key != key) {
         fluxFaces.faces[index].key = key;
