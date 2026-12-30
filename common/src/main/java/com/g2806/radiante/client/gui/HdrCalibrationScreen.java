@@ -15,8 +15,9 @@ import net.minecraft.util.FormattedCharSequence;
 
 /**
  * A guided way to set HDR Peak Brightness and HDR Paper White: the same two settings as the sliders in the Image
- * section, and in the same nits. The pictures are ordinary screenshots in textures/gui/hdr_calibration, shown through
- * the HDR composition (HdrProxy.setCalibration), since nothing the interface draws goes above paper white.
+ * section, and in the same nits. The pictures in textures/gui/hdr_calibration hold the light the game showed, over white
+ * too (dev/hdr_calibration.py), and are shown through the HDR composition (HdrProxy.setCalibration), since nothing the
+ * interface draws goes above paper white.
  */
 final class HdrCalibrationScreen extends VersionCompat.DrawnScreen {
     private static final String KEY = "options.radiante.hdr_calibration.";
