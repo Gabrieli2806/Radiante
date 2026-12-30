@@ -259,7 +259,8 @@ bool HdrOutput::recordComposeDispatch(VkCommandBuffer commands,
 
     const uint32_t outputWidth = world_.output != nullptr ? world_.output->width() : 0;
     const uint32_t outputHeight = world_.output != nullptr ? world_.output->height() : 0;
-    const bool worldValid = worldFresh_ && sameSize(world_.fused, width, height) &&
+    const bool worldValid = worldFresh_ && !worldDimmed_.load(std::memory_order_relaxed) &&
+                            sameSize(world_.fused, width, height) &&
                             sameSize(world_.mapped, outputWidth, outputHeight) &&
                             sameSize(world_.output, outputWidth, outputHeight);
     const bool scaled = worldValid && (outputWidth != width || outputHeight != height);
