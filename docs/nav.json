@@ -87,42 +87,42 @@
           "icon": "sliders"
         },
         {
-          "id": "settings-quality",
+          "id": "settings/quality",
           "en": "settings/quality-and-upscaling.md",
           "es": "opciones/calidad-y-escalado.md"
         },
         {
-          "id": "settings-image",
+          "id": "settings/image",
           "en": "settings/image.md",
           "es": "opciones/imagen.md"
         },
         {
-          "id": "settings-lighting",
+          "id": "settings/lighting",
           "en": "settings/lighting.md",
           "es": "opciones/iluminacion.md"
         },
         {
-          "id": "settings-sky-and-water",
+          "id": "settings/sky-and-water",
           "en": "settings/sky-fog-water.md",
           "es": "opciones/cielo-niebla-agua.md"
         },
         {
-          "id": "settings-extras",
+          "id": "settings/extras",
           "en": "settings/extras.md",
           "es": "opciones/extras.md"
         },
         {
-          "id": "settings-performance",
+          "id": "settings/performance",
           "en": "settings/performance.md",
           "es": "opciones/rendimiento.md"
         },
         {
-          "id": "settings-other",
+          "id": "settings/other",
           "en": "settings/other-and-debug.md",
           "es": "opciones/otros-y-depuracion.md"
         },
         {
-          "id": "settings-advanced",
+          "id": "settings/advanced",
           "en": "settings/advanced-reference.md",
           "es": "opciones/referencia-avanzada.md"
         }
