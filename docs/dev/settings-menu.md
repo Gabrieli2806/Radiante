@@ -50,7 +50,9 @@ another one therefore needs its case there, and its line in `AFFECTS`.
 
 ## Adding a setting
 
-0. **Is it an extra?** An effect of its own, that the picture is complete without (footprints, frost, wind), goes in
+0. **Is it a look?** The quality levels (`QualityPreset`) set only how well Minecraft's look is drawn. Another look, however
+   costly, is never part of a level: it is an extra, off by default, as Realistic Clouds and Water is.
+   **Is it an extra?** An effect of its own, that the picture is complete without (footprints, frost, wind), goes in
    Extras with its switch, wherever its shader is. A setting of the light, the sky or the picture does not.
 1. **Pick the section by what the player sees change**, not by which module implements it. A look setting never
    goes in Performance because it happens to cost frames: the tooltip's performance impact says that.

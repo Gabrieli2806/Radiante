@@ -178,6 +178,9 @@ vec3 fluxCameraRay(vec2 pixelCenter, vec2 resolution, bool hand) {
     if (hand && worldUBO.handFovScale > 0.0) { at.xy *= worldUBO.handFovScale; }
     return normalize(mat3(worldUBO.cameraEffectedViewMatInv) * at);
 }
+// Whether a point put through a camera's matrices lies in front of it. The view looks along +z (RadianteRenderer.toRendererView)
+// and Minecraft's projection makes w of -z, so there w is negative, not positive as elsewhere.
+bool fluxInFront(vec4 clip) { return clip.w < -0.01; }
 float fluxConeSpread(vec2 resolution) {
     return max(1.0 / (abs(worldUBO.cameraProjMat[0][0]) * resolution.x), 1.0 / (abs(worldUBO.cameraProjMat[1][1]) * resolution.y));
 }

@@ -509,6 +509,7 @@ public class RadianteOptionsScreen extends SettingsRows {
         java.util.Map.entry(O + "seamless_glass", List.of(SEAMLESS_SCOPE)),
         java.util.Map.entry(O + "cloud_mode", List.of(O + "cloud_height", O + "cloud_thickness", O + "cloud_shadows", T + "cloud_coverage",
             T + "cloud_density", T + "cloud_quality")),
+        java.util.Map.entry(O + "realistic_look", List.of(O + "cloud_mode", WATER_SURFACE)),
         java.util.Map.entry(O + "parallax", List.of(O + "parallax_transparent_edges", T + "parallax_depth")),
         java.util.Map.entry(O + "preset", List.of(T + "fsr_sharpness")),
         java.util.Map.entry(O + "tracer", List.of(O + "ray_bounces", O + "cache_deep_bounces",
@@ -523,14 +524,6 @@ public class RadianteOptionsScreen extends SettingsRows {
     private static final String METERING_MODE = "render_pipeline.module.tone_mapping.attribute.exposure_metering_mode";
     private static final String METERING_BEDROCK = METERING_MODE + ".bedrock_original";
     private static final String METERING_INCIDENT = METERING_MODE + ".incident";
-    private static final String WATER_SURFACE = "render_pipeline.module.ray_tracing.attribute.water_surface_mode";
-    private static final String WATER_REALISTIC = WATER_SURFACE + ".realistic";
-
-    /** A pipeline attribute as the screen stands: changed in the Advanced settings and not applied yet, or applied. */
-    private String advancedValue(String module, String attribute) {
-        String staged = this.pendingAdvanced.get(AdvancedOptions.key(module, attribute));
-        return staged != null ? staged : PipelineSettings.getModuleValue(module, attribute);
-    }
 
     /**
      * Why an Advanced tone mapping setting does nothing as the light meter and the curve stand, or null when it does.

@@ -197,6 +197,8 @@
   "options.radiante.debug_logging": "Debug Logging",
   "options.radiante.biome_ambiance": "Biome Ambiance",
   "options.radiante.biome_ambiance.tooltip": "Gives each biome its own subtle air and water tint, such as warm dust in deserts, green murk in swamps and cold mist over snow. Fades between biomes and works with or without Volumetric Fog.",
+  "options.radiante.realistic_look": "Realistic Clouds and Water",
+  "options.radiante.realistic_look.tooltip": "Volumetric 3D clouds, and fine moving waves on the water, in place of Minecraft's look. Quality levels leave it as it is.\nOff: clouds and water as in Minecraft.",
   "options.radiante.block_light_sampling": "Block Light Sampling",
   "options.radiante.block_light_sampling.tooltip": "Surfaces aim a shadow ray at nearby light blocks (torches, lava, lamps). Much less noise at night and in caves, for a small cost. Needs Block Emission.",
   "options.radiante.sun_path": "Sun Path",
