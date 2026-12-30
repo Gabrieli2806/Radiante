@@ -123,6 +123,9 @@ public class RendererProxy {
     /** Chains this frame's present id into a VkPresentInfoKHR, by address. */
     public static native void reflexChainPresent(long presentInfo);
 
+    /** Asks for the frame of a VkPresentInfoKHR, by address, to be shown at that System.nanoTime(), where Android can. */
+    public static native void showAt(long presentInfo, long nanoseconds);
+
     /** Resets the short-window GPU timestamp probe for Auto-Tune ("Optimize for my GPU"). */
     public static native void resetGpuProbe();
 
