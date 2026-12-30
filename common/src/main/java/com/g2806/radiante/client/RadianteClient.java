@@ -323,7 +323,7 @@ public final class RadianteClient {
         } else if (AndroidSupport.isAndroid()) {
             // Neither DLSS nor XeSS exists there.
             copyFile(ANDROID_FOLDER + "/libprismrt.so", radianceDir.resolve("libprismrt.so"));
-            System.load(radianceDir.resolve("libprismrt.so").toAbsolutePath().toString());
+            System.load(AndroidSupport.loadable(radianceDir.resolve("libprismrt.so")).toString());
         } else {
             // Linux: no XeSS or Streamline (both Windows only); the renderer and DLSS come from their own folder.
             copyFile(LINUX_FOLDER + "/libprismrt.so", radianceDir.resolve("libprismrt.so"));
