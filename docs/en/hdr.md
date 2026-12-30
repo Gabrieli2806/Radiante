@@ -31,11 +31,13 @@ On an HDR display, sunlight, lava, lamps and reflections go brighter than white 
 
 **Calibrate HDR**, under HDR Output once HDR is running, sets the same two values with pictures instead of numbers:
 
-1. Raise the peak until the marks in the square disappear.
-2. Choose paper white on two screenshots.
-3. Check the result, then **Done** and **Apply**.
+1. Lower the peak until the marks in the square show, then raise it until they just disappear.
+2. Choose paper white on two pictures of the game: in the dark one the trees behind the camp should just show, and in the
+   bright one the ice should not look washed out.
+3. Check the result: the sun stands at the peak you set. If its paler middle and the thin clouds before it are lost in one
+   flat white, the peak is higher than your display goes: go back and lower it. Then **Done** and **Apply**.
 
-<!-- Screenshot pending: the three pages of Calibrate HDR -->
+![HDR Calibration: choosing paper white and checking the result](../images/ui/hdr-calibration.png)
 
 ## Check that HDR is really on
 

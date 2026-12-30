@@ -23,6 +23,7 @@ All notable changes to this project are documented in this file.
 - Rain can be seen at night, and snowflakes are no longer black specks there (#97).
 - Radiante no longer runs together with Sodium, nor with Iris, which needs it: a notice says so when the game opens, ray tracing stays off and the game goes on with Sodium. With ray tracing on, Sodium gave no more FPS standing still and a fifth fewer while flying, and blocks placed or broken did not show (#93). Remove Sodium to use Radiante.
 - With HDR on, the sun, lava and lamps are up to 1.8 times as bright, and raising HDR Peak Brightness adds more to them. At the defaults the sun stayed at a third of the peak; it is at half of it now, and lamps come near it (#104).
+- HDR Calibration has new pictures, with the light the game really shows and not highlights made up from a screenshot. The sun on the last page stands at the peak you set, so that a peak higher than your display goes is seen, and each page says what to look for (#72).
 - With HDR on, an open inventory or menu no longer shows rings round the sun behind it, nor patches on snow.
 - HDR Output works from Apply on, without a restart, and follows Windows: with HDR turned off there, or the window moved to a display without it, the game goes back to its ordinary colours by itself (#71).
 - With Radiante Flux, lava buried in the rock no longer lights the edges of dark rooms and caves (#98), nor your hand when it reaches into a wall (#7).

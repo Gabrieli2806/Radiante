@@ -473,8 +473,25 @@ void HdrOutput::flushPendingReadback() {
             }
         }
 
-        stbi_write_png(item.path.c_str(), static_cast<int>(item.width), static_cast<int>(item.height), 4, rgba.data(),
-                       static_cast<int>(item.width * 4));
+        if (item.path.ends_with(".hdr")) {
+            // The light itself, in paper whites: for the calibration screen's pictures (dev/hdr_calibration.py).
+            std::vector<float> light(pixelCount * 3);
+            for (uint32_t y = 0; y < item.height; y++) {
+                const uint32_t srcY = item.flipY ? (item.height - 1 - y) : y;
+                for (uint32_t x = 0; x < item.width; x++) {
+                    for (uint32_t c = 0; c < 3; c++) {
+                        const float value = glm::unpackHalf1x16(
+                            halfData[(static_cast<size_t>(srcY) * item.width + x) * 4 + c]);
+                        light[(static_cast<size_t>(y) * item.width + x) * 3 + c] =
+                            std::isfinite(value) ? std::max(value, 0.0f) / pwScRgb : 0.0f;
+                    }
+                }
+            }
+            stbi_write_hdr(item.path.c_str(), static_cast<int>(item.width), static_cast<int>(item.height), 3, light.data());
+        } else {
+            stbi_write_png(item.path.c_str(), static_cast<int>(item.width), static_cast<int>(item.height), 4, rgba.data(),
+                           static_cast<int>(item.width * 4));
+        }
         const double hdrPct = pixelCount > 0 ? (100.0 * static_cast<double>(hdrPixels) / pixelCount) : 0.0;
         const double meanNits = pixelCount > 0 ? (sumLumaNits / pixelCount) : 0.0;
         hdrOut() << "captured preview " << item.path << ": peak=" << std::fixed << std::setprecision(1)
