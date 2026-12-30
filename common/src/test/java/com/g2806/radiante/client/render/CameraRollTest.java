@@ -28,6 +28,15 @@ class CameraRollTest {
     }
 
     @Test
+    void aTrackOverTheCeilingGoesFurtherToOneSide() {
+        CameraRoll.Fog fog = fog("{\"format\":1,\"fog\":\"clouds_end\",\"centre\":2,\"min\":-1.7,\"max\":3.9}");
+        assertEquals(3.8f, fog.angle(512.0f, 5.8f).roll(), 1.0e-6f);
+        assertEquals(-1.6f, fog.angle(512.0f, 0.4f).roll(), 1.0e-6f);
+        assertEquals(CameraRoll.Angle.LEVEL, fog.angle(512.0f, 0.2f));
+        assertEquals(CameraRoll.Angle.LEVEL, fog.angle(512.0f, 6.0f));
+    }
+
+    @Test
     void theTurnIsTheOneTheShaderMakes() {
         float a = 0.7f;
         float b = 0.18f;
