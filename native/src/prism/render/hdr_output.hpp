@@ -29,6 +29,12 @@ class HdrOutput {
     // Updates whether the window presents in HDR and its peak/paper-white ratio, read by ToneMappingModule each frame.
     void setTarget(bool active, float paperWhiteNits, float peakNits);
 
+    // Whether a menu darkens or blurs the world in the frame composed next. All of it is then shown as Minecraft drew it: what
+    // is world and what is menu cannot be told by the colours there (greyShade in hdr_compose.comp).
+    void setWorldDimmed(bool dimmed) {
+        worldDimmed_.store(dimmed, std::memory_order_relaxed);
+    }
+
     float targetPeakRatio() const {
         return targetPeakRatio_.load(std::memory_order_relaxed);
     }
@@ -125,6 +131,7 @@ class HdrOutput {
     static constexpr uint32_t VIEW_RETIREMENT = 8;
 
     std::atomic<float> targetPeakRatio_{1.0f};
+    std::atomic<bool> worldDimmed_{false};
     std::mutex mutex_;
     bool ready_ = false;
     bool failed_ = false;

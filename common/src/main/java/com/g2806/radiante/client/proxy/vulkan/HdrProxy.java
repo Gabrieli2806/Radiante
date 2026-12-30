@@ -24,6 +24,11 @@ public final class HdrProxy {
     public static native void setTarget(boolean active, float paperWhiteNits, float peakNits);
 
     /**
+     * Whether a menu darkens or blurs the world in the frame composed next: all of it is then shown as Minecraft drew it.
+     */
+    public static native void setWorldDimmed(boolean dimmed);
+
+    /**
      * Whether the display with this point of the desktop is in HDR as Windows runs it: 1 yes, 0 no, -1 where that cannot be
      * told. Takes some milliseconds.
      */

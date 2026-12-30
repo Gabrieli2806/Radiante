@@ -118,6 +118,9 @@ public abstract class HdrPresentMixin {
         int dstLayout, VkImageBlit.Buffer regions, int filter) {
         GpuTextureView view = this.radiante$presented;
         this.radiante$presented = null;
+        if (com.g2806.radiante.client.RadianteClient.isNativeLoaded()) {
+            HdrDisplay.syncDimmed();
+        }
         String previewPath = HdrDisplay.takePendingPreviewPath();
         if (previewPath != null && view != null && view.texture() instanceof VulkanGpuTexture previewTex) {
             boolean flipY = regions.srcOffsets(0).y() > regions.srcOffsets(1).y()

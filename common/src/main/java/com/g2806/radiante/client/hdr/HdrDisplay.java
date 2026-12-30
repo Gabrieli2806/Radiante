@@ -85,6 +85,23 @@ public final class HdrDisplay {
         }
     }
 
+    private static boolean worldDimmed;
+
+    /**
+     * A menu is drawn over the world with a dark or blurred ground (ScreenBackgroundMixin). The composition tells the world
+     * from what lies over it by its colours, and under a menu's dark grey it was right for one pixel and wrong for the next:
+     * rings stood round the sun, and patches on snow.
+     */
+    public static void dimWorld() {
+        worldDimmed = true;
+    }
+
+    /** Hands that to the composition of this frame; the next one starts without. */
+    public static void syncDimmed() {
+        HdrProxy.setWorldDimmed(worldDimmed);
+        worldDimmed = false;
+    }
+
     /** Whether the window was created as an HDR (scRGB) swapchain. */
     public static boolean isActive() {
         return active;
