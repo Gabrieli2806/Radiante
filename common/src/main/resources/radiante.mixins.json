@@ -10,7 +10,6 @@
     "compat.DistantHorizonsRenderBuildMixin",
     "compat.DistantHorizonsRenderSkipMixin",
     "compat.DistantHorizonsShutdownMixin",
-    "compat.SodiumDirtySectionsMixin",
     "backend.BackgroundFramerateMixin",
     "backend.DeviceLossMixin",
     "backend.FailedStartFallbackMixin",
