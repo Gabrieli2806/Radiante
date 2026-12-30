@@ -16,6 +16,7 @@ void main() {
     bool submerged = skyUBO.cameraSubmersionType == 1;
     FluxView view = FluxView(vec3(1.0), 0.0, 0.0, packUnorm4x8(vec4(0.0, 0.0, 0.0, submerged ? skyUBO.waterAlbedo.a : 1.0)),
                                submerged ? FLUX_IN_WATER : 0u);
+    g_viewFlags = view.flags;
     imageStore(fluxLightImage, ivec3(pixel, FLUX_SHOWN), vec4(0.0));
 
     // The hand is looked for only where it is.
