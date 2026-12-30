@@ -197,6 +197,8 @@
   "options.radiante.debug_logging": "调试日志",
   "options.radiante.biome_ambiance": "生物群系氛围",
   "options.radiante.biome_ambiance.tooltip": "为每个生物群系添加细微的空气和水色调：沙漠暖尘、沼泽绿雾、雪地冷雾。群系之间平滑过渡，有无体积雾均可使用。",
+  "options.radiante.realistic_look": "写实云和水",
+  "options.radiante.realistic_look.tooltip": "用 3D 体积云和细致流动的水波代替 Minecraft 的外观。画质等级不会更改此项。\n关闭：云和水与 Minecraft 一致。",
   "options.radiante.block_light_sampling": "方块光源采样",
   "options.radiante.block_light_sampling.tooltip": "表面会向附近的光源方块（火把、岩浆、灯）发射阴影射线。夜晚和洞穴中噪点大幅减少，开销很小。需要方块发光。",
   "options.radiante.sun_path": "太阳轨迹",

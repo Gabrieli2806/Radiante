@@ -962,8 +962,13 @@ VolumetricCloudResult applyVolumetricCloudBudgeted(
     int sunReuse = clamp(viewStepCount / 32, 2, 6);
     int ambientReuse = clamp(viewStepCount / 24, 2, 8);
     float stepLength = pathLength / float(viewStepCount);
-    // Per-pixel, per-frame start offset within a step; the temporal pass averages the banding away.
+    // Per-pixel, per-frame start offset within a step; the temporal pass averages the banding away. A pass that marches a
+    // place only now and then says itself where it starts.
+#ifdef VPT_CLOUD_START
+    float jitter = VPT_CLOUD_START;
+#else
     float jitter = cloudHash12(vec2(gl_LaunchIDEXT.xy) + vec2(float(worldUBO.seed & 255u), 17.0));
+#endif
 
     float transmittance = 1.0;
     vec3 scattering = vec3(0.0);

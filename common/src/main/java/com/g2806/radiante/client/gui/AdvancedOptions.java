@@ -88,9 +88,10 @@ final class AdvancedOptions {
 
     /**
      * The Advanced groups of a section. {@code staged} holds values changed and not applied yet, by {@link #key};
-     * rows read from it first and write to it.
+     * rows read from it first and write to it. {@code refresh} runs when one changes that a row elsewhere shows as well.
      */
-    static List<SettingsLayout.Group> groups(RadianteOptionsScreen.Category category, Map<String, String> staged) {
+    static List<SettingsLayout.Group> groups(RadianteOptionsScreen.Category category, Map<String, String> staged,
+        Runnable refresh) {
         Map<String, List<OptionInstance<?>>> byGroup = new LinkedHashMap<>();
         com.g2806.radiante.client.pipeline.ShaderPackSettings packOwn = PipelineShaderPack.shaderPackSettings();
         for (String module : MODULES) {
@@ -109,7 +110,8 @@ final class AdvancedOptions {
                 }
                 String type = PipelineSettings.getModuleAttributeType(module, name);
                 String value = staged.getOrDefault(key(module, name), attribute.getValue());
-                OptionInstance<?> row = row(module, name, shortName, type, value, staged);
+                OptionInstance<?> row = row(module, name, shortName, type, value, staged, null, null,
+                    name.equals(SettingsChoices.WATER_SURFACE) ? refresh : () -> { });
                 if (row != null) {
                     byGroup.computeIfAbsent(place[1], k -> new ArrayList<>()).add(row);
                 }
@@ -165,11 +167,6 @@ final class AdvancedOptions {
             return new String[] {"PERFORMANCE", "renderer"};
         }
         return new String[] {"OTHER", "unsorted"};
-    }
-
-    private static OptionInstance<?> row(String module, String name, String shortName, String type, String value,
-        Map<String, String> staged) {
-        return row(module, name, shortName, type, value, staged, null, null, () -> { });
     }
 
     /** The most a channel of a vec3 attribute's sliders goes to, and their step. */

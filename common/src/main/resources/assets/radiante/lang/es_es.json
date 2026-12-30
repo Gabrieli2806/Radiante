@@ -197,6 +197,8 @@
   "options.radiante.debug_logging": "Registro de Depuración",
   "options.radiante.biome_ambiance": "Ambiente de Bioma",
   "options.radiante.biome_ambiance.tooltip": "Da a cada bioma su propio tono sutil de aire y agua: polvo cálido en desiertos, bruma verde en pantanos, niebla fría en la nieve. Se mezcla entre biomas y funciona con o sin Niebla Volumétrica.",
+  "options.radiante.realistic_look": "Nubes y Agua Realistas",
+  "options.radiante.realistic_look.tooltip": "Nubes volumétricas en 3D y olas finas en movimiento en el agua, en lugar del aspecto de Minecraft. Los niveles de calidad no lo cambian.\nDesactivado: nubes y agua como en Minecraft.",
   "options.radiante.block_light_sampling": "Muestreo de Luz de Bloques",
   "options.radiante.block_light_sampling.tooltip": "Las superficies apuntan un rayo de sombra a bloques de luz cercanos (antorchas, lava, lámparas). Mucho menos ruido de noche y en cuevas, con un coste pequeño. Requiere Emisión de Bloques.",
   "options.radiante.sun_path": "Trayectoria del Sol",

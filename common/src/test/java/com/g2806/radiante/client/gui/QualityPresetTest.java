@@ -30,6 +30,15 @@ class QualityPresetTest {
     }
 
     @Test
+    void noLevelChoosesARealisticLook() {
+        for (QualityPreset level : QualityPreset.values()) {
+            // Off or Vanilla: volumetric clouds are an extra, not a step of quality.
+            assertTrue(level.clouds(false) <= 1 && level.clouds(true) <= 1, level.name());
+        }
+        assertEquals(1, QualityPreset.ULTRA.clouds(false));
+    }
+
+    @Test
     void aComputersLevelsStayAsTheyWere() {
         for (QualityPreset level : QualityPreset.values()) {
             assertEquals(level.renderDistance, level.chunks(false));

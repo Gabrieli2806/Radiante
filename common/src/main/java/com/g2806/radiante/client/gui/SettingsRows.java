@@ -254,7 +254,7 @@ abstract class SettingsRows extends SettingsUpscalerRows {
             }
             // The Debug section only opens with Advanced on, so its attributes are plain rows (addDebugOptions).
             List<SettingsLayout.Group> groups = section == Category.DEBUG ? new ArrayList<>()
-                : new ArrayList<>(AdvancedOptions.groups(section, this.pendingAdvanced));
+                : new ArrayList<>(AdvancedOptions.groups(section, this.pendingAdvanced, this::refreshQualityLater));
             endGroup();
             if (section == Category.SKY) {
                 groups.add(0, skyPathGroup());
@@ -587,6 +587,7 @@ abstract class SettingsRows extends SettingsUpscalerRows {
         addRows(OptionInstance.createBoolean("options.radiante.biome_ambiance",
                 OptionInstance.cachedConstantTooltip(Component.translatable("options.radiante.biome_ambiance.tooltip")),
                 this.pendingBiomeAmbiance, value -> this.pendingBiomeAmbiance = value),
+            realisticLookOption(),
             packToggle(RtAttributes.WATER_FOAM_ATTRIBUTE, "options.radiante.water_foam"),
             tunable(Tunable.WATER_RIPPLES, false), seamlessGlassOption());
         addAdvanced(
@@ -613,6 +614,20 @@ abstract class SettingsRows extends SettingsUpscalerRows {
         addRows(tunable(Tunable.WATER_WAVES, false));
         addAdvanced(tunable(Tunable.WATER_DENSITY, false), tunable(Tunable.WATER_GOD_RAYS, false),
             tunable(Tunable.WATER_TEXTURE, false), tunable(Tunable.WATER_CLEAR_TEAL, false));
+    }
+
+    /** Volumetric clouds and realistic water in one switch, apart from the quality levels, which keep Minecraft's look. */
+    private OptionInstance<Boolean> realisticLookOption() {
+        if (!offersRealisticLook()) {
+            return null;
+        }
+        return OptionInstance.createBoolean("options.radiante.realistic_look", tooltip("options.radiante.realistic_look"),
+            realisticLook(), value -> {
+                if (value != realisticLook()) {
+                    setRealisticLook(value);
+                    refreshQualityLater();
+                }
+            });
     }
 
     /** Glass without the frame of each block. */
@@ -848,7 +863,7 @@ abstract class SettingsRows extends SettingsUpscalerRows {
      */
     private void addDebugOptions() {
         addRows(debugViewRow());
-        for (SettingsLayout.Group group : AdvancedOptions.groups(Category.DEBUG, this.pendingAdvanced)) {
+        for (SettingsLayout.Group group : AdvancedOptions.groups(Category.DEBUG, this.pendingAdvanced, this::refreshQualityLater)) {
             this.page.addAll(group.options());
         }
         // Tints the SDR parts of the picture, so it says nothing while the output is not HDR.
