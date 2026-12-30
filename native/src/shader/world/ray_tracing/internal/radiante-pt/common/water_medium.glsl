@@ -84,7 +84,7 @@ float waterBodyShallowness() {
 // every storm while the world around it went grey, and with the eye opened for the dark it shone an electric blue.
 vec3 waterMediumSky(vec3 direction) {
     vec3 sky = texture(skyFull, direction).rgb;
-    vec3 rainy = vec3(0.1) * smoothstep(-0.3, 0.3, celestialSunDirection().y);
+    vec3 rainy = vec3(celestialOvercastLevel());
     return mix(sky, rainy, clamp(skyUBO.rainGradient, 0.0, 1.0));
 }
 

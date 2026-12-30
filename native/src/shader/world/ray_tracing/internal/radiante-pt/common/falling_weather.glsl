@@ -14,8 +14,8 @@
 #    define VPT_RAIN_OPACITY 0.0
 #endif
 // The streak's light at Rain Streaks 100 %: the share of the overcast sky over it that a falling drop gives back.
-// There is no floor: a fixed light, however faint, is what the eye opened up for a dark night shows as bright white
-// streaks; at night rain shows where it dims the lit ground behind it (Rain Opacity) and by the night sky's glint.
+// At night it is the little light an overcast night has (celestialOvercastLevel), which Night Brightness scales. With none
+// at all rain could not be seen, and a snowflake, which hides what is behind it, was a black speck (#97).
 const float RAIN_STREAK_SKY = 0.35;
 // A snowflake's light against the overcast sky's (a white surface lit by it), and how much of the view it hides.
 const float SNOWFLAKE_SKY = 1.0;
@@ -26,7 +26,7 @@ const float SNOWFLAKE_OPACITY = 0.9;
 void vptFallingWeatherLook(float coverage, vec3 snowColour, vec3 position, bool snow, out vec3 light, out vec3 tint) {
     // Only the sky: the weather's vertices carry full light levels everywhere, so they cannot say where a lamp is.
     vec3 skyUp = texture(skyFull, vec3(0.0, 1.0, 0.0)).rgb;
-    vec3 overcast = vec3(0.1) * smoothstep(-0.3, 0.3, celestialSunDirection().y);
+    vec3 overcast = vec3(celestialOvercastLevel());
     vec3 sky = mix(skyUp, overcast, skyUBO.rainGradient);
     if (snow) {
         // A flake is lit as a white surface under the overcast it falls from, and hides what is behind it.
