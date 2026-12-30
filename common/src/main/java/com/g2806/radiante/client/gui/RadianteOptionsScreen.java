@@ -677,7 +677,8 @@ public class RadianteOptionsScreen extends SettingsRows {
                 volumetricClouds ? null : needsValue(O + "cloud_mode", volumetricCloudMode);
             case "parallax_transparent_edges", "tunable.parallax_depth" ->
                 Boolean.FALSE.equals(this.pendingParallax) ? needs(O + "parallax") : null;
-            case "tunable.fsr_sharpness" -> this.pendingPreset != null && this.pendingPreset.usesFsr() ? null
+            // GSR 2 runs in FSR's module and has no such strength.
+            case "tunable.fsr_sharpness" -> this.pendingPreset == Presets.RT_NRD_FSR ? null
                 : needsValue(O + "preset", Presets.RT_NRD_FSR.key);
             case "tunable.exposure_adaptation", "tunable.exposure_speed", "tunable.low_light_boost" ->
                 bedrockMeter ? overriddenBy(METERING_MODE) : null;

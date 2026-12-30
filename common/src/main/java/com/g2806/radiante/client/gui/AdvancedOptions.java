@@ -52,7 +52,7 @@ final class AdvancedOptions {
      * {@link RtAttributes} name, found by looking rather than listed, so a new row elsewhere takes its attribute out
      * of Advanced by itself.
      */
-    private static Set<String> covered() {
+    static Set<String> covered() {
         if (covered == null) {
             Set<String> names = new HashSet<>();
             for (Tunable tunable : Tunable.ALL) {
@@ -76,6 +76,10 @@ final class AdvancedOptions {
                 }
             }
             names.add("render_pipeline.module.tone_mapping.attribute.method");
+            // Named, and not found as the others are: PipelineSettings also names what is only under Advanced.
+            names.addAll(List.of(PipelineSettings.DLSS_MODE_ATTRIBUTE, PipelineSettings.FSR_MODE_ATTRIBUTE,
+                PipelineSettings.XESS_MODE_ATTRIBUTE, PipelineSettings.CLOUD_MODE_ATTRIBUTE,
+                PipelineSettings.VOLUMETRIC_LIGHT_ATTRIBUTE));
             covered = names;
         }
         return covered;

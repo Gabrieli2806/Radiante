@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 - A quality level looks the same on a phone as on a computer: fog, clouds, reflections, textures and light are set alike. Medium kept the Volumetric Fog on Android and turned it off on a computer. Only the render distance and the size the picture is drawn at stay lower on a phone. To get it, choose your level again.
 - The picture is the same on Windows, Linux and Android. Radiante read the sky, the sunlight and the ripples of water from Minecraft Bedrock where it was installed, which only happens on Windows; everyone else had a greener dusk and flat water. It has its own now, in the mod, and reads nothing of Bedrock's. The Bedrock Water Caustics setting, which needed those files, is gone: Radiante's own caustics are drawn everywhere.
+- The upscaler's mode, the clouds and the volumetric fog no longer show a second time under Advanced, where they could be set to something else. FSR Sharpness is not offered with GSR 2, which has no use for it.
 - You can paint your own sky: put a picture named `sky.png` in `radiante/atmosphere/`. A shader pack can bring one too ([how](docs/en/atmosphere.md)).
 - With Atmosphere on Java, the night of a new moon is dark blue and no longer black.
 - The Ultra quality level keeps Minecraft's clouds. Volumetric clouds and realistic waves are an extra of their own now, Realistic Clouds and Water in Extras, off by default, and no quality level turns it on or off. If you had Ultra, its volumetric clouds stay until you choose a level again.
