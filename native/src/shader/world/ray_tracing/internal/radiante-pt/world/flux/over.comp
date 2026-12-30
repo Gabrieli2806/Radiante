@@ -75,9 +75,10 @@ void main() {
         }
         light = clouds.rgb;
         left = vec3(clouds.a);
-        if (clouds.a < 0.999) {
-            // The sky behind clouds is at least as bright as the horizon is.
-            light += clouds.a * max(volumetricCloudSkyFullHorizonBase(direction) - texture(skyFull, direction).rgb, vec3(0.0));
+        float cloud = smoothstep(0.0, 0.05, 1.0 - clouds.a);
+        if (cloud > 0.0) {
+            // The sky behind clouds is at least as bright as the horizon is; by degrees, or thin cloud would have an edge.
+            light += cloud * clouds.a * max(volumetricCloudSkyFullHorizonBase(direction) - texture(skyFull, direction).rgb, vec3(0.0));
         }
     }
 #ifndef RADIANTE_HOOK_CLOUDS_DEFAULT
