@@ -7,7 +7,7 @@ dónde está el sol de Radiante y mostrar sus opciones en los ajustes de Radiant
 
 ![Dos esqueletos por la mañana: el que está al sol arde, y el que está a la sombra de un muro no](../images/api/deathlight-burn.webp)
 
-*Un mod hecho con ella, *[Radiante Death Light](#un-mod-de-verdad-radiante-death-light)*: los no muertos solo arden donde la luz del sol les llega de verdad. En Minecraft
+*Un mod hecho con ella, **Radiante Death Light**: los no muertos solo arden donde la luz del sol les llega de verdad. En Minecraft
 arderían los dos, porque los dos tienen el cielo sobre la cabeza.*
 
 ## ¿Qué quieres hacer?
