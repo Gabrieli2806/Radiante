@@ -91,7 +91,7 @@ TracingFeatures tracingFeatures(VkPhysicalDevice device, const std::unordered_se
     };
 }
 
-// The descriptor sets the passes of a phone's frame bind at once (0 to 6 in world/phone/). Vulkan only promises four, and
+// The descriptor sets Radiante Flux's passes bind at once (0 to 6 in world/flux/). Vulkan only promises four, and
 // binding more than a driver takes ends the game rather than failing.
 constexpr uint32_t kRayQueryDescriptorSets = 7;
 

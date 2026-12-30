@@ -403,8 +403,26 @@ std::shared_ptr<ComputePipeline> ComputePipelineBuilder::build(std::shared_ptr<D
 
     VkPipeline pipeline = VK_NULL_HANDLE;
     const diagnostics::BuildNote note(shader_->label());
-    const VkResult result =
-        vkCreateComputePipelines(device->vkDevice(), device->pipelineCache(), 1, &info, nullptr, &pipeline);
+    VkResult result =
+        shader_->playedRefusal()
+            ? VK_ERROR_UNKNOWN
+            : vkCreateComputePipelines(device->vkDevice(), device->pipelineCache(), 1, &info, nullptr, &pipeline);
+    // A driver that has no OpConvertUToPtr fails the pipeline and says so only to its own log. The same shader is tried
+    // with its pointers made in the other ways, and what the driver takes is what the shaders after it are given.
+    for (const PointerForm form : {PointerForm::Halves, PointerForm::Whole}) {
+        if (result == VK_SUCCESS) break;
+        const std::shared_ptr<Shader> changed = shader_->withPointers(form);
+        if (changed == nullptr) break;
+        info.stage = shaderStageInfo(changed->vkShaderModule(), VK_SHADER_STAGE_COMPUTE_BIT);
+        const VkResult again =
+            vkCreateComputePipelines(device->vkDevice(), device->pipelineCache(), 1, &info, nullptr, &pipeline);
+        radiante::out() << "[Build] " + shader_->label() + " failed (" + std::to_string(result) +
+                               "); with its pointers in form " + std::to_string(static_cast<int>(form)) +
+                               (again == VK_SUCCESS ? " it compiles" : " as well (" + std::to_string(again) + ")")
+                        << std::endl;
+        if (again == VK_SUCCESS) Shader::setPointerForm(form);
+        result = again;
+    }
     if (result != VK_SUCCESS) throwBuildFailure("compute pipeline", result);
     if (diagnostics::pipelineStatsEnabled()) diagnostics::logPipelineStats(device->vkDevice(), pipeline, shader_->label());
     return ComputePipeline::create(std::move(device), pipeline);
