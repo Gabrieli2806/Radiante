@@ -231,7 +231,8 @@ bool fluxMayPass(uint geometry, uint primitive) {
     if (group == FLUX_GROUP_CLOUDS || group == FLUX_GROUP_WATER_MASK || group == FLUX_GROUP_TRANSPARENT_ONLY) { return true; }
     uint flags = fluxFlags(geometry, primitive);
     uint mode = getAlphaMode(flags);
-    return radianteIsWater(flags) || radianteIsGlass(flags) || radianteIsBlend(flags) ||
+    // A drop of a splash comes with the particles that have holes and no more; it is clear all the same.
+    return radianteIsWater(flags) || radianteIsGlass(flags) || radianteIsBlend(flags) || radianteIsSplash(flags) ||
            (mode != ALPHA_MODE_OPAQUE && mode != ALPHA_MODE_CUTOUT && mode != ALPHA_MODE_GLASS_FROST);
 }
 
@@ -249,7 +250,7 @@ uvec4 fluxTrace(const uint kind, uint mask, vec3 origin, vec3 direction, float r
     rayQueryInitializeEXT(query, topLevelAS, kind == FLUX_FOR_SHADOW ? gl_RayFlagsTerminateOnFirstHitEXT | VPT_OMM_2STATE_FLAG :
                                                kind == FLUX_FOR_FALL   ? gl_RayFlagsNoOpaqueEXT :
                                                                           gl_RayFlagsNoneEXT,
-                          mask, origin, 0.0002, direction, reach);
+                          mask, origin, kind == FLUX_FOR_LIGHT || kind == FLUX_FOR_SHADOW ? 0.0 : 0.0002, direction, reach);
     int holes = 0;
     VptLodWindow far = vptLodWindow(worldUBO.lodCoverageAddressLo, worldUBO.lodCoverageAddressHi, worldUBO.cameraPos.xyz);
     while (rayQueryProceedEXT(query)) {

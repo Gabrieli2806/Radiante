@@ -11,6 +11,22 @@
 #include "world/flux/flux_surface.glsl"
 #include "world/flux/flux_light.glsl"
 
+// Where the light on what the hand holds is worked out (ptHandLightPos in pt/pt_direct.glsl). The hand is drawn in front of the
+// eye wherever the eye is, so close to a wall it reaches into the rock: there the sun and the torches were hidden from it, and
+// lava buried behind the wall was not, which made the hand glow orange in a dark room (#7, #98). What is behind the first solid
+// block on the way from the eye is lit as if it stood just before it.
+vec3 fluxHandPlace(vec3 position) {
+    vec3 eye = fluxEye();
+    vec3 to = position - eye;
+    float far = length(to);
+    if (far < 1e-4) { return position; }
+    rayQueryEXT query;
+    rayQueryInitializeEXT(query, topLevelAS, gl_RayFlagsCullNoOpaqueEXT, WORLD_MASK, eye, 0.0, to / far, far + 0.002);
+    while (rayQueryProceedEXT(query)) {}
+    if (rayQueryGetIntersectionTypeEXT(query, true) == gl_RayQueryCommittedIntersectionNoneEXT) { return position; }
+    return eye + to * (max(rayQueryGetIntersectionTEXT(query, true) - 0.05, 0.0) / far);
+}
+
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
     ivec2 size = imageSize(outputImage);
@@ -95,5 +111,6 @@ void main() {
     }
     imageStore(fluxLightImage, ivec3(pixel, FLUX_SHOWN), vec4(shown, 0.0));
     fluxStoreView(pixel, view);
+    if ((view.flags & FLUX_ON_HAND) != 0u) { s.position = fluxHandPlace(s.position); }
     fluxStoreSurface(pixel, s);
 }
