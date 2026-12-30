@@ -51,7 +51,7 @@ public final class RadianteClient {
     private static volatile boolean nativeLoaded = false;
     /** Set once loading was tried, so a failed load is not tried (and logged) again on every call. */
     private static volatile boolean nativeAttempted = false;
-    /** Why the native renderer is not loaded: UNSUPPORTED_PLATFORM or NATIVE_LOAD_FAILED; null while it is fine. */
+    /** Why the native renderer is not loaded: UNSUPPORTED_PLATFORM, NATIVE_LOAD_FAILED or SODIUM; null while it is fine. */
     private static RadianteRenderer.Failure nativeFailure;
     /** The operating system and CPU as detected, for the warning screen. */
     private static String platform = "";
@@ -148,7 +148,7 @@ public final class RadianteClient {
         while (RadianteKeys.PHOTO_MODE.consumeClick()) {
             if (minecraft.gui.screen() == null && !RadianteKeys.PHOTO_MODE.isUnbound()) {
                 if (!com.g2806.radiante.client.gui.PhotoModeScreen.open(minecraft, null)) {
-                    sendStatus(minecraft, "message.radiante.ray_tracing_unavailable");
+                    sendStatus(minecraft, unavailableMessage());
                 }
             }
         }
@@ -160,7 +160,7 @@ public final class RadianteClient {
                     minecraft.gui.setScreen(settings);
                     settings.openCompare();
                 } else {
-                    sendStatus(minecraft, "message.radiante.ray_tracing_unavailable");
+                    sendStatus(minecraft, unavailableMessage());
                 }
             }
         }
@@ -211,17 +211,17 @@ public final class RadianteClient {
         }
         while (RadianteKeys.PHOTO_MODE.consumeClick()) {
             if (!RadianteKeys.PHOTO_MODE.isUnbound()) {
-                sendStatus(minecraft, "message.radiante.ray_tracing_unavailable");
+                sendStatus(minecraft, unavailableMessage());
             }
         }
         while (RadianteKeys.TOGGLE_RAY_TRACING.consumeClick()) {
             if (!RadianteKeys.TOGGLE_RAY_TRACING.isUnbound()) {
-                sendStatus(minecraft, "message.radiante.ray_tracing_unavailable");
+                sendStatus(minecraft, unavailableMessage());
             }
         }
         while (RadianteKeys.COMPARE.consumeClick()) {
             if (!RadianteKeys.COMPARE.isUnbound()) {
-                sendStatus(minecraft, "message.radiante.ray_tracing_unavailable");
+                sendStatus(minecraft, unavailableMessage());
             }
         }
         DevAutomation.tick(minecraft);
@@ -238,9 +238,14 @@ public final class RadianteClient {
         return nativeLoaded;
     }
 
-    /** UNSUPPORTED_PLATFORM or NATIVE_LOAD_FAILED when the native renderer could not be loaded, otherwise null. */
+    /** UNSUPPORTED_PLATFORM, NATIVE_LOAD_FAILED or SODIUM when the native renderer is not loaded, otherwise null. */
     public static RadianteRenderer.Failure nativeFailure() {
         return nativeFailure;
+    }
+
+    private static String unavailableMessage() {
+        return nativeFailure == RadianteRenderer.Failure.SODIUM ? "message.radiante.sodium"
+            : "message.radiante.ray_tracing_unavailable";
     }
 
     /** The detected operating system and CPU architecture, such as "Windows 11 (aarch64)". */
@@ -263,6 +268,15 @@ public final class RadianteClient {
         String osName = String.valueOf(System.getProperty("os.name"));
         String arch = String.valueOf(System.getProperty("os.arch")).toLowerCase(java.util.Locale.ROOT);
         platform = osName + " (" + arch + ")";
+        // Sodium draws the world Radiante traces, so with ray tracing on it only does its own work beside it: measured, no
+        // more frames standing still, a fifth fewer in flight and longer stutters. It also takes over what tells of a
+        // changed block. One of the two has to step aside, and that is the one whose player can be told why.
+        if (com.g2806.radiante.client.compat.OtherMods.has("net.caffeinemc.mods.sodium.client.SodiumClientMod")) {
+            nativeFailure = RadianteRenderer.Failure.SODIUM;
+            LOGGER.warn("Sodium is installed, and Radiante does not work together with it: ray tracing stays off. Remove "
+                + "Sodium (and Iris, which needs it) to use Radiante");
+            return;
+        }
         // For testing this path on a machine that does run the renderer: -Dradiante.simulateUnsupported=platform|load.
         String simulate = System.getProperty("radiante.simulateUnsupported", "");
         String os = osName.toLowerCase(java.util.Locale.ROOT);
@@ -358,7 +372,7 @@ public final class RadianteClient {
     /** Ray tracing on or off, as the key binding and the settings screen switch it. */
     public static void toggleRayTracing(Minecraft minecraft) {
         if (!RadianteRenderer.isActive()) {
-            sendStatus(minecraft, "message.radiante.ray_tracing_unavailable");
+            sendStatus(minecraft, unavailableMessage());
             return;
         }
         Options.rayTracingEnabled = !Options.rayTracingEnabled;

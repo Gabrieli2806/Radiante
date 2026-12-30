@@ -12,10 +12,13 @@ tested less. The details are in [Requirements](getting-started.md#requirements).
 Yes. Radiante only changes how your game draws, so the server needs nothing and nobody else sees a difference. A server that
 wants to look better with Radiante has a [page of its own](servers.md).
 
-## Can I use it with Iris, OptiFine or Sodium shaders?
+## Can I use it with Sodium, Iris or OptiFine?
 
-Shader packs for Iris or OptiFine do not work in Radiante: it has [shader packs of its own](shader-packs.md). While an Iris
-shader pack is on, Radiante steps aside and does not trace.
+No. With Sodium installed Radiante stays off: a notice says so when the game opens, and the game goes on with Sodium. Sodium
+speeds up Minecraft's own drawing, which Radiante replaces, so with ray tracing on it gave no more FPS, and fewer while
+flying. Remove Sodium and restart to use Radiante. Iris needs Sodium, so the same goes for it.
+
+Shader packs for Iris or OptiFine do not work in Radiante: it has [shader packs of its own](shader-packs.md).
 
 ## Do I need a resource pack?
 

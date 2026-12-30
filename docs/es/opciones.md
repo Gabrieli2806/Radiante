@@ -88,9 +88,8 @@ HDR se quedan como están. Dice con qué paquete de shaders se hizo cuando no es
 - Los que añadas: suelta el `.zip` en esta pantalla o ponlo en `radiante/shaderpacks/` (**Abrir carpeta**), como `.zip` o como carpeta. Es la carpeta
   propia de Radiante, no la carpeta `shaderpacks/` que usan Iris y OptiFine.
 
-Iris puede estar instalado a la vez. Mientras Iris tiene encendido uno de sus paquetes de shaders, el trazado de
-rayos espera e Iris dibuja ese paquete, porque los dos se dibujaban encima; un aviso lo dice, y el trazado vuelve al
-apagar el paquete de Iris. Iris sin paquete encendido no cambia nada.
+Radiante se queda apagado mientras Sodium esté instalado, y por tanto también con Iris, que lo necesita: mira las
+[preguntas](preguntas-frecuentes.md#puedo-usarlo-con-sodium-iris-u-optifine).
 
 Selecciona un paquete y pulsa **Usar**. Si no carga o no compila, Radiante vuelve a Radiante PT y muestra el error
 (**Copiar error** para el autor del paquete). Cada paquete guarda sus propios ajustes, y un paquete que no sea

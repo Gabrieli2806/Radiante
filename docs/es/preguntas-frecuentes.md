@@ -12,10 +12,13 @@ funcionan, pero están menos probadas. Los detalles están en [Requisitos](prime
 Sí. Radiante solo cambia cómo dibuja tu juego, así que el servidor no necesita nada y nadie más nota la diferencia. Un
 servidor que quiera verse mejor con Radiante tiene [su propia página](servidores.md).
 
-## ¿Puedo usarlo con shaders de Iris, OptiFine o Sodium?
+## ¿Puedo usarlo con Sodium, Iris u OptiFine?
+
+No. Con Sodium instalado, Radiante se queda apagado: un aviso lo dice al abrir el juego, que sigue con Sodium. Sodium acelera
+el dibujado propio de Minecraft, que es lo que Radiante sustituye, así que con el trazado de rayos no dio más FPS, y dio menos
+al volar. Quita Sodium y reinicia para usar Radiante. Iris necesita Sodium, así que con él pasa lo mismo.
 
 Los paquetes de shaders de Iris u OptiFine no funcionan en Radiante: tiene [los suyos propios](paquetes-de-shaders.md).
-Mientras haya un paquete de Iris activado, Radiante se aparta y no traza.
 
 ## ¿Necesito un paquete de recursos?
 

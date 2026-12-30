@@ -48,6 +48,8 @@ public abstract class VideoSettingsScreenMixin extends OptionsSubScreen {
                     com.g2806.radiante.client.RadianteClient.platform())
                 : nativeFailure == RadianteRenderer.Failure.NATIVE_LOAD_FAILED
                 ? Component.translatable("options.radiante.unavailable.native_load_failed")
+                : nativeFailure == RadianteRenderer.Failure.SODIUM
+                ? Component.translatable("options.radiante.unavailable.sodium")
                 : Component.translatable(
                     onOpenGl ? "options.radiante.unavailable.opengl" : "options.radiante.unavailable.hardware");
             button.setTooltip(Tooltip.create(reason));
