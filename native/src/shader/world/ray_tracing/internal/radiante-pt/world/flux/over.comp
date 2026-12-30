@@ -1,0 +1,97 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// What lies before the sky where the view ends in it, or where the mirror ray did: the volumetric clouds and a pack's own
+// (hooks/clouds.glsl), laid on from the front, with what they leave of it kept for sky.comp. And what an End portal shows.
+#include "world/flux/flux_pass.glsl"
+#include "world/flux/flux_surface.glsl"
+#include "world/flux/flux_clouds.glsl"
+#include "common/end_portal.glsl"
+#include "hooks/clouds.glsl"
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(outputImage);
+    if (any(greaterThanEqual(pixel, size))) { return; }
+    FluxView view = fluxLoadView(pixel);
+    if ((view.flags & FLUX_PORTAL) != 0u) {
+        // As world/end_portal.rchit and world/end_gateway.rchit show it.
+        uvec4 place = imageLoad(fluxStateImage, ivec3(pixel, FLUX_SURFACE));
+        vec3 at = uintBitsToFloat(place.xyz) + vec3(mod(worldUBO.cameraPos.xyz, dvec3(1024.0)));
+        vec3 colour = computeEndPortalColor(endPortalProjection(at, fluxUnpackNormal(place.w)), 15, worldUBO.endSkyTextureID,
+                                            worldUBO.endPortalTextureID, worldUBO.gameTime);
+        vec4 shown = imageLoad(fluxLightImage, ivec3(pixel, FLUX_SHOWN));
+        shown.rgb += view.through * pow(max(colour, vec3(0.0)), vec3(2.2));
+        imageStore(fluxLightImage, ivec3(pixel, FLUX_SHOWN), shown);
+        return;
+    }
+#ifdef RADIANTE_HOOK_CLOUDS_DEFAULT
+    if (!fluxCloudy()) { return; }
+#endif
+    bool seen = (view.flags & FLUX_SEEN) != 0u;
+    if (worldUBO.skyType != 1 || (seen && (view.flags & FLUX_MIRROR_SKY) == 0u)) { return; }
+
+    vec4 weight = vec4(view.through, 0.0);
+    vec3 direction;
+    vec3 origin;
+    if (seen) {
+        weight = imageLoad(fluxLightImage, ivec3(pixel, FLUX_WEIGHT));
+        direction = fluxUnpackNormal(imageLoad(fluxStateImage, ivec3(pixel, FLUX_MIRROR)).w);
+    } else {
+        fluxViewRay(pixel, vec2(size), view.flags, origin, direction);
+    }
+    vec3 light = vec3(0.0);
+    vec3 left = vec3(1.0);
+    if (fluxCloudy()) {
+        vec4 clouds = vec4(0.0, 0.0, 0.0, 1.0);
+        vec2 place = vec2(pixel) + 0.5;
+        vec3 straight = fluxCameraRay(place + worldUBO.cameraJitter, vec2(size), false);
+        if (!seen && fluxLens() && (view.flags >> FLUX_PASSES_SHIFT) == 0u) {
+            vec4 clip = worldUBO.cameraProjMat * vec4(mat3(worldUBO.cameraEffectedViewMat) * direction, 1.0);
+            place = clamp((clip.xy / clip.w * 0.5 + 0.5) * vec2(size) - worldUBO.cameraJitter, vec2(0.5), vec2(size) - 0.5);
+            straight = direction;
+        }
+        if (!seen && dot(straight, direction) > 0.99999) {
+            // From the four cells around it.
+            vec2 at = place * 0.5 - 0.5;
+            ivec2 corner = ivec2(floor(at));
+            vec2 part = at - vec2(corner);
+            vec4 sum = vec4(0.0);
+            float weights = 0.0;
+            [[dont_unroll]] for (int i = 0; i < 4; i++) {
+                ivec2 step_ = ivec2(i & 1, i >> 1);
+                ivec2 tap = clamp(corner + step_, ivec2(0), fluxCloudCells() - 1);
+                vec4 other = imageLoad(fluxCloudsImage, ivec3(tap, fluxCloudTurn(worldUBO.frameCounter)));
+                if (!(other.a >= 0.0)) { continue; }
+                vec2 share = mix(1.0 - part, part, vec2(step_)) + 0.001;
+                sum += share.x * share.y * other;
+                weights += share.x * share.y;
+            }
+            if (weights > 0.0) { clouds = sum / weights; }
+        } else if (!seen || (VPT_CAPTURE_VOLUMETRIC_CLOUD_INDIRECT != 0 &&
+                             vptShouldCaptureIndirectVolumetricCloud(
+                                 1u, (view.flags >> FLUX_PASSES_SHIFT) != 0u ? 0.0 : fluxLoadSurface(pixel).mat.roughness))) {
+            clouds = fluxDomeClouds(direction);
+        }
+        light = clouds.rgb;
+        left = vec3(clouds.a);
+        if (clouds.a < 0.999) {
+            // The sky behind clouds is at least as bright as the horizon is.
+            light += clouds.a * max(volumetricCloudSkyFullHorizonBase(direction) - texture(skyFull, direction).rgb, vec3(0.0));
+        }
+    }
+#ifndef RADIANTE_HOOK_CLOUDS_DEFAULT
+    vec4 pack = hookCloudLayer(direction);
+    light += left * max(pack.rgb, vec3(0.0));
+    left *= clamp(pack.a, 0.0, 1.0);
+#endif
+    vec4 shown = imageLoad(fluxLightImage, ivec3(pixel, FLUX_SHOWN));
+    shown.rgb += finiteVec3(light) ? weight.rgb * light : vec3(0.0);
+    imageStore(fluxLightImage, ivec3(pixel, FLUX_SHOWN), shown);
+    if (seen) {
+        imageStore(fluxLightImage, ivec3(pixel, FLUX_WEIGHT), vec4(weight.rgb * left, weight.a));
+    } else {
+        view.through *= left;
+        fluxStoreView(pixel, view);
+    }
+}

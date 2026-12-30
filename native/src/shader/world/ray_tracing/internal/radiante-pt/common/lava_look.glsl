@@ -1,7 +1,7 @@
 #ifndef VPT_LAVA_LOOK_GLSL
 #define VPT_LAVA_LOOK_GLSL
 
-// How lava and the light a glowing texel takes are shown, for the hit shaders and for the phone's tracer.
+// How lava and the light a glowing texel takes are shown, for the hit shaders and for Radiante Flux.
 
 // How much of lava's colour its surface shows once the exposure is applied (linear, before
 // the tone curve), and the share of its colour that is left to the light other things throw on it.

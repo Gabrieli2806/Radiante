@@ -1,0 +1,48 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// The camera's ray through each pixel: the first face it meets, glass and water included.
+#include "world/flux/flux_pass.glsl"
+#include "world/flux/flux_trace.glsl"
+#include "util/thin_lens.glsl"
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(outputImage);
+    if (any(greaterThanEqual(pixel, size))) { return; }
+    vec2 resolution = vec2(size);
+    vec2 center = vec2(pixel) + 0.5 + worldUBO.cameraJitter;
+
+    bool submerged = skyUBO.cameraSubmersionType == 1;
+    FluxView view = FluxView(vec3(1.0), 0.0, 0.0, packUnorm4x8(vec4(0.0, 0.0, 0.0, submerged ? skyUBO.waterAlbedo.a : 1.0)),
+                               submerged ? FLUX_IN_WATER : 0u);
+    imageStore(fluxLightImage, ivec3(pixel, FLUX_SHOWN), vec4(0.0));
+
+    // The hand is looked for only where it is.
+    vec2 ndc = center / resolution * 2.0 - 1.0;
+    vec2 padding = 4.0 / resolution;
+    bool hand = (worldUBO.isFirstPerson & 2u) != 0u && all(greaterThanEqual(ndc, worldUBO.handPrimaryBounds.xy - padding)) &&
+                all(lessThanEqual(ndc, worldUBO.handPrimaryBounds.zw + padding));
+    uint world = WORLD_MASK | PARTICLE_MASK | CLOUD_MASK | BOAT_WATER_MASK;
+    if (worldUBO.isFirstPerson == 0u) { world |= PLAYER_MASK; }
+
+    uvec4 record = uvec4(0u);
+    [[dont_unroll]] for (int turn = hand ? 0 : 1; turn < 2 && record.x == 0u; turn++) {
+        vec3 passed;
+        vec3 origin = fluxEye();
+        vec3 direction = fluxCameraRay(center, resolution, turn == 0);
+        if (fluxLens()) {
+            // From a point of the lens by chance towards what the pixel has in focus, as world.rgen does.
+            vec3 from, way;
+            sampleThinLensViewRay(transpose(mat3(worldUBO.cameraEffectedViewMatInv)) * direction, worldUBO.cameraLens,
+                                  uvec2(pixel), worldUBO.seed, worldUBO.frameCounter, from, way);
+            origin = vec3(worldUBO.cameraEffectedViewMatInv * vec4(from, 1.0));
+            direction = normalize(mat3(worldUBO.cameraEffectedViewMatInv) * way);
+            imageStore(fluxStateImage, ivec3(pixel, FLUX_RAY), uvec4(floatBitsToUint(origin), fluxPackNormal(direction)));
+        }
+        record = fluxTrace(FLUX_FOR_VIEW, turn == 0 ? HAND_MASK : world, origin, direction, turn == 0 ? 10.0 : FLUX_FAR, passed);
+        if (turn == 0 && record.x != 0u) { view.flags |= FLUX_ON_HAND; }
+    }
+    imageStore(fluxStateImage, ivec3(pixel, FLUX_HIT), record);
+    fluxStoreView(pixel, view);
+}

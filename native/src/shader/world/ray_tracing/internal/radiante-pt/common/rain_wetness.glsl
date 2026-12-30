@@ -326,7 +326,7 @@ float vptGroundWetness(vec3 position, vec3 outwardNormal) {
     float rain = skyUBO.rainWetness.x * vptRainDryFade();
     if (rain <= 0.0001) { return 0.0; }
 #ifdef VPT_GROUND_OPEN_KNOWN
-    // Radiante Flux knows it from a pass before, for the packs that ask here: it is a third of what a phone's shader may hold.
+    // Radiante Flux knows it from a pass before, for the packs that ask here: it is a third of what one of Flux's shaders may hold.
     return rain * VPT_GROUND_OPEN_KNOWN;
 #else
     return rain * vptGroundOpen(position, outwardNormal);

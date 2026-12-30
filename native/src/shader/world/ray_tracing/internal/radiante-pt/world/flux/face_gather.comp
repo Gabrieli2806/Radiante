@@ -1,0 +1,82 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// What that ray came back with, and all of it laid onto what the face had (flux_faces.glsl).
+#include "world/flux/flux_pass.glsl"
+#include "world/flux/flux_surface.glsl"
+#include "world/flux/flux_light.glsl"
+#include "world/flux/flux_change.glsl"
+#include "world/flux/flux_faces.glsl"
+
+// The most light a face at `position` can have straight from what the player holds (fluxHeldLight).
+float heldLevel(vec4 place, vec4 colour, vec3 position) {
+    vec3 off = place.xyz - position;
+    float distance2 = dot(off, off);
+    if (colour.w <= 0.0 || distance2 >= place.w * place.w) { return 0.0; }
+    float near = distance2 / (place.w * place.w);
+    float fade = 1.0 - near * near;
+    float falloff = colour.w > 1.5 ? 1.0 / max(distance2, 0.25) : vptFlameFalloff(max(distance2, 0.04));
+    return luminance709(colour.rgb) * (INV_PI * fade * fade * falloff * vptDayLift() * VPT_INDIRECT_LIGHT_STRENGTH * worldUBO.heldLightBrightness);
+}
+
+void main() {
+    uint turn = fluxWorkOf(gl_GlobalInvocationID, gl_NumWorkGroups);
+    uint index = fluxWork.work[turn].face.x;
+    if (index == FLUX_NO_FACE) { return; }
+    fluxLoadFrame();
+    vec3 position = fluxWork.work[turn].position.xyz;
+    vec3 light = fluxWork.work[turn].light.rgb;
+    vec3 way = fluxUnpackNormal(fluxWork.work[turn].face.z);
+    uvec4 record = fluxWork.work[turn].record;
+    vec3 passed = fluxUnpackShare(fluxWork.work[turn].face.w); // through coloured glass
+    uint seed = xxhash32(uvec3(turn, worldUBO.seed, 0x54u));
+    if (record.x == 0u) {
+        light += passed * fluxSky(way);
+    } else {
+        FluxHit hit = fluxHitOf(record);
+        FluxSurface s = fluxPlaceSurface(hit, way, hit.t * RAY_CONE_DIFFUSE_SPREAD);
+        // Asked for on next frame's list: this frame's is being worked off.
+        light += passed * fluxSentBack(s, way, vec2(rand(seed), rand(seed)), 1u - fluxTurn());
+        // A lamp the face was lit by already is not counted again.
+        if (worldUBO.blockLightSampling == 0u || !FLUX_LAMP_REACHES(position, s.position)) { light += passed * fluxGlow(s, false); }
+    }
+    if (!finiteVec3(light)) { light = vec3(0.0); }
+
+    FluxFace face = fluxFaces.faces[index];
+    if (!finiteVec3(face.light.rgb) || !(face.light.a >= 0.0)) { face.light = vec4(0.0); }
+    float looks = face.light.a;
+    float age = fluxAge(face.point);
+    // Out of use for a while, what it had counts for little; from before something changed there, for next to nothing.
+    if (age > 100.0) { looks = min(looks, 6.0); }
+    // For a while after a lamp changed, what is new counts for more than its share: in an even mean a tenth of a lamp's light was
+    // still about a room, from wall to wall, a second after the lamp was gone. The face still counts as known (over 8 looks,
+    // fluxLight): what stands in for one nothing is known of is further off than what it had.
+    vec2 ago = fluxChangedAgo(position);
+    float quick = min(4.0 + ago.x / 8.0, 32.0 + ago.y / 8.0);
+    looks = min(looks, max(quick, 9.0));
+    // Near what the player holds the light goes with the player: as far as it is of that light. By day a torch in the hand adds next
+    // to nothing, and forgetting all the rest for it left the water round the player in blotches.
+    float held = heldLevel(worldUBO.heldLightPos, worldUBO.heldLightColor, position) +
+                 heldLevel(worldUBO.offHandLightPos, worldUBO.offHandLightColor, position);
+    if (held > 0.0) {
+        looks = min(looks, mix(FLUX_LOOKS, 12.0, smoothstep(0.02, 0.3, held / (held + luminance709(face.light.rgb)))));
+    }
+    looks = min(looks + 1.0, FLUX_LOOKS);
+    if (looks > 8.0) {
+        // One find among many dim ones counts for no more than so many times them: seldom enough not to dim a face near lava.
+        float level = luminance709(light);
+        light *= min(1.0, (64.0 * luminance709(face.light.rgb) + 0.1) / max(level, 1e-6));
+    }
+    float share = min(fluxShare(min(looks, quick + 1.0)), 1.0);
+    face.light = vec4(mix(face.light.rgb, light, share), looks);
+    if (fluxWork.work[turn].position.a > 0.0) {
+        // In eleven bits the last steps of a mean would never be taken; so they are by chance.
+        vec3 sun = mix(fluxUnpackShare(face.sun), fluxUnpackShare(fluxWork.work[turn].face.y), share);
+        face.sun = fluxPackShare(sun + (rand(seed) - 0.5) / vec3(2047.0, 2047.0, 1023.0));
+    } else {
+        face.sun = 0u;
+    }
+    fluxFaces.faces[index].light = face.light;
+    fluxFaces.faces[index].sun = face.sun;
+    fluxFaces.faces[index].point = (fluxFaces.faces[index].point & 0x00FFFFFFu) | (fluxStamp() << 24u);
+}

@@ -375,7 +375,7 @@ public final class ShaderPackLibrary {
     static boolean pathTracerFile(String name) {
         String file = name.toLowerCase(Locale.ROOT);
         return !file.endsWith("/") && (file.startsWith("pt/")
-            || file.startsWith("world/") && !file.startsWith("world/phone/") && !file.startsWith("world/upscaler/"));
+            || file.startsWith("world/") && !file.startsWith("world/flux/") && !file.startsWith("world/upscaler/"));
     }
 
     /** The names of the attributes a {@code configs.json} declares. */

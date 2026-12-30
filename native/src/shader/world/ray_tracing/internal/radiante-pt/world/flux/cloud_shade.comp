@@ -1,0 +1,37 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// The shadow of the volumetric clouds on a map of the world round the camera (flux_clouds.glsl), an eighth of it a frame:
+// how much of the sun or the moon gets through them, as volumetricCloudLightVisibility has it for every pixel's own ray.
+#define VPT_COMPACT_CLOUDS 1
+#include "world/flux/flux_pass.glsl"
+#include "world/flux/flux_clouds.glsl"
+
+layout(set = 5, binding = 11, rgba16f) uniform writeonly image2D fluxCloudShadeImage;
+
+void main() {
+    if (!fluxCloudy() || VPT_VOLUMETRIC_CLOUD_CAST_SHADOW == 0) { return; }
+    ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(cell, ivec2(FLUX_SHADE_CELLS)))) { return; }
+    if (((uint(cell.x) + 3u * uint(cell.y) + worldUBO.frameCounter) & 7u) != 0u) { return; }
+    vec3 direction = celestialSunDirection().y < 0.0 ? celestialMoonDirection() : celestialSunDirection();
+    float visible = 1.0;
+    if (direction.y >= 0.06) {
+        float around = FLUX_SHADE_CELL * float(FLUX_SHADE_CELLS);
+        vec2 camera = mod(vec2(worldUBO.cameraPos.xz), around);
+        // The one of its places that is nearest to where the camera's own ray comes up to the clouds.
+        float up = VPT_VOLUMETRIC_CLOUD_BOTTOM_HEIGHT - float(worldUBO.cameraPos.y);
+        vec2 middle = direction.xz * (up / direction.y);
+        vec2 at = (vec2(cell) + 0.5) * FLUX_SHADE_CELL - camera;
+        at += around * round((middle - at) / around);
+        // From just under them.
+        vec3 start = vec3(at.x, up, at.y) - direction * 8.0;
+        float weight = smoothstep(0.06, 0.24, direction.y) * clamp(VPT_VOLUMETRIC_CLOUD_SHADOW_STRENGTH, 0.0, 1.0);
+        vec2 sun = vec2(1.0);
+        vec2 sky;
+        vclTransports(start, vec3(0.0, 1.0, 0.0), direction, max(VPT_VOLUMETRIC_CLOUD_LIGHT_STEPS, 1), 1, weight,
+                      clamp(VPT_VOLUMETRIC_CLOUD_SHADOW_SOFTNESS, 0.0, 1.0), true, false, sun, sky);
+        visible = sun.x;
+    }
+    imageStore(fluxCloudShadeImage, cell, vec4(visible));
+}

@@ -1,7 +1,7 @@
 #ifndef VPT_CAST_LIGHT_GLSL
 #define VPT_CAST_LIGHT_GLSL
 
-// The light a block light casts, for the hit shaders and for the phone's tracer. Needs common/block_light_data.glsl.
+// The light a block light casts, for the hit shaders and for Radiante Flux. Needs common/block_light_data.glsl.
 
 #include "common/glow_colour.glsl"
 

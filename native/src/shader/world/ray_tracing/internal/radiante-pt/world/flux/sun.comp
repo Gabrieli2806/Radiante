@@ -1,0 +1,40 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// The sun or the moon on the surface seen, and the ray that finds what stands in its light.
+// As in surface.comp.
+#define VPT_GROUND_OPEN_KNOWN imageLoad(fluxLightImage, ivec3(ivec2(gl_GlobalInvocationID.xy), FLUX_WEIGHT)).a
+#include "world/flux/flux_pass.glsl"
+#include "world/flux/flux_trace.glsl"
+#include "world/flux/flux_surface.glsl"
+#include "world/flux/flux_light.glsl"
+#include "world/flux/flux_caustics.glsl"
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(pixel, imageSize(outputImage)))) { return; }
+    uvec4 view = imageLoad(fluxStateImage, ivec3(pixel, FLUX_VIEW));
+    uint flags = view.w;
+    if ((flags & (FLUX_SEEN | FLUX_OWN_COLOURS)) != FLUX_SEEN) {
+        imageStore(fluxLightImage, ivec3(pixel, FLUX_SUN), vec4(0.0, 0.0, 0.0, FLUX_NO_SUN));
+        return;
+    }
+    fluxLoadFrame();
+    FluxSurface s = fluxLoadSurface(pixel);
+    FluxRequest request;
+    // One that is turned from the sun has no share of it to tell the pixels beside it (sun_settle.comp): kept as lit, the floor at the
+    // foot of such a wall took after it, and rooms had a dotted white line along their edges.
+    vec4 light = vec4(0.0, 0.0, 0.0, FLUX_NO_SUN);
+    if (fluxSun(s, normalize(fluxEye() - s.position), fluxEvenNoise(pixel, 0u), request)) {
+        // The player's own model stops the sun, but not the light on what the player holds.
+        vec3 passed;
+        uint mask = (flags & FLUX_ON_HAND) != 0u ? WORLD_MASK : WORLD_MASK | PLAYER_MASK;
+        uint blocked = fluxTrace(FLUX_FOR_SHADOW, mask, request.origin, request.direction, request.reach, passed).x;
+        light = vec4(request.light, blocked == 0u ? fluxPackSunTint(passed) : uintBitsToFloat(blocked));
+        if ((flags & FLUX_IN_WATER) != 0u) {
+            light.rgb *= fluxThroughWater(request.direction.y, view.z, true) *
+                         fluxCaustic(request.origin, request.direction, g_waterEnds);
+        }
+    }
+    imageStore(fluxLightImage, ivec3(pixel, FLUX_SUN), light);
+}

@@ -1,0 +1,29 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// One lamp on a face of the world (flux_faces.glsl).
+#include "world/flux/flux_pass.glsl"
+#include "world/flux/flux_trace.glsl"
+#include "world/flux/flux_surface.glsl"
+#include "world/flux/flux_light.glsl"
+#include "world/flux/flux_change.glsl"
+#include "world/flux/flux_faces.glsl"
+
+void main() {
+    uint turn = fluxWorkOf(gl_GlobalInvocationID, gl_NumWorkGroups);
+    if (fluxWork.work[turn].face.x == FLUX_NO_FACE) { return; }
+    FluxSurface s = fluxSurface(fluxWork.work[turn].position.xyz, fluxWork.work[turn].normal.xyz);
+    uint seed = xxhash32(uvec3(turn, worldUBO.seed, 0x52u));
+    FluxRequest request;
+    vec3 light = vec3(0.0);
+    if (fluxBlockLight(s, s.face, seed, request)) {
+        vec3 passed;
+        if (fluxTrace(FLUX_FOR_SHADOW, WORLD_MASK, request.origin, request.direction, request.reach, passed).x != 0u) {
+            passed = vec3(0.0);
+        }
+        light = request.light * passed * fluxThroughWater(request.direction.y, 0u, false);
+    }
+    // The sun's share goes where the record of the next ray does not need it.
+    fluxWork.work[turn].face.y = fluxPackShare(fluxWork.work[turn].light.rgb);
+    fluxWork.work[turn].light = vec4(light, 0.0);
+}
