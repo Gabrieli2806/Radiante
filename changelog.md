@@ -16,6 +16,15 @@ All notable changes to this project are documented in this file.
 - Items a server's resource pack animates in the player's hands with its shader (guns that are aimed, fired and reloaded) move with ray tracing on; they were still. The pack says how in a small file ([docs/dev/baked-items.md](docs/dev/baked-items.md)).
 - A server can tilt the camera to a side, for a kart on a wall: with a plugin message, or with the angle its pack's shader reads from the fog, as far as upside down ([docs/dev/camera-roll.md](docs/dev/camera-roll.md)).
 - With Radiante Flux and Distant Horizons, the far terrain no longer shows through the chunks round you, nor flickers in whole sections as you move: strips and squares over the sea, above all.
+- Rain can be seen at night, and snowflakes are no longer black specks there (#97).
+- Armour with both a trim and an enchantment, and an enchanted shield with a banner on it, no longer stand in a dark box: the armour glints, as with ray tracing off (#99).
+- With Sodium installed, blocks you place or break show at once with ray tracing on. They showed only after all chunks were loaded again (#93).
+- With HDR on, the sun, lava and lamps are about twice as bright, and raising HDR Peak Brightness adds to them. They stayed at a third of it by default (#104).
+- HDR Output works from Apply on, without a restart, and follows Windows: with HDR turned off there, or the window moved to a display without it, the game goes back to its ordinary colours by itself (#71).
+- With Radiante Flux, lava buried in the rock no longer lights the edges of dark rooms and caves (#98), nor your hand when it reaches into a wall (#7).
+- With Radiante Flux, the drops of a splash of water are clear. They were solid and dark blue (#101).
+- With Radiante Flux and a Bedrock pack, ice and stained glass are as deep in colour as the pack paints them. They came out pale.
+- With Distant Horizons on a server that does not have it, the far terrain is drawn in full detail. It stayed in its coarsest blocks, or did not show (#87).
 - With Radiante Flux, a half-clear part of what you hold (the glass of a dial, a flask) shows the rest of the item behind it. It showed the world, as if the item were hollow.
 - With Radiante Flux, the sides of falling and running water no longer shine white or yellow in the shade: they took the sun's light from behind with whatever stood in its way.
 - With Radiante Flux, water under a roof, in the mouth of a cave or between walls is clear again. It glowed turquoise, in a step a block, under a pale veil.

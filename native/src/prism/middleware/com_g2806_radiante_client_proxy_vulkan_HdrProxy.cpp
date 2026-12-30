@@ -3,6 +3,7 @@
 // The header javac writes for the Java class: a native method whose signature here differs from the Java one
 // then fails to compile instead of failing in the game.
 #include "com_g2806_radiante_client_proxy_vulkan_HdrProxy.h"
+#include "prism/render/display_state.hpp"
 #include "prism/render/hdr_output.hpp"
 
 #include <cstdint>
@@ -34,6 +35,10 @@ JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_proxy_vulkan_HdrProxy_
             static_cast<uint32_t>(swapchainWidth), static_cast<uint32_t>(swapchainHeight), paperWhiteNits, peakNits,
             jni::isTrue(flipY), jni::isTrue(debugView));
     }));
+}
+
+JNIEXPORT jint JNICALL Java_com_g2806_radiante_client_proxy_vulkan_HdrProxy_displayState(JNIEnv *, jclass, jint x, jint y) {
+    return jni::guard("[HDR] displayState", -1, [=] { return static_cast<jint>(display_state::hdr(x, y)); });
 }
 
 JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_HdrProxy_setTarget(JNIEnv *,

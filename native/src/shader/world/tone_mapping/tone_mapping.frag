@@ -183,6 +183,12 @@ vec3 encodeSrgb(vec3 linear) {
     return mix(high, low, lessThan(linear, vec3(0.0031308)));
 }
 
+// How many stops over unit exposure reach the peak of an HDR screen: the sun stands at four and a half
+// once the local tone mapping has had its share.
+const float HDR_PEAK_STOPS = 4.5;
+// How far over the peak a strongly coloured light may go before the last roll-off, which reaches the peak only there.
+const float HDR_HUE_CEILING = 2.0;
+
 // Bedrock's tone mapping material in its order: the luminance through the tone curve with the hue kept, the filmic
 // saturation correction, then the grade (colour balance, contrast about 0.18, clamp, saturation, gamma) and the sRGB
 // encoding. When hdrPeak > 1, highlights past the knee extend smoothly to hdrPeak while midtones and shadows stay
@@ -194,8 +200,11 @@ vec3 bedrockToneMap(vec3 color, float hdrPeak) {
     float curveLogLum = bedrockCurveAt(logLum);
     if (hdr && logLum > 2.0) {
         // Past 2 stops above unit exposure the SDR histogram bins compress towards white and clip at +4 stops; keep at
-        // least the highlight budget's natural slope (~0.38 stops/stop) so lamps, lava and the sun separate in HDR.
-        float extended = bedrockCurveAt(2.0) + (logLum - 2.0) * 0.38;
+        // least the highlight budget's natural slope (~0.38 stops/stop) so lamps, lava and the sun separate in HDR, and
+        // more where the screen has more room over white: what is HDR_PEAK_STOPS over unit exposure reaches the peak. At
+        // the fixed slope the sun stood at 300 nits of 1000, and a peak of 4000 added next to nothing (#104).
+        float slope = clamp(log2(hdrPeak) / (HDR_PEAK_STOPS - 2.0), 0.38, 1.0);
+        float extended = bedrockCurveAt(2.0) + (logLum - 2.0) * slope;
         curveLogLum = max(curveLogLum, extended);
     }
     curveLogLum -= SUNLIT_SOFTENING * sunlitPicture();
@@ -218,7 +227,9 @@ vec3 bedrockToneMap(vec3 color, float hdrPeak) {
         float chroma = peak > 0.0 ? clamp((peak - low) / peak * 1.25 - 0.25, 0.0, 1.0) : 0.0;
         bool nether = expData.padding0 > 0.5;
         float knee = nether ? NETHER_SHOULDER_KNEE : 0.7;
-        float ceiling = (nether ? NETHER_HUE_HOLD : 1.0) * (hdr ? hdrPeak : 1.0);
+        // In HDR the roll-off below brings it under the peak: held to the peak here as well, a coloured light was
+        // brought down twice and never came near it.
+        float ceiling = (nether ? NETHER_HUE_HOLD : 1.0) * (hdr ? HDR_HUE_CEILING * hdrPeak : 1.0);
         if (peak > knee && chroma > 0.0) {
             float room = max(ceiling - knee, 1e-4);
             float shouldered = knee + room * tanh((peak - knee) / room);
@@ -243,7 +254,8 @@ vec3 bedrockToneMap(vec3 color, float hdrPeak) {
     graded = max(graded, vec3(0.0));
     vec3 over = max(graded - HDR_KNEE, vec3(0.0));
     float room = hdrPeak - HDR_KNEE;
-    graded = min(graded, vec3(HDR_KNEE)) + room * over / (room + over);
+    // Reaches the peak, where over / (1 + over) only drew near it: light as bright as the peak came out at half of it.
+    graded = min(graded, vec3(HDR_KNEE)) + room * tanh(over / room);
     vec3 srgb = encodeSrgb(min(graded, vec3(1.0)));
     vec3 above = pow(max(graded, vec3(1.0)), vec3(1.0 / 2.2));
     return mix(srgb, above, greaterThan(graded, vec3(1.0)));

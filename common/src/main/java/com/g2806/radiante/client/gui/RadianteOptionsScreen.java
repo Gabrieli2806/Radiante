@@ -378,20 +378,6 @@ public class RadianteOptionsScreen extends SettingsRows {
                 inTracedWorld ? this::openCompare : null,
                 null),
             value -> this.scroll = value);
-        this.layout.restartInfo(new SettingsLayout.RestartInfo() {
-            @Override
-            public boolean needsRestart(OptionInstance<?> option) {
-                return option == hdrToggle;
-            }
-
-            @Override
-            public boolean pending(OptionInstance<?> option) {
-                if (option == hdrToggle) {
-                    return hdrPending();
-                }
-                return false;
-            }
-        });
         this.layout.availability(new SettingsLayout.Availability() {
             @Override
             public Component blocked(String optionKey) {
@@ -857,12 +843,10 @@ public class RadianteOptionsScreen extends SettingsRows {
             return;
         }
         double scroll = this.layout != null ? this.layout.scroll() : this.scroll;
-        List<Component> restart = restartChanges();
         applyChanges();
         RadianteOptionsScreen fresh = new RadianteOptionsScreen(this.lastScreen, this.options);
         fresh.scroll = scroll;
-        Screen next = restart.isEmpty() ? fresh : new RestartRequiredScreen(fresh, restart);
-        BackgroundRebuild.open(this.minecraft, next, true);
+        BackgroundRebuild.open(this.minecraft, fresh, true);
     }
 
     @Override
@@ -888,6 +872,11 @@ public class RadianteOptionsScreen extends SettingsRows {
     @Override
     public void tick() {
         super.tick();
+        if (this.hdrRunning != com.g2806.radiante.client.hdr.HdrDisplay.isActive()) {
+            // The window went over to HDR, or back: the rows of HDR and frame generation follow.
+            this.hdrRunning = !this.hdrRunning;
+            refreshQualityLater();
+        }
         // A change from a controller has no key to let go of: controller mods press keys without releasing them, or
         // move the focus without a key at all. Laid out again once no key or mouse button holds it.
         if (this.refreshPending && !this.mouseHeld
@@ -897,6 +886,7 @@ public class RadianteOptionsScreen extends SettingsRows {
         }
     }
 
+    private boolean hdrRunning = com.g2806.radiante.client.hdr.HdrDisplay.isActive();
     private boolean mouseHeld;
 
     @Override
@@ -924,12 +914,7 @@ public class RadianteOptionsScreen extends SettingsRows {
 
     /** {@code next} is only made after the changes are applied, so a new settings screen shows them. */
     private void applyAndOpen(java.util.function.Supplier<Screen> nextAfterApply) {
-        List<Component> restart = restartChanges();
         boolean rebuild = applyChanges();
-        Screen next = nextAfterApply.get();
-        if (!restart.isEmpty()) {
-            next = new RestartRequiredScreen(next, restart);
-        }
-        BackgroundRebuild.open(this.minecraft, next, rebuild);
+        BackgroundRebuild.open(this.minecraft, nextAfterApply.get(), rebuild);
     }
 }
