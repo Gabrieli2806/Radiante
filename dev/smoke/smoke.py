@@ -304,9 +304,10 @@ def main():
                "fps": rates.get(name, (None, ""))[0], "gpu": rates.get(name, (None, ""))[1]}
         if args.preset and args.preset != "rt_dlss" and name in rates and "Nrd " not in row["gpu"]:
             row["problems"].append(f"not drawn by {args.preset} (no NRD in the GPU times)")
-        if name in rates and " world " not in f" {row['gpu']} ":
-            # No time for the path tracer's pass: the picture is not ray traced.
-            row["problems"].append("no ray tracing in this frame (no world pass in the GPU times)")
+        if name in rates and "prepare " not in row["gpu"]:
+            # No time for setting the scene up for either ray tracer (Flux's own passes are left out below 0.05 ms): the
+            # picture is not ray traced.
+            row["problems"].append("no ray tracing in this frame (no 'prepare' in the GPU times)")
         if not source.is_file():
             row["problems"].append("no screenshot was taken")
         else:
