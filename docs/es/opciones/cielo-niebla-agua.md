@@ -20,7 +20,7 @@ Los valores por defecto son los de radiante-pt, el aspecto Bedrock RTX ([bedrock
 
 | Control | Rango / Valores | Por defecto | Qué hace |
 |---|---|---|---|
-| **Atmósfera** | Java · Bedrock | Bedrock | Bedrock: colores de cielo y luz solar de Bedrock RTX, leídos de una instalación de Bedrock en este PC (o de `radiante/bedrock/sky.png` y `look_up_tables.png`). Java: el cielo propio de Radiante. Sin esos archivos la opción sale en gris, muestra Java (Bedrock no disponible) y se usa el cielo Java. Detalle completo en [bedrock-rtx.md](../bedrock-rtx.md). |
+| **Atmósfera** | Java · Bedrock | Bedrock | Bedrock: un cielo pintado para cada hora, al estilo de Bedrock RTX; puedes [poner el tuyo](../atmosfera.md). Java: un cielo calculado a partir del aire, cuyos colores siguen los ajustes de la atmósfera en Avanzado. |
 | **Nubes** | Apagado · Vanilla · Volumétrico | Vanilla | Cómo se dibujan las nubes. Volumétricas son nubes 3D reales que pueden proyectar sombras y cuestan más tiempo de GPU; Vanilla es más barato (la malla de nube plana de siempre, pero trazada e iluminada); Apagado es lo más rápido. |
 | **Altura de las Nubes** | -96 – +320 bloques | 0 | Sube o baja las nubes Vanilla sobre su altura normal. Solo con nubes Vanilla. |
 | **Grosor de las Nubes** | 25% – 400% | 100% | Qué tan altas son las nubes Vanilla, frente a los 4 bloques de Minecraft: capas más finas o bloques de nube más altos, siempre en las celdas de Minecraft. |

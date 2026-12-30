@@ -48,20 +48,11 @@ brightness. Any Bedrock pack you enable replaces them.
 
 Other looks are [shader packs](settings.md#shader-packs).
 
-## Files from a Bedrock install
+## Nothing from a Bedrock install
 
-A few parts of the look use files that come with Minecraft Bedrock itself. Radiante looks for them in
-`radiante/bedrock/` in the game folder, then in Bedrock's install folder
-(`C:/XboxGames/Minecraft for Windows/Content/data/ray_tracing/`).
-
-| File | Used for | Without it |
-|---|---|---|
-| `sky.png`, `look_up_tables.png` | **Atmosphere: Bedrock**: Bedrock RTX's sky and sunlight colours | The option is grey and Radiante's own sky is used. |
-| `water_n.tga` | Bedrock's water surface | Radiante's own water surface. |
-| `caustics.png`, `wibbly.png` | **Bedrock Water Caustics** (Advanced, off by default) | Radiante's own caustics. |
-
-Without Bedrock on this PC, copy those files from another source into `<game folder>/radiante/bedrock/` with these
-exact names.
+Radiante does not read or need Minecraft Bedrock. The sky, the sunlight and the ripples of the **Bedrock** choices are Radiante's
+own, made to look like Bedrock RTX's, and come with the mod: the picture is the same on Windows, Linux and Android. You can also
+[paint a sky of your own](atmosphere.md).
 
 ## See the difference
 
@@ -72,11 +63,11 @@ The same blocks without a pack and with Vanilla RTX, a Bedrock pack:
 |---|---|
 | ![Blocks of metal with Minecraft's textures alone](../images/compare/mcpack-off.webp) | ![The same blocks with the Vanilla RTX pack](../images/compare/mcpack-on.webp) |
 
-The same evening with Radiante's own sky and with Bedrock's, in **Atmosphere**:
+The same evening with each choice of **Atmosphere**:
 
 <!-- compare -->
 | Atmosphere: Java | Atmosphere: Bedrock |
 |---|---|
-| ![A river at dusk under Radiante's own sky](../images/compare/atmosphere-java.webp) | ![The same river under Bedrock RTX's sky](../images/compare/atmosphere-bedrock.webp) |
+| ![A river at dusk under Radiante's own sky](../images/compare/atmosphere-java.webp) | ![The same river under the sky in Bedrock RTX's style](../images/compare/atmosphere-bedrock.webp) |
 
 Visual parity with Bedrock RTX is tracked in [issue #19](https://github.com/Gabrieli2806/Radiante/issues/19).

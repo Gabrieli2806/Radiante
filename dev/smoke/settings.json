@@ -239,7 +239,6 @@
         "water_clear_teal",
         {"attr": "water_surface_mode", "to": "vanilla"},
         {"attr": "water_surface_mode", "to": "realistic", "name": "water_surface_mode_realistic"},
-        {"attr": "bedrock_caustics", "expect": "none", "why": "needs Bedrock's caustics.png"},
         "bedrock_medium_clamp",
         "bedrock_fresnel"
       ]

@@ -482,8 +482,7 @@ public class RadianteOptionsScreen extends SettingsRows {
     /** What a phone is offered like any other GPU and starts without, as it soon gets hot with it. */
     private static final java.util.Set<String> HEAVY_FOR_A_PHONE = java.util.Set.of(O + "flux_full_light",
         T + "flux_gather_rays", T + "flux_cache_updates", O + "flux_sharp_reflections", O + "upscaler_mode",
-        O + "render_scale", O + "output_resolution", O + "cloud_mode", O + "parallax", T + "water_god_rays",
-        "render_pipeline.module.ray_tracing.attribute.bedrock_caustics");
+        O + "render_scale", O + "output_resolution", O + "cloud_mode", O + "parallax", T + "water_god_rays");
 
     /** The options an option switches off or takes the place of, named under its description. */
     private static final java.util.Map<String, List<String>> AFFECTS = java.util.Map.ofEntries(
@@ -633,10 +632,6 @@ public class RadianteOptionsScreen extends SettingsRows {
         if (key.equals(SEAMLESS_SCOPE)) {
             return Boolean.TRUE.equals(this.pendingSeamlessGlass) ? null : needs(O + "seamless_glass");
         }
-        if (key.equals("render_pipeline.module.ray_tracing.attribute.bedrock_caustics")) {
-            return bedrockFilesPresent("caustics.png") ? null
-                : Component.translatable("options.radiante.blocked.bedrock_files");
-        }
         if (key.startsWith(TONE)) {
             return toneMappingBlocked(key.substring(TONE.length()));
         }
@@ -672,8 +667,6 @@ public class RadianteOptionsScreen extends SettingsRows {
                 staged("rainWetness", Options.rainWetness) ? null : needs(O + "rain_wetness");
             case "tunable.wind_strength" -> packToggleOn(RtAttributes.WIND_ATTRIBUTE) ? null : needs(O + "wind");
             case "biome_ambiance_strength" -> this.pendingBiomeAmbiance ? null : needs(O + "biome_ambiance");
-            case "atmosphere_style" -> bedrockFilesPresent("sky.png", "look_up_tables.png") ? null
-                : Component.translatable("options.radiante.blocked.bedrock_files");
             case "tracer" -> fluxPicked() && !fluxCanDraw()
                 ? Component.translatable("options.radiante.blocked.pack_without_flux") : null;
             case "flux_full_light" -> cleansWithRayReconstruction() ? overriddenBy(O + "ray_reconstruction") : null;

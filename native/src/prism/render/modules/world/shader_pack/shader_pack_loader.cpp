@@ -527,9 +527,18 @@ Loader::TextureConfig parseTexture(const json &object, const fs::path &root, con
             for (const json &candidate : *externalPaths) {
                 if (!candidate.is_string()) continue;
                 fs::path path(candidate.get<std::string>());
-                if (!path.is_absolute()) path = fs::current_path() / path;
+                // Files of the player's own, in the game's folder and nowhere else.
+                if (path.is_absolute()) continue;
+                path = fs::current_path() / path;
                 std::error_code error;
                 if (fs::is_regular_file(path, error)) {
+                    // One that is no picture must not keep the renderer from starting: the pack's own is drawn then.
+                    int width = 0, height = 0, channels = 0;
+                    if (stbi_info(path.string().c_str(), &width, &height, &channels) == 0 || width > 4096 || height > 8192) {
+                        radiante::out() << "[ShaderPack] " << path.string() << " cannot be read as a picture (up to 4096 x 8192); "
+                                  << "the shader pack's own is used" << std::endl;
+                        continue;
+                    }
                     texture.sourcePath = path;
                     break;
                 }

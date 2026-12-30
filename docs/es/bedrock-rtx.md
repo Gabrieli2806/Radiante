@@ -50,20 +50,11 @@ bloque de luz. Cualquier pack de Bedrock que actives los reemplaza.
 
 Otros aspectos son [paquetes de shaders](opciones.md#paquetes-de-shaders).
 
-## Archivos de una instalación de Bedrock
+## Nada de una instalación de Bedrock
 
-Algunas partes del aspecto usan archivos que vienen con el propio Minecraft Bedrock. Radiante los busca en
-`radiante/bedrock/` dentro de la carpeta del juego, y luego en la carpeta de instalación de Bedrock
-(`C:/XboxGames/Minecraft for Windows/Content/data/ray_tracing/`).
-
-| Archivo | Para qué | Sin él |
-|---|---|---|
-| `sky.png`, `look_up_tables.png` | **Atmósfera: Bedrock**: los colores del cielo y la luz del sol de Bedrock RTX | La opción sale en gris y se usa el cielo propio de Radiante. |
-| `water_n.tga` | La superficie del agua de Bedrock | La superficie del agua propia de Radiante. |
-| `caustics.png`, `wibbly.png` | **Bedrock Water Caustics** (Avanzado, desactivadas por defecto) | Las cáusticas propias de Radiante. |
-
-Sin Bedrock en este PC, copia esos archivos de otra fuente a `<carpeta del juego>/radiante/bedrock/` con esos nombres
-exactos.
+Radiante no lee ni necesita Minecraft Bedrock. El cielo, la luz del sol y las olas de las opciones **Bedrock** son propios de
+Radiante, hechos para parecerse a los de Bedrock RTX, y vienen en el mod: la imagen es la misma en Windows, Linux y Android.
+También puedes [pintar un cielo propio](atmosfera.md).
 
 ## Mira la diferencia
 
@@ -74,11 +65,11 @@ Los mismos bloques sin paquete y con Vanilla RTX, un paquete de Bedrock:
 |---|---|
 | ![Bloques de metal solo con las texturas de Minecraft](../images/compare/mcpack-off.webp) | ![Los mismos bloques con el paquete Vanilla RTX](../images/compare/mcpack-on.webp) |
 
-El mismo anochecer con el cielo propio de Radiante y con el de Bedrock, en **Atmósfera**:
+El mismo anochecer con cada opción de **Atmósfera**:
 
 <!-- compare -->
 | Atmósfera: Java | Atmósfera: Bedrock |
 |---|---|
-| ![Un río al anochecer bajo el cielo propio de Radiante](../images/compare/atmosphere-java.webp) | ![El mismo río bajo el cielo de Bedrock RTX](../images/compare/atmosphere-bedrock.webp) |
+| ![Un río al anochecer bajo el cielo propio de Radiante](../images/compare/atmosphere-java.webp) | ![El mismo río bajo el cielo al estilo de Bedrock RTX](../images/compare/atmosphere-bedrock.webp) |
 
 La paridad visual con Bedrock RTX se sigue en el [issue #19](https://github.com/Gabrieli2806/Radiante/issues/19).

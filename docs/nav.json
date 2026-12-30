@@ -148,6 +148,12 @@
       },
       "pages": [
         {
+          "id": "atmosphere",
+          "en": "atmosphere.md",
+          "es": "atmosfera.md",
+          "icon": "image"
+        },
+        {
           "id": "bedrock-rtx",
           "en": "bedrock-rtx.md",
           "es": "bedrock-rtx.md",

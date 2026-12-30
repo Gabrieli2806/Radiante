@@ -93,7 +93,7 @@ Todos los ajustes finos que aparecen con **Avanzado** activado y no tienen sitio
 
 | Control | Rango / Valores | Por defecto | Qué hace |
 |---|---|---|---|
-| **Superficie del Agua** | Vanilla · Realista · Bedrock | Bedrock | La forma de la superficie del agua. Vanilla: la superficie del propio pack. Realista: olas finas en movimiento. Bedrock: el patrón de agua de Bedrock; necesita sus archivos. |
+| **Superficie del Agua** | Vanilla · Realista · Bedrock | Bedrock | La forma de la superficie del agua. Vanilla: la superficie del propio pack. Realista: olas finas en movimiento. Bedrock: ondas que se cruzan, como en Bedrock RTX. |
 
 ### Niebla
 

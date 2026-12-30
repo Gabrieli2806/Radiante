@@ -93,7 +93,7 @@ Every fine-tuning setting that shows with **Advanced** on and has no place on th
 
 | Control | Range / Values | Default | What it does |
 |---|---|---|---|
-| **Water Surface** | Vanilla · Realistic · Bedrock | Bedrock | The shape of the water surface. Vanilla: the resource pack's own surface. Realistic: fine, moving waves. Bedrock: Bedrock's water pattern, needs its files. |
+| **Water Surface** | Vanilla · Realistic · Bedrock | Bedrock | The shape of the water surface. Vanilla: the resource pack's own surface. Realistic: fine, moving waves. Bedrock: ripples that drift over each other, as in Bedrock RTX. |
 
 ### Fog
 
