@@ -45,6 +45,8 @@ struct FluxSurface {
 vec2 g_fluxUv = vec2(0.0);
 vec2 g_fluxTexels = vec2(1.0);
 vec2 g_fluxEdges = vec2(0.0);
+// Whether a Bedrock pack made its material, and so painted its colour for Bedrock.
+bool g_fluxAuthored = false;
 // And of the one loaded (fluxLoadSurface), whether its own relief stands in the sun.
 bool g_fluxShaded = false;
 
@@ -230,6 +232,7 @@ FluxSurface fluxPlaceSurface(FluxHit hit, vec3 direction, float coneRadius) {
 #    else
             mer = textureLod(textures[nonuniformEXT(maps.rawMer)], uv, min(lod, 2.0));
 #    endif
+            g_fluxAuthored = mer.a > 0.5 / 255.0;
         }
 #endif
         // Cut-out and see-through textures keep the texel that was met: averaged, they thin out with the distance.
