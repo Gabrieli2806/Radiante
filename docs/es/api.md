@@ -124,7 +124,7 @@ return false; // Está a la sombra.
 
 `blocker` es del propio mod: el trazado de rayos de Minecraft contra los bloques, dejando pasar el cristal y el hielo. Usa dos de
 las tres partes de la API: [`RadianteApi`](#radianteapi) para el sol y [`RadianteAddons`](#radianteaddons) para sus cuatro
-opciones.
+opciones. El código entero está en [GitHub](https://github.com/Gabrieli2806/RadianteDeathLight-26.3-Fabric), con licencia MIT.
 
 > [!TIP]
 > No calcules tú el sol a partir de la hora. El jugador puede inclinar y girar su trayectoria en los ajustes de Radiante, y las

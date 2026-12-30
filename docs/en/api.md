@@ -121,7 +121,8 @@ return false; // In the shade.
 ```
 
 `blocker` is the mod's own: Minecraft's ray cast against the blocks, letting glass and ice through. It uses two of the three parts
-of the API: [`RadianteApi`](#radianteapi) for the sun and [`RadianteAddons`](#radianteaddons) for its four options.
+of the API: [`RadianteApi`](#radianteapi) for the sun and [`RadianteAddons`](#radianteaddons) for its four options. The whole code is on [GitHub](https://github.com/Gabrieli2806/RadianteDeathLight-26.3-Fabric), under the MIT
+licence.
 
 > [!TIP]
 > Do not work out the sun from the time of day yourself. The player can lean and turn its path in Radiante's settings, and the
