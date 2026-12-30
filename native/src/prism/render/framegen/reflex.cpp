@@ -149,6 +149,8 @@ void Reflex::chainPresent(void *presentInfo) {
     if (!g_state.marking() || presentInfo == nullptr || g_state.frameId == 0) return;
     auto *info = static_cast<VkPresentInfoKHR *>(presentInfo);
     if (info->swapchainCount != 1) return;
+    // Two presents in one of Reflex's frames (a loading screen draws on its own): each id has to be greater than the last.
+    if (g_state.frameId <= g_state.presentIdValue) return;
     g_state.presentIdValue = g_state.frameId;
     g_state.presentId.swapchainCount = 1;
     g_state.presentId.pPresentIds = &g_state.presentIdValue;
