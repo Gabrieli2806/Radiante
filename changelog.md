@@ -19,7 +19,7 @@ All notable changes to this project are documented in this file.
 - With Radiante Flux and Distant Horizons, the far terrain no longer shows through the chunks round you, nor flickers in whole sections as you move: strips and squares over the sea, above all.
 - Rain can be seen at night, and snowflakes are no longer black specks there (#97).
 - With Sodium installed, blocks you place or break show at once with ray tracing on. They showed only after all chunks were loaded again (#93).
-- With HDR on, the sun, lava and lamps are about twice as bright, and raising HDR Peak Brightness adds to them. They stayed at a third of it by default (#104).
+- With HDR on, the sun, lava and lamps are up to 1.8 times as bright, and raising HDR Peak Brightness adds more to them. At the defaults the sun stayed at a third of the peak; it is at half of it now, and lamps come near it (#104).
 - HDR Output works from Apply on, without a restart, and follows Windows: with HDR turned off there, or the window moved to a display without it, the game goes back to its ordinary colours by itself (#71).
 - With Radiante Flux, lava buried in the rock no longer lights the edges of dark rooms and caves (#98), nor your hand when it reaches into a wall (#7).
 - With Radiante Flux, the drops of a splash of water are clear. They were solid and dark blue (#101).
