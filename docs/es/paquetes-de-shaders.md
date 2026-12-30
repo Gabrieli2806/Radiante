@@ -148,7 +148,7 @@ Con [Radiante Flux](opciones/calidad-y-escalado.md#los-trazadores) (el de por de
 Android, el mundo se dibuja con otros pases más pequeños, la sección `"ray_query"` de su
 `configs.json`. Un paquete que lo extiende los recibe también, y sus hooks cuentan ahí igual que en Radiante PT. Lo que
 un paquete cambia en las señales que Radiante PT da a NRD (un limpiador de ruido propio) ahí no tiene sobre qué actuar. Un
-paquete que sustituye archivos que solo lee Radiante PT (en `pt/`, o en `world/` fuera de `world/phone/`) lo dibuja Radiante PT
+paquete que sustituye archivos que solo lee Radiante PT (en `pt/`, o en `world/` fuera de `world/flux/`) lo dibuja Radiante PT
 aunque esté elegido Flux, así que se ve como lo hiciste; la pantalla de paquetes de shaders lo dice. Si el tuyo funciona en los
 dos, dilo con `"flux?"` en `"requires": {"features": [...]}`. Un paquete que no extiende Radiante PT
 necesita para él su propia sección `"ray_query"`; sin ella lo dibuja Radiante PT, y en un teléfono se rechaza.

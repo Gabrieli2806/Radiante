@@ -1,0 +1,22 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// The ray that gathers what other faces and the sky send to a face of the world (flux_faces.glsl).
+#include "world/flux/flux_pass.glsl"
+#include "world/flux/flux_trace.glsl"
+#include "world/flux/flux_surface.glsl"
+#include "world/flux/flux_light.glsl"
+#include "world/flux/flux_change.glsl"
+#include "world/flux/flux_faces.glsl"
+
+void main() {
+    uint turn = fluxWorkOf(gl_GlobalInvocationID, gl_NumWorkGroups);
+    if (fluxWork.work[turn].face.x == FLUX_NO_FACE) { return; }
+    FluxSurface s = fluxSurface(fluxWork.work[turn].position.xyz, fluxWork.work[turn].normal.xyz);
+    vec3 way = fluxScatter(s, fluxEven(fluxWork.work[turn].face.x, 1u));
+    vec3 passed;
+    fluxWork.work[turn].record =
+        fluxTrace(FLUX_FOR_LIGHT, WORLD_MASK, s.position, way, FLUX_BOUNCE_REACH, passed);
+    fluxWork.work[turn].face.z = fluxPackNormal(way);
+    fluxWork.work[turn].face.w = fluxPackShare(passed);
+}

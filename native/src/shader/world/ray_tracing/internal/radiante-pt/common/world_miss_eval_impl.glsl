@@ -2,7 +2,7 @@
 #include "util/ray.glsl"
 #include "util/util.glsl"
 
-#ifndef PT_RAY_QUERY // a phone's sky.comp has them already
+#ifndef PT_RAY_QUERY // Flux's sky.comp has them already
 layout(set = 0, binding = 0) uniform sampler2D textures[];
 layout(set = 5, binding = 0) uniform sampler2D transLUT;
 layout(set = 5, binding = 2) uniform samplerCube skyFull;
@@ -281,7 +281,7 @@ bool missIsSeen() {
 // (bounce zero) is the ray generation's to fog.
 vec3 waterMissRadiance(vec3 backgroundRadiance) {
 #ifdef PT_RAY_QUERY
-    return backgroundRadiance; // the passes before have taken the water (world/phone/wet.comp)
+    return backgroundRadiance; // the passes before have taken the water (world/flux/wet.comp)
 #endif
     uint bounce = rayBounce(mainRay);
     if (!waterMediumActive() || !rayInWater(mainRay) || bounce == 0u) {

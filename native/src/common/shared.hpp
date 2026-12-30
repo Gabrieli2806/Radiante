@@ -343,7 +343,7 @@ struct WorldUBO {
     T_VEC4 cameraPosFloat;
     // The last places where the world's light changed: a section built anew (a block, a door, a lamp), or the time set.
     // xyz: where, relative to the camera; w: how many frames ago (255: longer, or none) plus 256 times how many blocks
-    // around it that reaches. Light kept from before the change is wrong there (world/phone/phone_change.glsl).
+    // around it that reaches. Light kept from before the change is wrong there (world/flux/flux_change.glsl).
     T_VEC4 lightChanges[4];
 };
 

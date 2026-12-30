@@ -24,7 +24,7 @@ public final class FluxSettings {
     /** The module's own, which are not in the pack: the radiance cache of the path tracer. */
     private static final Set<String> OF_THE_MODULE = Set.of("use_sharc", "sharc_debug_mode");
 
-    /** The debug views of what only the path tracer has; world/phone/debug.comp draws the others. */
+    /** The debug views of what only the path tracer has; world/flux/debug.comp draws the others. */
     static final Set<String> NO_DEBUG_VIEWS = Set.of("anyhit", "bounces", "sharc", "raw_specular", "rain");
 
     /** What starts otherwise on a phone, where the pack's default is too heavy to play with. */

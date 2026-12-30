@@ -36,15 +36,15 @@ HDR. Flux is a frame, not an engine.
 
 RTX 5070, output 1080p, GPU milliseconds a frame, 2026-12-26:
 
-| Traced size | Radiante PT with Ray Reconstruction | Phone frame with GSR 2 |
+| Traced size | Radiante PT with Ray Reconstruction | Radiante Flux with GSR 2 |
 |---|---|---|
 | 640x360 | 5 to 9 | 1.0 to 1.2 |
 | 1280x720 | 11 to 17 | 1.7 to 2.4 |
 | 1920x1080 | 19 to 31 | 3.1 to 4.3 |
 
-At 4K with DLSS Quality (2560x1403 traced) the phone's frame took 8 to 11 ms in two simple views, some 3.3 of it DLSS at
+At 4K with DLSS Quality (2560x1403 traced) Flux's frame took 8 to 11 ms in two simple views, some 3.3 of it DLSS at
 Performance. Error of the large-area light against an unfiltered Photo Mode reference, of 255: PT at 360p 1.1, PT at 1080p
-3.0, the phone's frame at 1080p 4.9.
+3.0, Flux's frame at 1080p 4.9.
 
 Only this GPU and one phone (Adreno 830) were measured. **AMD, Intel and older RTX cards are unknown.**
 
@@ -52,7 +52,7 @@ Only this GPU and one phone (Adreno 830) were measured. **AMD, Intel and older R
 
 | Fault | What is known |
 |---|---|
-| A room with a window comes out wrong | The settled light depends on what the camera saw before. In one run, the wall facing a window had a red to blue ratio of 0.81 when the camera came straight there and 1.81 after it had looked at the window, and stayed there. `phone_memory.glsl` learns only from what was in the picture, as a share of Minecraft's own light |
+| A room with a window comes out wrong | The settled light depends on what the camera saw before. In one run, the wall facing a window had a red to blue ratio of 0.81 when the camera came straight there and 1.81 after it had looked at the window, and stayed there. `flux_memory.glsl` learns only from what was in the picture, as a share of Minecraft's own light |
 | How far that explains the error of 4.9 | **Open.** The pictures were tone mapped, with exposure of their own, and runs on different days differed threefold in brightness. Lifting the firefly clamp of `settle.comp` changed next to nothing, but in a run where the room was not dark, so it is not ruled out |
 | A wall at night lit yellow with no lamp near | Seen once, not reproduced |
 | 4K without an upscaler falls to 1 fps | It asks for 8.3 GB. See [Memory](#memory) |
@@ -112,7 +112,7 @@ atlas. This is written from scratch; no code is taken from either.
 
 - **An entry** is one side of one block: the light arriving there (not multiplied by the surface's colour), how much was
   gathered, and one point on the face with its normal to trace from. Entries sit in grids around the camera that go round as
-  it moves, as `phone_memory` has today: every block near, 4x4x4 blocks further out, 16x16x16 on high tiers.
+  it moves, as `flux_memory` has today: every block near, 4x4x4 blocks further out, 16x16x16 on high tiers.
 - **Asking.** A gather ray, a mirror ray or a cache ray that ends on a face reads its entry and marks it wanted, leaving
   where it hit.
 - **Updating.** Each frame a fixed number of wanted entries, the least known first, get one ray to the sun, one to a lamp
@@ -126,7 +126,7 @@ atlas. This is written from scratch; no code is taken from either.
 - **Not cached:** entities and anything that moves. They take the light of the entry nearest to where they stand.
 
 At 64x32x64 blocks and six sides a level has 786,432 entries, 19 MB at 24 bytes. The cost is set by the budget of updates,
-not by the scene: 65,536 entries a frame are under 200,000 rays, against some 500,000 for `phone_bounce` at 1080p, which took
+not by the scene: 65,536 entries a frame are under 200,000 rays, against some 500,000 for `flux_bounce` at 1080p, which took
 0.15 ms on the RTX 5070. Shading and the update's own bookkeeping come on top and are not measured.
 
 Risks: light through walls thinner than a block, stairs and other shapes that share a cell's side, and blotches where one
@@ -149,7 +149,7 @@ the mirror ray's length), so it is a variant of the passes `settle` and `smooth`
 
 What smooths must not lose light. `smooth.comp` measures how far apart two cells are by the brighter of them: by its own
 light a dim cell turned away one that had found the window, and a room lit by a window lost half its light. A pixel that is
-turned from the sun is kept as `PHONE_NO_SUN` and not as lit, or the pixels beside it on another face take after it. And a
+turned from the sun is kept as `FLUX_NO_SUN` and not as lit, or the pixels beside it on another face take after it. And a
 face's point (`fluxPackPoint`) stays on its own side of the sixteenths blocks are made of: rounded across one it lies in the
 block beside it, and the corner glows with the daylight behind the wall.
 
@@ -196,7 +196,7 @@ milliseconds are targets for the whole frame on the GPU named, at its output siz
 
 Values that fit in a uniform change live. A pass left out, or a define that changes its size, is a rebuild. The Mobile and Low
 variants must stay within what Adreno's compiler takes ([Why so many passes](android.md#why-so-many-passes)): one ray query a
-shader, nothing kept across it, under `PHONE_MAX_EXPANDED`. What does not fit, such as volumetric clouds at 45,000
+shader, nothing kept across it, under `FLUX_MAX_EXPANDED`. What does not fit, such as volumetric clouds at 45,000
 instructions, is only compiled for the tiers that have it. `check_shaders.py` compiles every tier.
 
 GPUs without ray queries stay unsupported.
@@ -218,7 +218,7 @@ frame (`FluxSettings.java`):
 | DLSS, FSR, XeSS, GSR 2, output resolution, HDR | Shared modules. DLSS and GSR 2 tried with Flux; FSR 3, XeSS and HDR not |
 | Frame generation | Shared; needs Flux's depth and motion only. Not tried |
 | Photo Mode | PT where the GPU has it. Elsewhere Flux gathers over time, saved with a note that it is not the reference |
-| Bedrock packs, LabPBR, Distant Horizons, Litematica and other mods | Same scene data. Each needs a look in game |
+| Bedrock packs, LabPBR, Distant Horizons, Litematica and other mods | Same scene data. Each needs a look in game. |
 | Vivecraft | **Open.** Histories and the cache's requests are per view, and rebuilding drops the old frame first today. A view needs histories of its own; the cache is shared by both eyes |
 | Shared settings codes, profiles | A code says which tracer it is for. Old ones mean PT |
 | Debug views | `debug.comp` draws PT's, but for those of what Flux does not do (`FluxSettings.NO_DEBUG_VIEWS`). One for the cache is still to come |
@@ -280,7 +280,7 @@ was needed, and none shows in a single screenshot: film a still view (`burst=`) 
   which wants white noise for what is a pixel wide.
 - **A shadow's soft edge** is each pixel's own rays over sixteen frames (`sun_settle.comp`). Choosing how to smooth it by how far off
   what throws it is does not work: that distance is known in patches, and where one ended the edge was ragged.
-- **A block that changes** (`WorldUBO.lightChanges`, `phoneChangedAgo`) throws nothing away: water that runs, a crop or a block
+- **A block that changes** (`WorldUBO.lightChanges`, `fluxChangedAgo`) throws nothing away: water that runs, a crop or a block
   placed rebuilds its section, and all the light within 14 blocks started over, with noise and a second of too much light from
   what stands in for an unknown face. Only a lamp that changes does that, and its faces still count as known. `live.py change`
   measures both.
@@ -288,18 +288,18 @@ was needed, and none shows in a single screenshot: film a still view (`burst=`) 
   the light they have. Forgetting for a torch that adds nothing by day left the water round the player in blotches.
 - **Ground new to the picture** has one sun ray a pixel. While it has few, its share is the mean of the four by four pixels
   around, which have the sun shared out evenly among them, where the shadow's edge is wider than that.
-- **Photo Mode's lens** is `camera.comp`'s: it writes the ray down (`PHONE_RAY`) and `phoneViewRay` reads it.
+- **Photo Mode's lens** is `camera.comp`'s: it writes the ray down (`FLUX_RAY`) and `fluxViewRay` reads it.
 
 ## Light that agrees with PT's
 
 Found with small scenes of one lamp at a fixed exposure (`enable_auto_exposure` off), which showed in minutes what the large
 views had hidden for days: with the eye adapting, a floor half as bright looks right.
 
-- Lamps are looked for in the 27 sections around a surface where light is worked out for every pixel (`PHONE_GATHER_LAMPS`). In
+- Lamps are looked for in the 27 sections around a surface where light is worked out for every pixel (`FLUX_GATHER_LAMPS`). In
   eight, their light ended in a straight line, and caves were dark.
-- A Bedrock pack's metal is a share, not a yes or no: its gold is metal by half. `phoneMetal` is for what is all metal.
+- A Bedrock pack's metal is a share, not a yes or no: its gold is metal by half. `fluxMetal` is for what is all metal.
 - Bedrock's height maps are shaded by `common/bedrock_height_normal.glsl`, never by the smooth map made of them.
-- A ray that gathers light takes the tint of the glass it crosses (`phoneNotePane`). PT drops a lamp it finds behind glass, so
+- A ray that gathers light takes the tint of the glass it crosses (`fluxNotePane`). PT drops a lamp it finds behind glass, so
   there Flux is the brighter of the two, and right.
 
 ## What not to try again

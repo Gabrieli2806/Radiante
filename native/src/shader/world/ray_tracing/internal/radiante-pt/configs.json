@@ -2108,7 +2108,7 @@
                 "sampled_binding": 2
             },
             {
-                "name": "phone_state",
+                "name": "flux_state",
                 "type": "intermediate",
                 "shared": true,
                 "dimension": "2d_array",
@@ -2119,7 +2119,7 @@
                 "storage_binding": 56
             },
             {
-                "name": "phone_light",
+                "name": "flux_light",
                 "type": "intermediate",
                 "shared": true,
                 "dimension": "2d_array",
@@ -2130,7 +2130,7 @@
                 "storage_binding": 57
             },
             {
-                "name": "phone_frame",
+                "name": "flux_frame",
                 "type": "intermediate",
                 "shared": true,
                 "format": "R32G32B32A32_SFLOAT",
@@ -2139,7 +2139,7 @@
                 "storage_binding": 58
             },
             {
-                "name": "phone_soft",
+                "name": "flux_soft",
                 "type": "intermediate",
                 "shared": true,
                 "dimension": "2d_array",
@@ -2150,7 +2150,7 @@
                 "storage_binding": 59
             },
             {
-                "name": "phone_shade",
+                "name": "flux_shade",
                 "type": "intermediate",
                 "shared": true,
                 "dimension": "2d_array",
@@ -2196,7 +2196,7 @@
                 "address_mode": "repeat"
             },
             {
-                "name": "phone_air_light",
+                "name": "flux_air_light",
                 "type": "intermediate",
                 "shared": true,
                 "dimension": "3d",
@@ -2207,7 +2207,7 @@
                 "storage_binding": 60
             },
             {
-                "name": "phone_air",
+                "name": "flux_air",
                 "type": "intermediate",
                 "shared": true,
                 "dimension": "3d",
@@ -2247,7 +2247,7 @@
         "passes": [
             {
                 "type": "compute",
-                "name": "phone_frame",
+                "name": "flux_frame",
                 "inputs": {
                     "images": [
                         "trans_lut",
@@ -2256,38 +2256,38 @@
                 },
                 "outputs": {
                     "images": [
-                        "phone_frame"
+                        "flux_frame"
                     ]
                 },
-                "compute": "world/phone/frame.comp",
+                "compute": "world/flux/frame.comp",
                 "gx": "1",
                 "gy": "1",
                 "gz": "1"
             },
             {
                 "type": "compute",
-                "name": "phone_camera",
+                "name": "flux_camera",
                 "inputs": {
                     "images": []
                 },
                 "outputs": {
                     "images": [
-                        "phone_state",
-                        "phone_light"
+                        "flux_state",
+                        "flux_light"
                     ]
                 },
-                "compute": "world/phone/camera.comp",
+                "compute": "world/flux/camera.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1"
             },
             {
                 "type": "compute",
-                "name": "phone_fall",
+                "name": "flux_fall",
                 "inputs": {
                     "images": [
                         "sky_cube",
-                        "phone_state"
+                        "flux_state"
                     ]
                 },
                 "outputs": {
@@ -2295,21 +2295,21 @@
                         "radiante_weather_layer"
                     ]
                 },
-                "compute": "world/phone/fall.comp",
+                "compute": "world/flux/fall.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_STATE_READ": "1"
+                    "FLUX_STATE_READ": "1"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_through",
+                "name": "flux_through",
                 "inputs": {
                     "images": [
                         "sky_cube",
-                        "phone_frame"
+                        "flux_frame"
                     ],
                     "buffers": [
                         "flux_faces",
@@ -2318,195 +2318,195 @@
                 },
                 "outputs": {
                     "images": [
-                        "phone_state",
-                        "phone_light"
+                        "flux_state",
+                        "flux_light"
                     ],
                     "buffers": [
                         "flux_faces",
                         "flux_asks"
                     ]
                 },
-                "compute": "world/phone/through.comp",
+                "compute": "world/flux/through.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_FRAME_READ": "1"
+                    "FLUX_FRAME_READ": "1"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_trace",
+                "name": "flux_trace",
                 "inputs": {
                     "images": []
                 },
                 "outputs": {
                     "images": [
-                        "phone_state"
+                        "flux_state"
                     ]
                 },
-                "compute": "world/phone/trace.comp",
+                "compute": "world/flux/trace.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1"
             },
             {
                 "type": "compute",
-                "name": "phone_trace_last",
+                "name": "flux_trace_last",
                 "inputs": {
                     "images": []
                 },
                 "outputs": {
                     "images": [
-                        "phone_state"
+                        "flux_state"
                     ]
                 },
-                "compute": "world/phone/trace.comp",
+                "compute": "world/flux/trace.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_LAST_TURN": "1"
+                    "FLUX_LAST_TURN": "1"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_wet",
+                "name": "flux_wet",
                 "inputs": {
                     "images": [
                         "sky_cube",
-                        "phone_frame"
+                        "flux_frame"
                     ]
                 },
                 "outputs": {
                     "images": [
-                        "phone_state",
-                        "phone_light"
+                        "flux_state",
+                        "flux_light"
                     ]
                 },
-                "compute": "world/phone/wet.comp",
+                "compute": "world/flux/wet.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_FRAME_READ": "1"
+                    "FLUX_FRAME_READ": "1"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_carve",
+                "name": "flux_carve",
                 "inputs": {
                     "images": [
-                        "phone_frame"
+                        "flux_frame"
                     ]
                 },
                 "outputs": {
                     "images": [
-                        "phone_state"
+                        "flux_state"
                     ]
                 },
-                "compute": "world/phone/carve.comp",
+                "compute": "world/flux/carve.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_FRAME_READ": "1"
+                    "FLUX_FRAME_READ": "1"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_carve_smooth",
+                "name": "flux_carve_smooth",
                 "inputs": {
                     "images": [
-                        "phone_frame"
+                        "flux_frame"
                     ]
                 },
                 "outputs": {
                     "images": [
-                        "phone_state"
+                        "flux_state"
                     ]
                 },
-                "compute": "world/phone/carve.comp",
+                "compute": "world/flux/carve.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_SMOOTH": "1",
-                    "PHONE_FRAME_READ": "1"
+                    "FLUX_SMOOTH": "1",
+                    "FLUX_FRAME_READ": "1"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_snow",
+                "name": "flux_snow",
                 "inputs": {
                     "images": [
-                        "phone_state"
+                        "flux_state"
                     ]
                 },
                 "outputs": {
                     "images": [
-                        "phone_light"
+                        "flux_light"
                     ]
                 },
-                "compute": "world/phone/weather.comp",
+                "compute": "world/flux/weather.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_SNOW": "1",
-                    "PHONE_STATE_READ": "1"
+                    "FLUX_SNOW": "1",
+                    "FLUX_STATE_READ": "1"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_rain",
+                "name": "flux_rain",
                 "inputs": {
                     "images": [
-                        "phone_state"
+                        "flux_state"
                     ]
                 },
                 "outputs": {
                     "images": [
-                        "phone_light"
+                        "flux_light"
                     ]
                 },
-                "compute": "world/phone/weather.comp",
+                "compute": "world/flux/weather.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_STATE_READ": "1"
+                    "FLUX_STATE_READ": "1"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_surface",
+                "name": "flux_surface",
                 "inputs": {
                     "images": [
                         "sky_cube",
-                        "phone_frame"
+                        "flux_frame"
                     ]
                 },
                 "outputs": {
                     "images": [
-                        "phone_state",
-                        "phone_light"
+                        "flux_state",
+                        "flux_light"
                     ]
                 },
-                "compute": "world/phone/surface.comp",
+                "compute": "world/flux/surface.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_FRAME_READ": "1"
+                    "FLUX_FRAME_READ": "1"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_motion",
+                "name": "flux_motion",
                 "inputs": {
                     "images": [
-                        "phone_state"
+                        "flux_state"
                     ]
                 },
                 "outputs": {
@@ -2517,38 +2517,38 @@
                         "out:first_hit_depth"
                     ]
                 },
-                "compute": "world/phone/motion.comp",
+                "compute": "world/flux/motion.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_STATE_READ": "1"
+                    "FLUX_STATE_READ": "1"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_mirror",
+                "name": "flux_mirror",
                 "inputs": {
                     "images": []
                 },
                 "outputs": {
                     "images": [
-                        "phone_state",
-                        "phone_light"
+                        "flux_state",
+                        "flux_light"
                     ]
                 },
-                "compute": "world/phone/mirror.comp",
+                "compute": "world/flux/mirror.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1"
             },
             {
                 "type": "compute",
-                "name": "phone_mirrored",
+                "name": "flux_mirrored",
                 "inputs": {
                     "images": [
                         "sky_cube",
-                        "phone_frame",
+                        "flux_frame",
                         "flux_cloud_shade"
                     ],
                     "buffers": [
@@ -2558,43 +2558,43 @@
                 },
                 "outputs": {
                     "images": [
-                        "phone_state",
-                        "phone_light"
+                        "flux_state",
+                        "flux_light"
                     ],
                     "buffers": [
                         "flux_faces",
                         "flux_asks"
                     ]
                 },
-                "compute": "world/phone/mirrored.comp",
+                "compute": "world/flux/mirrored.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_FRAME_READ": "1"
+                    "FLUX_FRAME_READ": "1"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_mirror_sun",
+                "name": "flux_mirror_sun",
                 "inputs": {
                     "images": [
-                        "phone_frame",
-                        "phone_state"
+                        "flux_frame",
+                        "flux_state"
                     ]
                 },
                 "outputs": {
                     "images": [
-                        "phone_light"
+                        "flux_light"
                     ]
                 },
-                "compute": "world/phone/mirror_sun.comp",
+                "compute": "world/flux/mirror_sun.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_FRAME_READ": "1",
-                    "PHONE_STATE_READ": "1"
+                    "FLUX_FRAME_READ": "1",
+                    "FLUX_STATE_READ": "1"
                 }
             },
             {
@@ -2611,7 +2611,7 @@
                         "flux_cloud_shade"
                     ]
                 },
-                "compute": "world/phone/cloud_shade.comp",
+                "compute": "world/flux/cloud_shade.comp",
                 "gx": "16",
                 "gy": "16",
                 "gz": "1"
@@ -2630,12 +2630,12 @@
                         "flux_cloud_dome"
                     ]
                 },
-                "compute": "world/phone/clouds.comp",
+                "compute": "world/flux/clouds.comp",
                 "gx": "8",
                 "gy": "8",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_DOME": "1"
+                    "FLUX_DOME": "1"
                 }
             },
             {
@@ -2645,7 +2645,7 @@
                     "images": [
                         "trans_lut",
                         "sky_cube",
-                        "phone_state"
+                        "flux_state"
                     ]
                 },
                 "outputs": {
@@ -2653,17 +2653,17 @@
                         "flux_clouds"
                     ]
                 },
-                "compute": "world/phone/clouds.comp",
+                "compute": "world/flux/clouds.comp",
                 "gx": "(RENDER_WIDTH + 15) / 16",
                 "gy": "(RENDER_HEIGHT + 15) / 16",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_STATE_READ": "1"
+                    "FLUX_STATE_READ": "1"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_over",
+                "name": "flux_over",
                 "inputs": {
                     "images": [
                         "trans_lut",
@@ -2674,11 +2674,11 @@
                 },
                 "outputs": {
                     "images": [
-                        "phone_state",
-                        "phone_light"
+                        "flux_state",
+                        "flux_light"
                     ]
                 },
-                "compute": "world/phone/over.comp",
+                "compute": "world/flux/over.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1",
@@ -2688,26 +2688,26 @@
             },
             {
                 "type": "compute",
-                "name": "phone_sky",
+                "name": "flux_sky",
                 "inputs": {
                     "images": [
                         "trans_lut",
                         "sky_cube",
-                        "phone_frame"
+                        "flux_frame"
                     ]
                 },
                 "outputs": {
                     "images": [
-                        "phone_state",
-                        "phone_light"
+                        "flux_state",
+                        "flux_light"
                     ]
                 },
-                "compute": "world/phone/sky.comp",
+                "compute": "world/flux/sky.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_FRAME_READ": "1"
+                    "FLUX_FRAME_READ": "1"
                 }
             },
             {
@@ -2715,8 +2715,8 @@
                 "name": "flux_guides",
                 "inputs": {
                     "images": [
-                        "phone_state",
-                        "phone_light"
+                        "flux_state",
+                        "flux_light"
                     ]
                 },
                 "outputs": {
@@ -2726,73 +2726,73 @@
                         "out:specular_hit_depth"
                     ]
                 },
-                "compute": "world/phone/guides.comp",
+                "compute": "world/flux/guides.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_STATE_READ": "1",
-                    "PHONE_LIGHT_READ": "1"
+                    "FLUX_STATE_READ": "1",
+                    "FLUX_LIGHT_READ": "1"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_sun",
+                "name": "flux_sun",
                 "inputs": {
                     "images": [
-                        "phone_frame",
-                        "phone_state",
+                        "flux_frame",
+                        "flux_state",
                         "flux_cloud_shade"
                     ]
                 },
                 "outputs": {
                     "images": [
-                        "phone_light"
+                        "flux_light"
                     ]
                 },
-                "compute": "world/phone/sun.comp",
+                "compute": "world/flux/sun.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_FRAME_READ": "1",
-                    "PHONE_STATE_READ": "1"
+                    "FLUX_FRAME_READ": "1",
+                    "FLUX_STATE_READ": "1"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_sun_settle",
+                "name": "flux_sun_settle",
                 "inputs": {
                     "images": [
                         "out:motion_vector",
-                        "phone_frame",
-                        "phone_state",
-                        "phone_light",
-                        "phone_soft"
+                        "flux_frame",
+                        "flux_state",
+                        "flux_light",
+                        "flux_soft"
                     ]
                 },
                 "outputs": {
                     "images": [
-                        "phone_shade"
+                        "flux_shade"
                     ]
                 },
-                "compute": "world/phone/sun_settle.comp",
+                "compute": "world/flux/sun_settle.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_FRAME_READ": "1",
-                    "PHONE_STATE_READ": "1",
-                    "PHONE_LIGHT_READ": "1",
-                    "PHONE_SOFT_READ": "1"
+                    "FLUX_FRAME_READ": "1",
+                    "FLUX_STATE_READ": "1",
+                    "FLUX_LIGHT_READ": "1",
+                    "FLUX_SOFT_READ": "1"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_lamps",
+                "name": "flux_lamps",
                 "inputs": {
                     "images": [
-                        "phone_state"
+                        "flux_state"
                     ],
                     "buffers": [
                         "light_grid_resolved"
@@ -2800,44 +2800,44 @@
                 },
                 "outputs": {
                     "images": [
-                        "phone_soft"
+                        "flux_soft"
                     ],
                     "buffers": [
                         "light_grid_feedback"
                     ]
                 },
-                "compute": "world/phone/lamps.comp",
+                "compute": "world/flux/lamps.comp",
                 "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
                 "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_STATE_READ": "1"
+                    "FLUX_STATE_READ": "1"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_bounce",
+                "name": "flux_bounce",
                 "inputs": {
                     "images": []
                 },
                 "outputs": {
                     "images": [
-                        "phone_state",
-                        "phone_soft"
+                        "flux_state",
+                        "flux_soft"
                     ]
                 },
-                "compute": "world/phone/bounce.comp",
+                "compute": "world/flux/bounce.comp",
                 "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
                 "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
                 "gz": "1"
             },
             {
                 "type": "compute",
-                "name": "phone_gather",
+                "name": "flux_gather",
                 "inputs": {
                     "images": [
                         "sky_cube",
-                        "phone_frame",
+                        "flux_frame",
                         "flux_cloud_shade"
                     ],
                     "buffers": [
@@ -2847,49 +2847,49 @@
                 },
                 "outputs": {
                     "images": [
-                        "phone_state",
-                        "phone_soft"
+                        "flux_state",
+                        "flux_soft"
                     ],
                     "buffers": [
                         "flux_faces",
                         "flux_asks"
                     ]
                 },
-                "compute": "world/phone/gather.comp",
+                "compute": "world/flux/gather.comp",
                 "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
                 "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_FRAME_READ": "1"
+                    "FLUX_FRAME_READ": "1"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_bounce_2",
+                "name": "flux_bounce_2",
                 "inputs": {
                     "images": []
                 },
                 "outputs": {
                     "images": [
-                        "phone_state",
-                        "phone_soft"
+                        "flux_state",
+                        "flux_soft"
                     ]
                 },
-                "compute": "world/phone/bounce.comp",
+                "compute": "world/flux/bounce.comp",
                 "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
                 "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_TURN": "1"
+                    "FLUX_TURN": "1"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_gather_2",
+                "name": "flux_gather_2",
                 "inputs": {
                     "images": [
                         "sky_cube",
-                        "phone_frame",
+                        "flux_frame",
                         "flux_cloud_shade"
                     ],
                     "buffers": [
@@ -2899,21 +2899,21 @@
                 },
                 "outputs": {
                     "images": [
-                        "phone_state",
-                        "phone_soft"
+                        "flux_state",
+                        "flux_soft"
                     ],
                     "buffers": [
                         "flux_faces",
                         "flux_asks"
                     ]
                 },
-                "compute": "world/phone/gather.comp",
+                "compute": "world/flux/gather.comp",
                 "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
                 "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_TURN": "1",
-                    "PHONE_FRAME_READ": "1"
+                    "FLUX_TURN": "1",
+                    "FLUX_FRAME_READ": "1"
                 }
             },
             {
@@ -2931,7 +2931,7 @@
                         "flux_asks"
                     ]
                 },
-                "compute": "world/phone/ask_begin.comp",
+                "compute": "world/flux/ask_begin.comp",
                 "gx": "1",
                 "gy": "1",
                 "gz": "1"
@@ -2941,7 +2941,7 @@
                 "name": "flux_face_sun",
                 "inputs": {
                     "images": [
-                        "phone_frame"
+                        "flux_frame"
                     ],
                     "buffers": [
                         "flux_faces",
@@ -2954,12 +2954,12 @@
                         "flux_work"
                     ]
                 },
-                "compute": "world/phone/face_sun.comp",
+                "compute": "world/flux/face_sun.comp",
                 "gx": "FLUX_CACHE_UPDATES * 2",
                 "gy": "8",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_FRAME_READ": "1"
+                    "FLUX_FRAME_READ": "1"
                 }
             },
             {
@@ -2978,7 +2978,7 @@
                         "flux_work"
                     ]
                 },
-                "compute": "world/phone/face_lamp.comp",
+                "compute": "world/flux/face_lamp.comp",
                 "gx": "FLUX_CACHE_UPDATES * 2",
                 "gy": "8",
                 "gz": "1"
@@ -2998,7 +2998,7 @@
                         "flux_work"
                     ]
                 },
-                "compute": "world/phone/face_bounce.comp",
+                "compute": "world/flux/face_bounce.comp",
                 "gx": "FLUX_CACHE_UPDATES * 2",
                 "gy": "8",
                 "gz": "1"
@@ -3009,7 +3009,7 @@
                 "inputs": {
                     "images": [
                         "sky_cube",
-                        "phone_frame",
+                        "flux_frame",
                         "flux_cloud_shade"
                     ],
                     "buffers": [
@@ -3025,22 +3025,22 @@
                         "flux_asks"
                     ]
                 },
-                "compute": "world/phone/face_gather.comp",
+                "compute": "world/flux/face_gather.comp",
                 "gx": "FLUX_CACHE_UPDATES * 2",
                 "gy": "8",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_FRAME_READ": "1"
+                    "FLUX_FRAME_READ": "1"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_settle",
+                "name": "flux_settle",
                 "inputs": {
                     "images": [
                         "out:motion_vector",
-                        "phone_frame",
-                        "phone_state"
+                        "flux_frame",
+                        "flux_state"
                     ],
                     "buffers": [
                         "flux_faces",
@@ -3049,154 +3049,154 @@
                 },
                 "outputs": {
                     "images": [
-                        "phone_soft"
+                        "flux_soft"
                     ],
                     "buffers": [
                         "flux_faces",
                         "flux_asks"
                     ]
                 },
-                "compute": "world/phone/settle.comp",
+                "compute": "world/flux/settle.comp",
                 "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
                 "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_FRAME_READ": "1",
-                    "PHONE_STATE_READ": "1"
+                    "FLUX_FRAME_READ": "1",
+                    "FLUX_STATE_READ": "1"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_smooth_1",
+                "name": "flux_smooth_1",
                 "inputs": {
                     "images": []
                 },
                 "outputs": {
                     "images": [
-                        "phone_soft"
+                        "flux_soft"
                     ]
                 },
-                "compute": "world/phone/smooth.comp",
+                "compute": "world/flux/smooth.comp",
                 "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
                 "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
                 "gz": "1"
             },
             {
                 "type": "compute",
-                "name": "phone_smooth_2",
+                "name": "flux_smooth_2",
                 "inputs": {
                     "images": []
                 },
                 "outputs": {
                     "images": [
-                        "phone_soft"
+                        "flux_soft"
                     ]
                 },
-                "compute": "world/phone/smooth.comp",
+                "compute": "world/flux/smooth.comp",
                 "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
                 "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_STEP": "2",
-                    "PHONE_FROM": "PHONE_SOFT_B",
-                    "PHONE_TO": "PHONE_SOFT_A"
+                    "FLUX_STEP": "2",
+                    "FLUX_FROM": "FLUX_SOFT_B",
+                    "FLUX_TO": "FLUX_SOFT_A"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_smooth_3",
+                "name": "flux_smooth_3",
                 "inputs": {
                     "images": []
                 },
                 "outputs": {
                     "images": [
-                        "phone_soft"
+                        "flux_soft"
                     ]
                 },
-                "compute": "world/phone/smooth.comp",
+                "compute": "world/flux/smooth.comp",
                 "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
                 "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_STEP": "4"
+                    "FLUX_STEP": "4"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_outline",
+                "name": "flux_outline",
                 "inputs": {
                     "images": []
                 },
                 "outputs": {
                     "images": [
-                        "phone_state"
+                        "flux_state"
                     ]
                 },
-                "compute": "world/phone/outline.comp",
+                "compute": "world/flux/outline.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1"
             },
             {
                 "type": "compute",
-                "name": "phone_air",
+                "name": "flux_air",
                 "inputs": {
                     "images": [
-                        "phone_frame",
-                        "phone_state",
+                        "flux_frame",
+                        "flux_state",
                         "flux_cloud_shade"
                     ]
                 },
                 "outputs": {
                     "images": [
-                        "phone_air_light"
+                        "flux_air_light"
                     ]
                 },
-                "compute": "world/phone/air.comp",
+                "compute": "world/flux/air.comp",
                 "gx": "(RENDER_WIDTH + 95) / 96",
                 "gy": "(RENDER_HEIGHT + 95) / 96",
                 "gz": "16",
                 "definitions": {
-                    "PHONE_FRAME_READ": "1",
-                    "PHONE_STATE_READ": "1"
+                    "FLUX_FRAME_READ": "1",
+                    "FLUX_STATE_READ": "1"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_air_sum",
+                "name": "flux_air_sum",
                 "inputs": {
                     "images": [
                         "sky_cube",
-                        "phone_frame",
-                        "phone_air_light"
+                        "flux_frame",
+                        "flux_air_light"
                     ]
                 },
                 "outputs": {
                     "images": [
-                        "phone_air"
+                        "flux_air"
                     ]
                 },
-                "compute": "world/phone/air_sum.comp",
+                "compute": "world/flux/air_sum.comp",
                 "gx": "(RENDER_WIDTH + 95) / 96",
                 "gy": "(RENDER_HEIGHT + 95) / 96",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_FRAME_READ": "1",
-                    "PHONE_AIR_LIGHT_READ": "1"
+                    "FLUX_FRAME_READ": "1",
+                    "FLUX_AIR_LIGHT_READ": "1"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_finish",
+                "name": "flux_finish",
                 "inputs": {
                     "images": [
                         "sky_cube",
-                        "phone_frame",
-                        "phone_state",
-                        "phone_light",
-                        "phone_soft",
-                        "phone_shade",
-                        "phone_air"
+                        "flux_frame",
+                        "flux_state",
+                        "flux_light",
+                        "flux_soft",
+                        "flux_shade",
+                        "flux_air"
                     ]
                 },
                 "outputs": {
@@ -3205,16 +3205,16 @@
                         "post_star_cloud_transmittance"
                     ]
                 },
-                "compute": "world/phone/finish.comp",
+                "compute": "world/flux/finish.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_FRAME_READ": "1",
-                    "PHONE_STATE_READ": "1",
-                    "PHONE_LIGHT_READ": "1",
-                    "PHONE_SOFT_READ": "1",
-                    "PHONE_SHADE_READ": "1"
+                    "FLUX_FRAME_READ": "1",
+                    "FLUX_STATE_READ": "1",
+                    "FLUX_LIGHT_READ": "1",
+                    "FLUX_SOFT_READ": "1",
+                    "FLUX_SHADE_READ": "1"
                 }
             },
             {
@@ -3223,12 +3223,12 @@
                 "inputs": {
                     "images": [
                         "sky_cube",
-                        "phone_frame",
-                        "phone_state",
-                        "phone_light",
-                        "phone_soft",
-                        "phone_shade",
-                        "phone_air",
+                        "flux_frame",
+                        "flux_state",
+                        "flux_light",
+                        "flux_soft",
+                        "flux_shade",
+                        "flux_air",
                         "out:motion_vector"
                     ]
                 },
@@ -3237,48 +3237,48 @@
                         "radiante_debug_view"
                     ]
                 },
-                "compute": "world/phone/debug.comp",
+                "compute": "world/flux/debug.comp",
                 "gx": "(RENDER_WIDTH + 7) / 8",
                 "gy": "(RENDER_HEIGHT + 7) / 8",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_FRAME_READ": "1",
-                    "PHONE_STATE_READ": "1",
-                    "PHONE_LIGHT_READ": "1",
-                    "PHONE_SOFT_READ": "1",
-                    "PHONE_SHADE_READ": "1"
+                    "FLUX_FRAME_READ": "1",
+                    "FLUX_STATE_READ": "1",
+                    "FLUX_LIGHT_READ": "1",
+                    "FLUX_SOFT_READ": "1",
+                    "FLUX_SHADE_READ": "1"
                 }
             },
             {
                 "type": "compute",
-                "name": "phone_meter",
+                "name": "flux_meter",
                 "inputs": {
                     "images": [
-                        "phone_frame",
-                        "phone_state",
-                        "phone_light",
-                        "phone_soft",
-                        "phone_shade"
+                        "flux_frame",
+                        "flux_state",
+                        "flux_light",
+                        "flux_soft",
+                        "flux_shade"
                     ]
                 },
                 "outputs": {
                     "images": []
                 },
-                "compute": "world/phone/meter.comp",
+                "compute": "world/flux/meter.comp",
                 "gx": "3",
                 "gy": "2",
                 "gz": "1",
                 "definitions": {
-                    "PHONE_FRAME_READ": "1",
-                    "PHONE_STATE_READ": "1",
-                    "PHONE_LIGHT_READ": "1",
-                    "PHONE_SOFT_READ": "1",
-                    "PHONE_SHADE_READ": "1"
+                    "FLUX_FRAME_READ": "1",
+                    "FLUX_STATE_READ": "1",
+                    "FLUX_LIGHT_READ": "1",
+                    "FLUX_SOFT_READ": "1",
+                    "FLUX_SHADE_READ": "1"
                 }
             },
             {
                 "type": "full_screen",
-                "name": "phone_sky_face_0",
+                "name": "flux_sky_face_0",
                 "fragment": "sky_cube/sky_cube.frag",
                 "inputs": {
                     "images": [
@@ -3295,7 +3295,7 @@
             },
             {
                 "type": "full_screen",
-                "name": "phone_sky_face_1",
+                "name": "flux_sky_face_1",
                 "fragment": "sky_cube/sky_cube.frag",
                 "inputs": {
                     "images": [
@@ -3312,7 +3312,7 @@
             },
             {
                 "type": "full_screen",
-                "name": "phone_sky_face_2",
+                "name": "flux_sky_face_2",
                 "fragment": "sky_cube/sky_cube.frag",
                 "inputs": {
                     "images": [
@@ -3329,7 +3329,7 @@
             },
             {
                 "type": "full_screen",
-                "name": "phone_sky_face_3",
+                "name": "flux_sky_face_3",
                 "fragment": "sky_cube/sky_cube.frag",
                 "inputs": {
                     "images": [
@@ -3346,7 +3346,7 @@
             },
             {
                 "type": "full_screen",
-                "name": "phone_sky_face_4",
+                "name": "flux_sky_face_4",
                 "fragment": "sky_cube/sky_cube.frag",
                 "inputs": {
                     "images": [
@@ -3363,7 +3363,7 @@
             },
             {
                 "type": "full_screen",
-                "name": "phone_sky_face_5",
+                "name": "flux_sky_face_5",
                 "fragment": "sky_cube/sky_cube.frag",
                 "inputs": {
                     "images": [
@@ -3385,10 +3385,10 @@
                     "VPT_TRANS_LUT_READY": false
                 },
                 {
-                    "PHONE_SKY_READY": false
+                    "FLUX_SKY_READY": false
                 },
                 {
-                    "PHONE_SKY_FACE": 0
+                    "FLUX_SKY_FACE": 0
                 }
             ],
             "commands": [
@@ -3410,74 +3410,74 @@
                 },
                 {
                     "if_else": {
-                        "condition": "!PHONE_SKY_READY",
+                        "condition": "!FLUX_SKY_READY",
                         "then": [
                             {
                                 "pass": "sky_cube"
                             },
                             {
                                 "assign": {
-                                    "PHONE_SKY_READY": true
+                                    "FLUX_SKY_READY": true
                                 }
                             }
                         ],
                         "else": [
                             {
                                 "if_else": {
-                                    "condition": "PHONE_SKY_FACE == 0",
+                                    "condition": "FLUX_SKY_FACE == 0",
                                     "then": [
                                         {
-                                            "pass": "phone_sky_face_0"
+                                            "pass": "flux_sky_face_0"
                                         }
                                     ]
                                 }
                             },
                             {
                                 "if_else": {
-                                    "condition": "PHONE_SKY_FACE == 1",
+                                    "condition": "FLUX_SKY_FACE == 1",
                                     "then": [
                                         {
-                                            "pass": "phone_sky_face_1"
+                                            "pass": "flux_sky_face_1"
                                         }
                                     ]
                                 }
                             },
                             {
                                 "if_else": {
-                                    "condition": "PHONE_SKY_FACE == 2",
+                                    "condition": "FLUX_SKY_FACE == 2",
                                     "then": [
                                         {
-                                            "pass": "phone_sky_face_2"
+                                            "pass": "flux_sky_face_2"
                                         }
                                     ]
                                 }
                             },
                             {
                                 "if_else": {
-                                    "condition": "PHONE_SKY_FACE == 3",
+                                    "condition": "FLUX_SKY_FACE == 3",
                                     "then": [
                                         {
-                                            "pass": "phone_sky_face_3"
+                                            "pass": "flux_sky_face_3"
                                         }
                                     ]
                                 }
                             },
                             {
                                 "if_else": {
-                                    "condition": "PHONE_SKY_FACE == 4",
+                                    "condition": "FLUX_SKY_FACE == 4",
                                     "then": [
                                         {
-                                            "pass": "phone_sky_face_4"
+                                            "pass": "flux_sky_face_4"
                                         }
                                     ]
                                 }
                             },
                             {
                                 "if_else": {
-                                    "condition": "PHONE_SKY_FACE == 5",
+                                    "condition": "FLUX_SKY_FACE == 5",
                                     "then": [
                                         {
-                                            "pass": "phone_sky_face_5"
+                                            "pass": "flux_sky_face_5"
                                         }
                                     ]
                                 }
@@ -3487,20 +3487,20 @@
                 },
                 {
                     "assign": {
-                        "PHONE_SKY_FACE": "(PHONE_SKY_FACE + 1) % 6"
+                        "FLUX_SKY_FACE": "(FLUX_SKY_FACE + 1) % 6"
                     }
                 },
                 {
-                    "pass": "phone_frame"
+                    "pass": "flux_frame"
                 },
                 {
                     "pass": "flux_ask_begin"
                 },
                 {
-                    "pass": "phone_camera"
+                    "pass": "flux_camera"
                 },
                 {
-                    "pass": "phone_fall"
+                    "pass": "flux_fall"
                 },
                 {
                     "if_else": {
@@ -3514,59 +3514,59 @@
                     }
                 },
                 {
-                    "pass": "phone_through"
+                    "pass": "flux_through"
                 },
                 {
-                    "pass": "phone_trace"
+                    "pass": "flux_trace"
                 },
                 {
-                    "pass": "phone_through"
+                    "pass": "flux_through"
                 },
                 {
-                    "pass": "phone_trace"
+                    "pass": "flux_trace"
                 },
                 {
-                    "pass": "phone_through"
+                    "pass": "flux_through"
                 },
                 {
-                    "pass": "phone_trace_last"
+                    "pass": "flux_trace_last"
                 },
                 {
-                    "pass": "phone_wet"
+                    "pass": "flux_wet"
                 },
                 {
-                    "pass": "phone_carve"
+                    "pass": "flux_carve"
                 },
                 {
-                    "pass": "phone_carve_smooth"
+                    "pass": "flux_carve_smooth"
                 },
                 {
-                    "pass": "phone_snow"
+                    "pass": "flux_snow"
                 },
                 {
-                    "pass": "phone_rain"
+                    "pass": "flux_rain"
                 },
                 {
-                    "pass": "phone_surface"
+                    "pass": "flux_surface"
                 },
                 {
-                    "pass": "phone_motion"
+                    "pass": "flux_motion"
                 },
                 {
-                    "pass": "phone_sun"
+                    "pass": "flux_sun"
                 },
                 {
-                    "pass": "phone_mirror"
+                    "pass": "flux_mirror"
                 },
                 {
-                    "pass": "phone_mirrored"
+                    "pass": "flux_mirrored"
                 },
                 {
                     "if_else": {
                         "condition": "FLUX_SHARP_REFLECTIONS != 0",
                         "then": [
                             {
-                                "pass": "phone_mirror_sun"
+                                "pass": "flux_mirror_sun"
                             }
                         ],
                         "else": []
@@ -3587,17 +3587,17 @@
                     }
                 },
                 {
-                    "pass": "phone_over"
+                    "pass": "flux_over"
                 },
                 {
-                    "pass": "phone_sky"
+                    "pass": "flux_sky"
                 },
                 {
                     "if_else": {
                         "condition": "FLUX_RAW_LIGHT == 0",
                         "then": [
                             {
-                                "pass": "phone_sun_settle"
+                                "pass": "flux_sun_settle"
                             }
                         ],
                         "else": [
@@ -3608,7 +3608,7 @@
                     }
                 },
                 {
-                    "pass": "phone_lamps"
+                    "pass": "flux_lamps"
                 },
                 {
                     "if_else": {
@@ -3622,20 +3622,20 @@
                     }
                 },
                 {
-                    "pass": "phone_bounce"
+                    "pass": "flux_bounce"
                 },
                 {
-                    "pass": "phone_gather"
+                    "pass": "flux_gather"
                 },
                 {
                     "if_else": {
                         "condition": "FLUX_GATHER_RAYS > 1",
                         "then": [
                             {
-                                "pass": "phone_bounce_2"
+                                "pass": "flux_bounce_2"
                             },
                             {
-                                "pass": "phone_gather_2"
+                                "pass": "flux_gather_2"
                             }
                         ],
                         "else": []
@@ -3658,35 +3658,35 @@
                         "condition": "FLUX_RAW_LIGHT == 0",
                         "then": [
                             {
-                                "pass": "phone_settle"
+                                "pass": "flux_settle"
                             },
                             {
-                                "pass": "phone_smooth_1"
+                                "pass": "flux_smooth_1"
                             },
                             {
-                                "pass": "phone_smooth_2"
+                                "pass": "flux_smooth_2"
                             },
                             {
-                                "pass": "phone_smooth_3"
+                                "pass": "flux_smooth_3"
                             }
                         ],
                         "else": []
                     }
                 },
                 {
-                    "pass": "phone_outline"
+                    "pass": "flux_outline"
                 },
                 {
-                    "pass": "phone_meter"
+                    "pass": "flux_meter"
                 },
                 {
-                    "pass": "phone_air"
+                    "pass": "flux_air"
                 },
                 {
-                    "pass": "phone_air_sum"
+                    "pass": "flux_air_sum"
                 },
                 {
-                    "pass": "phone_finish"
+                    "pass": "flux_finish"
                 },
                 {
                     "if_else": {

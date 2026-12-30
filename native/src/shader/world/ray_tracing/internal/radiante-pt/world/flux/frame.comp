@@ -1,0 +1,16 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// What is the same for every pixel of Flux's frame: the sun or moon, and the light of the open sky.
+#define FLUX_GROUP_SIZE 1
+#include "world/flux/flux_pass.glsl"
+#include "world/flux/flux_surface.glsl"
+#include "world/flux/flux_light.glsl"
+
+void main() {
+    fluxFindSun();
+    imageStore(fluxFrameImage, ivec2(0, 0), vec4(g_sunDirection, g_sunSpread));
+    imageStore(fluxFrameImage, ivec2(1, 0), vec4(g_sunLight, 0.0));
+    imageStore(fluxFrameImage, ivec2(2, 0), vec4(g_skyLight, 0.0));
+    imageStore(fluxFrameImage, ivec2(3, 0), vec4(g_airLight, 0.0));
+}

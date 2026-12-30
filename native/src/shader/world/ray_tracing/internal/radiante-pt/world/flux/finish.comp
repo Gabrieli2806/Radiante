@@ -1,0 +1,76 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// The picture put together: the surface under its light, what the view passed on the way, and the air.
+#include "world/flux/flux_pass.glsl"
+#include "world/flux/flux_surface.glsl"
+#include "world/flux/flux_light.glsl"
+#include "world/flux/flux_view.glsl"
+#define FLUX_AIR_READ
+#include "world/flux/flux_air.glsl"
+#include "world/flux/flux_soft.glsl"
+#include "world/flux/flux_lit.glsl"
+
+// As pt/pt_outputs.glsl has it.
+const float GLOW_OUTLINE_RADIANCE = 2.0;
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(outputImage);
+    if (any(greaterThanEqual(pixel, size))) { return; }
+    fluxLoadFrame();
+    FluxView view = fluxLoadView(pixel);
+    bool seen = (view.flags & FLUX_SEEN) != 0u;
+    bool ownColours = (view.flags & FLUX_OWN_COLOURS) != 0u;
+    int isHand = (view.flags & FLUX_ON_HAND) != 0u ? 1 : 0;
+    vec3 direction = fluxCameraRay(vec2(pixel) + 0.5 + worldUBO.cameraJitter, vec2(size), false);
+    vec4 shown = imageLoad(fluxLightImage, ivec3(pixel, FLUX_SHOWN));
+
+    FluxSurface s;
+    vec3 direct = vec3(0.0);
+    vec3 gathered = vec3(0.0);
+    if (seen) {
+        s = fluxLoadSurface(pixel);
+        if (!ownColours) {
+            direct = fluxSunlight(pixel, size, s, view.travelled);
+            gathered = fluxSoftShare(s, -direction) * fluxSoftLight(pixel, s);
+            // Bedrock's ambient (world/main/main_compose.glsl): night vision, and a faint floor in the dark.
+            if (lightMeter.bedrockMeter.w == 1.0) {
+                float darkFloor = clamp(0.25 * lightMeter.bedrockMeter.x - 2.5, 0.0, 1.0) * 0.05;
+                float level = skyUBO.nightVision * (1.0 - darkFloor) + darkFloor;
+                float facing = pow(max(dot(-direction, s.normal), 0.0), 1.1);
+                shown.rgb += view.through * s.mat.albedo * (1.0 - s.mat.metallic) *
+                             (5.0 * level * (0.2 + 0.8 * facing) * exp2(-lightMeter.bedrockMeter.y));
+            }
+        }
+    }
+    vec3 light = shown.rgb + view.through * (direct + gathered);
+    if (!finiteVec3(light)) { light = vec3(0.0); }
+
+    float surfaceDepth = seen ? view.travelled : INF_DISTANCE;
+    // The air counts as far as the first water or portal seen, as on the PC: all of it laid over what they show hid them,
+    // a pool under a white wall and a portal in the Nether's fog.
+    float airDepth = view.first > 0.0 ? view.first : surfaceDepth;
+    vec3 airThrough, airAdded;
+    float open = 0.5 * ((seen ? s.light.y : 1.0) + clamp(skyUBO.biomeFogHeights.z, 0.0, 1.0));
+    fluxAir(direction, isHand == 1 ? 0.0 : airDepth, open,
+             fluxAirAcross(pixel), airThrough, airAdded);
+    if (view.first < 0.0) {
+        // Behind glass the light in the air has its tint (fogGlassTint in pt/pt_fog.glsl).
+        airAdded *= mix(view.through, vec3(1.0),
+                        clamp(-view.first / min(airDepth, volumetricMediumMaxDistance()), 0.0, 1.0));
+    }
+    light = light * airThrough + airAdded;
+    if (worldUBO.hasGlowOutline != 0u && imageLoad(fluxStateImage, ivec3(pixel, FLUX_OUTLINE)).x == 0u) {
+        // The rim of a glowing entity, over everything.
+        [[dont_unroll]] for (int i = 0; i < 9; i++) {
+            ivec2 tap = clamp(pixel + ivec2(i % 3, i / 3) - 1, ivec2(0), size - 1);
+            uint shape = imageLoad(fluxStateImage, ivec3(tap, FLUX_OUTLINE)).x;
+            if (shape != 0u) { light = unpackUnorm4x8(shape).rgb * GLOW_OUTLINE_RADIANCE; }
+        }
+    }
+    // The alpha tells the upscaler (sgsr2_convert.comp) what it may not carry over from the frames before.
+    bool changes = (view.flags & (FLUX_CHANGES | FLUX_STARTS_OVER | FLUX_PAST_WATER)) != 0u;
+    imageStore(outputImage, pixel, vec4(finiteVec3(light) ? storedRadiance(light) : vec3(0.0), changes ? 0.0 : 1.0));
+    imageStore(postStarCloudTransmittanceImage, pixel, vec4(seen ? 0.0 : shown.a));
+}

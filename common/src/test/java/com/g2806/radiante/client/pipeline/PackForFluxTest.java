@@ -28,7 +28,7 @@ class PackForFluxTest {
     void aPackThatReplacesFilesOfThePathTracerIsNotForFlux(@TempDir Path folder) throws IOException {
         put(folder, "hooks/ray_origins.glsl");
         put(folder, "common/block_light.glsl");
-        put(folder, "world/phone/finish.comp");
+        put(folder, "world/flux/finish.comp");
         put(folder, "mine/pt/noise.glsl");
         assertFalse(ShaderPackLibrary.replacesPathTracer(folder));
         put(folder, "pt/pt_bounce.glsl");

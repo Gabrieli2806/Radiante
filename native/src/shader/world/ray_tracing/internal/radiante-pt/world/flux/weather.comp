@@ -1,0 +1,105 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// How much rain and snow lies on the surface seen, first the snow (FLUX_SNOW), then the rain (common/rain_wetness.glsl).
+// surface.comp then lays it on the material (flux_weather.glsl). As pt/pt_material.glsl has it, but for the rays that one
+// asks at the edges of roofs and over fences: there the columns alone tell. A pack changes the amounts between the two
+// (hooks/weather_surface.glsl), once both are known. In dry weather nothing at all.
+#define FLUX_PLACE_ONLY 1
+#include "world/flux/flux_pass.glsl"
+#include "world/flux/flux_surface.glsl"
+#include "world/flux/flux_weather.glsl"
+
+#ifndef FLUX_SNOW
+#    define FLUX_SNOW 0
+#endif
+
+// As in pt/pt_material.glsl.
+#ifndef PLANT_SNOW
+#    define PLANT_SNOW 0.4
+#endif
+
+void main() {
+    if (!fluxWeatherLies()) { return; }
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(outputImage);
+    if (any(greaterThanEqual(pixel, size))) { return; }
+    uvec4 record = imageLoad(fluxStateImage, ivec3(pixel, FLUX_HIT));
+    if (record.x == 0u) { return; }
+    // Wetness, puddle, frost and snow wait where sun.comp writes the light later; after the first of the two passes, the
+    // second is how open the place is to snowfall.
+    vec4 lies = vec4(0.0);
+    FluxView view = fluxLoadView(pixel);
+    vec3 origin, direction;
+    fluxViewRay(pixel, vec2(size), view.flags, origin, direction);
+    FluxHit hit = fluxHitOf(record);
+    FluxSurface s = fluxPlaceSurface(hit, direction, 0.0);
+    if (!fluxTakesWeather(s)) {
+        imageStore(fluxLightImage, ivec3(pixel, FLUX_SUN), lies);
+        imageStore(fluxLightImage, ivec3(pixel, FLUX_WEIGHT), vec4(imageLoad(fluxLightImage, ivec3(pixel, FLUX_WEIGHT)).rgb, 0.0));
+        return;
+    }
+
+    bool upward = s.face.y >= 0.5;
+    bool solid = s.mode == ALPHA_MODE_OPAQUE ||
+                 !(radianteIsLeaves(s.flags) || radianteIsPlant(s.flags) || radianteIsThin(s.flags));
+    // Water stands on the top of a full block, and on a slab's half a block up.
+    float height = float(fract(worldUBO.cameraPos.y + double(s.position.y)));
+    bool fullTop = s.mode == ALPHA_MODE_OPAQUE && (height < 0.002 || height > 0.998 || abs(height - 0.5) < 0.002);
+    float faceShare = upward ? (fullTop ? 1.0 : (solid ? 0.5 : 0.3)) : (solid ? 1.0 : 0.6);
+    vec3 place = vptRainSurfacePosition(s.position);
+
+#if FLUX_SNOW
+    // Nor does it lie on a path or farmland, a sixteenth lower than a block.
+    if (fluxTakesSnow(s) && !(upward && s.mode == ALPHA_MODE_OPAQUE && !vptSnowOnPaths() && abs(height - 0.9375) < 0.002)) {
+        g_vptSnowFootprint = (view.travelled + hit.t) * fluxConeSpread(vec2(size));
+        g_vptSnowFaceTop = g_fluxEdges.x;
+        g_vptSnowFaceBottom = g_fluxEdges.y;
+        vec2 snow = vptGroundSnow(s.position, s.face);
+        float strength = clamp(VPT_SNOW_FROST_STRENGTH, 0.0, 2.0);
+        lies.y = snow.x;
+        if (snow.x > 0.0 || snow.y > 0.0) {
+            float frost = snow.y * sqrt(max(min(skyUBO.rainWetness.x, g_vptSnowSoak), 0.0)) * faceShare * strength;
+            if (frost > 0.0) {
+                // In broad patches rather than evenly.
+                vec3 at = vec3(worldUBO.cameraPos.xyz) + s.position;
+                if (VPT_RAIN_PIXELS != 0) { at = (floor(at * RAIN_PIXELS_PER_BLOCK) + 0.5) / RAIN_PIXELS_PER_BLOCK; }
+                frost *= 0.65 + 0.35 * smoothstep(0.2, 0.8, vptRainValueNoise(at.xz * 0.45 + at.y * 0.37 + 19.0));
+            }
+            float share = solid ? 1.0 : 0.35;
+            float cover = upward ? (snow.x > 0.0 ? vptSnowCover(place, snow.x * share) : 0.0) : snow.x * min(strength, 1.0) * share;
+            lies.zw = vec2(frost, cover);
+        }
+    }
+#else
+    vec4 snow = imageLoad(fluxLightImage, ivec3(pixel, FLUX_SUN));
+    vec2 rain = vptGroundRain(s.position, s.face);
+    imageStore(fluxLightImage, ivec3(pixel, FLUX_WEIGHT),
+               vec4(imageLoad(fluxLightImage, ivec3(pixel, FLUX_WEIGHT)).rgb, rain.x));
+    float porous = fluxPorous(s);
+    float soak = sqrt(max(min(skyUBO.rainWetness.x, g_vptColumnSoak), 0.0));
+    float wetness = rain.y * soak * faceShare * (porous > 0.5 ? 0.45 : 1.0) * vptRainDryFade();
+    if (wetness > 0.0 && VPT_RAIN_PIXELS != 0) {
+        // In pixels of a sixteenth of a block, as a block's texture has them.
+        vec2 ground = floor(vptRainWorldXZ(s.position) * RAIN_PIXELS_PER_BLOCK);
+        vec3 wall = upward ? vec3(0.0) : vptWallRainPlace(s.position, s.face);
+        wetness = vptRainPixelWetness(wetness, upward ? ivec2(ground) : ivec2(wall.yz), wall.x, 0u, !upward, soak);
+    }
+    float puddle = rain.x > 0.0 && fullTop ? vptRainPuddleEdge(vptPuddle(place, rain.x, porous)) : 0.0;
+    lies = vec4(wetness, puddle, snow.zw);
+    if (!upward && radianteIsPlant(s.flags) && porous > 0.5 && hasTexture(s.flags)) {
+        // Grass and ferns are dusted with snow, towards their tips.
+        float settled = vptPlantSnowSettled(s.position);
+        if (settled > 0.0) {
+            float tip = smoothstep(0.1, 0.95, floor(height * 16.0) / 16.0);
+            float dusting = settled * tip * PLANT_SNOW * min(clamp(VPT_SNOW_FROST_STRENGTH, 0.0, 2.0), 1.0);
+            lies.w = max(lies.w, step(vptRainHash(floor(g_fluxUv * g_fluxTexels) + vec2(53.0, 91.0)), dusting));
+        }
+    }
+#    ifndef RADIANTE_HOOK_WEATHER_SURFACE_DEFAULT
+    hookWeatherSurface(lies.x, lies.y, lies.z, lies.w, s.position, s.face, s.flags, vec2(rain.x, snow.y));
+    lies = clamp(lies, vec4(0.0), vec4(1.0, 1.0, 2.0, 1.0));
+#    endif
+#endif
+    imageStore(fluxLightImage, ivec3(pixel, FLUX_SUN), lies);
+}
