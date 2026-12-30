@@ -34,6 +34,12 @@ public class RendererProxy {
 
     public static native void flushTextureUploads();
 
+    /**
+     * About once a second, whatever is on screen: without traced frames (ray tracing off, a menu) the renderer frees what
+     * texture calls replaced only here. Does nothing when frames were traced since the last call.
+     */
+    public static native void idle();
+
     public static native void lockQueue();
 
     public static native void unlockQueue();

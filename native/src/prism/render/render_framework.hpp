@@ -125,6 +125,9 @@ class Framework : public SharedObject<Framework> {
     // Also destroys everything retired so far (gpu::retire::drain).
     void waitDeviceIdle();
     void waitRenderQueueIdle();
+    // Called about once a second; when no frame was recorded since the last call, does what a frame does for the calls that
+    // go on without one: uploads the textures Minecraft wrote and frees what was replaced (gpu::retire::idle). Never waits.
+    void idle();
     void close();
     bool isRunning();
 
@@ -165,6 +168,8 @@ class Framework : public SharedObject<Framework> {
     std::shared_ptr<gpu::Device> device_;
     std::shared_ptr<gpu::VMA> vma_;
     uint32_t framesSinceMemoryLine_ = 0;
+    // A frame was recorded since the last idle().
+    bool recordedSinceIdle_ = false;
     std::shared_ptr<gpu::Swapchain> swapchain_;
     std::shared_ptr<gpu::CommandPool> mainCommandPool_;
     std::shared_ptr<gpu::CommandPool> asyncCommandPool_;
