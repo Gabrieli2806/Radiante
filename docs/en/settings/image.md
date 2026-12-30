@@ -56,6 +56,7 @@ Some rows are grey at the defaults, and the panel on the right says why:
 | **Bedrock** (default) | Bedrock RTX | 100% | Bedrock RTX's own curve |
 | **Vivid** | ACES | 130% | More contrast and colour |
 
+<!-- compare -->
 | Natural | Bedrock | Vivid |
 |---|---|---|
 | ![Natural](../../images/compare/styles-natural.webp) | ![Bedrock](../../images/compare/styles-bedrock.webp) | ![Vivid](../../images/compare/styles-vivid.webp) |

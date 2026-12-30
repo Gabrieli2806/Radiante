@@ -4,7 +4,7 @@
 
 ![Radiante settings: Quality](../../images/ui/settings-quality.png)
 
-| Control | Values | Default | What it does |
+| Control | Range / Values | Default | What it does |
 |---|---|---|---|
 | **Ray Tracing** | On / Off | On | Switches between Radiante's ray traced renderer and Minecraft's own, at once, like the Toggle Ray Tracing key (unbound by default; set it in Controls). The world is rebuilt for the renderer that takes over. Shown in a world. |
 | **Quality Level** | Low · Medium · High · Ultra · Custom | — | Sets the costliest settings at once. See [Quality and performance](../quality-and-performance.md). |
@@ -27,6 +27,9 @@
 | **NVIDIA Reflex** | Off / On / On + Boost | Off | Low latency; On + Boost also keeps the GPU's clocks up (more power). NVIDIA with `VK_NV_low_latency2` only; hidden on other GPUs. No restart. |
 
 ## The ray tracers
+
+**Radiante Flux** is the current one and the one to play with. **Radiante PT is deprecated:** it still works, but new features are
+made for Flux. [Radiante Flux and Radiante PT](../ray-tracers.md) shows the same places with each.
 
 | | Radiante PT (deprecated) | Radiante Flux |
 |---|---|---|

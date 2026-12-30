@@ -1,0 +1,192 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "id": "start",
+      "title": {
+        "en": "Start here",
+        "es": "Para empezar"
+      },
+      "pages": [
+        {
+          "id": "getting-started",
+          "en": "getting-started.md",
+          "es": "primeros-pasos.md",
+          "icon": "rocket"
+        },
+        {
+          "id": "android",
+          "en": "android.md",
+          "es": "android.md",
+          "icon": "phone"
+        },
+        {
+          "id": "faq",
+          "en": "faq.md",
+          "es": "preguntas-frecuentes.md",
+          "icon": "question"
+        },
+        {
+          "id": "gallery",
+          "en": "gallery.md",
+          "es": "galeria.md",
+          "icon": "image"
+        },
+        {
+          "id": "troubleshooting",
+          "en": "troubleshooting.md",
+          "es": "solucion-de-problemas.md",
+          "icon": "wrench"
+        }
+      ]
+    },
+    {
+      "id": "playing",
+      "title": {
+        "en": "Playing",
+        "es": "Jugar"
+      },
+      "pages": [
+        {
+          "id": "ray-tracers",
+          "en": "ray-tracers.md",
+          "es": "trazadores.md",
+          "icon": "rays"
+        },
+        {
+          "id": "quality-and-performance",
+          "en": "quality-and-performance.md",
+          "es": "calidad-y-rendimiento.md",
+          "icon": "gauge"
+        },
+        {
+          "id": "upscalers",
+          "en": "upscalers.md",
+          "es": "escaladores.md",
+          "icon": "expand"
+        },
+        {
+          "id": "photo-mode",
+          "en": "photo-mode.md",
+          "es": "modo-foto.md",
+          "icon": "camera"
+        },
+        {
+          "id": "hdr",
+          "en": "hdr.md",
+          "es": "hdr.md",
+          "icon": "sun"
+        },
+        {
+          "id": "commands-and-keys",
+          "en": "commands-and-keys.md",
+          "es": "comandos-y-teclas.md",
+          "icon": "keyboard"
+        }
+      ]
+    },
+    {
+      "id": "settings",
+      "title": {
+        "en": "Settings",
+        "es": "Ajustes"
+      },
+      "pages": [
+        {
+          "id": "settings",
+          "en": "settings.md",
+          "es": "opciones.md",
+          "icon": "sliders"
+        },
+        {
+          "id": "settings/quality",
+          "en": "settings/quality-and-upscaling.md",
+          "es": "opciones/calidad-y-escalado.md"
+        },
+        {
+          "id": "settings/image",
+          "en": "settings/image.md",
+          "es": "opciones/imagen.md"
+        },
+        {
+          "id": "settings/lighting",
+          "en": "settings/lighting.md",
+          "es": "opciones/iluminacion.md"
+        },
+        {
+          "id": "settings/sky-and-water",
+          "en": "settings/sky-fog-water.md",
+          "es": "opciones/cielo-niebla-agua.md"
+        },
+        {
+          "id": "settings/extras",
+          "en": "settings/extras.md",
+          "es": "opciones/extras.md"
+        },
+        {
+          "id": "settings/performance",
+          "en": "settings/performance.md",
+          "es": "opciones/rendimiento.md"
+        },
+        {
+          "id": "settings/other",
+          "en": "settings/other-and-debug.md",
+          "es": "opciones/otros-y-depuracion.md"
+        },
+        {
+          "id": "settings/advanced",
+          "en": "settings/advanced-reference.md",
+          "es": "opciones/referencia-avanzada.md"
+        }
+      ]
+    },
+    {
+      "id": "with",
+      "title": {
+        "en": "With other things",
+        "es": "Con otras cosas"
+      },
+      "pages": [
+        {
+          "id": "bedrock-rtx",
+          "en": "bedrock-rtx.md",
+          "es": "bedrock-rtx.md",
+          "icon": "package"
+        },
+        {
+          "id": "distant-horizons",
+          "en": "distant-horizons.md",
+          "es": "distant-horizons.md",
+          "icon": "mountain"
+        }
+      ]
+    },
+    {
+      "id": "making",
+      "title": {
+        "en": "Making things for Radiante",
+        "es": "Crear cosas para Radiante"
+      },
+      "pages": [
+        {
+          "id": "shader-packs",
+          "en": "shader-packs.md",
+          "es": "paquetes-de-shaders.md",
+          "icon": "brush"
+        },
+        {
+          "id": "servers",
+          "en": "servers.md",
+          "es": "servidores.md",
+          "icon": "server"
+        },
+        {
+          "id": "api",
+          "en": "api.md",
+          "es": "api.md",
+          "icon": "code"
+        }
+      ]
+    }
+  ]
+}

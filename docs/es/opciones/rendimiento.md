@@ -11,7 +11,7 @@ Los valores por defecto son los de radiante-pt, el aspecto Bedrock RTX ([bedrock
 Rebotes de Luz, Reflejos en Espejos, Caché en Rebotes Profundos y Tablero en vidrio/agua son cómo reparte sus rayos Radiante
 PT: con [Radiante Flux](calidad-y-escalado.md#los-trazadores) no hacen nada, y los ajustes propios de este están en Calidad.
 
-| Control | Rango | Por defecto | Qué hace |
+| Control | Rango / Valores | Por defecto | Qué hace |
 |---|---|---|---|
 | **Rebotes de Luz** | 1 – 128 | 4 | Cuántas veces rebota la luz. De 4 a 2 ronda +50% FPS, pero la vista desde debajo del agua o a través del vidrio puede verse oscura. Con Caché en Rebotes Profundos activada, la luz difusa pasado el segundo rebote sale de la caché de radiancia, así que 3, 8 o 16 cuestan lo mismo que 4; sin ella, más de 4 cuesta mucho. Espejos y vidrio claro reciben rebotes extra por su cuenta. |
 | **Reflejos en Espejos** | 0 – 64 | 8 | Cuántos reflejos dentro de reflejos se trazan además de los Rebotes de Luz: espejos enfrentados, vidrio tras vidrio, agua vista en un espejo. Solo cuentan superficies casi perfectamente lisas, así que necesita un resource pack PBR; el agua y el vidrio siempre cuentan. Solo cuesta FPS donde hay espejos enfrentados. |

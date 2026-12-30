@@ -4,7 +4,7 @@
 
 ![Ajustes de Radiante: Calidad](../../images/ui/settings-quality.png)
 
-| Control | Valores | Por defecto | Qué hace |
+| Control | Rango / Valores | Por defecto | Qué hace |
 |---|---|---|---|
 | **Trazado de Rayos** | Activado / Desactivado | Activado | Cambia al instante entre el renderizador con trazado de rayos de Radiante y el de Minecraft, igual que la tecla Alternar Trazado de Rayos (sin asignar por defecto; se asigna en Controles). El mundo se reconstruye para el renderizador que toma el relevo. Aparece dentro de un mundo. |
 | **Nivel de calidad** | Baja · Media · Alta · Ultra · Personalizado | — | Ajusta de una vez lo que más cuesta. Ver [Calidad y rendimiento](../calidad-y-rendimiento.md). |
@@ -27,6 +27,9 @@
 | **NVIDIA Reflex** | Desactivado / Activado / Activado + Boost | Desactivado | Baja latencia; Activado + Boost además mantiene altos los relojes de la GPU (más consumo). Solo NVIDIA con `VK_NV_low_latency2`; oculto en otras GPUs. Sin reinicio. |
 
 ## Los trazadores
+
+**Radiante Flux** es el actual y con el que conviene jugar. **Radiante PT está obsoleto:** sigue funcionando, pero las funciones
+nuevas se hacen para Flux. En [Radiante Flux y Radiante PT](../trazadores.md) están los mismos sitios con cada uno.
 
 | | Radiante PT (obsoleto) | Radiante Flux |
 |---|---|---|

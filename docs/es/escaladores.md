@@ -59,6 +59,7 @@ ajustes.
 
 La misma vista con cada escalador: fíjate en las hojas, en las líneas del bloque de hierro y en sus reflejos.
 
+<!-- compare -->
 | DLSS Quality | DLSS Ultra Performance |
 |---|---|
 | ![DLSS Quality](../images/compare/upscalers-dlss-quality.webp) | ![DLSS Ultra Performance](../images/compare/upscalers-dlss-ultra-performance.webp) |

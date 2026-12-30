@@ -1,0 +1,12 @@
+{
+  "crystals.name": "Cristales",
+  "crystals.show": "Mostrar cristales",
+  "crystals.show.tooltip": "Un anillo de cristales que gira a tu alrededor. Míralo en tercera persona (F5).",
+  "crystals.count": "Cantidad",
+  "crystals.count.tooltip": "Cristales que tiene el anillo.",
+  "crystals.look": "Aspecto",
+  "crystals.look.tooltip": "Piedra sólida, cristal que deja ver a través o un fantasma tenue.",
+  "crystals.look.solid": "Sólido",
+  "crystals.look.glass": "Cristal",
+  "crystals.look.ghost": "Fantasma"
+}

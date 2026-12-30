@@ -58,6 +58,7 @@ Files live in the game's `radiante/` folder and are checked against their SHA-25
 
 The same view with each upscaler: look at the leaves, the lines of the iron block and its reflections.
 
+<!-- compare -->
 | DLSS Quality | DLSS Ultra Performance |
 |---|---|
 | ![DLSS Quality](../images/compare/upscalers-dlss-quality.webp) | ![DLSS Ultra Performance](../images/compare/upscalers-dlss-ultra-performance.webp) |

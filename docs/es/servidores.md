@@ -3,6 +3,11 @@
 Radiante es solo de cliente y un servidor no necesita nada para él. Lo que un servidor dibuja con entidades display y su
 paquete de recursos se lee de lo que Minecraft y el formato LabPBR ya tienen:
 
+![Un bosque de noche con dos carteles, un farol y un trozo de suelo iluminado por una luz sin lámpara](../images/api/server-displays.webp)
+
+*Dos `text_display`: el de arriba con `brightness` 15, siempre legible, y el de abajo iluminado por el mundo. El suelo de la
+derecha lo ilumina un bloque `minecraft:light`, que no tiene lámpara a la vista.*
+
 | Qué quieres | Cómo |
 |---|---|
 | Un objeto que dé luz (faros, una lámpara en un sombrero) | `light_emission` en el elemento luminoso de su modelo, o emisión en el mapa `_s` de su textura. La luz sale de delante de las caras que brillan. Una cara de nivel 15 de cuatro por cuatro píxeles de bloque alumbra como una antorcha; las más pequeñas o tenues, menos. Un modelo da cuatro luces como mucho |

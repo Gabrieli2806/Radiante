@@ -1,9 +1,30 @@
+[← Volver al índice](README.md)
+
 # Hacer mods para Radiante
 
-Idiomas: **ES** · [EN](../en/api.md)
+Radiante tiene una pequeña API pública para otros mods. Con ella tu mod puede poner formas propias en el mundo trazado, saber
+dónde está el sol de Radiante y mostrar sus opciones en los ajustes de Radiante.
 
-Radiante tiene una pequeña API pública para otros mods: todo lo que está en el paquete
-`com.g2806.radiante.api`. El resto de Radiante es interno y puede cambiar en cualquier versión;
+![Dos esqueletos por la mañana: el que está al sol arde, y el que está a la sombra de un muro no](../images/api/deathlight-burn.webp)
+
+*Un mod hecho con ella, **Radiante Death Light**: los no muertos solo arden donde la luz del sol les llega de verdad. En Minecraft
+arderían los dos, porque los dos tienen el cielo sobre la cabeza.*
+
+## ¿Qué quieres hacer?
+
+| Quiero... | Usa |
+|---|---|
+| Saber si el mundo se está trazando ahora | [`RadianteApi.isRayTracingEnabled()`](#radianteapi) |
+| Saber dónde está el sol o la luna, como los ve el jugador | [`RadianteApi.sunDirection`, `moonDirection`](#radianteapi) |
+| Dibujar formas propias en el mundo | [`RadianteGeometry.register`](#radiantegeometry) |
+| Que aparezca lo que ya envío al render de Minecraft | [`RadianteGeometry.registerSubmitter`](#radiantegeometry) |
+| Poner mis opciones en los ajustes de Radiante | [`RadianteAddons`](#radianteaddons) |
+| Cambiar cómo se ven la luz, el cielo o el agua | No es un mod: es un [paquete de shaders](paquetes-de-shaders.md) |
+| Que un servidor o un paquete de recursos se vea bien | No hay que programar: [Para servidores y paquetes de recursos](servidores.md) |
+
+Las entidades, entidades de bloque, partículas, objetos y bloques de tu mod no necesitan nada: Radiante los traza solo.
+
+Todo está en el paquete `com.g2806.radiante.api`. El resto de Radiante es interno y puede cambiar en cualquier versión;
 construye solo sobre este paquete.
 
 | Clase | Para qué sirve |
@@ -28,13 +49,13 @@ tras `FabricLoader.getInstance().isModLoaded("radiante")`) y haz que Radiante se
 
 Descarga el jar de Radiante para tu versión de Minecraft y tu loader desde las
 [releases de GitHub](https://github.com/Gabrieli2806/Radiante/releases) (por ejemplo
-`radiante-fabric-1.1.0+26.3.jar`), ponlo en una carpeta `libs/` de tu proyecto y añádelo en
+`radiante-fabric-1.4.0+26.4.1.jar`), ponlo en una carpeta `libs/` de tu proyecto y añádelo en
 `build.gradle`:
 
 ```gradle
 dependencies {
     // Compila contra Radiante y lo carga en el cliente de desarrollo; los jugadores instalan Radiante aparte.
-    implementation files("libs/radiante-fabric-1.1.0+26.3.jar")
+    implementation files("libs/radiante-fabric-1.4.0+26.4.1.jar")
 }
 ```
 
@@ -47,13 +68,67 @@ crash:
 ```json
 // fabric.mod.json
 "depends": {
-  "radiante": ">=1.1.0"
+  "radiante": ">=1.4.0"
 }
 ```
 
 En NeoForge y Forge, añade una entrada `[[dependencies.tumod]]` con `modId="radiante"` en tu
-`neoforge.mods.toml` o `mods.toml`. Pide la primera versión de Radiante que tenga todas las llamadas
-que usas: `RadianteAddons` es posterior a la 1.1.0 (mira el changelog).
+`neoforge.mods.toml` o `mods.toml`.
+
+## Un ejemplo completo
+
+[`examples/addon`](../../examples/addon) es un mod de Fabric entero para copiar y empezar desde él. Dibuja un anillo de cristales
+alrededor del jugador, en unas cien líneas, con tres opciones en los ajustes de Radiante:
+
+![Un jugador en un bosque con un anillo de cristales de amatista a su alrededor, iluminados por el sol y con sombra](../images/api/addon-crystals.webp)
+
+Para probarlo:
+
+1. Copia la carpeta y pon el jar de Radiante en su `libs/`.
+2. Con Java 25, ejecuta `gradle build` dentro, o `./gradlew -p examples/addon build` desde una copia del repositorio. El mod
+   sale en `build/libs/`.
+3. Ponlo en tu carpeta `mods` junto a Radiante, entra en un mundo y pulsa `F5` para verte.
+
+Todo está en una sola clase,
+[`Crystals.java`](../../examples/addon/src/main/java/com/example/crystals/Crystals.java), con un comentario en cada paso (en
+inglés). Es la forma más corta de empezar: cambia su nombre y sus formas.
+
+## Un mod de verdad: Radiante Death Light
+
+Minecraft quema a un zombi o a un esqueleto cuando tiene cielo abierto justo encima, esté donde esté el sol. Con trazado de rayos
+las sombras son reales y eso queda raro: arde un mob a la sombra de un muro, y no arde uno bajo un techo pequeño con el sol de
+frente.
+
+Death Light le pregunta a Radiante dónde está el sol y traza rayos hacia él desde la cabeza, la cintura y los pies del mob. Si
+alguno llega, arde. El mod puede dibujar esos rayos: amarillos los que llegan al sol, rojos los que algo detiene.
+
+![Los mismos esqueletos con sus rayos dibujados: tres amarillos que suben hacia el sol y unos rojos que acaban en el muro](../images/api/deathlight-rays.webp)
+
+La parte que usa Radiante es así de corta:
+
+```java
+// El sol que ilumina el mundo, con la inclinación y el giro que le dio el jugador.
+float radians = level.environmentAttributes().getDimensionValue(EnvironmentAttributes.SUN_ANGLE)
+    * (float) (Math.PI / 180.0);
+Vec3 toSun = RadianteApi.sunDirection(radians);
+
+// Desde la cabeza, la cintura y los pies.
+for (double height : new double[] {0.9, 0.5, 0.1}) {
+    Vec3 from = mob.position().add(0.0, mob.getBbHeight() * height, 0.0);
+    if (blocker(level, from, toSun) == null) {
+        return true; // Le llega el sol: arde.
+    }
+}
+return false; // Está a la sombra.
+```
+
+`blocker` es del propio mod: el trazado de rayos de Minecraft contra los bloques, dejando pasar el cristal y el hielo. Usa dos de
+las tres partes de la API: [`RadianteApi`](#radianteapi) para el sol y [`RadianteAddons`](#radianteaddons) para sus cuatro
+opciones. El código entero está en [GitHub](https://github.com/Gabrieli2806/RadianteDeathLight-26.3-Fabric), con licencia MIT.
+
+> [!TIP]
+> No calcules tú el sol a partir de la hora. El jugador puede inclinar y girar su trayectoria en los ajustes de Radiante, y las
+> sombras de la pantalla no coincidirían con tu mod.
 
 ## RadianteApi
 
@@ -79,7 +154,17 @@ Vec3 toMoon = RadianteApi.moonDirection(sunAngle * (float) (Math.PI / 180.0));
 - `celestialTransform(ángulo)` y `moonTransform(ángulo)`: lo mismo como matriz de rotación, para
   dibujar cosas que se mueven con el cielo.
 
-*Radiante Death Light* usa `sunDirection` para que los no-muertos solo ardan donde les llega el sol
+| Llamada | Devuelve |
+|---|---|
+| `isRayTracingEnabled()` | `boolean` |
+| `sunDirection(float sunAngleRadians)`, `moonDirection(...)` | `Vec3` de longitud 1, del mundo hacia el sol o la luna |
+| `celestialTransform(float sunAngleRadians)` | `Matrix4f`: el sol está en su +y, y el cielo gira sobre su x |
+| `moonTransform(float sunAngleRadians)` | `Matrix4f`: la luna está en su -y |
+
+> [!WARNING]
+> El ángulo va en **radianes** y el `SUN_ANGLE` de Minecraft está en grados: multiplícalo como en el ejemplo.
+
+[Radiante Death Light](#un-mod-de-verdad-radiante-death-light) usa `sunDirection` para que los no-muertos solo ardan donde les llega el sol
 trazado.
 
 ## RadianteGeometry
@@ -116,7 +201,38 @@ RadianteGeometry.registerSubmitter("mymod:holograms", collector -> MyMod.submitH
 - `register(nombre, provider, castsShadows)`: pasa `false` para previsualizaciones, guías y marcadores.
 - Registrar otra vez con el mismo nombre reemplaza el anterior; `unregister(nombre)` lo quita.
 
+Lo que recibe el proveedor en cada fotograma, el `sink`:
+
+| Llamada | Qué es |
+|---|---|
+| `camera()` | Dónde está la cámara, un `Vec3`. **Da tus posiciones relativas a ella:** réstala de la posición en el mundo |
+| `partialTick()` | De 0 a 1, en qué punto entre dos ticks está el fotograma. Úsalo para que el movimiento sea suave |
+| `quads(textura, alpha)` | Un `VertexConsumer` para una textura, por su `Identifier` o su `GpuTexture`. Solo vale para este fotograma |
+
+En cada esquina llama a `addVertex(x, y, z)`, `setColor(r, g, b, a)` y `setUv(u, v)`; cuatro esquinas forman una cara, y un
+triángulo repite la última. Las normales se calculan solas.
+
+| `Alpha` | Para | Coste |
+|---|---|---|
+| `OPAQUE` | Cosas sólidas; se ignora el alfa de la textura | El más bajo |
+| `CUTOUT` | Hojas, rejas: cada píxel está o no está | Bajo |
+| `TRANSLUCENT` | Cristal, hielo: se ve a través | Mayor |
+| `DITHERED` | Fantasmas, vistas previas. El alfa del color dice cuánto se nota | Bajo |
+
+Si algo no aparece:
+
+| Qué pasa | Por qué |
+|---|---|
+| Sale muy lejos o tiembla al caminar | No se restó la posición de la cámara a los vértices |
+| No sale nada | La textura tiene que ser una que el juego haya cargado, y el trazado tiene que estar activado |
+| Se ve con el trazado apagado y no con él encendido | Se dibuja en el render de nivel de Minecraft: dibújalo con un proveedor mientras `isRayTracingEnabled()` |
+| Se mueve a saltos | No se usa `partialTick()` |
+
 ## RadianteAddons
+
+![Ajustes de Radiante con la sección de complementos abierta: Death Light, con su icono y cuatro casillas](../images/api/deathlight-settings.webp)
+
+*Las opciones de Death Light, con su icono y su versión. El mod no tiene pantalla ni archivo propios para ellas.*
 
 Un mod hecho sobre Radiante (un *complemento*) puede poner sus opciones en la pantalla de ajustes de
 Radiante, en vez de escribir su propia pantalla y su propio archivo de configuración. Cuando al menos
@@ -171,6 +287,15 @@ jugador): `if (MyAddonClient.debugRays.get()) { ... }`.
 | `toggle(key, title, tooltip, default)` | una casilla |
 | `cycle(key, title, tooltip, values, default)` (con una función `label` opcional) | un valor que pasa por `values` al hacer clic |
 | `slider(key, title, tooltip, min, max, step, default)` | un deslizador de números enteros |
+
+Cada una devuelve un `Setting`:
+
+| Llamada | Qué hace |
+|---|---|
+| `get()` | El valor en uso. Desde cualquier hilo, tantas veces como quieras |
+| `defaultValue()` | El valor por defecto que diste |
+| `key()` | La clave que diste |
+| `onChange(listener)` | Te avisa con el valor nuevo cuando el jugador aplica un cambio. Devuelve el ajuste, para encadenarlo |
 
 - `id` es el id de tu mod: Radiante muestra la versión del mod junto al título y guarda los valores
   en `radiante/addons/<id>.properties`. Los ids y las claves usan minúsculas, dígitos, `_`, `-` y `.`.

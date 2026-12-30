@@ -25,6 +25,9 @@ Open them with `F6` in a world, or from Options → Video Settings → Radiante 
   again), the right one the live picture's shader pack, which stays chosen. Drag the divider, move it with the mouse
   wheel or Left / Right (Home / End for the edges), the split-frame icon at the top centres it, and holding **Space**
   shows the left side on the whole screen. **Esc** or the arrow icon returns.
+
+  ![Before / After: the left half is Minecraft without Radiante, the right half is ray traced](../images/ui/before-after.png)
+
 - **Search** finds a setting in any section, the advanced ones too: by name, or by its description when no name
   has the words. Capitals and accents do not matter.
 - **Advanced** (bottom) shows the fine-tuning controls of each section in folding groups, and adds the Debug section.
@@ -49,6 +52,7 @@ Each section starts with the few settings most players want, then groups under h
 | [Extras](settings/extras.md) | What Radiante adds beyond ray tracing: wet ground, puddles, snow, wind, biome ambiance, water foam and ripples, seamless glass, held light |
 | [Performance](settings/performance.md) | Light bounces, reflections, cache, parallax, chunk building |
 | [Other and Debug](settings/other-and-debug.md) | Block outline, other mods' overlays; debug views and logs (Advanced) |
+| [Advanced reference](settings/advanced-reference.md) | The fine-tuning settings that only show with **Advanced** on, with ranges and defaults |
 | *A shader pack's name* | That pack's own settings, when one other than Radiante PT is in use |
 | Addons | Options of mods built on Radiante ([API](api.md#radianteaddons)) |
 
@@ -90,7 +94,7 @@ error (**Copy Error** for the pack's author). Each pack keeps its own settings, 
 adds a section named after it, with its presets and settings. **Settings**, on the pack in use, opens
 it.
 
-<!-- Screenshot pending: the Shader Packs screen and a pack's settings page -->
+![A shader pack's own section in the settings: Aether's](../images/ui/pack-settings.png)
 
 Making your own: [Making a shader pack](shader-packs.md).
 

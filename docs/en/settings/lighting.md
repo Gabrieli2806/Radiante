@@ -4,7 +4,7 @@
 
 ![Radiante settings: Lighting](../../images/ui/settings-lighting.png)
 
-| Control | Range | Default | What it does |
+| Control | Range / Values | Default | What it does |
 |---|---|---|---|
 | **Day Brightness** | 0% – 400% | 25% | Sun and sky light by day. |
 | **Night Brightness** | 0% – 400% | 35% | Moon and sky light by night. |
@@ -14,6 +14,7 @@
 | **Adaptive Light Grid** | On / Off | On | Learns per two-block world cell which nearby block lights actually reach surfaces unshadowed (NEE-AT) and picks them more often, mixed with uniform exploration so brightness stays exact. Cuts grain and crawling spots in rooms and caves with many lights while keeping sharp shadows. Needs Block Light Sampling. |
 | **ReSTIR Block Lights** | On / Off | Off | Reuses the light each pixel picked across frames and neighbours. Much less noise in rooms with many lights before denoising, but softer shadows where several lights meet, and a little slower. Needs Block Light Sampling. |
 | **ReSTIR Bounced Light** | On / Off | Off | ReSTIR GI: reuses the first bounce of light each pixel found across frames and neighbouring pixels. Less noise in rooms and caves lit only by bounced light; light that changes (a torch broken, a door opened) may take a moment to follow. Experimental: it can leave dark lines along corners and blotches while the camera moves. |
+| **Light From Glowing Pixels** | On / Off | Off | Light blocks cast their light from the glowing parts of their texture (a redstone lamp's filaments), as Bedrock RTX does, instead of from the whole block. The same amount of light, from more and smaller sources. Needs Block Emission. |
 | **Entity Light Reach** | 8 – 256 blocks | 64 | How far from you glowing dropped items, item frames and end crystals still light their surroundings. Lower is a little faster where there are many. |
 
 ## Changing a held light

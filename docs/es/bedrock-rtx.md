@@ -13,7 +13,9 @@ añade más detalle y materiales.
 3. La primera vez, Radiante lo convierte a un pack LabPBR en `radiante/bedrock_packs/`. Los siguientes arranques usan
    esa copia.
 
-<!-- Captura pendiente: la lista de resource packs con un .mcpack visible y activable -->
+![La pantalla de paquetes de recursos de Minecraft con un .mcpack seleccionado, convertido por Radiante](../images/ui/resource-packs.png)
+
+Minecraft lo pinta en rojo porque no está hecho para esta versión: funciona igual.
 
 | Qué | Cómo se usa |
 |---|---|
@@ -22,8 +24,7 @@ añade más detalle y materiales.
 | Colores de luz de Vibrant Visuals (`local_lighting.json`) | Antorchas, faroles, fogatas y otras luces toman el color del pack. Velas, amatista y otros bloques de la lista reciben una luz puntual de ese color. |
 | Attachables de escudo (p. ej. antorchas de luces dinámicas) | Se dibujan en el escudo en la mano; brilla e ilumina el mundo como una antorcha en la mano. |
 
-<details>
-<summary>Detalles: add-ons, subpacks y límites</summary>
+### Add-ons, subpacks y límites
 
 - Dentro de un `.mcaddon` se encuentran todos los resource packs (carpetas con `manifest.json` y archivos `.mcpack`
   anidados). Si hay varios, se apilan en el orden encontrado, el primero arriba.
@@ -36,8 +37,6 @@ añade más detalle y materiales.
   estáticas (lava, froglights, lámparas de redstone) conservan el brillo de su textura.
 - Los archivos comprimidos dentro del pack se desempaquetan hasta un límite de tamaño y cantidad; lo que quede fuera
   sale en el log.
-
-</details>
 
 ## El aspecto de Bedrock RTX
 
@@ -66,7 +65,20 @@ Algunas partes del aspecto usan archivos que vienen con el propio Minecraft Bedr
 Sin Bedrock en este PC, copia esos archivos de otra fuente a `<carpeta del juego>/radiante/bedrock/` con esos nombres
 exactos.
 
-<!-- Captura pendiente: el cielo con Atmósfera en Java y en Bedrock, a la misma hora -->
-<!-- Captura pendiente: la misma escena con un .mcpack activado y desactivado -->
+## Mira la diferencia
+
+Los mismos bloques sin paquete y con Vanilla RTX, un paquete de Bedrock:
+
+<!-- compare -->
+| Sin paquete | Con Vanilla RTX |
+|---|---|
+| ![Bloques de metal solo con las texturas de Minecraft](../images/compare/mcpack-off.webp) | ![Los mismos bloques con el paquete Vanilla RTX](../images/compare/mcpack-on.webp) |
+
+El mismo anochecer con el cielo propio de Radiante y con el de Bedrock, en **Atmósfera**:
+
+<!-- compare -->
+| Atmósfera: Java | Atmósfera: Bedrock |
+|---|---|
+| ![Un río al anochecer bajo el cielo propio de Radiante](../images/compare/atmosphere-java.webp) | ![El mismo río bajo el cielo de Bedrock RTX](../images/compare/atmosphere-bedrock.webp) |
 
 La paridad visual con Bedrock RTX se sigue en el [issue #19](https://github.com/Gabrieli2806/Radiante/issues/19).

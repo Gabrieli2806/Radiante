@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "crystals",
+  "version": "1.0.0",
+  "name": "Crystals",
+  "description": "Example addon for Radiante: crystals that turn around you, with options in Radiante's settings.",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.example.crystals.Crystals"]
+  },
+  "depends": {
+    "minecraft": "~26.4-",
+    "radiante": ">=1.4.0"
+  }
+}
