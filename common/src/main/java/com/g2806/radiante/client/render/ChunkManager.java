@@ -647,6 +647,7 @@ public final class ChunkManager {
         boolean lavaGlow = !pointLights;
         FluidRenderer.Output fluidOutput = VersionCompat.fluidOutput(
             layer -> scratch.writer(layer, atlasId).water(scratch.fluidIsWater).lava(scratch.fluidIsLava).computeQuadNormals(true)
+                .waterLight(scratch.waterLit ? scratch.waterLight : null, scratch.waterX, scratch.waterZ)
                 .unshadeQuads(unshade ? cardinal : null)
                 .albedoEmission(scratch.fluidIsLava && lavaGlow ? Glow.LAVA : 0.0f));
 
@@ -692,6 +693,11 @@ public final class ChunkManager {
                 scratch.windKind = PBRVertexWriter.WIND_NONE;
                 scratch.fluidIsWater = fluidState.is(net.minecraft.tags.FluidTags.WATER);
                 scratch.fluidIsLava = fluidState.is(net.minecraft.tags.FluidTags.LAVA);
+                scratch.waterLit = scratch.fluidIsWater
+                    && !region.getFluidState(scratch.waterAbove.setWithOffset(pos, 0, 1, 0)).is(net.minecraft.tags.FluidTags.WATER)
+                    && scratch.waterLight.read(region, pos);
+                scratch.waterX = SectionPos.sectionRelative(pos.getX());
+                scratch.waterZ = SectionPos.sectionRelative(pos.getZ());
                 fluidRenderer.tesselate(region, pos, fluidOutput, blockState, fluidState);
                 scratch.blockIsGlass = isGlass(blockState);
                 scratch.blockIsBlend = isBlend(blockState);
@@ -708,6 +714,7 @@ public final class ChunkManager {
                 // that is the first fluid of the section there is none yet, and the whole section failed to build.
                 if (scratch.currentWriter() != null) {
                     scratch.currentWriter().computeQuadNormals(false).unshadeQuads(null).water(false).lava(false)
+                        .waterLight(null, 0, 0)
                         .albedoEmission(0.0f);
                 }
             }
@@ -1084,6 +1091,12 @@ public final class ChunkManager {
         private boolean collectPanel;
         private boolean fluidIsWater;
         private boolean fluidIsLava;
+        /** The light on top of the water being written, where it is not the same all over; see WaterLight. */
+        private final WaterLight waterLight = new WaterLight();
+        private final BlockPos.MutableBlockPos waterAbove = new BlockPos.MutableBlockPos();
+        private boolean waterLit;
+        private int waterX;
+        private int waterZ;
         /** The block being written is glass or a glass pane; see PBRVertexWriter.glass. */
         private boolean blockIsGlass;
         /** The block being written is ice, slime or honey; see PBRVertexWriter.blend. */

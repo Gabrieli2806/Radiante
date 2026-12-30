@@ -117,6 +117,10 @@ public final class PBRVertexWriter implements VertexConsumer, AutoCloseable {
     private long emissionTint = -1;
     private static final int EMISSION_TINT_FLAG = 1 << 21;
     private boolean water;
+    /** The light of the water block being written, corner by corner, and where in the section it is; null for its own. */
+    private WaterLight waterLight;
+    private int waterX;
+    private int waterZ;
     private boolean rain;
     private boolean snowfall;
     private boolean held;
@@ -244,6 +248,14 @@ public final class PBRVertexWriter implements VertexConsumer, AutoCloseable {
      */
     public PBRVertexWriter water(boolean water) {
         this.water = water;
+        return this;
+    }
+
+    /** The light on top of the water block that is written next, at (x, z) in its section; null leaves the face's own. */
+    public PBRVertexWriter waterLight(WaterLight light, int x, int z) {
+        this.waterLight = light;
+        this.waterX = x;
+        this.waterZ = z;
         return this;
     }
 
@@ -748,6 +760,12 @@ public final class PBRVertexWriter implements VertexConsumer, AutoCloseable {
             MemoryUtil.memPutFloat(v + OFF_NORM, nx);
             MemoryUtil.memPutFloat(v + OFF_NORM + 4, ny);
             MemoryUtil.memPutFloat(v + OFF_NORM + 8, nz);
+            if (this.waterLight != null && Math.abs(ny) > 0.5f) {
+                float x = MemoryUtil.memGetFloat(v + OFF_POS) - this.waterX;
+                float z = MemoryUtil.memGetFloat(v + OFF_POS + 8) - this.waterZ;
+                MemoryUtil.memPutInt(v + OFF_LIGHT_UV, this.waterLight.blockAt(x, z));
+                MemoryUtil.memPutInt(v + OFF_LIGHT_UV + 4, this.waterLight.skyAt(x, z));
+            }
             if (unshade != 1.0f && MemoryUtil.memGetInt(v + OFF_USE_COLOR) != 0) {
                 for (int c = 0; c < 3; c++) {
                     long channel = v + OFF_COLOR + (long) c * 4;
