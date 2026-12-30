@@ -98,7 +98,9 @@ public final class RadianteRenderer {
         /** No build of the native renderer exists for this operating system or CPU (macOS, Windows on ARM...). */
         UNSUPPORTED_PLATFORM,
         /** The native renderer exists for this platform but its library did not load (a missing runtime...). */
-        NATIVE_LOAD_FAILED
+        NATIVE_LOAD_FAILED,
+        /** Sodium is installed, and the native renderer was left out for it (RadianteClient.ensureNativeLoaded). */
+        SODIUM
     }
 
     private static Failure failure = Failure.NOT_VULKAN;

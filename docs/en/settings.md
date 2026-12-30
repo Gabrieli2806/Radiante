@@ -81,9 +81,8 @@ are. It says which shader pack it was made with when that is not the one in use.
 - Packs you add: drop the `.zip` on this screen, or put it in `radiante/shaderpacks/` (**Open Folder**), as a `.zip` or a folder. This is Radiante's own
   folder, not the `shaderpacks/` folder Iris and OptiFine use.
 
-Iris can be installed alongside. While Iris has one of its own shader packs on, ray tracing waits and Iris draws
-that pack, as the two drew over each other; a notice says so, and ray tracing returns when the Iris pack is turned
-off. Iris with no pack on changes nothing.
+Radiante stays off while Sodium is installed, and so with Iris, which needs it:
+a notice says so when the game opens. Remove Sodium and restart to use Radiante.
 
 Select a pack and press **Use**. If it fails to load or compile, Radiante goes back to Radiante PT and shows the
 error (**Copy Error** for the pack's author). Each pack keeps its own settings, and a pack other than Radiante PT

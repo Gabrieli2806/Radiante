@@ -15,7 +15,7 @@ import net.minecraft.network.chat.Component;
  * OpenGL by the player, OpenGL forced for one session after a start that never finished (often a second instance
  * opened at the same time), a graphics card that cannot ray trace, or a renderer that failed to start on one that
  * can. Each was once told as an unsupported graphics card. Without the native renderer at all (no build for this
- * operating system or CPU, or a library that did not load) it says so too, and it is also what the settings open to
+ * operating system or CPU, a library that did not load, or Sodium installed) it says so too, and it is also what the settings open to
  * then, so this screen must not reach native code.
  */
 public class UnsupportedHardwareScreen extends Screen {
@@ -30,7 +30,8 @@ public class UnsupportedHardwareScreen extends Screen {
         NO_RAY_TRACING(""),
         INIT_FAILED("init_failed"),
         UNSUPPORTED_PLATFORM("platform"),
-        NATIVE_LOAD_FAILED("native_load_failed");
+        NATIVE_LOAD_FAILED("native_load_failed"),
+        SODIUM("sodium");
 
         private final String suffix;
 
@@ -62,6 +63,7 @@ public class UnsupportedHardwareScreen extends Screen {
             case INIT_FAILED -> Reason.INIT_FAILED;
             case UNSUPPORTED_PLATFORM -> Reason.UNSUPPORTED_PLATFORM;
             case NATIVE_LOAD_FAILED -> Reason.NATIVE_LOAD_FAILED;
+            case SODIUM -> Reason.SODIUM;
             case NOT_VULKAN -> choseOpenGl() || !Options.openGlAfterFailedStart ? Reason.OPENGL : Reason.FAILED_START;
         };
     }
@@ -117,7 +119,7 @@ public class UnsupportedHardwareScreen extends Screen {
                 }).width(WIDGET_WIDTH).build());
             }
             // Nothing to switch: a restart is all it takes.
-            case FAILED_START, INIT_FAILED, UNSUPPORTED_PLATFORM, NATIVE_LOAD_FAILED ->
+            case FAILED_START, INIT_FAILED, UNSUPPORTED_PLATFORM, NATIVE_LOAD_FAILED, SODIUM ->
                 layout.addChild(continueButton());
         }
 
