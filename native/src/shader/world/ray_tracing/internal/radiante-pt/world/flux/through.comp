@@ -36,8 +36,9 @@ void main() {
     // A pack may lay something on the water that is not seen through: foam (hooks/water_surface.glsl).
     bool water = radianteIsWater(s.flags) && s.mat.transmission > 0.0;
     bool glass = (radianteIsGlass(s.flags) || radianteIsBlend(s.flags)) && s.alpha < 0.999;
-    bool veil = !radianteIsWater(s.flags) && s.mode != ALPHA_MODE_OPAQUE && s.mode != ALPHA_MODE_CUTOUT &&
-                (s.alpha < VEIL_SOLID || s.mode == ALPHA_MODE_ADDITIVE || radianteIsSplash(s.flags));
+    bool veil = !radianteIsWater(s.flags) &&
+                (radianteIsSplash(s.flags) || (s.mode != ALPHA_MODE_OPAQUE && s.mode != ALPHA_MODE_CUTOUT &&
+                                               (s.alpha < VEIL_SOLID || s.mode == ALPHA_MODE_ADDITIVE)));
     if (!boat && !beam && !cloud && !water && !glass && !veil) {
         record.z &= ~FLUX_THROUGH;
         imageStore(fluxStateImage, ivec3(pixel, FLUX_HIT), record);
@@ -126,7 +127,7 @@ void main() {
         if (radianteIsSplash(s.flags)) {
             // A drop of water: clear, with the light around it on it, not the dark blue of its picture.
             colour = lit;
-            share *= 0.3;
+            share *= 0.5;
         }
     }
     shown += view.through * colour * share;
@@ -150,8 +151,14 @@ void main() {
     // Half of the glass's colour at each of the two faces of a block (pt/pt_glass.glsl), and both at once: only what is held
     // shows the view its far side.
     if (glass) {
-        vec3 tint = clamp(viewGlassTint(s.stored, s.alpha), vec3(0.0), vec3(1.0));
-        view.through *= radianteIsHeld(s.flags) ? sqrt(tint) : tint;
+        // A Bedrock pack paints its glass to be looked through face by face, by its colour as light: pale, and as deep as it is
+        // meant after the two of a block. Taken once, as vanilla's, its ice came out washed out.
+        vec3 tint = clamp(viewGlassTint(g_fluxAuthored ? s.tint : s.stored, s.alpha), vec3(0.0), vec3(1.0));
+        if (radianteIsHeld(s.flags)) {
+            view.through *= g_fluxAuthored ? tint : sqrt(tint);
+        } else {
+            view.through *= g_fluxAuthored ? tint * tint : tint;
+        }
     }
     if (water) {
         if (!inWater && !straight) { direction = refract(direction, normal, eta); }
