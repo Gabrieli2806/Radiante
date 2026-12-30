@@ -331,6 +331,31 @@ final class LodTerrain {
                 + "sections without a free slot ({} tiles)", holes, slotsExhausted, this.tiles.size());
         }
         slotsExhausted = 0;
+        if (com.g2806.radiante.client.option.Options.debugLogging && now - this.lastSummary > 5_000_000_000L) {
+            this.lastSummary = now;
+            RadianteRenderer.LOGGER.info("[lod] {}", summary(selection.generates));
+        }
+    }
+
+    private long lastSummary;
+
+    /** Debug: per level of detail, sections drawn / wanted, and what Distant Horizons has: all, part, nothing. */
+    private String summary(boolean generates) {
+        int[][] counts = new int[COARSEST_DETAIL + 1][5];
+        for (Tile tile : this.tiles.values()) {
+            counts[tile.detail][0] += tile.builtOnce ? 1 : 0;
+            counts[tile.detail][1]++;
+        }
+        for (Map.Entry<Long, Availability> entry : this.availability.entrySet()) {
+            counts[Tile.detailOf(entry.getKey())][2 + DhData.COMPLETE - entry.getValue().coverage()]++;
+        }
+        StringBuilder text = new StringBuilder(generates ? "generates;" : "nothing more is generated;");
+        for (int detail = COARSEST_DETAIL; detail >= DhData.BLOCK_SECTION_DETAIL; detail--) {
+            int[] c = counts[detail];
+            text.append(" detail ").append(detail).append(": ").append(c[0]).append('/').append(c[1]).append(" (")
+                .append(c[2]).append(' ').append(c[3]).append(' ').append(c[4]).append(')');
+        }
+        return text.toString();
     }
 
     private int slotsExhausted;
@@ -399,6 +424,7 @@ final class LodTerrain {
         private final int maxLoadedChunkZ;
         private final int marginChunks;
         private final long now;
+        private final boolean generates;
 
         Selection(ClientLevel level, Vec3 camera, int distance, int chunkX, int chunkZ, int loadedRadius,
                   int marginChunks, long now) {
@@ -411,6 +437,10 @@ final class LodTerrain {
             this.maxLoadedChunkZ = chunkZ + loadedRadius;
             this.marginChunks = marginChunks;
             this.now = now;
+            // On a server Distant Horizons says it can, and then asks a server that may not have it: only what has come
+            // back tells.
+            this.generates = DhData.canGenerate(LodTerrain.this.dhLevel)
+                && (Minecraft.getInstance().hasSingleplayerServer() || LodTerrain.this.lastGenerated != 0L);
         }
 
         /** Chooses what draws this section's area; true when all of it is drawn by geometry already built. */
@@ -490,7 +520,9 @@ final class LodTerrain {
             // columns of them long before all (the ones it read from chunks the player passed through); the
             // coarse section standing in meanwhile drew blocks dozens wide right beside the real terrain, with
             // every tree and hill in them as a tower. A gap shows only where Distant Horizons has nothing yet.
-            return known.complete() || detail <= DhData.BLOCK_SECTION_DETAIL + 1;
+            // Where nothing more will be generated (a server without Distant Horizons) no section is ever complete, and
+            // the coarser one has the same gaps: waiting for it, all the far terrain stayed in its coarsest (#87).
+            return known.complete() || detail <= DhData.BLOCK_SECTION_DETAIL + 1 || !this.generates;
         }
 
         private void keepBuiltInside(int detail, int x, int z) {
@@ -591,6 +623,7 @@ final class LodTerrain {
         this.level = null;
         this.dhLevel = null;
         this.generation = -1;
+        this.lastGenerated = 0L;
         this.reach = 0.0f;
         this.lastSelectX = Double.NaN;
         this.lastSpeedX = Double.NaN;
@@ -954,6 +987,10 @@ final class LodTerrain {
         /** Detail in the top 6 bits, then 29 bits each of x and z; section coordinates stay well inside that. */
         static long key(int detail, int x, int z) {
             return (long) detail << 58 | ((long) x & 0x1FFFFFFFL) << 29 | (long) z & 0x1FFFFFFFL;
+        }
+
+        static int detailOf(long key) {
+            return (int) (key >>> 58);
         }
     }
 }

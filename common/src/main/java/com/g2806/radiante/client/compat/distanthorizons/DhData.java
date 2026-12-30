@@ -398,6 +398,15 @@ final class DhData {
         return true;
     }
 
+    /**
+     * Whether Distant Horizons can fill in what it lacks here. On a server without it, it cannot: all there will ever be
+     * is what the player has been near.
+     */
+    static boolean canGenerate(Object level) {
+        FullDataSourceProviderV2 provider = provider(level);
+        return provider != null && provider.canRetrieveMissingDataSources();
+    }
+
     private static @Nullable FullDataSourceProviderV2 provider(Object level) {
         AbstractDhWorld world = SharedApi.getAbstractDhWorld();
         if (world == null) {
