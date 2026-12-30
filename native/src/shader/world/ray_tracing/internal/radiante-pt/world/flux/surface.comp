@@ -73,6 +73,8 @@ void main() {
     } else {
         shown += view.through * fluxGlow(s, true);
     }
+    // Its reflection starts there as well: from inside the rock it showed the lava.
+    vec3 place = (view.flags & FLUX_ON_HAND) != 0u ? fluxHandPlace(s.position) : s.position;
     // Metal has no light of its own to gather: its ray goes to what it reflects, the more astray the rougher it is. So does that
     // of anything smooth, as far as it reflects: a puddle, polished stone, ground a pack wets.
     vec3 weight = view.through * reflectionAlbedoGuide(s.mat.f0, s.mat.roughness, abs(dot(direction, s.normal)));
@@ -103,7 +105,7 @@ void main() {
             float grazing = clamp(1.0 - abs(dot(direction, s.normal)), 0.0, 1.0);
             weight = view.through * (s.mat.f0 + (vec3(1.0) - s.mat.f0) * pow(grazing, 5.0));
         }
-        vec3 from = s.position + s.face * 0.002;
+        vec3 from = place + s.face * 0.002;
         fluxMoveReflection(origin, direction, leaning, s.position, from, mirrored);
         view.flags |= FLUX_MIRRORS;
         imageStore(fluxStateImage, ivec3(pixel, FLUX_MIRROR), uvec4(floatBitsToUint(from), fluxPackNormal(mirrored)));
@@ -111,6 +113,6 @@ void main() {
     }
     imageStore(fluxLightImage, ivec3(pixel, FLUX_SHOWN), vec4(shown, 0.0));
     fluxStoreView(pixel, view);
-    if ((view.flags & FLUX_ON_HAND) != 0u) { s.position = fluxHandPlace(s.position); }
+    s.position = place;
     fluxStoreSurface(pixel, s);
 }
