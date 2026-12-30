@@ -3,6 +3,7 @@
 #include "prism/util/start_timer.hpp"
 
 #include "prism/gpu/diagnostics.hpp"
+#include "prism/gpu/display_timing.hpp"
 #include "prism/gpu/instance.hpp"
 #include "prism/gpu/micromap.hpp"
 #include "prism/gpu/physical_device.hpp"
@@ -703,6 +704,10 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
     // Ray queries: shadow rays that only ask whether something is in the way, traced inline in the shader that
     // asks instead of through the shadow hit group.
     if (extensions.offered(VK_KHR_RAY_QUERY_EXTENSION_NAME)) extensions.request(VK_KHR_RAY_QUERY_EXTENSION_NAME);
+    // Android shows a frame at the moment it is told, instead of at the first refresh after it is done.
+    if (extensions.offered(VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME)) {
+        extensions.request(VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME);
+    }
     // The driver's own budget of video memory for the game, other programs' use taken off; without it the allocator
     // takes four fifths of the card's memory, and Automatic Texture Detail could not tell a card shared with a
     // browser and a video from an idle one.
@@ -846,6 +851,7 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
 
     volkLoadDevice(*outDevice);
     framegen::Reflex::setDevice(*outDevice, reflexEnabled);
+    DisplayTiming::setEnabled(extensions.enabled(VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME));
     installQueueLockHooks();
     diagnostics::setCheckpointsEnabled(extensions.enabled(VK_NV_DEVICE_DIAGNOSTIC_CHECKPOINTS_EXTENSION_NAME));
     diagnostics::setPipelineStatsEnabled(pipelineStatsEnabled);

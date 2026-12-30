@@ -58,6 +58,10 @@ Qualcomm's:
 - The history's alpha counts how much was gathered at a place. New ground starts from nothing and is clean in some ten
   frames; what changes by itself (smoke, flames, moving water, told by the alpha of the traced picture) never gathers much.
 - Where nothing moves and enough was gathered, the picture so far counts for 95 %.
+- Where the picture moves, what was gathered counts for at least 0.4 of what it did. Qualcomm's lets it count for no more than
+  the frame's own samples, and with nine pixels of the screen to one traced most have next to none: turning, leaves and stone
+  became a grid of dots. The history is read by a cubic instead of straight, or a wall one walks along goes soft. Against
+  the same place at rest, a turn is off by 2.1 of 255 where it was 3.2 (DLSS on a PC: 1.7), for the same time on the phone.
 - The nine samples are worked out in 16 bit numbers, of which an Adreno does two at a time.
 
 The hook points of shader packs that see a surface or the light on it are called from `flux_hooks.glsl`, which says how what a
@@ -119,11 +123,22 @@ its width and height, 6 at half. Warm, it allows 832 or 525 MHz; on its charger 
   `output_upscaler.cpp`), in one pass: FSR 1's two took a tenth of the frame.
 - `PhoneHeat.java` asks for 60 or 30 frames a second, the most that fits in four fifths of the allowed clock. Where not
   even 30 have fitted for ten seconds the picture gets smaller, down to 45 % of those pixels. It asks for less at once, and for
-  more only after a minute, longer each time that proved too much. A phone that does not tell its clock starts at 30, and is
+  more only after a minute, longer each time that proved too much. While something else holds the frames back it learns
+  nothing: a rested GPU's clock made a frame look twice as dear. A phone that does not tell its clock starts at 30, and is
   judged by the frames it makes with its GPU busy. Keep the Phone Cool turns all of it off.
 - `PhoneStart.java` brings Minecraft's own settings down once, at the first start: 6 chunks, 5 simulated, 60 frames a
   second. Its graphics preset gives a phone 16 chunks. `QualityPreset` has levels of their own for phones; at a computer's,
   Low meant more chunks than that. Try a change with these, not with settings of your own, and on both screens.
+- **Memory** (`PhoneMemory.java`, told by the launcher): the picture is made smaller only where it has been short for six
+  seconds, as a world that loads takes the last of it for a moment: to 70 % of its pixels, and to 45 % with less than 1000 MB
+  left. It grows back once there has been some to spare for a minute.
+- **The window's state** is not to be relied on. A launcher may say that the game was put aside and never that it is back,
+  and Minecraft then holds itself to ten frames a second; what is touched counts as in sight (`BackgroundFramerateMixin`).
+- **When a frame is shown** (`FramePace.java`, `gpu/display_timing.hpp`): held at 30 on a screen of 60, each frame has to stand
+  for two refreshes. Shown as soon as it was done, 71 % did on a Galaxy Z Fold 7 and the others stood for one or three, and a
+  turn looked uneven at a steady 30. With the moment told to Android (`VK_GOOGLE_display_timing`) 94 to 97 % do, for some
+  17 ms from the frame to the screen. Frame times do not show this, as they are the same either way: look at
+  `present2present` in `dumpsys SurfaceFlinger --timestats -dump`. `RADIANTE_NO_FRAME_PACE=1` leaves it off, to compare.
 - **Another size is a rebuild of the pipeline**, so a rebuild has to be short and not be seen. It takes a quarter of a second
   on the Fold. Of the two and more it took, most went into the `[Build]` lines, which counted the process's memory regions
   before and after each of seventy pipelines (`memoryNow` in `gpu/diagnostics.cpp`; now once a second at the most). What the

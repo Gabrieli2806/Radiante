@@ -2,6 +2,7 @@
 #include "prism/util/start_timer.hpp"
 #include "prism/gpu/device.hpp"
 #include "prism/gpu/diagnostics.hpp"
+#include "prism/gpu/display_timing.hpp"
 #include "prism/gpu/instance.hpp"
 #include "prism/gpu/physical_device.hpp"
 #include "prism/gpu/queue_lock.hpp"
@@ -271,6 +272,13 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy
                                                                                                     jclass,
                                                                                                     jlong presentInfo) {
     jni::guard("[Radiante] reflexChainPresent", [presentInfo] { Reflex::chainPresent(jni::as<void *>(presentInfo)); });
+}
+
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy_showAt(JNIEnv *, jclass, jlong presentInfo,
+                                                                                        jlong nanoseconds) {
+    jni::guard("[Radiante] showAt", [presentInfo, nanoseconds] {
+        gpu::DisplayTiming::showAt(jni::as<VkPresentInfoKHR *>(presentInfo), static_cast<uint64_t>(nanoseconds));
+    });
 }
 
 JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_RendererProxy_setOverlayDepthTarget(

@@ -73,8 +73,7 @@ public final class PhoneHeat {
     private static double megacycles;
     /** Null before the first look. */
     private static Step held;
-    /** Once it was, for the rest of the game: growing back would take the memory it was given up for. */
-    private static boolean shortOfMemory;
+    private static final PhoneMemory.Watch MEMORY = new PhoneMemory.Watch();
 
     private PhoneHeat() {
     }
@@ -98,12 +97,12 @@ public final class PhoneHeat {
         return Math.min(asked, held.fps());
     }
 
-    /** The most pixels the world is to be drawn with now: fewer for the heat, and the fewest once memory runs out. */
+    /** The most pixels the world is to be drawn with now: fewer for the heat, and once memory runs out. */
     static double mostPixels() {
         if (held == null || !applies()) {
             return ANY;
         }
-        return (shortOfMemory ? STEPS[STEPS.length - 1] : held).pixels() * OutputResolution.PHONE_PIXELS;
+        return Math.min(held.pixels(), MEMORY.pixels()) * OutputResolution.PHONE_PIXELS;
     }
 
     private static boolean applies() {
@@ -133,11 +132,16 @@ public final class PhoneHeat {
         double chosen = size[2] > 0 ? share(wanted[0], wanted[1]) : 1.0;
         // As if the frame had a phone's usual pixels, so that a smaller one is not taken for a cooler phone.
         double ms = frameMs(Pipeline.gpuStats()) / cost(drawn);
-        if (!shortOfMemory && PhoneMemory.level() >= PhoneMemory.CRITICAL) {
-            shortOfMemory = true;
-            RadianteClient.LOGGER.warn("[Phone] almost out of memory: the world is drawn smaller for the rest of the game");
+        FramePace.frameTakes(ms * cost(drawn));
+        if (MEMORY.look(PhoneMemory.level(), PhoneMemory.left())) {
+            RadianteClient.LOGGER.warn(MEMORY.isShort() ? "[Phone] almost out of memory: the world is drawn with {} % of the usual pixels"
+                : "[Phone] memory to spare again: the world is drawn at its size", Math.round(100.0 * MEMORY.pixels()));
         }
         Step before = held;
+        int fps = Minecraft.getInstance().getFps();
+        if (before != null && slowedByOthers(fps, before.fps(), ms * cost(drawn))) {
+            return;
+        }
         if (allowed > 0) {
             if (ms > 0.0 && running > 0) {
                 double now = ms * running / 1000.0;
@@ -145,7 +149,7 @@ public final class PhoneHeat {
             }
             held = PACE.next(megacycles, allowed, chosen);
         } else {
-            held = PACE.nextUntold(ms, Minecraft.getInstance().getFps(), chosen);
+            held = PACE.nextUntold(ms, fps, chosen);
         }
         if (!held.equals(before)) {
             RadianteClient.LOGGER.info("[Phone] {} frames a second with {} % of the usual pixels: {}", held.fps(),
@@ -154,6 +158,15 @@ public final class PhoneHeat {
                     + Math.round(megacycles * 10.0) / 10.0 + " million cycles"
                     : "a usual frame takes " + Math.round(ms) + " ms, and it does not tell its GPU's clock");
         }
+    }
+
+    /**
+     * Whether something else holds the frames back: far fewer than asked for, with a GPU that has little to do. It then runs
+     * at whatever clock, and its times say nothing of what a frame costs: at ten frames a second one passed for twice as
+     * dear, and the picture was made smaller for it.
+     */
+    static boolean slowedByOthers(int fps, int asked, double ms) {
+        return fps > 0 && fps < 0.6 * asked && ms * fps < 600.0;
     }
 
     private static int megahertz(String name) {
