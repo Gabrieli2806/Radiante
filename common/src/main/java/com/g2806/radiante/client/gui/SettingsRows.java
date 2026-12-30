@@ -52,9 +52,6 @@ abstract class SettingsRows extends SettingsUpscalerRows {
     /** Measures the machine and chooses the settings for it. */
     abstract void startOptimizeGpu();
 
-    // The one option that only takes effect after a restart; kept to mark it on the list.
-    OptionInstance<?> hdrToggle;
-
     SettingsRows(Component title, net.minecraft.client.Options options) {
         super(title, options);
     }
@@ -958,24 +955,22 @@ abstract class SettingsRows extends SettingsUpscalerRows {
     }
 
     /**
-     * HDR display output. The window's format is picked when it is created, so the toggle takes effect after a
-     * restart; its tooltip says whether HDR is running now. The brightness sliders apply at once.
+     * HDR display output. The window goes over to it on Apply (HdrDisplay); the toggle's tooltip says when it is on and
+     * not running, as with HDR off in Windows.
      */
     private void addHdrOptions() {
-        String tooltipKey = com.g2806.radiante.client.hdr.HdrDisplay.isActive() ? "options.radiante.hdr_output.tooltip"
-            : staged("hdrOutput", Options.hdrOutput) ? "options.radiante.hdr_output.tooltip_pending"
-                : "options.radiante.hdr_output.tooltip";
+        String tooltipKey = Options.hdrOutput && !com.g2806.radiante.client.hdr.HdrDisplay.isActive() ? "options.radiante.hdr_output.tooltip_pending"
+            : "options.radiante.hdr_output.tooltip";
         OptionInstance<Boolean> toggle = OptionInstance.createBoolean("options.radiante.hdr_output",
             OptionInstance.cachedConstantTooltip(Component.translatable(tooltipKey)), staged("hdrOutput", Options.hdrOutput), value -> {
                 stage("hdrOutput", value);
                 refreshQualityLater();
             });
-        this.hdrToggle = toggle;
         if (!staged("hdrOutput", Options.hdrOutput)) {
             addRows(toggle);
             return;
         }
-        // The guided way to set the two sliders below; it needs the HDR window, which a restart may still have to give.
+        // The guided way to set the two sliders below; it needs the HDR window, which comes on Apply.
         if (com.g2806.radiante.client.hdr.HdrDisplay.isActive()) {
             addRows(toggle, actionRow("options.radiante.hdr_calibration", this::openHdrCalibration));
         } else {

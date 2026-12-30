@@ -385,20 +385,6 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         return usingDlss() ? Presets.RT_DLSSRR : this.pendingPreset;
     }
 
-    /** HDR output chosen differently from what the window was created with. */
-    boolean hdrPending() {
-        return staged("hdrOutput", Options.hdrOutput) != com.g2806.radiante.client.hdr.HdrDisplay.isActive();
-    }
-
-    /** What the player changed that needs the game started again, for the notice after leaving. */
-    List<Component> restartChanges() {
-        List<Component> changes = new ArrayList<>();
-        if (hdrPending()) {
-            changes.add(Component.translatable("options.radiante.hdr_output"));
-        }
-        return changes;
-    }
-
     /** The FSR or XeSS modes when the chosen pipeline has one of those upscalers; null otherwise. */
     List<String> upscalerModes() {
         if (this.pendingPreset != null && this.pendingPreset.usesFsr()) {

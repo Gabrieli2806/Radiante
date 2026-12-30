@@ -9,11 +9,12 @@ On an HDR display, sunlight, lava, lamps and reflections go brighter than white 
 1. Turn HDR on in Windows: Settings → System → Display → HDR, for your monitor. A monitor that supports HDR is not
    enough: Windows has to be using it.
 2. In Radiante, turn on **HDR Output** (Image section).
-3. **Restart the game.** Until then the setting says it is on but not running yet.
+3. Press **Apply**: the window goes over to HDR at once. If the setting says it is on but not running, HDR is off in
+   Windows for the display the game is on.
 
 | Control | Range | Default | Applies |
 |---|---|---|---|
-| HDR Output | On / Off | Off | After a restart |
+| HDR Output | On / Off | Off | On Apply |
 | HDR Peak Brightness | 200 – 4000 nits | 1000 | On Apply |
 | HDR Paper White | 80 – 400 nits | 200 | On Apply |
 

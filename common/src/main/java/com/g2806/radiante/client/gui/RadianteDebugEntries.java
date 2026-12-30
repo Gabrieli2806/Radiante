@@ -122,7 +122,7 @@ public final class RadianteDebugEntries {
                 displayer.addToGroup(DebugGroups.MISC, com.g2806.radiante.client.hdr.HdrDisplay.isActive()
                     ? String.format(Locale.ROOT, "HDR: on (scRGB), peak %d nits, paper white %d nits%s",
                         Options.hdrPeakNits, Options.hdrPaperWhiteNits, Options.hdrDebugView ? ", debug view" : "")
-                    : "HDR: not running (restart, and check HDR is on in Windows)");
+                    : "HDR: not running (check HDR is on in Windows)");
             }
         });
         // Its line is Minecraft's own frame rate line (withFramesOnScreen); the entry is what hides it in F3 + F6.

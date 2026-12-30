@@ -10,8 +10,7 @@ import org.lwjgl.vulkan.VkSurfaceFormatKHR;
  *
  * With the option on, the window's swapchain is created as 16-bit float scRGB (linear, sRGB primaries, 1.0 = 80
  * nits) when the display offers it; Windows then converts it for the monitor, at whatever depth the monitor is
- * driven with (10 or 12 bits). The swapchain is only picked when the window is created, so the option needs a
- * restart. The frame is composed for it at present time by the native HdrOutput (see HdrPresentMixin).
+ * driven with (10 or 12 bits). The swapchain is made again when the option, or the display's own state, changes. The frame is composed for it at present time by the native HdrOutput (see HdrPresentMixin).
  */
 public final class HdrDisplay {
 
@@ -25,6 +24,67 @@ public final class HdrDisplay {
     private HdrDisplay() {
     }
 
+    /** How often the display is asked whether it is in HDR, while HDR Output is on. */
+    private static final long WATCH_NS = 2_000_000_000L;
+    /** So many frames in a row without a composition, and the window goes back to SDR for this session. */
+    private static final int MOST_FAILURES = 240;
+
+    /** What Windows says of the display the window is on: -1 not known, 0 in SDR, 1 in HDR. */
+    private static volatile int displayState = -1;
+    private static volatile boolean watching;
+    private static long lastWatch;
+    /** Whether the surface had an HDR format the last time it was asked for one. */
+    private static volatile boolean offered = true;
+    private static int failures;
+    private static volatile boolean failed;
+
+    private static boolean wanted() {
+        return Options.hdrOutput && !failed && displayState != 0;
+    }
+
+    /**
+     * Once a frame, after it is presented: whether the window has to go over to HDR or back. It does with HDR Output, with
+     * HDR switched in Windows, and with the window moved to another display. Left in HDR on a display that is not, white was
+     * shown far too bright; left in SDR, HDR waited for the next start.
+     */
+    public static boolean needsReconfigure() {
+        if (!RadianteClient.isNativeLoaded()) {
+            return false;
+        }
+        long now = System.nanoTime();
+        if (Options.hdrOutput && !watching && (displayState < 0 || now - lastWatch > WATCH_NS)) {
+            lastWatch = now;
+            watching = true;
+            var window = net.minecraft.client.Minecraft.getInstance().getWindow();
+            int x = window.getX() + window.getScreenWidth() / 2;
+            int y = window.getY() + window.getScreenHeight() / 2;
+            // Asking takes some milliseconds: not on the render thread.
+            Thread.ofVirtual().name("Radiante HDR display").start(() -> {
+                try {
+                    int state = devDisplayState >= 0 ? devDisplayState : HdrProxy.displayState(x, y);
+                    if (state != displayState) {
+                        RadianteClient.LOGGER.info("HDR Output: the display is {}", state == 1 ? "in HDR"
+                            : state == 0 ? "not in HDR; turn it on in the Windows display settings" : "of an unknown state");
+                        displayState = state;
+                        offered = true;
+                    }
+                } finally {
+                    watching = false;
+                }
+            });
+        }
+        return wanted() ? !active && offered : active;
+    }
+
+    /** Whether this frame was composed for HDR. Shown without that, the picture is washed out and dark. */
+    public static void composed(boolean done) {
+        failures = done ? 0 : failures + 1;
+        if (failures == MOST_FAILURES) {
+            failed = true;
+            RadianteClient.LOGGER.warn("The HDR picture could not be made; the window goes back to SDR");
+        }
+    }
+
     /** Whether the window was created as an HDR (scRGB) swapchain. */
     public static boolean isActive() {
         return active;
@@ -35,7 +95,7 @@ public final class HdrDisplay {
      * Called whenever Minecraft (re)creates the swapchain.
      */
     public static VkSurfaceFormatKHR pick(VkSurfaceFormatKHR.Buffer formats) {
-        if (!Options.hdrOutput) {
+        if (!wanted()) {
             active = false;
             syncTarget();
             return null;
@@ -46,6 +106,7 @@ public final class HdrDisplay {
                     RadianteClient.LOGGER.info("HDR output on: scRGB swapchain");
                 }
                 active = true;
+                offered = true;
                 syncTarget();
                 return format;
             }
@@ -55,6 +116,7 @@ public final class HdrDisplay {
                 + "Is HDR turned on in the Windows display settings?");
             loggedUnavailable = true;
         }
+        offered = false;
         active = false;
         syncTarget();
         return null;
@@ -75,6 +137,8 @@ public final class HdrDisplay {
 
     /** Development override so automated runs can exercise the full HDR pipeline on an SDR desktop. */
     public static volatile boolean devOverrideActive;
+    /** Development: what the display is taken to be, as displayState has it; -1 asks Windows. */
+    public static volatile int devDisplayState = -1;
     private static volatile String pendingPreviewPath;
 
     public static void requestPreviewCapture(String path) {

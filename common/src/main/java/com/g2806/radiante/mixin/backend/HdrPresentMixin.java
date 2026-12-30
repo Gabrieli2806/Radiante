@@ -8,17 +8,25 @@ import com.g2806.radiante.client.render.FrameGeneration;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.renderpearl.backend.api.CommandEncoderBackend;
 import com.mojang.renderpearl.backend.vulkan.VulkanConst;
+import com.mojang.renderpearl.backend.vulkan.VulkanDevice;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuSurface;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuTexture;
+import java.nio.IntBuffer;
+import org.lwjgl.system.MemoryStack;
+import org.lwjgl.vulkan.KHRSurface;
 import org.lwjgl.vulkan.VK12;
 import org.lwjgl.vulkan.VkCommandBuffer;
 import org.lwjgl.vulkan.VkImageBlit;
+import org.lwjgl.vulkan.VkPhysicalDevice;
 import org.lwjgl.vulkan.VkSurfaceFormatKHR;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -35,6 +43,52 @@ public abstract class HdrPresentMixin {
     private int swapchainWidth;
     @Shadow
     private int swapchainHeight;
+
+    @Shadow
+    @Final
+    private VulkanDevice device;
+    @Shadow
+    @Final
+    private long surface;
+    @Shadow
+    @Final
+    @Mutable
+    private int swapchainImageFormat;
+
+    @Shadow
+    public abstract VkSurfaceFormatKHR pickSwapchainSurfaceFormat(VkSurfaceFormatKHR.Buffer formats);
+
+    /**
+     * Minecraft picks the window's format once, with the surface. Picked again here when HDR is to start or stop, so that
+     * it does without the game being started again.
+     */
+    @Inject(method = "configure", at = @At("HEAD"))
+    private void radiante$pickAgain(CallbackInfo ci) {
+        if (!HdrDisplay.needsReconfigure()) {
+            return;
+        }
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            VkPhysicalDevice physicalDevice = this.device.vkDevice().getPhysicalDevice();
+            IntBuffer count = stack.callocInt(1);
+            if (KHRSurface.vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, this.surface, count, null)
+                != VK12.VK_SUCCESS || count.get(0) == 0) {
+                return;
+            }
+            VkSurfaceFormatKHR.Buffer formats = VkSurfaceFormatKHR.calloc(count.get(0), stack);
+            if (KHRSurface.vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, this.surface, count, formats)
+                != VK12.VK_SUCCESS) {
+                return;
+            }
+            this.swapchainImageFormat = pickSwapchainSurfaceFormat(formats).format();
+        }
+    }
+
+    /** Minecraft names the ordinary colour space whatever the format is; the one HDR was picked with goes with it. */
+    @ModifyArg(method = "configure", at = @At(value = "INVOKE",
+        target = "Lorg/lwjgl/vulkan/VkSwapchainCreateInfoKHR;imageColorSpace(I)Lorg/lwjgl/vulkan/VkSwapchainCreateInfoKHR;"))
+    private int radiante$hdrColorSpace(int colorSpace) {
+        return HdrDisplay.isActive() ? HdrDisplay.COLOR_SPACE_SCRGB : colorSpace;
+    }
 
     /** The texture being presented this call, for the redirect below. */
     @Unique
@@ -89,9 +143,11 @@ public abstract class HdrPresentMixin {
             // Follow Minecraft's blit in everything but the conversion: it flips the image vertically.
             boolean flipY = regions.srcOffsets(0).y() > regions.srcOffsets(1).y()
                 != regions.dstOffsets(0).y() > regions.dstOffsets(1).y();
-            if (HdrProxy.compose(commandBuffer.address(), srcImage, srcLayout,
+            boolean composed = HdrProxy.compose(commandBuffer.address(), srcImage, srcLayout,
                 VulkanConst.toVk(texture.getFormat()), width, height, dstImage, this.swapchainWidth,
-                this.swapchainHeight, Options.hdrPaperWhiteNits, Options.hdrPeakNits, flipY, Options.hdrDebugView)) {
+                this.swapchainHeight, Options.hdrPaperWhiteNits, Options.hdrPeakNits, flipY, Options.hdrDebugView);
+            HdrDisplay.composed(composed);
+            if (composed) {
                 return;
             }
         }

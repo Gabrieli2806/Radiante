@@ -10,11 +10,12 @@ quedarse en un blanco plano.
 1. Activa HDR en Windows: Configuración → Sistema → Pantalla → HDR, para tu monitor. Que el monitor soporte HDR no
    basta: Windows tiene que estar usándolo.
 2. En Radiante, activa **Salida HDR** (sección Imagen).
-3. **Reinicia el juego.** Hasta entonces el ajuste dice que está activado pero aún no funciona.
+3. Pulsa **Aplicar**: la ventana pasa a HDR al momento. Si el ajuste dice que está activado pero no funciona, el HDR
+   está apagado en Windows para la pantalla donde está el juego.
 
 | Control | Rango | Por defecto | Se aplica |
 |---|---|---|---|
-| Salida HDR | Sí / No | No | Tras reiniciar |
+| Salida HDR | Sí / No | No | Al aplicar |
 | Brillo Máximo HDR | 200 – 4000 nits | 1000 | Al aplicar |
 | Blanco de Papel HDR | 80 – 400 nits | 200 | Al aplicar |
 
