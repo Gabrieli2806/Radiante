@@ -468,6 +468,38 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         return RadianteRenderer.isPhone();
     }
 
+    static final String WATER_SURFACE = "render_pipeline.module.ray_tracing.attribute.water_surface_mode";
+    static final String WATER_REALISTIC = WATER_SURFACE + ".realistic";
+
+    /** A pipeline attribute as the screen stands: changed in the Advanced settings and not applied yet, or applied. */
+    String advancedValue(String module, String attribute) {
+        String staged = this.pendingAdvanced.get(AdvancedOptions.key(module, attribute));
+        return staged != null ? staged : PipelineSettings.getModuleValue(module, attribute);
+    }
+
+    /** Whether there is a realistic look to switch on: volumetric clouds and realistic water, with the tracer chosen here. */
+    boolean offersRealisticLook() {
+        return PipelineSettings.supportsClouds()
+            && PipelineSettings.offeredCloudModes(flux()).contains(PipelineSettings.CLOUD_MODES.get(2))
+            && advancedValue(Pipeline.RAY_TRACING_MODULE_NAME, WATER_SURFACE) != null;
+    }
+
+    /** Whether both are chosen, by the switch or one by one: it is no setting of its own, so it cannot disagree with them. */
+    boolean realisticLook() {
+        return offersRealisticLook() && PipelineSettings.CLOUD_MODES.get(2).equals(chosenClouds())
+            && WATER_REALISTIC.equals(advancedValue(Pipeline.RAY_TRACING_MODULE_NAME, WATER_SURFACE));
+    }
+
+    void setRealisticLook(boolean on) {
+        // Off, the clouds are those of the quality level again, which is asked for while the switch still stands.
+        QualityPreset level = currentQuality();
+        this.pendingCloudMode = PipelineSettings.CLOUD_MODES.get(on ? 2
+            : level == QualityPreset.CUSTOM ? 1 : level.clouds(onPhone()));
+        this.pendingAdvanced.put(AdvancedOptions.key(Pipeline.RAY_TRACING_MODULE_NAME, WATER_SURFACE), on ? WATER_REALISTIC
+            : PipelineSettings.moduleDefaults(Pipeline.RAY_TRACING_MODULE_NAME)
+                .getOrDefault(WATER_SURFACE, WATER_SURFACE + ".bedrock"));
+    }
+
     /** The quality level the current choices match, or Custom. */
     QualityPreset currentQuality() {
         for (QualityPreset quality : QualityPreset.values()) {
@@ -479,7 +511,7 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
             dlssMatches &= upscalerModes() == null || this.pendingUpscalerMode == null
                 || Objects.equals(this.pendingUpscalerMode, upscalerModeFor(quality));
             boolean fogMatches = this.pendingVolumetricFog == null || this.pendingVolumetricFog == quality.fog(onPhone());
-            boolean cloudsMatch = this.pendingCloudMode == null || Objects.equals(chosenClouds(),
+            boolean cloudsMatch = this.pendingCloudMode == null || realisticLook() || Objects.equals(chosenClouds(),
                 PipelineSettings.shownCloudMode(PipelineSettings.CLOUD_MODES.get(quality.clouds(onPhone())), flux()));
             // What the tracer chosen does not read says nothing about the level. A phone's levels leave the fog alone.
             boolean shaderMatches = (this.pendingBounces == null || !counts(RtAttributes.RAY_BOUNCES_ATTRIBUTE)
@@ -515,7 +547,7 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         if (PipelineSettings.supportsVolumetricFog()) {
             this.pendingVolumetricFog = quality.fog(onPhone());
         }
-        if (PipelineSettings.supportsClouds()) {
+        if (PipelineSettings.supportsClouds() && !realisticLook()) {
             this.pendingCloudMode = PipelineSettings.CLOUD_MODES.get(quality.clouds(onPhone()));
         }
         stage("blockLightSampling", quality.blockLights);

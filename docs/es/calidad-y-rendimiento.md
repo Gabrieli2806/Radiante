@@ -17,7 +17,7 @@ controles que más cuestan, en combinaciones ya probadas:
 | **Baja** | Ultra Performance | No | No | 8 chunks | 2 | No | 8 muestras |
 | **Media** | Performance | No | Vanilla | 12 chunks | 2 | No | 8 muestras |
 | **Alta** | Balanced | Sí | Vanilla | 16 chunks | 3 | Sí | 16 muestras |
-| **Ultra** | Quality | Sí | Volumétricas | 24 chunks | 4 | Sí | 24 muestras |
+| **Ultra** | Quality | Sí | Vanilla | 24 chunks | 4 | Sí | 24 muestras |
 
 Con [Radiante Flux](opciones/calidad-y-escalado.md#los-trazadores) como Trazador, estos ocupan el lugar de los Rebotes de
 Luz:
@@ -30,6 +30,10 @@ Luz:
 | **Ultra** | Sí | 2 | 128 | Sí |
 
 Un teléfono tiene niveles propios, más ligeros, y todo lo que queda por encima se puede elegir a mano.
+
+Un nivel decide lo bien que se dibuja la imagen, nunca su estilo: hasta Ultra conserva las nubes y el agua de Minecraft.
+Las nubes volumétricas y las olas realistas son un extra, [Nubes y Agua Realistas](opciones/extras.md#mundo), que ningún
+nivel activa ni desactiva.
 
 El Muestreo de Luz de Bloques queda activado en todos los niveles. El modo se aplica al escalador que uses (Modo DLSS,
 o Modo de Escalado con FSR y XeSS). Cambiar uno de estos controles a mano muestra **Personalizada**; una instalación

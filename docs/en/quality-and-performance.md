@@ -17,7 +17,7 @@ that cost the most at once, in combinations already tested:
 | **Low** | Ultra Performance | Off | Off | 8 chunks | 2 | Off | 8 samples |
 | **Medium** | Performance | Off | Vanilla | 12 chunks | 2 | Off | 8 samples |
 | **High** | Balanced | On | Vanilla | 16 chunks | 3 | On | 16 samples |
-| **Ultra** | Quality | On | Volumetric | 24 chunks | 4 | On | 24 samples |
+| **Ultra** | Quality | On | Vanilla | 24 chunks | 4 | On | 24 samples |
 
 With [Radiante Flux](settings/quality-and-upscaling.md#the-ray-tracers) as the Ray Tracer, these take the place of Light
 Bounces:
@@ -30,6 +30,10 @@ Bounces:
 | **Ultra** | On | 2 | 128 | On |
 
 A phone has lighter levels of its own, and everything above them can still be chosen by hand.
+
+A level sets how well the picture is drawn, never its style: even Ultra keeps Minecraft's own clouds and water. Volumetric
+clouds and realistic waves are an extra, [Realistic Clouds and Water](settings/extras.md#world), which no level turns on
+or off.
 
 Block Light Sampling stays on at every level. The mode applies to whichever upscaler you use (DLSS Mode, or
 Upscaling Mode with FSR and XeSS). Changing one of these controls by hand shows **Custom**; a fresh install may show
