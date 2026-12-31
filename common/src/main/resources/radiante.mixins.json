@@ -38,7 +38,6 @@
     "gui.MouseHandlerAccessor",
     "gui.OptionInstanceAccessor",
     "gui.ScreenBackgroundMixin",
-    "gui.ShowcaseCommandMixin",
     "gui.VideoSettingsScreenMixin",
     "render.EntityRenderStateMixin",
     "render.EntityRendererMixin",

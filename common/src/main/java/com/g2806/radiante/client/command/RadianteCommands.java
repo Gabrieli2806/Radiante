@@ -43,6 +43,9 @@ public final class RadianteCommands {
     /** Lines of a failed check printed in the chat; the rest is on the Shader Packs screen and in the log. */
     private static final int CHAT_REPORT_LINES = 12;
 
+    private static final List<String> SHOWCASE_WORDS = List.of("next", "back", "blocks", "clear");
+    private static final List<String> BIOME_WORDS = List.of("next", "back", "list");
+
     private RadianteCommands() {
     }
 
@@ -82,17 +85,16 @@ public final class RadianteCommands {
                     .then(RequiredArgumentBuilder.<S, String>argument("view", StringArgumentType.word())
                         .suggests(views)
                         .executes(context -> setView(StringArgumentType.getString(context, "view"))))))
-            // The gallery and the biome tour (Showcase) read their own arguments. They are named here because a
-            // loader that knows the literal "radiante" answers "incorrect argument" for a word it has no branch for,
-            // and the command then never leaves for the server, where ShowcaseCommandMixin would have caught it.
-            .then(passedOn("showcase"))
-            .then(passedOn("biome"));
+            // The gallery and the biome tour (Showcase) read their own arguments.
+            .then(passedOn("showcase", suggestions.apply((context, builder) -> suggest(builder, SHOWCASE_WORDS))))
+            .then(passedOn("biome", suggestions.apply((context, builder) -> suggest(builder, BIOME_WORDS))));
     }
 
-    private static <S> LiteralArgumentBuilder<S> passedOn(String word) {
+    private static <S> LiteralArgumentBuilder<S> passedOn(String word, SuggestionProvider<S> words) {
         return LiteralArgumentBuilder.<S>literal(word)
             .executes(context -> com.g2806.radiante.client.Showcase.handle("radiante " + word) ? 1 : 0)
             .then(RequiredArgumentBuilder.<S, String>argument("arguments", StringArgumentType.greedyString())
+                .suggests(words)
                 .executes(context -> com.g2806.radiante.client.Showcase.handle("radiante " + word + " "
                     + StringArgumentType.getString(context, "arguments")) ? 1 : 0));
     }
@@ -185,7 +187,7 @@ public final class RadianteCommands {
                 String.join(", ", Pipeline.availableDebugViews())).withStyle(ChatFormatting.RED));
             return 0;
         }
-        // A pack's own view keeps its spelling; Radiante PT's are lower case.
+        // A pack's own view keeps its spelling; radiante-pt's are lower case.
         String chosen = Pipeline.availableDebugViews().contains(view) ? view : value;
         if (Pipeline.setDebugView(chosen)) {
             BackgroundRebuild.apply(Minecraft.getInstance());
@@ -220,6 +222,12 @@ public final class RadianteCommands {
                 builder.suggest(entry.fileName());
             }
         }
+        return builder.buildFuture();
+    }
+
+    private static CompletableFuture<Suggestions> suggest(SuggestionsBuilder builder, List<String> words) {
+        String typed = builder.getRemaining().toLowerCase(Locale.ROOT);
+        words.stream().filter(word -> word.startsWith(typed)).forEach(builder::suggest);
         return builder.buildFuture();
     }
 
