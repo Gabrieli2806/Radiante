@@ -117,7 +117,7 @@ Repítelo tras cada actualización del driver. Los launchers que no son Flatpak 
 | `GLIBC_2.xx not found` | La distribución es demasiado antigua. |
 | `UnsatisfiedLinkError` | No se pudo cargar el renderizador. Borra `libprismrt.so` de la carpeta `radiante/` del juego y vuelve a abrirlo. |
 | `FSR3 CreateContext failed` | Un renderizador compilado sin los arreglos de Linux. Usa una versión publicada. |
-| Se cierra justo después de `Enabling optional FeatureSet`, sin informe de error | La biblioteca de DLSS de NVIDIA se quedaba sin pila en los hilos de Java. Arreglado después de la 1.4.0; en la 1.4.0 y anteriores añade `-Xss4M` a los argumentos de Java del launcher. |
+| Se cierra justo después de `Enabling optional FeatureSet`, sin informe de error | La biblioteca de DLSS de NVIDIA se quedaba sin pila en los hilos de Java. Arreglado en la 1.5.0; en la 1.4.0 y anteriores añade `-Xss4M` a los argumentos de Java del launcher. |
 
 Wayland y X11 funcionan los dos. Si ves pantalla negra o parpadeo al cambiar de ventana, prueba el launcher en
 X11/XWayland. Comprueba también que el launcher abre la instancia que crees: Modrinth en Flatpak y fuera de Flatpak

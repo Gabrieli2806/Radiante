@@ -114,7 +114,7 @@ Repeat after every driver update. Non-Flatpak launchers need nothing extra.
 | `GLIBC_2.xx not found` | The distribution is too old. |
 | `UnsatisfiedLinkError` | The renderer could not be loaded. Delete `libprismrt.so` from the game's `radiante/` folder and start again. |
 | `FSR3 CreateContext failed` | A renderer built without the Linux fixes. Use a release build. |
-| Closes right after `Enabling optional FeatureSet`, with no crash report | NVIDIA's DLSS library ran out of stack on Java's threads. Fixed after 1.4.0; on 1.4.0 and older add `-Xss4M` to the launcher's Java arguments. |
+| Closes right after `Enabling optional FeatureSet`, with no crash report | NVIDIA's DLSS library ran out of stack on Java's threads. Fixed in 1.5.0; on 1.4.0 and older add `-Xss4M` to the launcher's Java arguments. |
 
 Wayland and X11 both work. If you see a black screen or flicker when switching windows, try the launcher on
 X11/XWayland. Also check that the launcher runs the instance you think: Flatpak and non-Flatpak Modrinth keep

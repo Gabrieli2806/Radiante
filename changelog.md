@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [1.5.0] - 2026-12-30
 
 - A quality level looks the same on a phone as on a computer: fog, clouds, reflections, textures and light are set alike. Medium kept the Volumetric Fog on Android and turned it off on a computer. Only the render distance and the size the picture is drawn at stay lower on a phone. To get it, choose your level again.
 - The picture is the same on Windows, Linux and Android. Radiante read the sky, the sunlight and the ripples of water from Minecraft Bedrock where it was installed, which only happens on Windows; everyone else had a greener dusk and flat water. It has its own now, in the mod, and reads nothing of Bedrock's. The Bedrock Water Caustics setting, which needed those files, is gone: Radiante's own caustics are drawn everywhere.

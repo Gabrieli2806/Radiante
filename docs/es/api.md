@@ -49,13 +49,13 @@ tras `FabricLoader.getInstance().isModLoaded("radiante")`) y haz que Radiante se
 
 Descarga el jar de Radiante para tu versión de Minecraft y tu loader desde las
 [releases de GitHub](https://github.com/Gabrieli2806/Radiante/releases) (por ejemplo
-`radiante-fabric-1.4.0+26.4.1.jar`), ponlo en una carpeta `libs/` de tu proyecto y añádelo en
+`radiante-fabric-1.5.0+26.4.1.jar`), ponlo en una carpeta `libs/` de tu proyecto y añádelo en
 `build.gradle`:
 
 ```gradle
 dependencies {
     // Compila contra Radiante y lo carga en el cliente de desarrollo; los jugadores instalan Radiante aparte.
-    implementation files("libs/radiante-fabric-1.4.0+26.4.1.jar")
+    implementation files("libs/radiante-fabric-1.5.0+26.4.1.jar")
 }
 ```
 

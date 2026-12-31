@@ -24,13 +24,13 @@ Fold 7.
 | Phone | Chip | Result |
 |---|---|---|
 | Galaxy Z Fold 7 | Snapdragon 8 Elite (Adreno 830) | Works, folded and open. Where the pictures come from |
-| Galaxy S23 Ultra | Snapdragon 8 Gen 2 (Adreno 740) | Not with 1.4.0: its driver refuses the shaders. A fix is being tried |
+| Galaxy S23 Ultra | Snapdragon 8 Gen 2 (Adreno 740) | Not with 1.4.0: its driver refuses the shaders. 1.5.0 has a fix, which nobody has confirmed on this phone yet |
 
 Did you try another one? Tell us on [Discord](https://discord.gg/DhBbAzugZ9), with your `latest.log`.
 
 > [!NOTE]
-> With 1.4.0, launchers that keep the game in the phone's shared storage, such as Zalith Launcher, say `renderer not loaded`:
-> Android only lets an app load code from its own folder. The next version takes care of it.
+> With 1.4.0 and older, launchers that keep the game in the phone's shared storage, such as Zalith Launcher, say
+> `renderer not loaded`: Android only lets an app load code from its own folder. 1.5.0 takes care of it.
 
 ## Install
 
@@ -100,7 +100,7 @@ For more frames:
 
 | What you see | What it means |
 |---|---|
-| `renderer not loaded` | The launcher keeps the game in shared storage (see above). Wait for the next version, or use a launcher that keeps it in its own folder |
+| `renderer not loaded` | The launcher keeps the game in shared storage (see above). Update to 1.5.0, or use a launcher that keeps it in its own folder |
 | `the pipeline could not be built` | The phone's driver refused the shaders. Send your `latest.log`: it says which one and why |
 | Minecraft's normal graphics | The phone or the launcher's driver has no ray queries. The lines with `[Support]` in the log say what is missing |
 | The game closes by itself | Usually memory: close other apps and lower the render distance |

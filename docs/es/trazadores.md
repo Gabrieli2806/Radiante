@@ -11,9 +11,8 @@ Radiante tiene dos trazadores: dos formas de calcular la misma luz. Se elige uno
   usándolo, pero ya no recibe funciones nuevas.
 
 > [!NOTE]
-> En la versión 1.4.0 el juego todavía empieza con Radiante PT y llama experimental a Flux. Desde la próxima versión, una
-> instalación nueva empieza con Flux y el menú avisa de que PT está obsoleto. Una instalación que ya usa PT lo conserva hasta que
-> lo cambies.
+> Desde la versión 1.5.0, una instalación nueva empieza con Flux y el menú avisa de que PT está obsoleto. Una instalación que ya
+> usa PT lo conserva hasta que lo cambies.
 
 ## El mismo sitio con cada uno
 

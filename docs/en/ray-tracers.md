@@ -11,8 +11,8 @@ Radiante has two ray tracers: two ways of working out the same light. You choose
   it, but it gets no new features.
 
 > [!NOTE]
-> In version 1.4.0 the game still starts with Radiante PT and calls Flux experimental. From the next version a new install
-> starts with Flux, and the menu says that PT is deprecated. An install that already has PT keeps it until you change it.
+> Since version 1.5.0 a new install starts with Flux, and the menu says that PT is deprecated. An install that already has PT
+> keeps it until you change it.
 
 ## The same place with each one
 

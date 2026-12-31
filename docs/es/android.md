@@ -24,13 +24,13 @@ Galaxy Z Fold 7.
 | Teléfono | Chip | Resultado |
 |---|---|---|
 | Galaxy Z Fold 7 | Snapdragon 8 Elite (Adreno 830) | Funciona, cerrado y abierto. De ahí salen las imágenes |
-| Galaxy S23 Ultra | Snapdragon 8 Gen 2 (Adreno 740) | Con la 1.4.0 no: su driver rechaza los shaders. Se está probando un arreglo |
+| Galaxy S23 Ultra | Snapdragon 8 Gen 2 (Adreno 740) | Con la 1.4.0 no: su driver rechaza los shaders. La 1.5.0 trae un arreglo, que nadie ha confirmado todavía en este teléfono |
 
 ¿Has probado otro? Cuéntanoslo en [Discord](https://discord.gg/DhBbAzugZ9), con tu `latest.log`.
 
 > [!NOTE]
-> Con la 1.4.0, los launchers que guardan el juego en el almacenamiento compartido del teléfono, como Zalith Launcher, dicen
-> `renderer not loaded`: Android solo deja que una app cargue código desde su propia carpeta. La próxima versión lo resuelve.
+> Hasta la 1.4.0, los launchers que guardan el juego en el almacenamiento compartido del teléfono, como Zalith Launcher, dicen
+> `renderer not loaded`: Android solo deja que una app cargue código desde su propia carpeta. La 1.5.0 lo resuelve.
 
 ## Instalación
 
@@ -101,7 +101,7 @@ Para ganar fotogramas:
 
 | Qué ves | Qué significa |
 |---|---|
-| `renderer not loaded` | El launcher guarda el juego en el almacenamiento compartido (mira arriba). Espera a la próxima versión o usa un launcher que lo guarde en su propia carpeta |
+| `renderer not loaded` | El launcher guarda el juego en el almacenamiento compartido (mira arriba). Actualiza a la 1.5.0 o usa un launcher que lo guarde en su propia carpeta |
 | `the pipeline could not be built` | El driver del teléfono rechazó los shaders. Envía tu `latest.log`: dice cuál y por qué |
 | Los gráficos normales de Minecraft | El teléfono o el driver del launcher no tiene ray queries. Las líneas con `[Support]` del log dicen qué falta |
 | El juego se cierra solo | Suele ser la memoria: cierra otras apps y baja la distancia de renderizado |
