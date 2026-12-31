@@ -22,7 +22,7 @@
 | **Output Resolution** | Native · 1440p · 1080p · 900p · 720p · Custom (only the sizes below the window's are listed) | Native; Automatic on a phone, which draws the same number of pixels folded or open | The size the world is rendered and upscaled to before a final upscale (FSR 1, on a phone Snapdragon GSR 1) fills the window. The HUD and text stay sharp. On a 4K screen this saves the most. |
 | **Output Scale** | 25% – 99% | 75% | Only with Output Resolution set to Custom: the share of the window's size the world is rendered at. Shows the size that comes out. |
 | **Frame Generation Type** | Auto · DLSS · FSR | Auto | Shown where the GPU runs both. Auto picks DLSS when the GPU supports it, FSR otherwise. FSR works with any upscaler but only doubles. |
-| **Frame Generation** | Off · 2x … 4x | Off | Extra frames between the rendered ones. 2x with the driver's DLSS or with FSR; more on RTX 50 with [newer DLSS files](../upscalers.md#advanced-a-newer-dlss). Hidden with HDR Output. See [Frame generation](../upscalers.md#frame-generation). |
+| **Frame Generation** | Off · 2x … 4x | Off | Extra frames between the rendered ones. 2x with FSR; DLSS's own, and more than 2x on RTX 50, with [NVIDIA's files](../upscalers.md#advanced-a-newer-dlss). See [Frame generation](../upscalers.md#frame-generation). |
 | **NVIDIA Reflex** | Off / On / On + Boost | Off | Low latency; On + Boost also keeps the GPU's clocks up (more power). NVIDIA with `VK_NV_low_latency2` only; hidden on other GPUs. No restart. |
 
 ## The upscalers

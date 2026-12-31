@@ -129,7 +129,7 @@ public abstract class HdrPresentMixin {
                 VulkanConst.toVk(previewTex.getFormat()), view.getWidth(0), view.getHeight(0),
                 Options.hdrPaperWhiteNits, Options.hdrPeakNits, flipY, Options.hdrDebugView, previewPath);
         }
-        if (!HdrDisplay.isActive() && FrameGeneration.isActive() && view != null
+        if (!HdrDisplay.composes() && FrameGeneration.isActive() && view != null
             && view.texture() instanceof VulkanGpuTexture texture) {
             // Frame generation: the generated frames are evaluated here, and the first of them replaces the blit.
             boolean flipY = regions.srcOffsets(0).y() > regions.srcOffsets(1).y()
@@ -140,7 +140,7 @@ public abstract class HdrPresentMixin {
                 return;
             }
         }
-        if (HdrDisplay.isActive() && view != null && view.texture() instanceof VulkanGpuTexture texture) {
+        if (HdrDisplay.composes() && view != null && view.texture() instanceof VulkanGpuTexture texture) {
             int width = view.getWidth(0);
             int height = view.getHeight(0);
             // Follow Minecraft's blit in everything but the conversion: it flips the image vertically.
@@ -148,7 +148,8 @@ public abstract class HdrPresentMixin {
                 != regions.dstOffsets(0).y() > regions.dstOffsets(1).y();
             boolean composed = HdrProxy.compose(commandBuffer.address(), srcImage, srcLayout,
                 VulkanConst.toVk(texture.getFormat()), width, height, dstImage, this.swapchainWidth,
-                this.swapchainHeight, Options.hdrPaperWhiteNits, Options.hdrPeakNits, flipY, Options.hdrDebugView);
+                this.swapchainHeight, Options.hdrPaperWhiteNits, Options.hdrPeakNits, flipY, Options.hdrDebugView,
+                FrameGeneration.isActive());
             HdrDisplay.composed(composed);
             if (composed) {
                 return;

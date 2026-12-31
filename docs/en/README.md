@@ -45,7 +45,7 @@ work the same.
 
 - The FSR, XeSS and native pipelines are noisier than DLSS Ray Reconstruction.
 - AMD and Intel work, but are tested less than NVIDIA.
-- Frame generation is not available with HDR. XeSS is Windows only.
+- XeSS is Windows only.
 - Distant Horizons support is experimental.
 
 Bugs and ideas are in [GitHub Issues](https://github.com/Gabrieli2806/Radiante/issues); where the project is going,

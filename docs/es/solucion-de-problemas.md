@@ -66,10 +66,11 @@ Más en [Escaladores](escaladores.md).
 
 ## Generación de fotogramas, Reflex y HDR
 
-- **No aparece Generación de Fotogramas:** se oculta mientras **Salida HDR** está activada.
+- **Generación de Fotogramas dice FSR en una RTX:** la generación de DLSS que trae el controlador de NVIDIA es demasiado antigua
+  para usarse (310.2.1 en el 621.47). FSR da el mismo 2x. Para usar DLSS, [añade los archivos de NVIDIA](escaladores.md#avanzado-un-dlss-más-nuevo).
 - **No aparece Reflex:** necesita una GPU NVIDIA y un driver reciente (`VK_NV_low_latency2`).
 - **HDR no cambia nada:**
-  1. Reinicia el juego: Salida HDR solo se aplica al arrancar.
+  1. Pulsa **Aplicar**: Salida HDR empieza entonces, sin reiniciar.
   2. Activa HDR en Windows para ese monitor (Configuración → Sistema → Pantalla → HDR). Que el monitor lo soporte no
      basta.
   3. Si tras reiniciar el ajuste dice "Activado, pero aún no funciona", el problema es el paso 2.

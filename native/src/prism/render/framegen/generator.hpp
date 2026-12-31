@@ -33,6 +33,13 @@ struct CameraFrame {
     float aspect = 1.0f;      // width over height
 };
 
+// How the colours of the window's picture are coded: as Minecraft's, or for an HDR window as HdrOutput composes them.
+enum class ColorCoding {
+    Sdr,   // sRGB
+    ScRgb, // linear, 1.0 is 80 nits
+    Hdr10, // Rec. 2020 through the PQ curve
+};
+
 // What one evaluation generates from. The images are in SHADER_READ_ONLY_OPTIMAL.
 struct GenerationInputs {
     gpu::Image *finalColor = nullptr;    // world plus UI: what the player sees
@@ -44,6 +51,9 @@ struct GenerationInputs {
     uint32_t renderWidth = 0;
     uint32_t renderHeight = 0;
     CameraFrame camera;
+    // What finalColor and hudless are coded in, and the output is to be.
+    ColorCoding coding = ColorCoding::Sdr;
+    float peakNits = 1000.0f; // the display's, in HDR
     float frameTimeMs = 16.67f;
     // The history does not carry on from the last evaluation.
     bool reset = false;

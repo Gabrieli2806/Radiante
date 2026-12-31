@@ -27,6 +27,7 @@ namespace {
 // DLSS reports how many frames the GPU can add (up to 5 on RTX 50, a 6x multiplier); this only bounds the request.
 constexpr uint32_t kMaxGeneratedFrames = 7;
 constexpr uint32_t kDepthPassTables = 4;
+constexpr uint32_t kMostFailures = 10;
 
 constexpr VkImageUsageFlags kColorUsage = VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
                                           VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
@@ -244,8 +245,17 @@ bool NativeFrameGeneration::probe() {
     dlssMaxFrames_ = 0;
     if (dlssAvailable_) {
         const uint32_t reported = ngx->queryDlssFrameGenerationMaxFrames();
-        dlssMaxFrames_ = std::clamp<uint32_t>(reported, 1, kMaxGeneratedFrames);
-        out() << "DLSS reports up to " << reported << " generated frames" << std::endl;
+        dlssMaxFrames_ = std::min(reported, kMaxGeneratedFrames);
+        // The library says how many since 310.3 or so. The older one in NVIDIA's driver (310.2.1 in 621.47) does not,
+        // and refuses every frame it is asked for as the SDK of today asks; the refusals took the game from 190 frames
+        // a second to 20.
+        dlssAvailable_ = dlssMaxFrames_ > 0;
+        if (dlssAvailable_) {
+            out() << "DLSS reports up to " << reported << " generated frames" << std::endl;
+        } else {
+            out() << "the DLSS frame generation of this driver is too old to be used; files in radiante/dlss-custom are"
+                  << std::endl;
+        }
     }
 #ifdef PRISM_ENABLE_FFX_UPSCALER
     fsrAvailable_ = framework->device()->isFsrFrameGenerationDeviceExtensionsCompatible();
@@ -291,6 +301,16 @@ void NativeFrameGeneration::selectBackend() {
     }
     reset();
     out() << "using " << backendName(wanted) << std::endl;
+}
+
+// A backend that makes no frame costs the game its frame rate and gives nothing: on to the other one, or to none.
+void NativeFrameGeneration::giveUpBackend() {
+    out() << backendName(backend_) << " made no frame " << kMostFailures << " times in a row; it is left out from now on"
+          << std::endl;
+    if (backend_ == Backend::Dlss) dlssAvailable_ = false;
+    if (backend_ == Backend::Fsr) fsrAvailable_ = false;
+    failures_ = 0;
+    selectBackend();
 }
 
 void NativeFrameGeneration::setPreference(Backend preference) {
@@ -415,9 +435,12 @@ bool NativeFrameGeneration::evaluateAndBlit(VkCommandBuffer cmd,
                                             VkImage swapchainImage,
                                             uint32_t swapchainWidth,
                                             uint32_t swapchainHeight,
-                                            bool flipY) {
+                                            bool flipY,
+                                            const HdrPicture *hdr) {
     pending_.images.clear();
     frameDump().writePending(framework_);
+    // Here, before anything of this frame is recorded that the backend's images are in.
+    if (failures_ >= kMostFailures) giveUpBackend();
 
     const bool captured = std::exchange(capturedThisFrame_, false);
     if (!active() || !captured || !capture_.valid || cmd == VK_NULL_HANDLE || generator_ == nullptr) {
@@ -427,7 +450,7 @@ bool NativeFrameGeneration::evaluateAndBlit(VkCommandBuffer cmd,
 
     try {
         return evaluate(cmd, finalImage, finalFormat, width, height, swapchainImage, swapchainWidth, swapchainHeight,
-                        flipY);
+                        flipY, hdr);
     } catch (const std::exception &e) {
         out() << "evaluation failed: " << e.what() << std::endl;
         historyValid_ = false;
@@ -444,14 +467,15 @@ bool NativeFrameGeneration::evaluate(VkCommandBuffer cmd,
                                      VkImage swapchainImage,
                                      uint32_t swapchainWidth,
                                      uint32_t swapchainHeight,
-                                     bool flipY) {
+                                     bool flipY,
+                                     const HdrPicture *hdr) {
     const uint32_t frames = std::min(generatedFrames_, maxGeneratedFrames_);
     outputTurn_ ^= 1u;
     OutputSet &outputs = outputs_[outputTurn_];
 
     auto framework = framework_.lock();
     if (framework == nullptr) return false;
-    gpu::DeviceLocalImage &hudless = *capture_.hudless;
+    gpu::DeviceLocalImage &hudless = hdr != nullptr ? *hdr->world : *capture_.hudless;
     gpu::DeviceLocalImage &linearDepth = *capture_.linearDepth;
     gpu::DeviceLocalImage &motionVectors = *capture_.motionVectors;
     const uint32_t renderWidth = linearDepth.width();
@@ -531,6 +555,10 @@ bool NativeFrameGeneration::evaluate(VkCommandBuffer cmd,
     inputs.renderWidth = renderWidth;
     inputs.renderHeight = renderHeight;
     inputs.camera = capture_.camera;
+    if (hdr != nullptr) {
+        inputs.coding = hdr->coding;
+        inputs.peakNits = hdr->peakNits;
+    }
     inputs.reset = !historyValid_;
     const auto now = std::chrono::steady_clock::now();
     if (historyValid_ && lastEvaluation_ != std::chrono::steady_clock::time_point{}) {
@@ -541,6 +569,12 @@ bool NativeFrameGeneration::evaluate(VkCommandBuffer cmd,
     bool evaluated = true;
     for (uint32_t i = 0; i < frames && evaluated; i++) {
         evaluated = generator_->generate(cmd, inputs, *outputs.generated[i], frames, i + 1);
+    }
+
+    if (evaluated) {
+        failures_ = 0;
+    } else {
+        failures_++;
     }
 
     // Without history the backends have nothing to generate from yet, so this frame shows the real one.

@@ -102,9 +102,12 @@ class FsrGenerator final : public Generator {
         dispatch.outputs[0] = ffxResource(output, FFX_API_RESOURCE_STATE_UNORDERED_ACCESS, FFX_API_RESOURCE_USAGE_UAV);
         dispatch.numGeneratedFrames = 1;
         dispatch.reset = inputs.reset;
-        dispatch.backbufferTransferFunction = FFX_API_BACKBUFFER_TRANSFER_FUNCTION_SRGB;
+        dispatch.backbufferTransferFunction =
+            inputs.coding == ColorCoding::ScRgb   ? FFX_API_BACKBUFFER_TRANSFER_FUNCTION_SCRGB
+            : inputs.coding == ColorCoding::Hdr10 ? FFX_API_BACKBUFFER_TRANSFER_FUNCTION_PQ
+                                                  : FFX_API_BACKBUFFER_TRANSFER_FUNCTION_SRGB;
         dispatch.minMaxLuminance[0] = 0.0f;
-        dispatch.minMaxLuminance[1] = 1000.0f;
+        dispatch.minMaxLuminance[1] = inputs.peakNits;
         dispatch.generationRect = wholeFrame;
         dispatch.frameID = frameId;
         return ffx::Dispatch(context_, dispatch) == ffx::ReturnCode::Ok;
@@ -148,7 +151,8 @@ class FsrGenerator final : public Generator {
         create.maxRenderSize = {std::max(inputs.renderWidth, inputs.displayWidth),
                                 std::max(inputs.renderHeight, inputs.displayHeight)};
         create.backBufferFormat = ffxApiGetSurfaceFormatVK(format);
-        create.flags = 0;
+        // Another coding comes in another format, for which the context is made again.
+        create.flags = inputs.coding != ColorCoding::Sdr ? FFX_FRAMEGENERATION_ENABLE_HIGH_DYNAMIC_RANGE : 0;
 
         ffx::ReturnCode result;
         if (inputs.hudless != nullptr) {

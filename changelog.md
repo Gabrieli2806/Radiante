@@ -15,7 +15,9 @@ All notable changes to this project are documented in this file.
 - HDR Output also works where the system offers HDR10 and not scRGB, as GNOME on Linux does. The F3 screen says which of the two is in use (#102).
 - Radiante downloads nothing. DLSS is always the one that comes with your NVIDIA driver, so the DLSS Version row and the downloads are gone. If you had downloaded DLSS and it no longer shows, update your graphics driver.
 - When DLSS is there but does not start, the game goes on with another upscaler and says so, and when nothing can be built the world is drawn by Minecraft. It stayed black.
-- To use a newer DLSS than your driver's, put NVIDIA's files in `radiante/dlss-custom` ([how](docs/en/upscalers.md)). Without them, DLSS needs a driver that brings Ray Reconstruction, and frame generation goes up to 2x.
+- To use a newer DLSS than your driver's, put NVIDIA's files in `radiante/dlss-custom` ([how](docs/en/upscalers.md)). Without them, DLSS needs a driver that brings Ray Reconstruction.
+- Frame generation works with HDR Output, in scRGB and in HDR10. Turning one on turned the other off (#27).
+- The DLSS frame generation in NVIDIA's driver (310.2.1 in 621.47) is too old to be used, so FSR's takes its place, at the same 2x. For DLSS's, put NVIDIA's files in `radiante/dlss-custom`. A frame generation that fails several times in a row gives way to the other by itself.
 - XeSS shows once you put Intel's `libxess.dll` in the `radiante` folder yourself ([how](docs/en/upscalers.md)).
 - The `/radiante` chat commands are gone. What they did is in Radiante's settings, in Debug, which shows while Advanced is on: the debug views, checking and reloading the shader pack in use, the showcase, the gallery of every block and the biome tour.
 - The showcase, the block gallery and the biome tour open from the title screen, each in a creative world of its own that Radiante makes the first time. They no longer build in, or move you through, a world of yours. Inside, Debug takes you to a room or a biome, and Build It Again puts the gallery back as it was.

@@ -752,7 +752,7 @@ public class RadianteOptionsScreen extends SettingsRows {
     public void tick() {
         super.tick();
         if (this.hdrRunning != com.g2806.radiante.client.hdr.HdrDisplay.isActive()) {
-            // The window went over to HDR, or back: the rows of HDR and frame generation follow.
+            // The window went over to HDR, or back: HDR's rows follow.
             this.hdrRunning = !this.hdrRunning;
             refreshQualityLater();
         }

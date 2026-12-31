@@ -64,10 +64,11 @@ More in [Upscalers](upscalers.md).
 
 ## Frame generation, Reflex and HDR
 
-- **Frame Generation does not show:** it is hidden while **HDR Output** is on.
+- **Frame Generation says FSR on an RTX card:** the DLSS frame generation in NVIDIA's driver is too old to be used (310.2.1 in driver
+  621.47). FSR makes the same 2x. For DLSS, [add NVIDIA's files](upscalers.md#advanced-a-newer-dlss).
 - **Reflex does not show:** it needs an NVIDIA GPU and a recent driver (`VK_NV_low_latency2`).
 - **HDR changes nothing:**
-  1. Restart the game: HDR Output only applies at start.
+  1. Press **Apply**: HDR Output starts then, without a restart.
   2. Turn HDR on in Windows for that monitor (Settings → System → Display → HDR). Supporting HDR is not enough.
   3. If the setting says "On, but not running yet" after a restart, step 2 is the problem.
 

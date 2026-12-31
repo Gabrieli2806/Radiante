@@ -45,7 +45,7 @@ Radiante es un mod de trazado de rayos para Minecraft Java. Estas páginas descr
 
 - Los pipelines de FSR, XeSS y nativo tienen más ruido que DLSS con Reconstrucción de Rayos.
 - AMD e Intel funcionan, pero están menos probados que NVIDIA.
-- La generación de fotogramas no está disponible con HDR. XeSS es solo de Windows.
+- XeSS es solo de Windows.
 - El soporte de Distant Horizons es experimental.
 
 Los errores e ideas están en [GitHub Issues](https://github.com/Gabrieli2806/Radiante/issues); hacia dónde va el

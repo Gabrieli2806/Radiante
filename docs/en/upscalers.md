@@ -11,7 +11,7 @@ with the NVIDIA graphics driver. Radiante downloads nothing.
 | GPU | Any | NVIDIA RTX | Intel Arc recommended; others if the driver passes XeSS's check |
 | System | Windows, Linux | Windows; on Linux if the driver brings it, or [with NVIDIA's files](#advanced-a-newer-dlss) | Windows |
 | Upscaler setting | FSR | DLSS | XeSS |
-| Frame generation | 2x | 2x with the driver's files, more with [newer ones](#advanced-a-newer-dlss) on RTX 50 | — |
+| Frame generation | 2x | With [NVIDIA's files](#advanced-a-newer-dlss): 2x on RTX 40, more on RTX 50 | — |
 
 The **Upscaler** list only shows what works on your computer. The choices themselves (and Native, without an upscaler)
 are described in the [Quality section](settings/quality-and-upscaling.md#the-upscalers).
@@ -24,7 +24,7 @@ If DLSS is not in the list on an RTX card, update the driver first.
 | What the driver brings | |
 |---|---|
 | Ray Reconstruction | Yes |
-| Frame generation | 2x (with driver 621.47) |
+| Frame generation | Not yet: what driver 621.47 brings is too old to be used. FSR's takes its place |
 | DLSS without Ray Reconstruction | No: **Ray Reconstruction** is not in the settings then |
 
 ## Advanced: a newer DLSS
@@ -78,11 +78,11 @@ latency. It is in the Quality section and applies without a restart.
 
 | Type | GPU | Up to |
 |---|---|---|
-| **DLSS** | NVIDIA RTX 40 or newer | 2x with the driver's DLSS; 4x on RTX 50 with [newer files](#advanced-a-newer-dlss) |
+| **DLSS** | NVIDIA RTX 40 or newer, with [NVIDIA's files](#advanced-a-newer-dlss) | 2x; 4x and more on RTX 50 |
 | **FSR** | Any, with any upscaler | 2x |
 | **Auto** (default) | DLSS when the GPU supports it, FSR otherwise | |
 
-It does not force V-Sync. It is not available while **HDR Output** is on.
+It does not force V-Sync, and works with **HDR Output** too.
 
 The F3 screen shows both frame rates on its first line: Minecraft's count is the rendered frames, followed by the
 frames on screen and the multiplier (`35 fps (71 on screen, frame generation 2x)`). Each step up costs a little of the

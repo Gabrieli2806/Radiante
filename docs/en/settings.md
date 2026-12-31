@@ -57,7 +57,7 @@ Each section starts with the few settings most players want, then groups under h
 | Addons | Options of mods built on Radiante ([API](api.md#radianteaddons)) |
 
 A setting only shows when the pipeline, GPU or shader pack supports it: DLSS Mode only with DLSS, Reflex only on
-NVIDIA, frame generation not with HDR. If something here is missing from your screen, that is why.
+NVIDIA. If something here is missing from your screen, that is why.
 
 ## Presets
 

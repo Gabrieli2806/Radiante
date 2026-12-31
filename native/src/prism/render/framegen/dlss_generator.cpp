@@ -46,6 +46,9 @@ class DlssGenerator final : public Generator {
                   gpu::Image &output,
                   uint32_t count,
                   uint32_t index) override {
+        // Linear light over 1.0 comes out of it cut off there (80 nits): each generated frame was darker than the real
+        // ones on either side. An HDR window is asked for in HDR10 for DLSS (HdrDisplay); where it is not, FSR takes over.
+        if (inputs.coding == ColorCoding::ScRgb) return false;
         if (ngx_ == nullptr || !ensureFeature(cmd, inputs)) return false;
 
         NVSDK_NGX_Resource_VK backbuffer = ngxResource(*inputs.finalColor, false);
@@ -88,7 +91,7 @@ class DlssGenerator final : public Generator {
         options.cameraFar = kCameraFar;
         options.cameraFOV = camera.verticalFov;
         options.cameraAspectRatio = camera.aspect;
-        options.colorBuffersHDR = false;
+        options.colorBuffersHDR = inputs.coding != ColorCoding::Sdr;
         options.depthInverted = false;
         options.cameraMotionIncluded = true;
         options.reset = inputs.reset;

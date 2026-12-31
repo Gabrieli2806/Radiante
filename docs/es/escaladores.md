@@ -11,7 +11,7 @@ incluido, y DLSS viene con el controlador gráfico de NVIDIA. Radiante no descar
 | GPU | Cualquiera | NVIDIA RTX | Intel Arc recomendado; otras si el driver pasa la comprobación de XeSS |
 | Sistema | Windows, Linux | Windows; en Linux si el driver lo trae, o [con los archivos de NVIDIA](#avanzado-un-dlss-más-nuevo) | Windows |
 | Ajuste Escalador | FSR | DLSS | XeSS |
-| Generación de fotogramas | 2x | 2x con los archivos del controlador, más con [otros más nuevos](#avanzado-un-dlss-más-nuevo) en RTX 50 | — |
+| Generación de fotogramas | 2x | Con [los archivos de NVIDIA](#avanzado-un-dlss-más-nuevo): 2x en RTX 40, más en RTX 50 | — |
 
 La lista **Escalador** solo muestra lo que funciona en tu equipo. Las opciones (y Nativo, sin escalador) se describen en la
 [sección Calidad](opciones/calidad-y-escalado.md#los-escaladores).
@@ -24,7 +24,7 @@ primer inicio. Si DLSS no sale en la lista con una tarjeta RTX, actualiza antes 
 | Lo que trae el controlador | |
 |---|---|
 | Reconstrucción de Rayos | Sí |
-| Generación de fotogramas | 2x (con el controlador 621.47) |
+| Generación de fotogramas | Todavía no: la que trae el 621.47 es demasiado antigua para usarse. La de FSR ocupa su lugar |
 | DLSS sin Reconstrucción de Rayos | No: entonces **Reconstrucción de Rayos** no sale en los ajustes |
 
 ## Avanzado: un DLSS más nuevo
@@ -78,11 +78,11 @@ algo de latencia. Está en la sección Calidad y se aplica sin reiniciar.
 
 | Tipo | GPU | Hasta |
 |---|---|---|
-| **DLSS** | NVIDIA RTX 40 o posterior | 2x con el DLSS del controlador; 4x en RTX 50 con [archivos más nuevos](#avanzado-un-dlss-más-nuevo) |
+| **DLSS** | NVIDIA RTX 40 o posterior, con [los archivos de NVIDIA](#avanzado-un-dlss-más-nuevo) | 2x; 4x y más en RTX 50 |
 | **FSR** | Cualquiera, con cualquier escalador | 2x |
 | **Auto** (por defecto) | DLSS si la GPU lo soporta, si no FSR | |
 
-No fuerza V-Sync. No está disponible con **Salida HDR** activada.
+No fuerza V-Sync, y funciona también con **Salida HDR**.
 
 La pantalla F3 muestra los dos ritmos en su primera línea: la cuenta de Minecraft son los fotogramas renderizados,
 seguida de los fotogramas en pantalla y el multiplicador (`35 fps (71 on screen, frame generation 2x)`). Cada paso

@@ -152,7 +152,7 @@ class NgxContext : public SharedObject<NgxContext> {
 
     // DLSS Frame Generation, driven through NGX directly.
     NVSDK_NGX_Result queryDlssFrameGenerationAvailable();
-    // How many frames DLSS may generate per rendered one; 1 when NGX does not say.
+    // How many frames DLSS may generate per rendered one; 0 when NGX does not say, as a library too old to be used does not.
     uint32_t queryDlssFrameGenerationMaxFrames();
     // The capability parameter block every feature is created and evaluated with; null before init and after deinit.
     NVSDK_NGX_Parameter *parameters();

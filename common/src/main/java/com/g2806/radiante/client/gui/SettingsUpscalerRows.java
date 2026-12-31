@@ -191,17 +191,8 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
 
     /**
      * Frame generation: DLSS on NVIDIA cards that support it, FSR on the others. It runs in the renderer, so it
-     * switches on and off without a restart. Not offered with HDR output, which presents its own way.
+     * switches on and off without a restart.
      */
-    /**
-     * Whether HDR output keeps frame generation off: while HDR runs, or once it is turned on here (it runs from
-     * Apply on). HDR Output left on with the display in SDR does not: frame generation then runs and is offered.
-     */
-    private boolean hdrTakesFrameGeneration() {
-        boolean turnedOnHere = staged("hdrOutput", Options.hdrOutput) && !Options.hdrOutput;
-        return com.g2806.radiante.client.hdr.HdrDisplay.isActive() || turnedOnHere;
-    }
-
     OptionInstance<Integer> frameGenerationOption() {
         int max = FrameGeneration.maxGeneratedFrames();
         String backend = FrameGeneration.backendName();
@@ -211,7 +202,7 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
             max = fsr ? 1 : FrameGeneration.dlssMaxGeneratedFrames();
             backend = fsr ? "FSR" : "DLSS";
         }
-        if (max <= 0 || hdrTakesFrameGeneration()) {
+        if (max <= 0) {
             return null;
         }
 
@@ -235,7 +226,7 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
 
     /** DLSS or FSR frame generation, offered where the GPU runs both (FSR works next to any upscaler). */
     OptionInstance<Integer> frameGenerationBackendOption() {
-        if (!FrameGeneration.hasBackendChoice() || hdrTakesFrameGeneration()) {
+        if (!FrameGeneration.hasBackendChoice()) {
             return null;
         }
         return new OptionInstance<>("options.radiante.frame_generation_backend",

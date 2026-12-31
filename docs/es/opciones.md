@@ -60,7 +60,7 @@ qué una fila en gris no hace nada ahora mismo, y qué otros ajustes reemplaza.
 | Complementos | Opciones de mods hechos sobre Radiante ([API](api.md#radianteaddons)) |
 
 Un ajuste solo aparece cuando el pipeline, la GPU o el paquete de shaders lo soportan: Modo DLSS solo con DLSS,
-Reflex solo en NVIDIA, generación de fotogramas no con HDR. Si algo de aquí no está en tu pantalla, es por eso.
+Reflex solo en NVIDIA. Si algo de aquí no está en tu pantalla, es por eso.
 
 ## Presets
 

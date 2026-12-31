@@ -25,10 +25,7 @@ On an HDR display, sunlight, lava, lamps and reflections go brighter than white 
   in a bright room, lower it in a dark one. To see the game as bright as with HDR Output off, match Windows' **SDR
   content brightness** (Settings → System → Display → HDR): its slider at N is 80 + 4 × N nits, so 40 is 240.
 
-> [!NOTE]
-> Frame generation is not available while HDR Output is on.
-
-The window takes scRGB, or HDR10 where the system offers only that. The F3 screen says which.
+The window takes scRGB, or HDR10 with DLSS frame generation and where the system offers only that. The F3 screen says which.
 
 ## Calibrate HDR
 

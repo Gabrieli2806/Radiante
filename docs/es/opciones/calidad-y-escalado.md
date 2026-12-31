@@ -22,7 +22,7 @@
 | **Resolución de Salida** | Nativa · 1440p · 1080p · 900p · 720p · Personalizada (solo salen los tamaños menores que la ventana) | Nativa; en un teléfono, Automática, que dibuja los mismos píxeles plegado o abierto | El tamaño al que se renderiza y escala el mundo antes de que un escalado final (FSR 1; en un teléfono, Snapdragon GSR 1) llene la ventana. El HUD y el texto siguen nítidos. En una pantalla 4K es donde más se ahorra. |
 | **Escala de Salida** | 25% – 99% | 75% | Solo con Resolución de Salida en Personalizada: qué parte del tamaño de la ventana se renderiza. Muestra el tamaño que resulta. |
 | **Tipo de Generación de Fotogramas** | Auto · DLSS · FSR | Auto | Aparece donde la GPU soporta ambos. Auto elige DLSS si la GPU lo soporta, FSR si no. FSR funciona con cualquier escalador pero solo duplica. |
-| **Generación de Fotogramas** | Apagado · 2x … 4x | Apagado | Fotogramas extra entre los renderizados. 2x con el DLSS del controlador o con FSR; más en RTX 50 con [archivos de DLSS más nuevos](../escaladores.md#avanzado-un-dlss-más-nuevo). Oculto con Salida HDR. Ver [Generación de fotogramas](../escaladores.md#generación-de-fotogramas). |
+| **Generación de Fotogramas** | Apagado · 2x … 4x | Apagado | Fotogramas extra entre los renderizados. 2x con FSR; la de DLSS, y más de 2x en RTX 50, con [los archivos de NVIDIA](../escaladores.md#avanzado-un-dlss-más-nuevo). Ver [Generación de fotogramas](../escaladores.md#generación-de-fotogramas). |
 | **NVIDIA Reflex** | Desactivado / Activado / Activado + Boost | Desactivado | Baja latencia; Activado + Boost además mantiene altos los relojes de la GPU (más consumo). Solo NVIDIA con `VK_NV_low_latency2`; oculto en otras GPUs. Sin reinicio. |
 
 ## Los escaladores
