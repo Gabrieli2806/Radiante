@@ -1,11 +1,14 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_nonuniform_qualifier : require
 
 // Renders one face (FACE, 0..5 in +x, -x, +y, -y, +z, -z order) of the sky cube map. With the Bedrock-style
 // atmosphere active it defers to that one; otherwise it integrates single Rayleigh + Mie scattering along the view
 // ray for the sun and the moon, using the transmittance LUT for the light's path to each sample point.
 
 #include "common/shared.hpp"
+
+layout(set = 0, binding = 0) uniform sampler2D textures[];
 
 layout(set = 2, binding = 0) uniform WorldUniform {
     WorldUBO worldUBO;
@@ -20,6 +23,7 @@ layout(set = 2, binding = 2) uniform SkyUniform {
 layout(set = 5, binding = 0) uniform sampler2D transLUT;
 
 #include "common/bedrock_atmosphere.glsl"
+#include "common/pack_sky_drawn.glsl"
 
 layout(location = 0) in vec2 texCoord;
 
@@ -117,6 +121,15 @@ vec3 liftToHorizon(vec3 direction) {
 
 void main() {
     vec3 viewDir = cubeFaceDirection(texCoord);
+    if (packSkyActive()) {
+        // Four looks a texel, which is wider than a pixel of what is drawn.
+        const float APART = 0.25 / 128.0;
+        outColor = vec4(0.25 * (packSkyCast(cubeFaceDirection(texCoord + vec2(-APART, -APART))) +
+                                packSkyCast(cubeFaceDirection(texCoord + vec2(APART, -APART))) +
+                                packSkyCast(cubeFaceDirection(texCoord + vec2(-APART, APART))) +
+                                packSkyCast(cubeFaceDirection(texCoord + vec2(APART, APART)))), 1.0);
+        return;
+    }
     if (bedrockAtmosphereActive()) {
         outColor = vec4(bedrockSkyRadiance(viewDir, celestialSunDirection()), 1.0);
         return;

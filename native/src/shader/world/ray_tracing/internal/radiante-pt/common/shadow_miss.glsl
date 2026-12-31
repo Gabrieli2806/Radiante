@@ -9,6 +9,7 @@
 #include "common/celestial.glsl"
 #include "common/bedrock_atmosphere.glsl"
 #include "common/biome_fog_light.glsl"
+#include "common/pack_sky.glsl"
 
 // Atmosphere transmittance from radius r at sun cosine mu, in the LUT's parameterisation (see trans_lut.frag).
 vec3 vptShadowTransmittance(float r, float mu) {
@@ -53,6 +54,12 @@ void vptShadowMiss(inout ShadowRay shadowRay, vec3 origin) {
     // The End has no sun or moon; its only sky light is the flash.
     if (worldUBO.skyType == 2) {
         shadowRay.radiance += END_FLASH_RADIANCE * endFlashIntensity() * shadowRay.throughput;
+        return;
+    }
+
+    // A pack's sky has the light the pack and the game give it, and neither the sun nor the moon.
+    if (packSkyActive()) {
+        shadowRay.radiance += packSkySunlight() * shadowRay.throughput;
         return;
     }
 

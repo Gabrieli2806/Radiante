@@ -86,6 +86,8 @@ public final class EntityPbr {
             RaisedPartModels.reload(resources);
             BakedItems.reload(resources);
             CameraRoll.reload(resources);
+            PackSky.reload(resources);
+            SkyCapture.reload(minecraft, resources);
             ModelLights.reload();
             BlockEntityCache.invalidate();
         }

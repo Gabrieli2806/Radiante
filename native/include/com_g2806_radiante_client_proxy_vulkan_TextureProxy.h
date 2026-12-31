@@ -21,6 +21,38 @@ JNIEXPORT jint JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_
 
 /*
  * Class:     com_g2806_radiante_client_proxy_vulkan_TextureProxy
+ * Method:    setPackSkyNative
+ * Signature: (Ljava/lang/String;II)V
+ */
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_setPackSkyNative
+  (JNIEnv *, jclass, jstring, jint, jint);
+
+/*
+ * Class:     com_g2806_radiante_client_proxy_vulkan_TextureProxy
+ * Method:    packSkyState
+ * Signature: ()I
+ */
+JNIEXPORT jint JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_packSkyState
+  (JNIEnv *, jclass);
+
+/*
+ * Class:     com_g2806_radiante_client_proxy_vulkan_TextureProxy
+ * Method:    packSkyError
+ * Signature: ()Ljava/lang/String;
+ */
+JNIEXPORT jstring JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_packSkyError
+  (JNIEnv *, jclass);
+
+/*
+ * Class:     com_g2806_radiante_client_proxy_vulkan_TextureProxy
+ * Method:    packSkyFrame
+ * Signature: (IFFFFFJ)V
+ */
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_packSkyFrame
+  (JNIEnv *, jclass, jint, jfloat, jfloat, jfloat, jfloat, jfloat, jlong);
+
+/*
+ * Class:     com_g2806_radiante_client_proxy_vulkan_TextureProxy
  * Method:    prepareImageNative
  * Signature: (IIIIII)V
  */

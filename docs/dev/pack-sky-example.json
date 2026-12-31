@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "signal": { "fog": "sky_end", "min": 1.0, "max": 4.0, "apart": 0.01 },
+  "shader": "my_pack:skies.glsl",
+  "function": "my_sky",
+  "pixels": 320,
+  "smooth": false,
+  "lights": [
+    { "from": 1.0, "to": 1.9, "keys": [
+      { "at": 0.0, "direction": [-0.8, 0.5, 0.3], "share": 0.75 },
+      { "at": 0.6, "direction": [-0.95, 0.15, 0.3], "share": 0.6, "color": "#ffb070" },
+      { "at": 1.0, "direction": [0.6, 0.4, -0.7], "share": 0.4, "color": "#a8b8f0" } ] },
+    { "from": 2.0, "to": 2.9, "keys": [ { "direction": [0.3, 0.5, 0.8], "share": 0.4 } ] }
+  ]
+}

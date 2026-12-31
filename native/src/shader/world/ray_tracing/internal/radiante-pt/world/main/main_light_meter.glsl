@@ -85,10 +85,12 @@
             // The End is a dark place by design: the eye stays as at night there, or its dim void was opened up to
             // a pale pink glare.
             // The Nether too: lit by lava alone, the eye let open by day brought its fog up to a flat pink sky.
-            float day = worldUBO.skyType == 1 ? smoothstep(-0.05, 0.15, celestialSunDirection().y) : 0.0;
+            // Under a pack's sky it is as much of a day as its light says, and as dark as that means it to look.
+            bool packed = worldUBO.skyType == 3;
+            float day = packed ? smoothstep(0.3, 0.8, skyUBO.packSky.w) : worldUBO.skyType == 1 ? smoothstep(-0.05, 0.15, celestialSunDirection().y) : 0.0;
             // And how dark the place is meant to look: the End is kept well below what the meter would bring it
             // to, a dim world against a near-black void as in vanilla.
-            float darkness = worldUBO.skyType == 2 ? END_EXPOSURE_SCALE : (worldUBO.skyType == 0 ? NETHER_EXPOSURE_SCALE : 1.0);
+            float darkness = worldUBO.skyType == 2 ? END_EXPOSURE_SCALE : (worldUBO.skyType == 0 ? NETHER_EXPOSURE_SCALE : packed ? skyUBO.packSky.w : 1.0);
             // z: the camera is under water. The eye holds the exposure it had there (exposure.comp): the water
             // darkens with depth on its own (water_medium.glsl), and an eye adapting to it brought the brightness
             // back as the camera sank - dimming, then opening up again.

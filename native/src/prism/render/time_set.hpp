@@ -17,4 +17,18 @@ inline bool changed(const gpu::Data::SkyUBO &now, const glm::vec3 &lastSunDirect
     return glm::dot(glm::vec3(now.sunDirection), lastSunDirection) < 0.99985f;
 }
 
+// SkyUBO's sky type of a sky a resource pack draws.
+constexpr uint32_t kPackSky = 3;
+
+// Whether the light of a pack's sky jumped: another of its skies, or lightning, which comes and goes from one frame to the
+// next. Light kept from before would stand in the picture as a trail of it.
+inline bool packSkyChanged(const gpu::Data::SkyUBO &now, const gpu::Data::SkyUBO &last) {
+    if (now.skyType != last.skyType) return now.skyType == kPackSky || last.skyType == kPackSky;
+    if (now.skyType != kPackSky) return false;
+    const auto level = [](const glm::vec4 &light) { return 0.2126f * light.r + 0.7152f * light.g + 0.0722f * light.b; };
+    const float before = level(last.packSkyLight) + 0.01f;
+    const float after = level(now.packSkyLight) + 0.01f;
+    return now.packSky.z != last.packSky.z || after > before * 1.3f || before > after * 1.3f;
+}
+
 } // namespace time_set

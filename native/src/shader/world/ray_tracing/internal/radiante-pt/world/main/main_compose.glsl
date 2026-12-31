@@ -22,7 +22,7 @@
         float ambientLevel = skyUBO.nightVision * (1.0 - darkFloor) + darkFloor;
         float facing = pow(max(dot(-firstHitIncomingDirection, firstHitNormal), 0.0), 1.1);
         nightVisionAmbient = firstHitMat.albedoValue.rgb * firstHitMat.albedoValue.a * (1.0 - firstHitMat.metallic) *
-                             (5.0 * ambientLevel * (0.2 + 0.8 * facing) * exp2(-bedrockMeter.y));
+                             (5.0 * ambientLevel * (0.2 + 0.8 * facing) * exp2(-bedrockMeter.y) + packSkyShade());
     }
 #if VPT_NRD_SIGNALS
     // The glow the surface was seen with, as the closest hit added it.

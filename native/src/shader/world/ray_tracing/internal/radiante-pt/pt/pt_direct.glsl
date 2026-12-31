@@ -71,7 +71,7 @@ vec3 sampleSurfaceDirectLight(SampledSurface surface,
                               bool isFftWaterSurface) {
     // The overworld's sun or moon, or the End's flash while it lasts (shadow.rmiss gives its light).
     bool endFlash = worldUBO.skyType == 2 && endFlashIntensity() > 1e-3;
-    if (worldUBO.skyType != 1 && !endFlash) { return vec3(0.0); }
+    if (worldUBO.skyType != 1 && !endFlash && !(packSkyActive() && skyUBO.packSkyLight.a > 0.0)) { return vec3(0.0); }
     // A lightning flash, which outshines the sun or moon behind the storm while it lasts (shadow.rmiss).
     bool lightning = lightningFlash() > 1e-3;
 
@@ -334,7 +334,7 @@ float skyVisibilityAlong(vec3 position, vec3 direction) {
 // scale is what the light is multiplied by. With g_deferShadowRays the ray is left to the PT_SHADOW_SKY slot, traced as
 // the hit shader ends, and nothing is returned.
 vec3 bedrockFaceSkyLight(vec3 position, vec3 normal, vec3 scale) {
-    if (worldUBO.skyType != 1) { return vec3(0.0); }
+    if (worldUBO.skyType != 1 && !packSkyActive()) { return vec3(0.0); }
     vec3 towards = normalize(normal + vec3(0.0, 0.6, 0.0));
     float open = 1.0;
     if (!g_deferShadowRays) {

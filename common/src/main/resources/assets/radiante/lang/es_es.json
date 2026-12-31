@@ -224,6 +224,8 @@
   "options.radiante.moon_path_azimuth.tooltip": "Gira la trayectoria de la luna por el cielo. Positivo gira en sentido horario visto desde arriba.",
   "options.radiante.moon_sprite_rotation": "Rotación de la Luna",
   "options.radiante.moon_sprite_rotation.tooltip": "Gira el cuadrado de la luna sobre su propio centro. Solo cambia su aspecto; la luz es la misma.",
+  "options.radiante.pack_skies": "Cielos de Paquetes de Recursos",
+  "options.radiante.pack_skies.tooltip": "Muestra el cielo que dibuja un paquete de recursos, casi siempre el de un servidor, donde sea distinto del de Minecraft: arriba, en los reflejos y en la luz. Desactivado, queda siempre el cielo de Radiante.",
   "options.radiante.vanilla_celestial_orientation": "Rotación Vanilla del Sol/Luna",
   "options.radiante.vanilla_celestial_orientation.tooltip": "Mantiene los cuadrados del sol y la luna alineados con su trayectoria como en vanilla, en vez de girar al cruzar el cielo.",
   "options.radiante.first_person_shadow": "Sombra en Primera Persona",

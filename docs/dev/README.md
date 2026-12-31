@@ -13,6 +13,7 @@ They are in English only.
 | [Shader packs: design](shader-packs.md) | The pack contract: manifest, `extends`, hooks, settings, versioning, safety |
 | [Player models drawn by a pack's shader](raised-parts.md) | How a server's resource pack tells Radiante about characters built out of player heads (emotes, drivers) |
 | [Items animated by a pack's shader](baked-items.md) | How a pack whose shader animates the held item, from data in its texture, tells Radiante |
+| [A sky a resource pack draws](pack-sky.md) | How the sky a resource pack's shaders draw is shown with ray tracing on, and the optional file that says where its light comes from |
 | [A camera a server tilts](camera-roll.md) | The `radiante:camera_roll` channel, and a pack that hides the angle in its fog |
 | [Android](android.md) | Radiante Flux's frame with ray queries only: its passes, why so many, building it, trying it on a PC |
 | [Radiante Flux: design](flux.md) | The default ray tracer: one frame on every platform, its tiers, and what decided each step |

@@ -144,6 +144,14 @@ void fluxAir(vec3 direction, float distance, float open, vec2 across, out vec3 t
         }
         return;
     }
+    if (packSkyActive()) {
+        if (!sky) {
+            float clear;
+            packSkyFog(distance, clear, added);
+            through = vec3(clear);
+        }
+        return;
+    }
     if (worldUBO.skyType != 1) {
         // The End's sky is its fog's colour already.
         if (!sky || worldUBO.skyType == 0) {

@@ -163,7 +163,24 @@
                 composeFogAdditive = mediumLight;
             }
         } else {
-            if (worldUBO.skyType == 0) {
+            if (packSkyActive()) {
+                if (surfaceDepth != INF_DISTANCE) {
+                    float packClear;
+                    vec3 packAdded;
+                    packSkyFog(surfaceDepth, packClear, packAdded);
+                    packAdded *= fogGlassTint(surfaceDepth);
+                    if (useTransparentSplit) {
+                        transparentReflectionRadiance *= packClear;
+                        transparentRefractionRadiance *= packClear;
+                        transparentFogAdditive = packAdded;
+                        transparentFogTransmittance = packClear;
+                    } else {
+                        mainRay.radiance = mainRay.radiance * packClear + packAdded;
+                        composeFogTransmittance = packClear;
+                        composeFogAdditive = packAdded;
+                    }
+                }
+            } else if (worldUBO.skyType == 0) {
 #ifdef RADIANTE_HOOK_DIMENSION_SKY_DEFAULT
                 if (useTransparentSplit) {
                     applyFog(mainRay.radiance, surfaceDepth, worldUBO.fogStart, densityAir, densityFog,

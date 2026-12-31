@@ -30,6 +30,7 @@ void RayTracingModule::render(RayTracingModuleContext &context) {
     GpuProfiler::mark(commandBuffer, "rt:before");
     context.worldPrepareContext->render();
     GpuProfiler::mark(commandBuffer, "rt:prepare");
+    if (auto packSky = Renderer::instance().packSky(); packSky != nullptr) packSky->record(frame.commandBuffer);
     bindScene(context);
 
     // Flux's passes trace for themselves, and have nothing to trace yet.
