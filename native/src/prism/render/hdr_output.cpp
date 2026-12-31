@@ -37,7 +37,7 @@ struct ComposeConstants {
     int32_t scaled; // the world was upscaled to Minecraft's image from a lower output resolution
     int32_t calibration;
     float testLevel; // scRGB units
-    float padding;   // the rectangles are vec4s, aligned to 16 bytes
+    int32_t hdr10;   // written for an HDR10 window, not an scRGB one
     glm::vec4 rectA;
     glm::vec4 rectB;
 };
@@ -251,7 +251,7 @@ bool HdrOutput::recordComposeDispatch(VkCommandBuffer commands,
                                       float peakNits,
                                       bool flipY,
                                       bool debugView,
-                                      bool consumeWorldFrame) {
+                                      bool forWindow) {
     if (commands == VK_NULL_HANDLE || width == 0 || height == 0) return false;
     if (!prepare(width, height)) return false;
     const std::shared_ptr<gpu::ExternalImage> minecraft = minecraftView(minecraftImage, minecraftFormat, width, height);
@@ -264,7 +264,7 @@ bool HdrOutput::recordComposeDispatch(VkCommandBuffer commands,
                             sameSize(world_.mapped, outputWidth, outputHeight) &&
                             sameSize(world_.output, outputWidth, outputHeight);
     const bool scaled = worldValid && (outputWidth != width || outputHeight != height);
-    if (consumeWorldFrame) worldFresh_ = false;
+    if (forWindow) worldFresh_ = false;
     const std::array<gpu::DeviceLocalImage *, 3> worldImages = {world_.fused.get(), world_.mapped.get(),
                                                                 world_.output.get()};
 
@@ -318,7 +318,7 @@ bool HdrOutput::recordComposeDispatch(VkCommandBuffer commands,
         .scaled = scaled ? 1 : 0,
         .calibration = calibration_.mode,
         .testLevel = peakNits / 80.0f,
-        .padding = 0.0f,
+        .hdr10 = forWindow && hdr10_.load(std::memory_order_relaxed) ? 1 : 0,
         .rectA = inImage(calibration_.rectA, flipY),
         .rectB = inImage(calibration_.rectB, flipY),
     };
@@ -368,7 +368,7 @@ bool HdrOutput::compose(VkCommandBuffer commands,
     // The tone mapping extends its highlights for HDR only while this composes them: had the set up failed and the
     // picture fallen back to SDR, the HDR curve went on and the SDR screen showed its highlights clipped.
     if (!recordComposeDispatch(commands, minecraftImage, minecraftLayout, minecraftFormat, width, height,
-                               paperWhiteNits, peakNits, flipY, debugView, /*consumeWorldFrame=*/true)) {
+                               paperWhiteNits, peakNits, flipY, debugView, /*forWindow=*/true)) {
         setTarget(false, paperWhiteNits, peakNits);
         return false;
     }
@@ -400,7 +400,7 @@ void HdrOutput::capturePreview(VkCommandBuffer commands,
                                std::string path) {
     std::scoped_lock lock(mutex_);
     if (!recordComposeDispatch(commands, minecraftImage, minecraftLayout, minecraftFormat, width, height,
-                               paperWhiteNits, peakNits, flipY, debugView, /*consumeWorldFrame=*/false)) {
+                               paperWhiteNits, peakNits, flipY, debugView, /*forWindow=*/false)) {
         hdrErr() << "could not record HDR preview capture for " << path << std::endl;
         return;
     }

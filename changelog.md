@@ -11,6 +11,7 @@ All notable changes to this project are documented in this file.
 - The light of a lamp walled in with solid blocks no longer shows as a faint glow at the foot of the wall beside it (#105).
 - Lamp Glow, in Lighting: how bright glowing blocks look in the dark, up to four times as now, with their halo. The light they cast, and the look by day, stay (#96).
 - With a LabPBR resource pack, armour trims reflect like what they are made of: gold, iron, copper and netherite as metal, diamond, emerald, amethyst and quartz as polished gems. A pack can bring its own maps, `_s` and `_n` next to the pattern (`textures/trims/entity/humanoid/silence_s.png`) (#100).
+- HDR Output also works where the system offers HDR10 and not scRGB, as GNOME on Linux does. The F3 screen says which of the two is in use (#102).
 - Radiante downloads nothing. DLSS is always the one that comes with your NVIDIA driver, so the DLSS Version row and the downloads are gone. If you had downloaded DLSS and it no longer shows, update your graphics driver.
 - When DLSS is there but does not start, the game goes on with another upscaler and says so, and when nothing can be built the world is drawn by Minecraft. It stayed black.
 - To use a newer DLSS than your driver's, put NVIDIA's files in `radiante/dlss-custom` ([how](docs/en/upscalers.md)). Without them, DLSS needs a driver that brings Ray Reconstruction, and frame generation goes up to 2x.

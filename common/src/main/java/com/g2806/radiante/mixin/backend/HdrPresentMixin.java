@@ -87,7 +87,7 @@ public abstract class HdrPresentMixin {
     @ModifyArg(method = "configure", at = @At(value = "INVOKE",
         target = "Lorg/lwjgl/vulkan/VkSwapchainCreateInfoKHR;imageColorSpace(I)Lorg/lwjgl/vulkan/VkSwapchainCreateInfoKHR;"))
     private int radiante$hdrColorSpace(int colorSpace) {
-        return HdrDisplay.isActive() ? HdrDisplay.COLOR_SPACE_SCRGB : colorSpace;
+        return HdrDisplay.isActive() ? HdrDisplay.colorSpace() : colorSpace;
     }
 
     /** The texture being presented this call, for the redirect below. */

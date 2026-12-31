@@ -51,6 +51,10 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_HdrProxy_setT
     });
 }
 
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_HdrProxy_setHdr10(JNIEnv *, jclass, jboolean hdr10) {
+    jni::guard("[HDR] setHdr10", [=] { HdrOutput::instance().setHdr10(jni::isTrue(hdr10)); });
+}
+
 JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_HdrProxy_setWorldDimmed(JNIEnv *,
                                                                                            jclass,
                                                                                            jboolean dimmed) {

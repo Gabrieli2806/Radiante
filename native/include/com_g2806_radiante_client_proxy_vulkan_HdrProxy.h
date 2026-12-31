@@ -25,6 +25,14 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_HdrProxy_setT
 
 /*
  * Class:     com_g2806_radiante_client_proxy_vulkan_HdrProxy
+ * Method:    setHdr10
+ * Signature: (Z)V
+ */
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_HdrProxy_setHdr10
+  (JNIEnv *, jclass, jboolean);
+
+/*
+ * Class:     com_g2806_radiante_client_proxy_vulkan_HdrProxy
  * Method:    setWorldDimmed
  * Signature: (Z)V
  */

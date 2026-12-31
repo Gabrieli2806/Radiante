@@ -23,6 +23,9 @@ public final class HdrProxy {
      */
     public static native void setTarget(boolean active, float paperWhiteNits, float peakNits);
 
+    /** Whether the window takes HDR10 (Rec. 2020 through the PQ curve) in place of scRGB. */
+    public static native void setHdr10(boolean hdr10);
+
     /**
      * Whether a menu darkens or blurs the world in the frame composed next: all of it is then shown as Minecraft drew it.
      */
