@@ -41,7 +41,7 @@ public abstract class BackgroundFramerateMixin {
         }
         int cap = Options.backgroundFrameRate;
         if (cap <= 0 || this.minecraft.isWindowActive() || !RadianteRenderer.isRayTracingEnabled()
-            || com.g2806.radiante.client.DevAutomation.isScripted()) {
+            || com.g2806.radiante.client.DevHooks.isScripted()) {
             return limit;
         }
         return Math.min(limit, cap);

@@ -37,9 +37,6 @@ std::ostream &deviceError() {
     return radiante::err() << "[Device] ";
 }
 
-// The switches of each feature structure in a chain, by the structure's type.
-using FeatureFlags = std::map<VkStructureType, std::vector<VkBool32>>;
-
 // What createMerged enabled on the device it made last. A wrapper answers for its own device only.
 struct CreatedDevice {
     VkDevice handle = VK_NULL_HANDLE;
@@ -54,7 +51,6 @@ struct CreatedDevice {
     bool xess = false;
     bool memoryBudget = false;
     std::unordered_set<std::string> extensions;
-    FeatureFlags features;
 };
 
 CreatedDevice g_created;
@@ -247,45 +243,6 @@ struct FeatureChain {
     }
 };
 
-// Reads the switches of the structures FeatureChain is made of, and lists the types of any others in `unknown`. All of
-// them are a header and then nothing but VkBool32s.
-FeatureFlags flagsOf(const void *chain, std::vector<VkStructureType> &unknown) {
-    static const std::map<VkStructureType, size_t> sizes = {
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, sizeof(VkPhysicalDeviceFeatures2)},
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR,
-         sizeof(VkPhysicalDeviceRayTracingPipelineFeaturesKHR)},
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR,
-         sizeof(VkPhysicalDeviceAccelerationStructureFeaturesKHR)},
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES, sizeof(VkPhysicalDeviceVulkan11Features)},
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, sizeof(VkPhysicalDeviceVulkan12Features)},
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, sizeof(VkPhysicalDeviceVulkan13Features)},
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_2_FEATURES_EXT,
-         sizeof(VkPhysicalDeviceExtendedDynamicState2FeaturesEXT)},
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT,
-         sizeof(VkPhysicalDeviceExtendedDynamicState3FeaturesEXT)},
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_INPUT_DYNAMIC_STATE_FEATURES_EXT,
-         sizeof(VkPhysicalDeviceVertexInputDynamicStateFeaturesEXT)},
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COHERENT_MEMORY_FEATURES_AMD,
-         sizeof(VkPhysicalDeviceCoherentMemoryFeaturesAMD)},
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES, sizeof(VkPhysicalDeviceMaintenance5Features)},
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MUTABLE_DESCRIPTOR_TYPE_FEATURES_EXT,
-         sizeof(VkPhysicalDeviceMutableDescriptorTypeFeaturesEXT)},
-    };
-    constexpr size_t kHeader = offsetof(VkPhysicalDeviceFeatures2, features);
-    FeatureFlags flags;
-    for (auto *node = static_cast<const VkBaseInStructure *>(chain); node != nullptr; node = node->pNext) {
-        const auto size = sizes.find(node->sType);
-        if (size == sizes.end()) {
-            unknown.push_back(node->sType);
-            continue;
-        }
-        std::vector<VkBool32> &values = flags[node->sType];
-        values.resize((size->second - kHeader) / sizeof(VkBool32));
-        std::memcpy(values.data(), reinterpret_cast<const char *>(node) + kHeader, values.size() * sizeof(VkBool32));
-    }
-    return flags;
-}
-
 // Takes each listed feature over from what the GPU supports.
 template <typename T, typename... Fields>
 void enableSupported(T &enabled, const T &supported, Fields... fields) {
@@ -316,7 +273,7 @@ void enableRendererFeatures(FeatureChain &enabled, const FeatureChain &supported
         &Vulkan12::shaderBufferInt64Atomics, &Vulkan12::shaderStorageBufferArrayNonUniformIndexing,
         &Vulkan12::shaderStorageImageArrayNonUniformIndexing, &Vulkan12::shaderUniformBufferArrayNonUniformIndexing);
 #ifdef PRISM_ENABLE_XESS
-    // What XeSS wants on besides: it may be downloaded while the game runs, and is then used at once (adoptXess).
+    // What XeSS wants on besides.
     enableSupported(enabled.vulkan12, supported.vulkan12, &Vulkan12::shaderInt8, &Vulkan12::scalarBlockLayout);
 #endif
 
@@ -685,12 +642,6 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
     }
 #endif
     for (const std::string &name : xess.extensions) extensions.request(name);
-#ifdef PRISM_ENABLE_XESS
-    // Its libraries may come while the game runs (adoptXess): the one extension it lists that is not asked for anyway.
-    if (extensions.offered(VK_EXT_MUTABLE_DESCRIPTOR_TYPE_EXTENSION_NAME)) {
-        extensions.request(VK_EXT_MUTABLE_DESCRIPTOR_TYPE_EXTENSION_NAME);
-    }
-#endif
 
     if (extensions.offered(VK_AMD_DEVICE_COHERENT_MEMORY_EXTENSION_NAME)) {
         extensions.request(VK_AMD_DEVICE_COHERENT_MEMORY_EXTENSION_NAME);
@@ -816,10 +767,6 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
         enabled.features2.pNext = &pipelineStats;
     }
 
-    // Kept for an upscaler that comes later (adoptXess). Structures of Minecraft's own are of no use to it.
-    std::vector<VkStructureType> othersEnabled;
-    FeatureFlags enabledFlags = flagsOf(&enabled.features2, othersEnabled);
-
     // Minecraft's queues, layers and flags as it asked for them.
     VkDeviceCreateInfo createInfo = *baseInfo;
     createInfo.pNext = &enabled.features2;
@@ -869,7 +816,6 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
         .xess = xessCompatible,
         .memoryBudget = extensions.enabled(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME),
         .extensions = {enabledExtensions.begin(), enabledExtensions.end()},
-        .features = std::move(enabledFlags),
     };
     deviceLog() << "created shared device with " << enabledExtensions.size() << " extensions (dlss=" << dlssCompatible
                 << ", dlss frame generation=" << dlssFrameGenerationCompatible
@@ -961,56 +907,6 @@ bool Device::isDlssDeviceExtensionsCompatible() const {
 
 bool Device::isXessDeviceExtensionsCompatible() const {
     return g_created.handle == device_ && g_created.xess;
-}
-
-bool Device::adoptXess() {
-#ifdef PRISM_ENABLE_XESS
-    if (g_created.handle != device_) return false;
-    if (g_created.xess) return true;
-    if (!instance_->adoptXess()) return false;
-
-    std::vector<const char *> needed;
-    if (!prism::XeSSWrapper::getRequiredDeviceExtensions(instance_->vkInstance(), physicalDevice_->vkPhysicalDevice(),
-                                                         needed)) {
-        return false;
-    }
-    bool met = true;
-    for (const char *name : needed) {
-        if (name != kBufferDeviceAddressExtension && !g_created.extensions.contains(name)) {
-            deviceLog() << "xess needs " << name << ", which the device was made without" << std::endl;
-            met = false;
-        }
-    }
-
-    // XeSS turns on what it needs in a chain where nothing is on: each of those has to be on already.
-    FeatureChain wanted;
-    void *chain = &wanted.features2;
-    if (!prism::XeSSWrapper::getRequiredDeviceFeatures(instance_->vkInstance(), physicalDevice_->vkPhysicalDevice(),
-                                                       &chain)) {
-        return false;
-    }
-    std::vector<VkStructureType> unknown;
-    for (const auto &[type, flags] : flagsOf(chain, unknown)) {
-        const auto enabled = g_created.features.find(type);
-        for (size_t i = 0; i < flags.size(); i++) {
-            if (flags[i] == VK_FALSE) continue;
-            if (enabled == g_created.features.end() || enabled->second[i] == VK_FALSE) {
-                deviceLog() << "xess needs switch " << i << " of feature structure " << type
-                            << ", which the device was made without" << std::endl;
-                met = false;
-            }
-        }
-    }
-    for (const VkStructureType type : unknown) {
-        deviceLog() << "xess needs feature structure " << type << ", which the device was made without" << std::endl;
-        met = false;
-    }
-    if (!met) return false;
-    g_created.xess = true;
-    return true;
-#else
-    return false;
-#endif
 }
 
 bool Device::isDlssFrameGenerationDeviceExtensionsCompatible() const {

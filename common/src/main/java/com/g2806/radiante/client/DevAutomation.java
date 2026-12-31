@@ -16,7 +16,35 @@ import net.minecraft.client.Screenshot;
  * For controller support: {@code key=up} (a key pressed on the open screen), {@code nav=down} (a focus move, the way
  * Controlify moves) and {@code pad=...} (a virtual gamepad through Controlify's SDL, see {@link DevGamepad}).
  */
-public final class DevAutomation {
+final class DevAutomation {
+
+    /** Found by name ({@link DevHooks}), so that a jar without this class works. */
+    static final class Hooks implements DevHooks.Script {
+        @Override
+        public void register() {
+            DevAutomation.register();
+        }
+
+        @Override
+        public void tick(Minecraft minecraft) {
+            DevAutomation.tick(minecraft);
+        }
+
+        @Override
+        public void frame() {
+            DevAutomation.frame();
+        }
+
+        @Override
+        public void frameDrawn() {
+            DevAutomation.frameDrawn();
+        }
+
+        @Override
+        public boolean isScripted() {
+            return active;
+        }
+    }
 
     private record Step(int tick, String action) {
     }
@@ -38,10 +66,6 @@ public final class DevAutomation {
     private static int next;
     private static boolean active;
 
-    /** Whether a development script is driving the game, which must run as fast unfocused as focused. */
-    public static boolean isScripted() {
-        return active;
-    }
     /** A test world is being opened: its experimental-settings backup prompt is answered here, not by a person. */
     private static boolean openingTestWorld;
     /** On the server connect= joined, one of this machine's own: a script runs there as in a test world. */
@@ -85,7 +109,7 @@ public final class DevAutomation {
      * be compared with a still, converged one from there. That frame shows the pose one step short of the last: the
      * camera of a frame is placed before this runs.
      */
-    public static void frame() {
+    static void frame() {
         if (recordedFrames >= 0) {
             levelStartNs = System.nanoTime();
         }
@@ -184,7 +208,7 @@ public final class DevAutomation {
     }
 
     /** Takes a glide's screenshot once the frame drawn at its last step is in the target. */
-    public static void frameDrawn() {
+    static void frameDrawn() {
         if (!active) {
             return;
         }
@@ -239,7 +263,7 @@ public final class DevAutomation {
         com.g2806.radiante.client.hdr.HdrDisplay.requestPreviewCapture(outPath.toAbsolutePath().toString());
     }
 
-    public static void register() {
+    static void register() {
         if (System.getenv("RADIANTE_DEV_ADDON") != null || Boolean.getBoolean("radiante.devAddon")) {
             registerFakeAddon();
         }
@@ -659,30 +683,6 @@ public final class DevAutomation {
         if (action.startsWith("settings=")) {
             minecraft.gui.setScreen(com.g2806.radiante.client.gui.RadianteOptionsScreen.showingPreset(minecraft.gui.screen(),
                 minecraft.options, com.g2806.radiante.client.pipeline.Presets.valueOf(action.substring(9))));
-            return;
-        }
-        if (action.startsWith("delete=")) {
-            com.g2806.radiante.client.download.UpscalerDownloads.delete(
-                com.g2806.radiante.client.download.UpscalerDownloads.Component.valueOf(
-                    action.substring(7).toUpperCase(java.util.Locale.ROOT)));
-            return;
-        }
-        if (action.startsWith("upscaler=")) {
-            // upscaler=offer:dlss: the download screen in one of its modes (offer, update, confirm, delete, switch...).
-            String[] what = action.substring(9).toUpperCase(java.util.Locale.ROOT).split(":");
-            minecraft.gui.setScreen(new com.g2806.radiante.client.gui.UpscalerDownloadScreen(minecraft.gui.screen(),
-                com.g2806.radiante.client.download.UpscalerDownloads.Component.valueOf(what[1]),
-                com.g2806.radiante.client.gui.UpscalerDownloadScreen.Mode.valueOf(what[0])));
-            return;
-        }
-        if (action.startsWith("download=")) {
-            // download=dlss / download=xess: what the download button does, for testing the downloader.
-            var component = com.g2806.radiante.client.download.UpscalerDownloads.Component.valueOf(
-                action.substring(9).toUpperCase(java.util.Locale.ROOT));
-            com.g2806.radiante.client.download.UpscalerDownloads.start(component);
-            minecraft.gui.setScreen(new com.g2806.radiante.client.gui.UpscalerDownloadScreen(minecraft.gui.screen(),
-                component, com.g2806.radiante.client.gui.UpscalerDownloadScreen.Mode.CONFIRM));
-            RadianteClient.LOGGER.info("[dev] download {} started", component.id);
             return;
         }
         if (action.startsWith("hdrmode=")) {

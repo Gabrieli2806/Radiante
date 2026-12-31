@@ -62,8 +62,7 @@ public class Pipeline {
     static final Host RENDERER = new Host() {
         @Override
         public boolean hasModule(String name) {
-            return isNativeModuleAvailable(name)
-                && !com.g2806.radiante.client.download.UpscalerDownloads.isModuleRemoved(name);
+            return isNativeModuleAvailable(name);
         }
 
         @Override
@@ -386,12 +385,6 @@ public class Pipeline {
     /** Whether DLSS can upscale without Ray Reconstruction: a graphics driver may bring Ray Reconstruction alone. */
     public static native boolean isDlssSuperResolutionAvailable();
 
-    /** Which DLSS the renderer starts: the graphics driver's own, where it has one, or the downloaded one. */
-    public static native void useDriverDlss(boolean use);
-
-    /** The version of the DLSS that came with the graphics driver, or an empty text without one. */
-    public static native String driverDlssVersion();
-
     /**
      * The pipeline for a GPU without Ray Reconstruction (RT_DLSSRR is the default where it runs): NRD with the best
      * upscaler there is. DLSS super resolution where NGX offers it without Ray Reconstruction; XeSS before FSR on an
@@ -498,9 +491,6 @@ public class Pipeline {
     public static native void collectNativeModules();
 
     public static native boolean isNativeModuleAvailable(String name);
-
-    /** Makes the module of an upscaler that was just downloaded available; false when only a restart can. */
-    public static native boolean enableUpscalerNative(String name);
 
     public static native String getAttributes(String name, String[] attributes, String language);
 

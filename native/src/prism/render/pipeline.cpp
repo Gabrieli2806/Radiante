@@ -615,33 +615,6 @@ bool registerDlss(gpu::Device &device) {
 
 } // namespace
 
-bool Pipeline::enableUpscaler(const std::string &name) {
-    auto framework = Renderer::instance().framework();
-    auto device = framework != nullptr ? framework->device() : nullptr;
-    if (device == nullptr) return false;
-    if (name == DLSSModule::NAME) {
-        // The driver may have answered for a feature of DLSS without its libraries (a copy of its own, for one): NGX is
-        // then running already, and looks for libraries only as it starts.
-        framework->waitRenderQueueIdle();
-        framegen::NativeFrameGeneration::instance().releaseBackend();
-        if (worldModuleConstructors.contains(name)) {
-            DLSSModule::deinitNGXContext();
-            worldModuleConstructors.erase(name);
-            worldModuleInOutImageNums.erase(name);
-            worldModuleStaticPreCloser.erase(name);
-        }
-        // The libraries just changed, and with them what NGX has to say.
-        ngx_answers::open(framework->physicalDevice()->vkPhysicalDevice());
-        return registerDlss(*device);
-    }
-#ifdef PRISM_ENABLE_XESS
-    if (name == XessSrModule::NAME) {
-        return worldModuleConstructors.contains(name) || (device->adoptXess() && registerXess(*device));
-    }
-#endif
-    return false;
-}
-
 void Pipeline::collectWorldModules() {
     worldModuleConstructors.clear();
     worldModuleInOutImageNums.clear();

@@ -71,7 +71,7 @@ XeSSWrapper::~XeSSWrapper() {
 
 bool XeSSWrapper::runtimePresent() {
 #if defined(PRISM_ENABLE_XESS) && defined(_WIN32)
-    // libxess.dll is delay-loaded: it only exists once the player has downloaded XeSS, and the mod then loads it before
+    // libxess.dll is delay-loaded: it only exists where the player put it, and the mod then loads it before
     // the renderer's library. Any XeSS call without it would fault in the delay-load stub.
     return GetModuleHandleW(L"libxess.dll") != nullptr;
 #else

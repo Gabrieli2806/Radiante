@@ -1,6 +1,5 @@
 package com.g2806.radiante.client.gui;
 
-import com.g2806.radiante.client.download.UpscalerDownloads;
 import com.g2806.radiante.client.render.RadianteRenderer;
 import com.g2806.radiante.client.RadianteClient;
 import com.g2806.radiante.client.option.Options;
@@ -116,65 +115,8 @@ public class RadianteOptionsScreen extends SettingsRows {
             preset = Presets.RT_DLSSRR;
             screen.pendingRayReconstruction = false;
         }
-        screen.shownPreset = preset;
+        screen.pendingPreset = preset;
         return screen;
-    }
-
-    /**
-     * The row about the upscaler of the pipeline in the selector: Install when it is not downloaded, Restart when it
-     * is downloaded but not loaded yet, Update when this build has a newer version, all under the selector where they
-     * are looked for; Delete, among the advanced ones. None for FSR and the others.
-     */
-    @Override
-    Manage manageUpscaler() {
-        Presets shown = this.shownPreset != null ? this.shownPreset : this.pendingPreset;
-        UpscalerDownloads.Component component = shown == null ? null : downloadFor(shown);
-        if (component == null || !offersDownload(component)) {
-            return null;
-        }
-        String name = component == UpscalerDownloads.Component.DLSS ? "DLSS" : "XeSS";
-        Component tooltip = Component.translatable("options.radiante.download.tooltip");
-        Component open = Component.translatable("options.radiante.download.action");
-        Runnable manage = () -> openUpscalerScreen(component);
-        int megabytes = Math.round(component.downloadBytes / 1_000_000.0f);
-        if (UpscalerDownloads.isFromDriver(component)) {
-            // It works as it is; DLSS Version has the download of a newer one.
-            return null;
-        }
-        if (!UpscalerDownloads.isInstalled(component)) {
-            return new Manage(Component.translatable("options.radiante.download.button.install", name, megabytes),
-                tooltip, open, manage, true);
-        }
-        if (!entryAvailable(shown)) {
-            return new Manage(Component.translatable("options.radiante.download.button.restart", name), null, open,
-                () -> {
-                    this.applied = true;
-                    this.minecraft.gui.setScreen(new RestartRequiredScreen(new RadianteOptionsScreen(this),
-                        List.of(Component.literal(name))));
-                }, true);
-        }
-        if (UpscalerDownloads.usesDownload(component) && UpscalerDownloads.isOutdated(component)) {
-            // Skipping the start-up offer only hides that prompt: the way to update stays here.
-            return new Manage(Component.translatable("options.radiante.download.button.update", name, megabytes),
-                tooltip, open, manage, true);
-        }
-        return new Manage(Component.translatable("options.radiante.download.button.delete", name), tooltip, open,
-            manage, false);
-    }
-
-    @Override
-    void chooseDlssVersion(boolean driver) {
-        if (driver == UpscalerDownloads.prefersDriver() || this.minecraft == null) {
-            return;
-        }
-        if (!driver && !UpscalerDownloads.isInstalled(UpscalerDownloads.Component.DLSS)) {
-            openUpscalerScreen(UpscalerDownloads.Component.DLSS);
-            return;
-        }
-        UpscalerDownloads.setPrefersDriver(driver);
-        this.applied = true;
-        this.minecraft.gui.setScreen(new RestartRequiredScreen(new RadianteOptionsScreen(this),
-            List.of(Component.translatable("options.radiante.dlss_version"))));
     }
 
     /**
@@ -243,10 +185,6 @@ public class RadianteOptionsScreen extends SettingsRows {
                 return false;
             }
             String key = SettingsLayout.focusKey(option);
-            if (shownPreset != null && key.equals(O + "preset")) {
-                // One that is not installed is only looked at: Apply has nothing to do with it.
-                return false;
-            }
             Object before = appliedValues.get(key);
             return before != null && !before.equals(option.get());
         }
@@ -286,29 +224,6 @@ public class RadianteOptionsScreen extends SettingsRows {
             }
         }
     };
-
-    /** Downloads, deletes or reports on an upscaler, coming back to these settings afterwards. */
-    private void openUpscalerScreen(UpscalerDownloads.Component component) {
-        if (this.minecraft == null) {
-            return;
-        }
-        this.applied = true;
-        Screen back = new RadianteOptionsScreen(this);
-        UpscalerDownloadScreen.Mode mode = !UpscalerDownloads.isInstalled(component)
-            ? UpscalerDownloadScreen.Mode.CONFIRM
-            : UpscalerDownloads.isOutdated(component) ? UpscalerDownloadScreen.Mode.UPDATE
-            : UpscalerDownloadScreen.Mode.DELETE;
-        this.minecraft.gui.setScreen(new UpscalerDownloadScreen(back, component, mode)
-            .whenUsed(() -> {
-                // As picking it in the selector and Apply: with whatever else was changed here.
-                RadianteOptionsScreen chosen = new RadianteOptionsScreen(this);
-                chosen.shownPreset = null;
-                chosen.pendingPreset = UpscalerDownloadScreen.presetOf(component);
-                chosen.pendingRayReconstruction = chosen.rayReconstructionByDefault();
-                chosen.applyAndOpen(() -> new RadianteOptionsScreen(this.lastScreen, this.options));
-            })
-            .whenDeleted(() -> this.minecraft.gui.setScreen(new RadianteOptionsScreen(this.lastScreen, this.options))));
-    }
 
     @Override
     protected void init() {

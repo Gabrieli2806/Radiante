@@ -28,7 +28,6 @@ std::mutex DLSSModule::ngxStartMutex_;
 std::future<void> DLSSModule::ngxStart_;
 bool DLSSModule::rayReconstructionAvailable_ = false;
 bool DLSSModule::superResolutionAvailable_ = false;
-bool DLSSModule::useDriver_ = false;
 
 namespace {
 
@@ -131,7 +130,7 @@ bool DLSSModule::initNGXContext() {
     if (kept == kNothing) return false;
     if (!kept.has_value()) {
         if (startNgx()) return true;
-        // Without its libraries there is nothing to find until they are downloaded. With them it is asked every time:
+        // A driver without DLSS has none until it is another driver. With files of the player's own it is asked every time:
         // whatever was wrong may not be at the next start.
         if (!ngx_answers::librariesPresent()) ngx_answers::put(kNgxQuestion, kNothing);
         return false;
@@ -163,8 +162,6 @@ std::shared_ptr<NgxContext> DLSSModule::ngxContext() {
 
 std::string DLSSModule::driverVersion() {
 #ifdef _WIN32
-    // Loaded as NGX starts.
-    waitForNgx();
     // NGX itself is a library of the driver, in the driver's folder, with what comes with it in a folder beside it.
     const HMODULE ngx = GetModuleHandleW(L"_nvngx.dll");
     std::array<wchar_t, 1024> path{};
@@ -193,14 +190,26 @@ std::string DLSSModule::driverVersion() {
 bool DLSSModule::startNgx() {
     bool rayReconstruction = false;
     bool superResolution = false;
-    // NGX prefers a library in the folder it is given over the driver's: to have the driver's it is given one without.
-    bool started = useDriver_ && startNgx(Renderer::folderPath / "cache" / "ngx", rayReconstruction, superResolution);
-    if (started && !rayReconstruction) {
-        // Another driver than the one it was chosen with: the downloaded one, if there is any, still works.
-        closeNgx();
-        started = false;
+    // DLSS is the graphics driver's. A player may put other versions of NVIDIA's libraries in the custom folder (docs/en/
+    // upscalers.md), and NGX prefers a library in the folder it is given over the driver's: without any it is given an
+    // empty one.
+    bool started = false;
+    if (ngx_answers::librariesPresent()) {
+        started = startNgx(ngx_answers::customFolder(), rayReconstruction, superResolution);
+        if (started) {
+            radiante::out() << "[DLSS] using the libraries in " << ngx_answers::customFolder().string() << std::endl;
+        } else {
+            radiante::err() << "[DLSS] the libraries in " << ngx_answers::customFolder().string()
+                            << " do not work here; the graphics driver's are used" << std::endl;
+        }
     }
-    if (!started) started = startNgx(Renderer::folderPath / "dlss", rayReconstruction, superResolution);
+    if (!started) {
+        started = startNgx(Renderer::folderPath / "cache" / "ngx", rayReconstruction, superResolution);
+        if (started) {
+            const std::string version = driverVersion();
+            radiante::out() << "[DLSS] using the graphics driver's" << (version.empty() ? "" : " (" + version + ")") << std::endl;
+        }
+    }
     rayReconstructionAvailable_ = started && rayReconstruction;
     superResolutionAvailable_ = started && superResolution;
     if (!started) return false;

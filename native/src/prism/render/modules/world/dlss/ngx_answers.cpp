@@ -1,6 +1,5 @@
 #include "prism/render/modules/world/dlss/ngx_answers.hpp"
 
-#include "prism/render/modules/world/dlss/dlss_module.hpp"
 #include "prism/render/renderer.hpp"
 
 #include <volk.h>
@@ -31,11 +30,9 @@ std::string keyFor(VkPhysicalDevice physicalDevice) {
     key << "1 " << std::hex << properties.vendorID << ' ' << properties.deviceID << ' ' << properties.driverVersion;
     // The renderer itself: another build may ask for other features.
     key << ' ' << __DATE__ << ' ' << __TIME__;
-    // Which DLSS NGX was asked with: the driver's and the downloaded one do not offer the same.
-    key << (DLSSModule::usesDriver() ? " driver" : " downloaded");
     std::error_code error;
     std::vector<std::string> libraries;
-    for (const auto &entry : std::filesystem::directory_iterator(Renderer::folderPath / "dlss", error)) {
+    for (const auto &entry : std::filesystem::directory_iterator(customFolder(), error)) {
         const std::string name = entry.path().filename().string();
         if (!name.starts_with("nvngx") && !name.starts_with("libnvidia-ngx")) continue;
         std::error_code ignored;
@@ -63,6 +60,10 @@ void save() {
 }
 
 } // namespace
+
+std::filesystem::path customFolder() {
+    return Renderer::folderPath / "dlss-custom";
+}
 
 void open(VkPhysicalDevice physicalDevice) {
     std::scoped_lock lock(g_mutex);

@@ -47,16 +47,6 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_collectN
     jni::guard("[Radiante] collectNativeModules", [] { Pipeline::collectWorldModules(); });
 }
 
-// An upscaler downloaded while the game runs. False: it can be used from the next start on.
-JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_enableUpscalerNative(JNIEnv *env,
-                                                                                                 jclass,
-                                                                                                 jstring name) {
-    return jni::boolean(jni::guard("[Radiante] enableUpscalerNative", false, [&] {
-        auto module = jni::utf8(env, name);
-        return module.has_value() && Pipeline::enableUpscaler(*module);
-    }));
-}
-
 JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isNativeModuleAvailable(JNIEnv *env,
                                                                                                     jclass,
                                                                                                     jstring name) {
@@ -76,7 +66,7 @@ JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isRa
     }));
 }
 
-// Whether DLSS can only upscale here, with NRD denoising: the driver may bring Ray Reconstruction alone. False without
+// Whether DLSS can upscale here without Ray Reconstruction: the driver may bring Ray Reconstruction alone. False without
 // DLSS.
 JNIEXPORT jboolean JNICALL
 Java_com_g2806_radiante_client_pipeline_Pipeline_isDlssSuperResolutionAvailable(JNIEnv *, jclass) {
@@ -89,18 +79,6 @@ Java_com_g2806_radiante_client_pipeline_Pipeline_isDlssSuperResolutionAvailable(
 // Whether the device can run Radiante Flux: where it can, the player chooses between it and the path tracer.
 JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isFluxAvailable(JNIEnv *, jclass) {
     return jni::boolean(jni::guard("[Radiante] isFluxAvailable", false, [] { return tracer::fluxAvailable(); }));
-}
-
-// Which DLSS to start, the graphics driver's or the downloaded one; for the next time it starts.
-JNIEXPORT void JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_useDriverDlss(JNIEnv *, jclass, jboolean use) {
-    DLSSModule::useDriver(use == JNI_TRUE);
-}
-
-// The version of the DLSS that came with the graphics driver; empty without one.
-JNIEXPORT jstring JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_driverDlssVersion(JNIEnv *env, jclass) {
-    const std::string version =
-        jni::guard("[Radiante] driverDlssVersion", std::string(), [] { return DLSSModule::driverVersion(); });
-    return env->NewStringUTF(version.c_str());
 }
 
 // The attributes a module offers and their translations, as JSON for the settings screen; "{}" for a module without

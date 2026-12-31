@@ -45,22 +45,6 @@ JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isDl
 
 /*
  * Class:     com_g2806_radiante_client_pipeline_Pipeline
- * Method:    useDriverDlss
- * Signature: (Z)V
- */
-JNIEXPORT void JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_useDriverDlss
-  (JNIEnv *, jclass, jboolean);
-
-/*
- * Class:     com_g2806_radiante_client_pipeline_Pipeline
- * Method:    driverDlssVersion
- * Signature: ()Ljava/lang/String;
- */
-JNIEXPORT jstring JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_driverDlssVersion
-  (JNIEnv *, jclass);
-
-/*
- * Class:     com_g2806_radiante_client_pipeline_Pipeline
  * Method:    buildNative
  * Signature: (J)V
  */
@@ -81,14 +65,6 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_collectN
  * Signature: (Ljava/lang/String;)Z
  */
 JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isNativeModuleAvailable
-  (JNIEnv *, jclass, jstring);
-
-/*
- * Class:     com_g2806_radiante_client_pipeline_Pipeline
- * Method:    enableUpscalerNative
- * Signature: (Ljava/lang/String;)Z
- */
-JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_enableUpscalerNative
   (JNIEnv *, jclass, jstring);
 
 /*

@@ -11,7 +11,6 @@ import com.g2806.radiante.client.pipeline.Pipeline;
 import com.g2806.radiante.client.proxy.vulkan.RendererProxy;
 import com.mojang.logging.LogUtils;
 import java.io.IOException;
-import java.io.BufferedInputStream;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URI;
@@ -35,7 +34,6 @@ import java.util.TreeMap;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
-import org.tukaani.xz.XZInputStream;
 
 /**
  * Radiante's client side, independent of the mod loader. Each loader module calls {@link #init()} from its client
@@ -64,7 +62,7 @@ public final class RadianteClient {
         if (!nativeLoaded) {
             // Nothing that reaches the native renderer may run: the game goes on with Minecraft's own renderer, and
             // only the warning screen, the key bindings and the settings entry (which then explains why) remain.
-            DevAutomation.register();
+            DevHooks.register();
             LOGGER.info("Radiante {} running on {} without its renderer ({})", RadiantePlatform.INSTANCE.modVersion(),
                 RadiantePlatform.INSTANCE.loaderName(), nativeFailure);
             return;
@@ -76,7 +74,7 @@ public final class RadianteClient {
         com.g2806.radiante.client.compat.distanthorizons.DistantHorizonsCompat.init();
         com.g2806.radiante.client.compat.controlify.ControlifyCompat.init();
         com.g2806.radiante.client.compat.emfetf.EmfEtfCompat.init();
-        DevAutomation.register();
+        DevHooks.register();
         VersionCompat.registerDebugEntries();
         LOGGER.info("Radiante {} running on {} (Bedrock pack converter {})", RadiantePlatform.INSTANCE.modVersion(),
             RadiantePlatform.INSTANCE.loaderName(), com.g2806.radiante.client.bedrock.BedrockPackConverter.converterVersion());
@@ -101,36 +99,6 @@ public final class RadianteClient {
             && com.g2806.radiante.client.gui.UnsupportedHardwareScreen.shouldShow()) {
             minecraft.gui.setScreen(new com.g2806.radiante.client.gui.UnsupportedHardwareScreen(title));
         }
-        // DLSS or XeSS are downloaded on request; the first menu offers the one that suits this GPU.
-        if (RadianteRenderer.isActive()
-            && minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen title) {
-            // An upscaler installed before this start: offer to use it, now that it can be.
-            var installed = com.g2806.radiante.client.download.UpscalerDownloads.switchOfferOnStartup();
-            if (installed != null) {
-                String presetKey = com.g2806.radiante.client.gui.UpscalerDownloadScreen.presetOf(installed).key;
-                if (com.g2806.radiante.client.pipeline.Pipeline.isPresetAvailable(presetKey)
-                    && !com.g2806.radiante.client.gui.UpscalerDownloadScreen.isInUse(installed)) {
-                    minecraft.gui.setScreen(new com.g2806.radiante.client.gui.UpscalerDownloadScreen(title, installed,
-                        com.g2806.radiante.client.gui.UpscalerDownloadScreen.Mode.SWITCH));
-                    return;
-                }
-                com.g2806.radiante.client.download.UpscalerDownloads.clearSwitchOffer(installed);
-            }
-            // One installed earlier with a newer version out: offered an update, never the install again.
-            var outdated = com.g2806.radiante.client.download.UpscalerDownloads.updateOnStartup();
-            if (outdated != null) {
-                minecraft.gui.setScreen(new com.g2806.radiante.client.gui.UpscalerDownloadScreen(title, outdated,
-                    com.g2806.radiante.client.gui.UpscalerDownloadScreen.Mode.UPDATE));
-                return;
-            }
-            var offer = com.g2806.radiante.client.download.UpscalerDownloads.offerOnStartup(
-                RadianteRenderer.isNvidiaGpu(), RadianteRenderer.isIntelGpu());
-            if (offer != null) {
-                minecraft.gui.setScreen(new com.g2806.radiante.client.gui.UpscalerDownloadScreen(title, offer,
-                    com.g2806.radiante.client.gui.UpscalerDownloadScreen.Mode.OFFER));
-            }
-        }
-
         com.g2806.radiante.client.photo.PhotoMode.checkWorld(minecraft);
         if (com.g2806.radiante.client.gui.BeforeAfterPreview.hasSession()
             && (!com.g2806.radiante.client.gui.BeforeAfterPreview.matchesLevel(minecraft.level)
@@ -192,7 +160,7 @@ public final class RadianteClient {
         com.g2806.radiante.client.gui.PipelineCompile.tick(minecraft);
         com.g2806.radiante.client.compat.distanthorizons.DistantHorizonsCompat.tick();
         com.g2806.radiante.client.compat.iris.IrisCompat.tick(minecraft);
-        DevAutomation.tick(minecraft);
+        DevHooks.tick(minecraft);
     }
 
     /**
@@ -224,7 +192,7 @@ public final class RadianteClient {
                 sendStatus(minecraft, unavailableMessage());
             }
         }
-        DevAutomation.tick(minecraft);
+        DevHooks.tick(minecraft);
     }
 
     /** True when the native renderer is loaded; loads it first if nothing has tried yet. Never throws. */
@@ -318,24 +286,19 @@ public final class RadianteClient {
         long unpackStart = System.nanoTime();
         loadInstalledNatives();
         removeStaleNatives();
-        com.g2806.radiante.client.download.UpscalerDownloads.applyPendingDeletes();
-        com.g2806.radiante.client.download.UpscalerDownloads.applyStagedUpdates();
         copyFolder(radianceDir.resolve("shaders"), NATIVE_RESOURCE_ROOT + "/shaders");
         copyFolder(radianceDir.resolve("modules"), "/modules");
         if (windows) {
-            if (!com.g2806.radiante.client.download.UpscalerDownloads.isRemovedByPlayer(
-                com.g2806.radiante.client.download.UpscalerDownloads.Component.XESS)) {
-                copyOptionalFile("libxess.dll");
-            }
             copyFile("prismrt.dll");
-            if (!com.g2806.radiante.client.download.UpscalerDownloads.isRemovedByPlayer(
-                com.g2806.radiante.client.download.UpscalerDownloads.Component.DLSS)) {
-                copyOptionalFolder(NATIVE_RESOURCE_ROOT + "/dlss", radianceDir.resolve("dlss"));
-            }
 
+            // XeSS is Intel's, and not in the jar: a player who wants it puts it here (docs/en/upscalers.md).
             Path xess = radianceDir.resolve("libxess.dll");
             if (Files.exists(xess)) {
-                System.load(xess.toAbsolutePath().toString());
+                try {
+                    System.load(xess.toAbsolutePath().toString());
+                } catch (UnsatisfiedLinkError e) {
+                    LOGGER.warn("{} could not be loaded; Radiante goes on without XeSS", xess, e);
+                }
             }
             System.load(radianceDir.resolve("prismrt.dll").toAbsolutePath().toString());
         } else if (AndroidSupport.isAndroid()) {
@@ -343,12 +306,8 @@ public final class RadianteClient {
             copyFile(ANDROID_FOLDER + "/libprismrt.so", radianceDir.resolve("libprismrt.so"));
             System.load(AndroidSupport.loadable(radianceDir.resolve("libprismrt.so")).toString());
         } else {
-            // Linux: no XeSS or Streamline (both Windows only); the renderer and DLSS come from their own folder.
+            // Linux: no XeSS, which is Windows only.
             copyFile(LINUX_FOLDER + "/libprismrt.so", radianceDir.resolve("libprismrt.so"));
-            if (!com.g2806.radiante.client.download.UpscalerDownloads.isRemovedByPlayer(
-                com.g2806.radiante.client.download.UpscalerDownloads.Component.DLSS)) {
-                copyOptionalFolder(NATIVE_RESOURCE_ROOT + "/" + LINUX_FOLDER + "/dlss", radianceDir.resolve("dlss"));
-            }
             System.load(radianceDir.resolve("libprismrt.so").toAbsolutePath().toString());
         }
         saveInstalledNatives();
@@ -362,7 +321,6 @@ public final class RadianteClient {
         Options.readOptions();
         // On by default; a missing entry in an older config leaves the renderer's copy of the flag unset otherwise.
         Options.setDebugLogging(Options.debugLogging, false);
-        Pipeline.useDriverDlss(com.g2806.radiante.client.download.UpscalerDownloads.prefersDriver());
         Pipeline.reloadAllModuleEntries();
         // Only now: a failure above leaves the renderer out entirely rather than half set up.
         nativeLoaded = true;
@@ -440,7 +398,7 @@ public final class RadianteClient {
         }
     }
 
-    /** Where the Linux renderer and its DLSS libraries sit inside radiante-native. */
+    /** Where the Linux renderer sits inside radiante-native. */
     private static final String LINUX_FOLDER = "linux-x64";
     /** Where the Android renderer sits inside radiante-native. */
     private static final String ANDROID_FOLDER = "android-arm64";
@@ -449,7 +407,7 @@ public final class RadianteClient {
     private static final String[] RETIRED_NATIVES = {"libxess_fg.dll", "libxess_dx11.dll"};
 
     /**
-     * DLLs a running client held locked were moved aside as *.old (see copyOptionalFile), and nothing ever took them
+     * DLLs a running client held locked were moved aside as *.old (see writeNative), and nothing ever took them
      * away again; they piled up by the dozen. Whatever is no longer locked goes now, with the retired libraries.
      */
     private static void removeStaleNatives() {
@@ -476,51 +434,34 @@ public final class RadianteClient {
     }
 
     private static void copyFile(String name, Path target) {
-        if (!copyOptionalFile(name, target)) {
+        String resource = NATIVE_RESOURCE_ROOT + "/" + name;
+        if (RadianteClient.class.getResource(resource) == null) {
             throw new IllegalStateException("Missing bundled native file: " + name);
         }
+        unpackNative(name, () -> RadianteClient.class.getResourceAsStream(resource), target);
     }
 
-    private static boolean copyOptionalFile(String name) {
-        return copyOptionalFile(name, radianceDir.resolve(name));
-    }
+    // ---- unpacked natives ----
 
-    private static boolean copyOptionalFile(String name, Path target) {
-        String resource = NATIVE_RESOURCE_ROOT + "/" + name;
-        if (RadianteClient.class.getResource(resource + PACKED_SUFFIX) != null) {
-            unpackNative(name, () -> RadianteClient.class.getResourceAsStream(resource + PACKED_SUFFIX), target);
-            return true;
-        }
-        if (RadianteClient.class.getResource(resource) == null) {
-            return false;
-        }
-        writeNative(() -> RadianteClient.class.getResourceAsStream(resource), target);
-        return true;
-    }
-
-    // ---- packed natives ----
-
-    /** Released jars carry each native library xz-compressed under this suffix (see compressNatives in Gradle). */
-    private static final String PACKED_SUFFIX = ".xz";
-    /** What each packed library unpacks to, by its path in radiante-native: "sha256  path" per line. */
-    private static final String PACKED_MANIFEST = "natives.sha256";
+    /** The hash of each native library in a released jar, by its path in radiante-native: "sha256  path" per line. */
+    private static final String HASHES = "natives.sha256";
     /** What was unpacked into the game folder before, so unchanged libraries are not unpacked again each start. */
     private static final String INSTALLED_MANIFEST = "natives.installed";
 
-    private static Map<String, String> packedHashes;
+    private static Map<String, String> nativeHashes;
     private static final Map<String, String> installedNatives = new TreeMap<>();
     private static int unpackedNatives;
 
-    private static Map<String, String> packedHashes() {
-        if (packedHashes == null) {
-            packedHashes = new HashMap<>();
+    private static Map<String, String> nativeHashes() {
+        if (nativeHashes == null) {
+            nativeHashes = new HashMap<>();
             try (InputStream in = RadianteClient.class.getResourceAsStream(
-                NATIVE_RESOURCE_ROOT + "/" + PACKED_MANIFEST)) {
+                NATIVE_RESOURCE_ROOT + "/" + HASHES)) {
                 if (in != null) {
                     for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\n")) {
                         int split = line.indexOf("  ");
                         if (split > 0) {
-                            packedHashes.put(line.substring(split + 2).trim(), line.substring(0, split).trim());
+                            nativeHashes.put(line.substring(split + 2).trim(), line.substring(0, split).trim());
                         }
                     }
                 }
@@ -528,7 +469,7 @@ public final class RadianteClient {
                 throw new UncheckedIOException(e);
             }
         }
-        return packedHashes;
+        return nativeHashes;
     }
 
     /** "sha256 size path" per line, for the files unpacked into the game folder. */
@@ -561,38 +502,27 @@ public final class RadianteClient {
     }
 
     /**
-     * Unpacks one xz-packed library, unless the same one (by the hash the build recorded) is already in place. The
-     * unpacked file is checked against that hash, so a damaged jar or disk never gets loaded.
+     * Unpacks one library, unless the same one (by the hash the build recorded) is already in place. The unpacked file
+     * is checked against that hash, so a damaged jar or disk never gets loaded. A development run has no hashes, and
+     * copies it at every start.
      */
-    private static void unpackNative(String name, Supplier<InputStream> packed, Path target) {
-        String expected = packedHashes().get(name);
+    private static void unpackNative(String name, Supplier<InputStream> source, Path target) {
+        String expected = nativeHashes().get(name);
+        if (expected == null) {
+            writeNative(source, target);
+            return;
+        }
         String recorded = installedNatives.get(name);
         try {
-            if (expected != null && recorded != null && Files.exists(target)
-                && recorded.equals(expected + " " + Files.size(target))) {
+            if (recorded != null && Files.exists(target) && recorded.equals(expected + " " + Files.size(target))) {
                 return;
             }
-            if (unpackedNatives == 0) {
-                LOGGER.info("Radiante is unpacking its native libraries (first start after installing or updating)");
-            }
-            writeNative(() -> unxz(packed.get()), target);
+            writeNative(source, target);
             unpackedNatives++;
-            String actual = sha256(target);
-            if (expected != null && !expected.equals(actual)) {
+            if (!expected.equals(sha256(target))) {
                 throw new IllegalStateException("Unpacked " + name + " does not match the mod's checksum");
             }
-            installedNatives.put(name, actual + " " + Files.size(target));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
-    private static InputStream unxz(InputStream in) {
-        if (in == null) {
-            throw new IllegalStateException("Packed native library missing from the jar");
-        }
-        try {
-            return new XZInputStream(new BufferedInputStream(in, 1 << 16));
+            installedNatives.put(name, expected + " " + Files.size(target));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -609,14 +539,6 @@ public final class RadianteClient {
             return HexFormat.of().formatHex(digest.digest());
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
-        }
-    }
-
-    private static InputStream open(Path file) {
-        try {
-            return Files.newInputStream(file);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
         }
     }
 
@@ -655,29 +577,14 @@ public final class RadianteClient {
     }
 
     /**
-     * DLSS ships in development builds only; released jars leave it to be downloaded (UpscalerDownloads), so its
-     * folder may be missing.
-     */
-    private static void copyOptionalFolder(String resourceFolder, Path target) {
-        boolean present = RadianteClient.class.getResource(resourceFolder + "/nvngx_dlss.dll") != null
-            || RadianteClient.class.getResource(resourceFolder + "/nvngx_dlss.dll.xz") != null
-            || RadianteClient.class.getResource(resourceFolder + "/libnvidia-ngx-dlss.so.310.9.16") != null
-            || RadianteClient.class.getResource(resourceFolder + "/libnvidia-ngx-dlss.so.310.9.16.xz") != null;
-        if (present) {
-            copyFolder(target, resourceFolder);
-        }
-    }
-
-    /**
      * Copies a folder of the mod's resources. Folders are found through a file known to be there, not looked up
      * directly: NeoForge serves mod resources from its own file system, which resolves files but not directories.
      */
     private static void copyFolder(Path target, String resourceFolder) {
         // A Linux-only build ships no prismrt.dll, so its libprismrt.so (one folder deeper) serves as the anchor instead.
-        // In a released jar the libraries are packed (.xz); natives.sha256 sits next to them.
         URL anchor = null;
         int anchorDepth = 0;
-        for (String candidate : new String[] {"/prismrt.dll", "/" + PACKED_MANIFEST, "/" + LINUX_FOLDER + "/libprismrt.so",
+        for (String candidate : new String[] {"/prismrt.dll", "/" + LINUX_FOLDER + "/libprismrt.so",
             "/" + ANDROID_FOLDER + "/libprismrt.so"}) {
             anchor = RadianteClient.class.getResource(NATIVE_RESOURCE_ROOT + candidate);
             if (anchor != null) {
@@ -702,7 +609,7 @@ public final class RadianteClient {
                     created = true;
                 }
                 try {
-                    copyTree(requireFolder(fs.getPath(resourceFolder), resourceFolder), target, resourceFolder);
+                    copyTree(requireFolder(fs.getPath(resourceFolder), resourceFolder), target);
                 } finally {
                     if (created) {
                         fs.close();
@@ -714,8 +621,7 @@ public final class RadianteClient {
                 for (int i = 0; i < anchorDepth; i++) {
                     resourceRoot = resourceRoot.getParent();
                 }
-                copyTree(requireFolder(resourceRoot.resolve(resourceFolder.substring(1)), resourceFolder), target,
-                    resourceFolder);
+                copyTree(requireFolder(resourceRoot.resolve(resourceFolder.substring(1)), resourceFolder), target);
             }
         } catch (URISyntaxException | IOException e) {
             throw new RuntimeException("Failed to copy resource folder " + resourceFolder, e);
@@ -729,27 +635,12 @@ public final class RadianteClient {
         return folder;
     }
 
-    private static void copyTree(Path source, Path target, String resourceFolder) throws IOException {
-        // Native libraries inside radiante-native are named by their path there in natives.sha256.
-        String nativePrefix = resourceFolder.startsWith(NATIVE_RESOURCE_ROOT + "/")
-            ? resourceFolder.substring(NATIVE_RESOURCE_ROOT.length() + 1) + "/" : null;
+    private static void copyTree(Path source, Path target) throws IOException {
         try (Stream<Path> stream = Files.walk(source)) {
             for (Path file : (Iterable<Path>) stream.filter(Files::isRegularFile)::iterator) {
                 String relative = source.relativize(file).toString().replace('\\', '/');
-                if (nativePrefix != null && relative.endsWith(PACKED_SUFFIX)) {
-                    String name = relative.substring(0, relative.length() - PACKED_SUFFIX.length());
-                    Path destination = target.resolve(name);
-                    Files.createDirectories(destination.getParent());
-                    unpackNative(nativePrefix + name, () -> open(file), destination);
-                    continue;
-                }
                 Path destination = target.resolve(relative);
                 Files.createDirectories(destination.getParent());
-                if (Files.exists(destination) && Files.size(destination) == Files.size(file)
-                    && destination.getFileName().toString().contains("ngx")) {
-                    // The DLSS runtimes are over 100 MB and only change with a new SDK; skip rewriting them each start.
-                    continue;
-                }
                 try {
                     Files.copy(file, destination, StandardCopyOption.REPLACE_EXISTING);
                 } catch (IOException e) {

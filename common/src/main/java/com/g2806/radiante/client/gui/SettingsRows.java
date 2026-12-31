@@ -2,7 +2,6 @@ package com.g2806.radiante.client.gui;
 
 import com.g2806.radiante.client.addon.AddonImpl;
 import com.g2806.radiante.client.addon.AddonRegistry;
-import com.g2806.radiante.client.download.UpscalerDownloads;
 import com.g2806.radiante.client.render.RadianteRenderer;
 import com.g2806.radiante.client.RadianteClient;
 import com.g2806.radiante.client.option.Options;
@@ -41,13 +40,6 @@ abstract class SettingsRows extends SettingsUpscalerRows {
     /** Rows that act at once and hold no value of their own: never changed, applied or put back. */
     final java.util.Set<OptionInstance<?>> instantRows =
         java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-
-    /** A row that does something about the pipeline chosen: installing, updating or deleting its upscaler. */
-    record Manage(Component label, Component tooltip, Component word, Runnable action, boolean everyday) {
-    }
-
-    /** What there is to do about the chosen pipeline's upscaler, or null. */
-    abstract Manage manageUpscaler();
 
     /** Measures the machine and chooses the settings for it. */
     abstract void startOptimizeGpu();
@@ -358,16 +350,9 @@ abstract class SettingsRows extends SettingsUpscalerRows {
                 fluxToggle(RtAttributes.FLUX_SHARP_REFLECTIONS_ATTRIBUTE, "options.radiante.flux_sharp_reflections"));
         }
         group("upscaling");
-        Manage manage = manageUpscaler();
-        OptionInstance<Boolean> manageRow = manage == null ? null
-            : actionRow(manage.label(), manage.tooltip(), manage.word(), manage.action());
-        OptionInstance<String> dlssVersion = dlssVersionOption();
-        if (dlssVersion != null) {
-            this.instantRows.add(dlssVersion);
-        }
-        addRows(preset, manage != null && manage.everyday() ? manageRow : null, dlssVersion, dlssMode, upscalerModeOption(),
+        addRows(preset, dlssMode, upscalerModeOption(),
             renderScaleOption());
-        addAdvanced(manage != null && !manage.everyday() ? manageRow : null, rayReconstructionOption(), outputResolutionOption(), outputScaleOption(),
+        addAdvanced(rayReconstructionOption(), outputResolutionOption(), outputScaleOption(),
             tunable(Tunable.FSR_SHARPNESS, false));
         group("frame_generation");
         addRows(frameGeneration, reflex);
@@ -923,16 +908,6 @@ abstract class SettingsRows extends SettingsUpscalerRows {
         Component word = Component.translatable(key + ".action");
         OptionInstance<Boolean> row = OptionInstance.createBoolean(key, tooltip(key), (caption, value) -> word, false,
             value -> action.run());
-        this.instantRows.add(row);
-        return row;
-    }
-
-    /** The same with a name that is not a plain key (it takes values), its description and the action's name given. */
-    private OptionInstance<Boolean> actionRow(Component name, Component description, Component word, Runnable action) {
-        OptionInstance<Boolean> row = OptionInstance.createBoolean("radiante.manage",
-            description == null ? OptionInstance.noTooltip() : OptionInstance.cachedConstantTooltip(description),
-            (caption, value) -> word, false, value -> action.run());
-        ((com.g2806.radiante.mixin.gui.OptionInstanceAccessor) (Object) row).radiante$setCaption(name);
         this.instantRows.add(row);
         return row;
     }

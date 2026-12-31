@@ -34,8 +34,6 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
     /** Whether the GPU and the shader pack in use let Flux draw; null until read. */
     private Boolean fluxCanDraw;
     Presets pendingPreset;
-    /** A pipeline picked that needs a download or a restart first: shown, with Install / Restart below, not applied. */
-    Presets shownPreset;
     String pendingDlssMode;
     /**
      * DLSS Ray Reconstruction on or off; null until read. The selector has one DLSS entry: with this off it applies
@@ -186,7 +184,6 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         this.pendingPreset = previous.pendingPreset;
         this.staged.putAll(previous.staged);
         this.pendingAddons.putAll(previous.pendingAddons);
-        this.shownPreset = previous.shownPreset;
         this.pendingDlssMode = previous.pendingDlssMode;
         this.pendingRayReconstruction = previous.pendingRayReconstruction;
         this.pendingUpscalerMode = previous.pendingUpscalerMode;
@@ -566,7 +563,6 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
 
     /** Stages the choices recommended by {@link AutoTune} so the player can review, apply or undo them. */
     void applyAutoTune(AutoTune.Result result) {
-        this.shownPreset = null;
         this.pendingPreset = result.preset() == Presets.RT_NRD_DLSS ? Presets.RT_DLSSRR : result.preset();
         // Measured with the tracer in use, which stays as chosen; one only picked so far has a start of its own.
         this.pendingRayReconstruction = flux() == Pipeline.usesFlux() ? result.rayReconstruction()

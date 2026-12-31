@@ -75,47 +75,25 @@ if(PRISM_ENABLE_XESS)
         target_compile_definitions(prismrt PUBLIC PRISM_ENABLE_XESS)
 
         if(WIN32)
-            # libxess.dll is downloaded on demand (the mod does not ship it), so prismrt.dll must load without it:
-            # delay-loaded, and only called once XeSSWrapper::runtimePresent() sees it loaded.
+            # The mod does not ship libxess.dll: the player may put it in the radiante folder. prismrt.dll must load
+            # without it: delay-loaded, and only called once XeSSWrapper::runtimePresent() sees it loaded.
             target_link_options(prismrt PRIVATE "/DELAYLOAD:libxess.dll")
             target_link_libraries(prismrt PRIVATE delayimp)
-            # Only the upscaler. The SDK also ships libxess_fg.dll (frame generation) and libxess_dx11.dll, both for
-            # DirectX; neither is used here, and together they added some 30 MB to every jar.
-            file(GLOB XESS_RUNTIME_DLLS "${PROJECT_SOURCE_DIR}/extern/xess/bin/libxess.dll")
-            if(XESS_RUNTIME_DLLS)
-                install(FILES ${XESS_RUNTIME_DLLS} DESTINATION ${PRISM_INSTALL_LIB_DIR})
-                install(FILES ${XESS_RUNTIME_DLLS} DESTINATION ${PRISM_INSTALL_BIN_DIR})
-            else()
-                message(WARNING "XeSS enabled and linked, but no runtime DLLs were found in extern/xess/bin.")
-            endif()
         endif()
     else()
         message(WARNING "XeSS headers were found but no XeSS runtime library was found; building without XeSS backend.")
     endif()
 endif()
-# DLSS Super Resolution and Ray Reconstruction runtimes, redistributed under the NVIDIA RTX SDK licence (see
-# common/src/main/resources/licenses/THIRD-PARTY-NOTICES.md). The mod extracts them into run/radiante/dlss, where
-# NGX looks for them. Linux builds go to their own folder of the jar, next to the Windows ones.
+# Where this platform's library goes in the jar. NVIDIA's DLSS files are not part of it: the driver brings them.
 if(WIN32)
     set(PRISM_PLATFORM_LIB_DIR ${PRISM_INSTALL_LIB_DIR})
     set(PRISM_PLATFORM_BIN_DIR ${PRISM_INSTALL_BIN_DIR})
-    set(DLSS_RUNTIME_DIR "${PROJECT_SOURCE_DIR}/extern/DLSS/lib/Windows_x86_64/rel")
-    file(GLOB DLSS_RUNTIME_DLLS "${DLSS_RUNTIME_DIR}/nvngx_dlss.dll" "${DLSS_RUNTIME_DIR}/nvngx_dlssd.dll"
-                                "${DLSS_RUNTIME_DIR}/nvngx_dlssg.dll")
 elseif(ANDROID)
     set(PRISM_PLATFORM_LIB_DIR ${PRISM_INSTALL_LIB_DIR}/android-arm64)
     set(PRISM_PLATFORM_BIN_DIR ${PRISM_INSTALL_BIN_DIR}/android-arm64)
 else()
     set(PRISM_PLATFORM_LIB_DIR ${PRISM_INSTALL_LIB_DIR}/linux-x64)
     set(PRISM_PLATFORM_BIN_DIR ${PRISM_INSTALL_BIN_DIR}/linux-x64)
-    set(DLSS_RUNTIME_DIR "${PROJECT_SOURCE_DIR}/extern/DLSS/lib/Linux_x86_64/rel")
-    file(GLOB DLSS_RUNTIME_DLLS "${DLSS_RUNTIME_DIR}/libnvidia-ngx-dlss.so.*"
-                                "${DLSS_RUNTIME_DIR}/libnvidia-ngx-dlssd.so.*"
-                                "${DLSS_RUNTIME_DIR}/libnvidia-ngx-dlssg.so.*")
-endif()
-if(DLSS_RUNTIME_DLLS)
-    install(FILES ${DLSS_RUNTIME_DLLS} DESTINATION ${PRISM_PLATFORM_LIB_DIR}/dlss)
-    install(FILES ${DLSS_RUNTIME_DLLS} DESTINATION ${PRISM_PLATFORM_BIN_DIR}/dlss)
 endif()
 
 if(NOT WIN32)

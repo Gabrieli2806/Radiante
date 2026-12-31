@@ -75,7 +75,7 @@ class XeSSWrapper {
     XeSSWrapper(const XeSSWrapper &) = delete;
     XeSSWrapper &operator=(const XeSSWrapper &) = delete;
 
-    // Whether libxess.dll is loaded. It is downloaded on demand, and no XeSS function may be called without it.
+    // Whether libxess.dll is loaded. A player puts it there by hand, and no XeSS function may be called without it.
     static bool runtimePresent();
 
     static bool getRequiredInstanceExtensions(std::vector<const char *> &extensions, uint32_t *minVkApiVersion);

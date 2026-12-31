@@ -1,7 +1,6 @@
 package com.g2806.radiante.client.gui;
 
 import com.g2806.radiante.client.RadianteClient;
-import com.g2806.radiante.client.download.UpscalerDownloads;
 import com.g2806.radiante.client.option.Options;
 import com.g2806.radiante.client.pipeline.Pipeline;
 import com.g2806.radiante.client.pipeline.PipelineSettings;
@@ -104,15 +103,6 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
                 available.add(preset);
             }
         }
-        // DLSS and XeSS are downloaded on request: they are listed even when missing, and picking one offers it.
-        List<Presets> listed = new ArrayList<>(available);
-        for (Presets preset : Presets.values()) {
-            UpscalerDownloads.Component needed = downloadFor(preset);
-            if (preset != Presets.RT_NRD_DLSS && !listed.contains(preset) && needed != null
-                && offersDownload(needed)) {
-                listed.add(preset);
-            }
-        }
         if (available.isEmpty()) {
             return null;
         }
@@ -128,11 +118,6 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
             active = this.pendingPreset;
         }
         this.pendingPreset = active;
-        if (this.shownPreset != null && listed.contains(this.shownPreset) && !available.contains(this.shownPreset)) {
-            active = this.shownPreset;
-        } else {
-            this.shownPreset = null;
-        }
 
         // What an upscaler is, and the one shown: all four at once covered half the screen.
         return new OptionInstance<>("options.radiante.preset", value -> net.minecraft.client.gui.components.Tooltip.create(
@@ -144,22 +129,10 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
                     case RT_GSR -> "options.radiante.preset.about.gsr";
                     default -> "options.radiante.preset.about.native";
                 }))),
-            (caption, value) -> available.contains(value) ? Component.translatable(value.key)
-                : Component.translatable(value.key).append(" ").append(Component.translatable(
-                    UpscalerDownloads.isInstalled(downloadFor(value)) ? "options.radiante.download.restart_needed"
-                        : "options.radiante.download.needed")),
-            new OptionInstance.Enum<>(listed, Codec.STRING.xmap(Presets::valueOf, Presets::name)), active,
+            (caption, value) -> Component.translatable(value.key),
+            new OptionInstance.Enum<>(available, Codec.STRING.xmap(Presets::valueOf, Presets::name)), active,
             value -> {
-                if (!available.contains(value)) {
-                    // Not usable yet: shown with Install (or Restart) at the bottom; the applied choice stays.
-                    this.shownPreset = value;
-                    if (this.minecraft != null) {
-                        this.minecraft.execute(this::reopenWithSameChoices);
-                    }
-                    return;
-                }
-                boolean changed = value != this.pendingPreset || this.shownPreset != null;
-                this.shownPreset = null;
+                boolean changed = value != this.pendingPreset;
                 this.pendingPreset = value;
                 // Which of the settings below make sense depends on this one, so the screen has to be laid out
                 // again. Doing it straight away would edit the widget list that is handling this very click.
@@ -184,23 +157,6 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
                     RadianteClient.toggleRayTracing(this.minecraft);
                 }
             });
-    }
-
-    /** The download a preset needs, or null when it needs none. */
-    static UpscalerDownloads.Component downloadFor(Presets preset) {
-        return switch (preset) {
-            case RT_DLSSRR, RT_NRD_DLSS -> UpscalerDownloads.Component.DLSS;
-            case RT_NRD_XESS -> UpscalerDownloads.Component.XESS;
-            default -> null;
-        };
-    }
-
-    /** DLSS only on NVIDIA GPUs; XeSS wherever its runtime exists (Windows). */
-    static boolean offersDownload(UpscalerDownloads.Component component) {
-        if (!component.offeredHere()) {
-            return false;
-        }
-        return component != UpscalerDownloads.Component.DLSS || RadianteRenderer.isNvidiaGpu();
     }
 
     /** Clouds come from the shader pack, which ray marches them, so nothing has to be submitted for them. */
@@ -254,39 +210,6 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
         return OptionInstance.createBoolean("options.radiante.ray_reconstruction", tooltip, this.pendingRayReconstruction,
             value -> this.pendingRayReconstruction = value);
     }
-
-    /** Goes over to the graphics driver's DLSS or to the downloaded one, downloading it first when it is not here. */
-    abstract void chooseDlssVersion(boolean driver);
-
-    /**
-     * Where DLSS comes from: the graphics driver, with nothing to download, or NVIDIA's newest, downloaded. Only where the
-     * driver has one: elsewhere there is nothing to choose, and Install is under the selector.
-     */
-    OptionInstance<String> dlssVersionOption() {
-        if (!usingDlss() || !RadianteRenderer.isNvidiaGpu() || !UpscalerDownloads.driverHasDlss()) {
-            return null;
-        }
-        String key = "options.radiante.dlss_version";
-        String driverVersion = UpscalerDownloads.driverVersion();
-        return new OptionInstance<>(key, tooltip(key), (caption, value) -> {
-            // The files in use may be of an older Radiante: Update is then under this row, and no number is claimed here.
-            String version = value.equals(DLSS_OF_DRIVER) ? driverVersion
-                : UpscalerDownloads.isOutdated(UpscalerDownloads.Component.DLSS) ? ""
-                : UpscalerDownloads.Component.DLSS.version;
-            Component name = Component.translatable(key + "." + value);
-            return version.isEmpty() ? name : Component.empty().append(name).append(" (" + version + ")");
-        }, new OptionInstance.Enum<>(List.of(DLSS_OF_DRIVER, DLSS_DOWNLOADED), Codec.STRING),
-            UpscalerDownloads.usesDownload(UpscalerDownloads.Component.DLSS) ? DLSS_DOWNLOADED : DLSS_OF_DRIVER,
-            value -> {
-                // Another screen opens, which cannot happen under the list that is handling this very click.
-                if (this.minecraft != null) {
-                    this.minecraft.execute(() -> chooseDlssVersion(value.equals(DLSS_OF_DRIVER)));
-                }
-            });
-    }
-
-    private static final String DLSS_OF_DRIVER = "driver";
-    private static final String DLSS_DOWNLOADED = "newest";
 
     OptionInstance<String> dlssModeOption() {
         if (!usingDlss()) {
