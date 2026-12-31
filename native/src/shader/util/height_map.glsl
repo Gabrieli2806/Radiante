@@ -12,7 +12,7 @@
 //    height gradient.
 
 // Turned on around a primary ray's height map trace, so the trace reports where it leaves the tile below the
-// surface and the hit shader decides what that edge is. All other traces (shadows, bounces) simply leave the height
+// surface and the shader that asked decides what that edge is. All other traces (shadows, bounces) simply leave the height
 // map there.
 bool gParallaxDetectEdges = false;
 

@@ -46,15 +46,17 @@ Custom too, because the defaults match no level exactly.
 
 ## What costs the most
 
-Measured on one scene, from DLSS Ultra Performance (~150 fps) or Balanced (~80 fps):
+GPU time of a frame with Radiante Flux, measured on an RTX 5070 at 1920x1080 in three rooms of the test gallery
+(2026-12-31), from DLSS Ultra Performance: 3 ms.
 
 | Control | Cost | Notes |
 |---|---|---|
-| **Upscaler mode** | Performance −45%, Quality −65% (from Ultra Performance) | The biggest lever. Touch it first. |
-| **Render distance** | 24 chunks costs ~30% more than 16 | |
-| **Volumetric Fog** | ~10% | |
+| **Upscaler mode** | Performance +45%, Quality +115%, DLAA four times | The biggest lever. Touch it first. |
 | **Block Light Sampling** | ~20% | Off is much noisier at night and in caves. Usually worth keeping. |
-| **Carved Surfaces, Clouds** | A few % each | Last to touch. |
+| **Volumetric Fog** | ~5% | |
+| **Carved Surfaces** | ~5% | |
+| **Volumetric clouds** | Up to 10%, with the sky in view | |
+| **Render distance** | Not measured here | More chunks take more memory and more time to load. |
 
 Held Item Light and First Person Shadow cost nothing measurable.
 

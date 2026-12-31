@@ -3,7 +3,7 @@
 
 // How far the frost on glass has grown at this hit: radiante-pt's growth with the snow
 // (glassFrostGrowth, util/alpha_mode.glsl), as a pack's hooks/glass_frost.glsl changes it. Needs skyUBO declared and
-// an any-hit stage (the hit's position). VPT_GLASS_FROST_GROWTH() is radiante-pt's own expression without a pack's
+// the hit's position (gl_HitTEXT, which a compute pass defines). VPT_GLASS_FROST_GROWTH() is radiante-pt's own expression without a pack's
 // hook: even a function nothing else needs changes the order glslang declares types in, and radiante-pt's shaders
 // stay the same as before the hook existed.
 

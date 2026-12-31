@@ -86,8 +86,6 @@ set(RT_INTERNAL_ROOT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/world/ray_tracing/internal
 set(RT_UTIL_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/util")
 set(RT_COMMON_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../common")
 set(RT_ZIP_STAGING_DIR "${CMAKE_CURRENT_BINARY_DIR}/ray_tracing_internal_zip")
-# Packs no longer built; install removes them so an old copy is not offered in the shader pack list.
-set(RT_LEGACY_SHADER_PACK_ZIPS restir-di.zip advanced.zip advanced.zip.txt vanilla-pt.zip vanilla-pt.zip.txt)
 
 foreach(RT_PACK_NAME ${PRISM_BUILT_IN_SHADER_PACKS})
     if(NOT EXISTS "${RT_INTERNAL_ROOT_DIR}/${RT_PACK_NAME}/configs.json")
@@ -105,9 +103,6 @@ message(STATUS "Installing ray tracing built-in shader packs: ${PRISM_BUILT_IN_S
 install(CODE "
     file(MAKE_DIRECTORY \"${ZIP_INSTALL_DEST}\")
     file(REMOVE \"${ZIP_INSTALL_DEST}/internal.zip\")
-    foreach(RT_LEGACY_SHADER_PACK_ZIP ${RT_LEGACY_SHADER_PACK_ZIPS})
-        file(REMOVE \"${ZIP_INSTALL_DEST}/\${RT_LEGACY_SHADER_PACK_ZIP}\")
-    endforeach()
 
     foreach(RT_PACK_NAME ${PRISM_BUILT_IN_SHADER_PACKS})
         set(RT_PACK_SRC_DIR \"${RT_INTERNAL_ROOT_DIR}/\${RT_PACK_NAME}\")

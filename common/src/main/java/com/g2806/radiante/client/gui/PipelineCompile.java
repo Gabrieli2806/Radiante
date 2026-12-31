@@ -31,7 +31,7 @@ public final class PipelineCompile {
     private static final long WAIT_NANOS = 3_000_000_000L;
     /** Shares of the progress line: the driver's pipeline compile takes most of the time. */
     private static final float SHADER_SHARE = 0.3f;
-    /** The pipeline compile has no count of its own; the line moves on a curve that nears its end at this pace. */
+    /** Between one pass and the next the line moves on a curve that nears its end at this pace. */
     private static final float PIPELINE_SECONDS = 90.0f;
 
     /** One build on the worker; its outcome is null while it runs, then "" or the reason it failed. */
@@ -273,9 +273,8 @@ public final class PipelineCompile {
     }
 
     /**
-     * The popup of a running build: the shaders' count, then the pipelines'. The driver's compile of the ray tracing
-     * pipelines is one call with no count of its own and takes most of the time on a first start, so that part
-     * shows the time spent and a line that keeps moving.
+     * The popup of a running build: the shaders' count, then the passes the driver has compiled. One pass may take it
+     * long on a first start, so that part shows the time spent and a line that keeps moving.
      */
     static void showProgress(Minecraft minecraft, Run run, Component title) {
         int raw = RendererProxy.rebuildProgress();

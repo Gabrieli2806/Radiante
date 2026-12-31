@@ -187,7 +187,7 @@ public final class EntityBlockEntities {
     /**
      * How much of an entity's brightness comes from the entity rather than from the world. Vanilla mobs that light
      * themselves do it by overriding the block light handed to the renderer (GlowSquidRenderer returns 15, and so
-     * do the blaze and the magma cube), which a lightmap would pick up and a path tracer cannot. Whatever that
+     * do the blaze and the magma cube), which a lightmap would pick up and a ray tracer cannot. Whatever that
      * light exceeds the block light actually at the entity's feet is taken as the entity's own glow.
      */
     static float selfLitEmission(Minecraft minecraft, EntityRenderState state) {

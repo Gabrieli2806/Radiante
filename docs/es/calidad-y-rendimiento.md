@@ -46,15 +46,17 @@ nueva también puede mostrarlo, porque los valores por defecto no coinciden con 
 
 ## Lo que más cuesta
 
-Medido en una escena, desde DLSS Ultra Performance (~150 fps) o Balanced (~80 fps):
+Tiempo de GPU por fotograma con Radiante Flux, medido en una RTX 5070 a 1920x1080 en tres salas de la galería de pruebas
+(31-12-2026), desde DLSS Rendimiento Ultra: 3 ms.
 
 | Control | Coste | Notas |
 |---|---|---|
-| **Modo del escalador** | Performance −45%, Quality −65% (desde Ultra Performance) | La palanca más grande. Tócala primero. |
-| **Distancia de render** | 24 chunks cuesta ~30% más que 16 | |
-| **Niebla Volumétrica** | ~10% | |
+| **Modo del escalador** | Rendimiento +45%, Calidad +115%, DLAA cuatro veces | La palanca más grande. Tócala primero. |
 | **Muestreo de Luz de Bloques** | ~20% | Sin él hay mucho más ruido de noche y en cuevas. Suele merecer la pena dejarlo. |
-| **Relieve de Texturas, Nubes** | Unos pocos % cada uno | Lo último que tocar. |
+| **Niebla Volumétrica** | ~5% | |
+| **Relieve de Texturas** | ~5% | |
+| **Nubes volumétricas** | Hasta un 10%, con el cielo a la vista | |
+| **Distancia de render** | Sin medir aquí | Más chunks ocupan más memoria y tardan más en cargar. |
 
 La Luz del Objeto en Mano y la Sombra en Primera Persona no cuestan nada medible.
 

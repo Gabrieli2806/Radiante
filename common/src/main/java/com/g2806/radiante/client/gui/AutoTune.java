@@ -27,13 +27,6 @@ public final class AutoTune {
 
     private static final Pattern LEADING_MS = Pattern.compile("^\\s*([0-9]+(?:\\.[0-9]+)?)\\s*ms\\b");
 
-    /**
-     * The hardware estimates below were made with the path tracer Radiante had before Flux: what a frame of Flux is
-     * taken to cost of one of those. On an RTX 5070 it was a fifth to a quarter with fewer rays than High has; no other
-     * GPU was measured, so this leaves room.
-     */
-    private static final float FLUX_SHARE = 0.5f;
-
     private AutoTune() {
     }
 
@@ -107,8 +100,7 @@ public final class AutoTune {
         float normalizedMs = live
             ? (float) (probe.measuredGpuMs() / loadFactor)
             : estimateNormalizedMsFromHardware(probe.gpuName(), probe.nvidia(), probe.intel(),
-                probe.windowWidth(), probe.windowHeight(), probe.vramTotalMb(), probe.vramBudgetMb())
-                * FLUX_SHARE;
+                probe.windowWidth(), probe.windowHeight(), probe.vramTotalMb(), probe.vramBudgetMb());
 
         QualityPreset quality;
         if (normalizedMs <= 7.2f) {
@@ -174,30 +166,33 @@ public final class AutoTune {
         return probe.vramBudgetMb() > 0 ? probe.vramBudgetMb() : probe.vramTotalMb();
     }
 
-    /** Fallback estimate when run from the menus before any world frame has been traced. */
+    /**
+     * An estimate for the menus, before any world frame has been traced: milliseconds a frame at 1080p. Measured on an RTX
+     * 5070 alone; the others go by how they compare with it, with room to spare.
+     */
     static float estimateNormalizedMsFromHardware(String gpuName, boolean nvidia, boolean intel,
         int windowWidth, int windowHeight, long vramTotalMb, long vramBudgetMb) {
         String name = gpuName == null ? "" : gpuName.toUpperCase(Locale.ROOT);
-        float base1080pMs = 13.5f;
+        float base1080pMs = 6.75f;
 
         if (containsAny(name, "5090", "5080", "4090", "4080", "7900 XTX")) {
-            base1080pMs = 4.6f;
+            base1080pMs = 2.3f;
         } else if (containsAny(name, "5070 TI", "4070 TI", "4070 SUPER", "3090", "3080 TI", "9070 XT", "7900 XT")) {
-            base1080pMs = 6.2f;
+            base1080pMs = 3.1f;
         } else if (containsAny(name, "5070", "4070", "3080", "9070", "7800 XT", "7900 GRE", "6950", "6900")) {
-            base1080pMs = 7.8f;
+            base1080pMs = 3.9f;
         } else if (containsAny(name, "5060 TI", "4060 TI", "3070", "3060 TI", "7700 XT", "6800", "B580")) {
-            base1080pMs = 10.2f;
+            base1080pMs = 5.1f;
         } else if (containsAny(name, "5060", "4060", "3060", "2080", "2070", "7600", "6750", "6700", "A770", "B570")) {
-            base1080pMs = 13.5f;
+            base1080pMs = 6.75f;
         } else if (containsAny(name, "3050", "2060", "6650", "6600", "6500", "A750", "A580", "A380")) {
-            base1080pMs = 19.5f;
+            base1080pMs = 9.75f;
         } else {
             long mem = vramTotalMb > 0 ? vramTotalMb : vramBudgetMb;
-            if (mem >= 15000) base1080pMs = nvidia ? 6.5f : 8.5f;
-            else if (mem >= 11000) base1080pMs = nvidia ? 8.5f : 10.8f;
-            else if (mem >= 7500) base1080pMs = intel ? 12.5f : 11.8f;
-            else if (mem > 0) base1080pMs = 19.5f;
+            if (mem >= 15000) base1080pMs = nvidia ? 3.25f : 4.25f;
+            else if (mem >= 11000) base1080pMs = nvidia ? 4.25f : 5.4f;
+            else if (mem >= 7500) base1080pMs = intel ? 6.25f : 5.9f;
+            else if (mem > 0) base1080pMs = 9.75f;
         }
 
         double pixels = Math.max(640.0 * 360.0, (double) Math.max(1, windowWidth) * Math.max(1, windowHeight));

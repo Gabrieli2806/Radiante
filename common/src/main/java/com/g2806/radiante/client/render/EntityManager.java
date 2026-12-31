@@ -135,7 +135,7 @@ public final class EntityManager {
     static final double BLOCK_ENTITY_RANGE = 80.0;
     /**
      * How far the writing on signs is traced. Past this a letter is smaller than a pixel of the traced picture,
-     * and every sign's text is an instance of its own whose letters are cut out by an any-hit shader: around a
+     * and every sign's text is an instance of its own whose letters are cut out by the shader, texel by texel: around a
      * spawn with hundreds of signs that was a large share of the frame for nothing anyone could read.
      */
     static final double BLOCK_TEXT_RANGE = 40.0;

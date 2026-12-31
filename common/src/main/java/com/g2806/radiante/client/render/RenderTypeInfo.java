@@ -289,8 +289,8 @@ public final class RenderTypeInfo {
         // The shader packs name their hit groups after render layers, which makes it tempting to hand the layer
         // name over and let specialised groups do their job. Doing that stalls the renderer within seconds of
         // entering a world: most of those groups are not valid for entity geometry. Only the names the packs
-        // really define for this geometry are passed through - the portals, and the four text groups, whose
-        // any-hit shader is the only thing that cuts a glyph out of the cell it is drawn in.
+        // really define for this geometry are passed through - the portals, and the four text groups, by
+        // which alone a glyph is cut out of the cell it is drawn in.
         if (isEndPortal() || isEndGateway() || TEXT_HIT_GROUPS.contains(this.name)) {
             return this.name;
         }
@@ -343,8 +343,8 @@ public final class RenderTypeInfo {
         if (isWaterMask()) {
             return NativeGeometry.GEOMETRY_TYPE_BOAT_WATER_MASK;
         }
-        // A glyph cell is mostly empty, and only the text any-hit shader knows which texels are the letter. Solid
-        // geometry is built with the Vulkan opaque flag, which tells the driver it may skip any-hit entirely - so
+        // A glyph cell is mostly empty, and only the shader that reads its texture knows which texels are the letter. Solid
+        // geometry is built with the Vulkan opaque flag, which tells the driver it need not ask the shader at all - so
         // calling text solid is what turned every letter into a filled rectangle. It has to stay non-opaque.
         if (textMode() != PBRVertexWriter.ALPHA_MODE_OPAQUE) {
             return NativeGeometry.GEOMETRY_TYPE_WORLD_TRANSPARENT;

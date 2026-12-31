@@ -779,7 +779,7 @@ public final class RadianteRenderer {
     /**
      * How much wider or narrower the hand's field of view is than the world's. Minecraft draws the first person
      * hand in a pass of its own with a fixed 70 degrees ({@code Camera.calculateHudFov}), so changing the FOV
-     * setting opens up the world without touching the hand; a path tracer that shoots one ray per pixel has to
+     * setting opens up the world without touching the hand; a ray tracer that shoots one ray per pixel has to
      * widen the hand's ray instead. {@code projection.m11()} is {@code 1 / tan(fov / 2)}, so this is the ratio of
      * the two half angle tangents and comes out at 1 when the setting is left at 70.
      */
