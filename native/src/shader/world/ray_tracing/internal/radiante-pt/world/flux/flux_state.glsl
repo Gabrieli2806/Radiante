@@ -42,7 +42,7 @@ layout(set = 5, binding = 57, rgba16f) uniform FLUX_LIGHT_ACCESS image2DArray fl
 const int FLUX_SHOWN = 0;  // what is in the picture as it is: glow, sky, reflections, what the view passed
 const int FLUX_SUN = 1;    // the sun's light on the surface seen, with its colour, as if nothing stood in it; a: how far
                             // off what does is, 0 for nothing, below -1 for glass that colours it; -1 where no surface is
-const int FLUX_WEIGHT = 2; // how much of the mirror ray's light is seen
+const int FLUX_WEIGHT = 2; // how much of the mirror ray's light is seen; a: how far it had come at the last mirror
 
 // The light that takes a denoiser (lamps and one bounce), without the surface's colour. A cell of it is two by two pixels, or
 // one where the player has it worked out for each (FLUX_FULL_LIGHT).
@@ -138,6 +138,7 @@ const uint FLUX_WATER_ENDS = 2048u; // the water it is in ends before what it me
 const uint FLUX_PAST_WATER = 4096u; // it went into water, or through some
 const uint FLUX_CHANGES = 8192u;    // it went through something that is another picture every frame: smoke, rain, a beam
 const uint FLUX_STARTS_OVER = 16384u; // a flame: nothing of the frames before is of any use
+const uint FLUX_MIRROR_AGAIN = 32768u; // the mirror ray met another mirror, and goes on from there
 const uint FLUX_PASSES_SHIFT = 16u; // how many faces it went through
 
 struct FluxView {

@@ -387,7 +387,7 @@ public class RadianteOptionsScreen extends SettingsRows {
 
     /** What a phone is offered like any other GPU and starts without, as it soon gets hot with it. */
     private static final java.util.Set<String> HEAVY_FOR_A_PHONE = java.util.Set.of(O + "flux_full_light",
-        T + "flux_gather_rays", T + "flux_cache_updates", O + "flux_sharp_reflections", O + "upscaler_mode",
+        T + "flux_gather_rays", T + "flux_cache_updates", O + "flux_sharp_reflections", T + "mirror_reflections", O + "upscaler_mode",
         O + "render_scale", O + "output_resolution", O + "cloud_mode", O + "parallax", T + "water_god_rays");
 
     /** The options an option switches off or takes the place of, named under its description. */

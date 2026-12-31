@@ -333,6 +333,7 @@ abstract class SettingsRows extends SettingsUpscalerRows {
         group("tracing");
         addAdvanced(fluxToggle(RtAttributes.FLUX_FULL_LIGHT_ATTRIBUTE, "options.radiante.flux_full_light"),
             tunable(Tunable.FLUX_GATHER_RAYS, true), tunable(Tunable.FLUX_CACHE_UPDATES, true),
+            tunable(Tunable.MIRROR_REFLECTIONS, true),
             fluxToggle(RtAttributes.FLUX_SHARP_REFLECTIONS_ATTRIBUTE, "options.radiante.flux_sharp_reflections"));
         group("upscaling");
         addRows(preset, dlssMode, upscalerModeOption(),
@@ -449,7 +450,7 @@ abstract class SettingsRows extends SettingsUpscalerRows {
                 (caption, value) -> Component.translatable("options.radiante.blocks_value", caption, value),
                 new OptionInstance.IntRange(8, 256, false), this.pendingEntityLightReach,
                 value -> this.pendingEntityLightReach = value),
-            tunable(Tunable.TRANSLUCENCY, false));
+            tunable(Tunable.LAMP_GLOW, false), tunable(Tunable.TRANSLUCENCY, false));
     }
 
     private void addSkyOptions(OptionInstance<String> clouds) {

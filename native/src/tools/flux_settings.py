@@ -15,7 +15,7 @@ SHARED = (TOOLS.parent / "shader" / "util", TOOLS.parent / "common")
 SHADERS = (".glsl", ".hpp", ".comp", ".frag", ".vert")
 # The mod itself goes by these, whatever the shaders do: which clouds there are is up to what it sends to be traced. How many
 # passes run, and over how much, is up to the script, and no build is made of a number to see it.
-READ_BY_THE_MOD = {"cloud_mode", "flux_gather_rays", "flux_cache_updates"}
+READ_BY_THE_MOD = {"cloud_mode", "flux_gather_rays", "flux_cache_updates", "flux_mirror_bounces"}
 
 
 def available():

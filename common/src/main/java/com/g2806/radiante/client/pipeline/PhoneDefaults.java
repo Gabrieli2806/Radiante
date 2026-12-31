@@ -13,6 +13,7 @@ public final class PhoneDefaults {
     private static final Map<String, String> ON_A_PHONE = Map.of(
         "volumetric_light_mode", PipelineSettings.VOLUMETRIC_LIGHT_OFF,
         "enable_parallax", "render_pipeline.false",
+        "flux_mirror_bounces", "0",
         "water_god_rays", "0.0");
 
     private PhoneDefaults() {

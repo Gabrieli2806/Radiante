@@ -29,6 +29,8 @@ enum OptionImpact {
         Map.entry("options.radiante.tunable.flux_gather_rays", MEDIUM),
         Map.entry("options.radiante.tunable.flux_cache_updates", LOW),
         Map.entry("options.radiante.flux_sharp_reflections", LOW),
+        Map.entry("options.radiante.tunable.mirror_reflections", LOW),
+        Map.entry("options.radiante.tunable.lamp_glow", NONE),
         Map.entry("options.radiante.dlss_mode", HIGH),
         Map.entry("options.radiante.ray_reconstruction", MEDIUM),
         Map.entry("options.radiante.render_scale", HIGH),

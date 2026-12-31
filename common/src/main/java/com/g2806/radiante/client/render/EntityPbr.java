@@ -89,11 +89,13 @@ public final class EntityPbr {
             PackSky.reload(resources);
             SkyCapture.reload(minecraft, resources);
             ModelLights.reload();
+            TrimPbr.reload();
             BlockEntityCache.invalidate();
         }
         if (!ATLASES_PENDING.isEmpty()) {
             ATLASES_PENDING.removeIf(atlasId -> buildAtlas(minecraft, resources, atlasId));
         }
+        TrimPbr.update(resources);
         if (PENDING.isEmpty()) {
             return;
         }
@@ -108,6 +110,20 @@ public final class EntityPbr {
             int normal = loadWhole(resources, texture, "_n");
             STANDALONE.put(texture, specular < 0 && normal < 0 ? NONE : new Maps(albedoId, specular, normal));
         }
+    }
+
+    /** The maps of a sheet of armour trims (TrimPbr), null for one it has none of. */
+    static void setSheet(Identifier location, int albedoId, int size, ByteBuffer specular, ByteBuffer normal) {
+        ATLAS_MAPS.put(location, new Maps(albedoId, uploadSheet(location, "_s", size, specular),
+            uploadSheet(location, "_n", size, normal)));
+    }
+
+    private static int uploadSheet(Identifier location, String suffix, int size, ByteBuffer pixels) {
+        if (pixels == null) {
+            return -1;
+        }
+        Identifier mapId = Identifier.fromNamespaceAndPath(location.getNamespace(), location.getPath() + suffix);
+        return PbrAtlases.upload(textureIdFor(mapId), pixels, size, size, 1, 0, PbrAtlases.MIPS_POINT);
     }
 
     /** Adds the maps to the texture mapping: four ints per albedo id (specular, normal, flags, raw MER). */

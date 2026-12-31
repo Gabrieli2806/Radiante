@@ -12,6 +12,7 @@
 | **Luz a Resolución Completa** | Activado / Desactivado | Desactivado | Avanzado. Calcula la luz suave en cada píxel y no en uno de cada cuatro: sombras más finas en las esquinas y bajo las hojas, menos FPS. Siempre activada con Reconstrucción de Rayos, y entonces en gris. |
 | **Rayos de Luz Suave** | 1 – 2 | 1 | Avanzado. Rayos que buscan luz suave en cada punto. Con 2 se ve más limpio en movimiento, y va más lento. |
 | **Actualizaciones de Luz** | 4 – 128 | 32 | Avanzado. Cuántos miles de caras de bloques recalculan su luz en cada fotograma. Más alto sigue antes a una puerta, una lámpara o el sol. |
+| **Reflejos entre Espejos** | 0 – 8 | 3; 0 en un teléfono | Avanzado. Por cuántos espejos más sigue un reflejo cuando uno mira a otro, como en una sala de hierro u oro. Con 0, un espejo dentro de otro se pinta de su propio color. Solo cuesta donde hay espejos enfrentados. |
 | **Sombras Nítidas en Reflejos** | Activado / Desactivado | Activado | Avanzado. Traza las sombras del sol en espejos y agua. Desactivado es más rápido, y esas sombras se ven a bloques. |
 | **Escalador** | DLSS · Nativo · FSR · XeSS. Solo los que funcionan en tu equipo | DLSS si el controlador de NVIDIA lo trae; si no, FSR (XeSS en Intel, si lo has añadido) | Lo que amplía la imagen. Ver abajo y [Escaladores](../escaladores.md). |
 | **Modo DLSS** | Rendimiento Ultra · Rendimiento · Equilibrado · Calidad · DLAA · Personalizado | Rendimiento Ultra | Solo con DLSS. La resolución a la que DLSS renderiza antes de escalar. Personalizado muestra Resolución de Render. |

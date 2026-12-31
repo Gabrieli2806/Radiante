@@ -190,6 +190,11 @@ float vptSeenGlowFloor(float emission) {
 #ifndef VPT_GLOW_DISPLAY_MAX
 #    define VPT_GLOW_DISPLAY_MAX 2.4
 #endif
+// What the player makes of that hold: up to so many times as bright, with the bloom that goes with it. Only what is seen of
+// the lamp: the light it casts, and the meter, know nothing of it.
+#ifndef VPT_SEEN_GLOW
+#    define VPT_SEEN_GLOW 1.0
+#endif
 /** How brightly a model's glowing element is seen: as a lamp's texels are at least, at any exposure. */
 float vptModelGlow(float vertexGlow) {
     float level = clamp(-100.0 - vertexGlow, 0.0, 1.0);
@@ -203,7 +208,7 @@ float vptSeenGlow(float emission, vec3 tint) {
     float floorEmission = vptSeenGlowFloor(emission);
     if (floorEmission <= 0.0) { return emission; }
     float shape = clamp(dot(tint, vec3(0.2126, 0.7152, 0.0722)) / LUMINANCE_FULL, 0.05, 1.0);
-    float ceilingEmission = floorEmission * (VPT_GLOW_DISPLAY_MAX / VPT_GLOW_DISPLAY) * shape * shape;
+    float ceilingEmission = floorEmission * (VPT_GLOW_DISPLAY_MAX * max(VPT_SEEN_GLOW, 1.0) / VPT_GLOW_DISPLAY) * shape * shape;
     return max(min(emission, ceilingEmission), floorEmission);
 }
 

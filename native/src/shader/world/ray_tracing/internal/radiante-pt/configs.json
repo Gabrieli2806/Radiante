@@ -803,10 +803,23 @@
             "define": "FLUX_SHARP_REFLECTIONS"
         },
         {
+            "name": "render_pipeline.module.ray_tracing.attribute.flux_mirror_bounces",
+            "type": "int_range:0-8",
+            "default_value": "3",
+            "define": "FLUX_MIRROR_BOUNCES"
+        },
+        {
             "name": "render_pipeline.module.ray_tracing.attribute.flux_raw_light",
             "type": "bool",
             "default_value": "render_pipeline.false",
             "define": "FLUX_RAW_LIGHT"
+        },
+        {
+            "name": "render_pipeline.module.ray_tracing.attribute.seen_glow",
+            "type": "float_range:1.0-4.0",
+            "default_value": "1.0",
+            "define": "VPT_SEEN_GLOW",
+            "runtime": true
         }
     ],
     "textures": [
@@ -1143,6 +1156,9 @@
             },
             {
                 "FLUX_SKY_FACE": 0
+            },
+            {
+                "FLUX_MIRROR_TURN": 0
             }
         ],
         "commands": [
@@ -1314,6 +1330,43 @@
             },
             {
                 "pass": "flux_mirrored"
+            },
+            {
+                "assign": {
+                    "FLUX_MIRROR_TURN": 1
+                }
+            },
+            {
+                "while": {
+                    "condition": "FLUX_MIRROR_TURN < FLUX_MIRROR_BOUNCES",
+                    "then": [
+                        {
+                            "pass": "flux_mirror_again"
+                        },
+                        {
+                            "pass": "flux_mirrored_again"
+                        },
+                        {
+                            "assign": {
+                                "FLUX_MIRROR_TURN": "FLUX_MIRROR_TURN + 1"
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "if_else": {
+                    "condition": "FLUX_MIRROR_BOUNCES > 0",
+                    "then": [
+                        {
+                            "pass": "flux_mirror_again"
+                        },
+                        {
+                            "pass": "flux_mirrored_last"
+                        }
+                    ],
+                    "else": []
+                }
             },
             {
                 "if_else": {
@@ -2100,6 +2153,94 @@
             "gz": "1",
             "definitions": {
                 "FLUX_FRAME_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_mirror_again",
+            "inputs": {
+                "images": []
+            },
+            "outputs": {
+                "images": [
+                    "flux_state",
+                    "flux_light"
+                ]
+            },
+            "compute": "world/flux/mirror.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1",
+            "definitions": {
+                "FLUX_AGAIN": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_mirrored_again",
+            "inputs": {
+                "images": [
+                    "sky_cube",
+                    "flux_frame",
+                    "flux_cloud_shade"
+                ],
+                "buffers": [
+                    "flux_faces",
+                    "flux_asks"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "flux_state",
+                    "flux_light"
+                ],
+                "buffers": [
+                    "flux_faces",
+                    "flux_asks"
+                ]
+            },
+            "compute": "world/flux/mirrored.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1",
+            "definitions": {
+                "FLUX_FRAME_READ": "1",
+                "FLUX_AGAIN": "1",
+                "FLUX_GOES_ON": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_mirrored_last",
+            "inputs": {
+                "images": [
+                    "sky_cube",
+                    "flux_frame",
+                    "flux_cloud_shade"
+                ],
+                "buffers": [
+                    "flux_faces",
+                    "flux_asks"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "flux_state",
+                    "flux_light"
+                ],
+                "buffers": [
+                    "flux_faces",
+                    "flux_asks"
+                ]
+            },
+            "compute": "world/flux/mirrored.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1",
+            "definitions": {
+                "FLUX_FRAME_READ": "1",
+                "FLUX_AGAIN": "1",
+                "FLUX_GOES_ON": "0"
             }
         },
         {

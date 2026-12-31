@@ -138,7 +138,12 @@ enum Tunable {
     // Radiante Flux: rays into the open for each piece of soft light.
     FLUX_GATHER_RAYS(null, RtAttributes.FLUX_GATHER_RAYS_ATTRIBUTE, 1.0, 1, 2, 1, Format.NUMBER),
     // Radiante Flux: how many thousand faces of the world have their light worked out again each frame.
-    FLUX_CACHE_UPDATES(null, RtAttributes.FLUX_CACHE_UPDATES_ATTRIBUTE, 1.0, 4, 128, 32, Format.NUMBER);
+    FLUX_CACHE_UPDATES(null, RtAttributes.FLUX_CACHE_UPDATES_ATTRIBUTE, 1.0, 4, 128, 32, Format.NUMBER),
+    // Radiante Flux: how many more mirrors a reflection goes on through, where one faces another (#106).
+    MIRROR_REFLECTIONS(null, "render_pipeline.module.ray_tracing.attribute.flux_mirror_bounces", 1.0, 0, 8, 3,
+        Format.NUMBER),
+    // How bright a lamp's own texels may be seen in the dark (#96). Its light on what is round it stays.
+    LAMP_GLOW(null, "render_pipeline.module.ray_tracing.attribute.seen_glow", 0.01, 100, 400, 100, Format.PERCENT);
 
     /** NUMBER is a whole number, written without a decimal point; BLOCKS is a distance in blocks. */
     enum Format { PERCENT, EV, NUMBER, BLOCKS, SECONDS }

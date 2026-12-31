@@ -12,6 +12,7 @@
 | **Full-Resolution Light** | On / Off | Off | Advanced. Soft light worked out for every pixel instead of one in four: finer shade in corners and under leaves, fewer FPS. Always on with Ray Reconstruction, and grey then. |
 | **Soft Light Rays** | 1 – 2 | 1 | Advanced. Rays that look for soft light at each point. 2 is cleaner while you move, and slower. |
 | **Light Updates** | 4 – 128 | 32 | Advanced. How many thousand block faces have their light worked out again each frame. Higher follows a door, a lamp or the sun sooner. |
+| **Mirror Reflections** | 0 – 8 | 3; 0 on a phone | Advanced. How many more mirrors a reflection goes on through where one faces another, as in a room of iron or gold. With 0 a mirror in a mirror is painted in its own colour. It only costs where mirrors face each other. |
 | **Sharp Shadows in Reflections** | On / Off | On | Advanced. The sun's shadows traced in mirrors and water. Off is faster, and those shadows turn blocky. |
 | **Upscaler** | DLSS · Native · FSR · XeSS. Only those that work on your computer | DLSS where the NVIDIA driver brings it, else FSR (XeSS on Intel, if you added it) | What enlarges the picture. See below and [Upscalers](../upscalers.md). |
 | **DLSS Mode** | Ultra Performance · Performance · Balanced · Quality · DLAA · Custom | Ultra Performance | DLSS only. The resolution DLSS renders at before upscaling. Custom shows Render Resolution. |

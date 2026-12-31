@@ -48,6 +48,7 @@
     "render.RenderTypeAccessors$TextureBindingAccessor",
     "texture.DirectoryListerMixin",
     "texture.PackDetectorMixin",
+    "texture.PalettedTextureManagerMixin",
     "texture.SpriteContentsMixin",
     "texture.TextureAtlasAccessor",
     "texture.TextureAtlasMixin",
