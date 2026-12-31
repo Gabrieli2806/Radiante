@@ -12,6 +12,7 @@ class Textures;
 class Framework;
 struct SharedDeviceHandles;
 class Buffers;
+class PackSky;
 class World;
 
 // Settings the game pushes down through the Options JNI calls. Java sets them from whichever thread the player
@@ -45,6 +46,7 @@ class Renderer : public Singleton<Renderer> {
     std::shared_ptr<Textures> textures();
     std::shared_ptr<Buffers> buffers();
     std::shared_ptr<World> world();
+    std::shared_ptr<PackSky> packSky();
 
     // Waits for the GPU and releases everything; the accessors return null afterwards.
     void close();
@@ -56,4 +58,5 @@ class Renderer : public Singleton<Renderer> {
     std::shared_ptr<Textures> textures_;
     std::shared_ptr<Buffers> buffers_;
     std::shared_ptr<World> world_;
+    std::shared_ptr<PackSky> packSky_;
 };

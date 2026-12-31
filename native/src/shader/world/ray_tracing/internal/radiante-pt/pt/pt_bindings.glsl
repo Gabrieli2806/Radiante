@@ -54,6 +54,8 @@ layout(set = 2, binding = 2) uniform SkyUniform {
 #include "common/water_medium.glsl"
 #include "common/reflection_guide.glsl"
 #include "common/biome_fog_light.glsl"
+#define VPT_PACK_SKY_SEEN 1
+#include "common/pack_sky.glsl"
 #include "common/bedrock_atmosphere.glsl"
 
 #ifndef PT_RAY_QUERY // world/flux/flux_pass.glsl has it already

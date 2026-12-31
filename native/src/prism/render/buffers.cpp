@@ -25,7 +25,7 @@ static_assert(offsetof(gpu::Data::WorldUBO, cameraPosFloat) == 736 + 16 * PRISM_
 static_assert(sizeof(gpu::Data::WorldUBO) == 736 + 16 * PRISM_PACK_PARAM_COUNT + 48 + 64);
 static_assert(offsetof(gpu::Data::SkyUBO, waterRippleControl) == 384);
 static_assert(offsetof(gpu::Data::SkyUBO, snowPrintControl) == 912);
-static_assert(sizeof(gpu::Data::SkyUBO) == 3488);
+static_assert(sizeof(gpu::Data::SkyUBO) == 3536);
 
 namespace {
 
@@ -331,7 +331,8 @@ void Buffers::setAndUploadSkyUniformBuffer(const gpu::Data::SkyUBO &source) {
     std::scoped_lock lock(mutex_);
     gpu::Data::SkyUBO ubo = source;
     // When the time is set, light kept over time (the fog's grids) belongs to another hour.
-    ubo.biomeFogHeights.w = time_set::changed(ubo, lastSunDirection_, lastSky_.skyType) ? 1.0f : 0.0f;
+    ubo.biomeFogHeights.w =
+        time_set::changed(ubo, lastSunDirection_, lastSky_.skyType) || time_set::packSkyChanged(ubo, lastSky_) ? 1.0f : 0.0f;
     // Not on the first frame of all, when there is no hour before.
     const bool known = glm::dot(lastSunDirection_, lastSunDirection_) > 0.0f;
     if (ubo.biomeFogHeights.w > 0.5f && known) {

@@ -25,7 +25,7 @@ public class SkyRendererMixin {
     @Inject(method = {"renderSkyDisc", "renderSkyOccluder", "renderSun", "renderMoon", "renderSunriseAndSunset",
         "renderEndSky", "renderEndFlash"}, at = @At("HEAD"), cancellable = true)
     private void radiante$noSkyOverTrace(CallbackInfo ci) {
-        if (RadianteRenderer.isOverlayFrame()) {
+        if (RadianteRenderer.isSkyOverTrace()) {
             ci.cancel();
         }
     }
@@ -34,12 +34,12 @@ public class SkyRendererMixin {
     private void radiante$beforeSky(SkyRenderState state, RenderPass pass, org.joml.Vector4f fogColor,
         CallbackInfo ci) {
         // Stars are due when Minecraft would draw them; a mod that draws its own keeps renderStars from running.
-        this.radiante$starsDue = state.starBrightness > 0.0f && RadianteRenderer.isOverlayFrame();
+        this.radiante$starsDue = state.starBrightness > 0.0f && RadianteRenderer.isSkyOverTrace();
     }
 
     @Inject(method = "renderStars", at = @At("HEAD"), cancellable = true)
     private void radiante$noStarsOverTrace(CallbackInfo ci) {
-        if (RadianteRenderer.isOverlayFrame()) {
+        if (RadianteRenderer.isSkyOverTrace()) {
             this.radiante$starsDue = false;
             ModBackdrop.setModStars(false);
             ci.cancel();

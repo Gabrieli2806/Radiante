@@ -224,6 +224,8 @@
   "options.radiante.moon_path_azimuth.tooltip": "Turns the moon's path around the sky. Positive turns it clockwise seen from above.",
   "options.radiante.moon_sprite_rotation": "Moon Rotation",
   "options.radiante.moon_sprite_rotation.tooltip": "Turns the moon's square around its own centre. Only how it looks; the light is the same.",
+  "options.radiante.pack_skies": "Resource Pack Skies",
+  "options.radiante.pack_skies.tooltip": "Shows the sky a resource pack draws, usually a server's, wherever it differs from Minecraft's own: overhead, in reflections and in the light. Off keeps Radiante's sky everywhere.",
   "options.radiante.vanilla_celestial_orientation": "Vanilla Sun/Moon Rotation",
   "options.radiante.vanilla_celestial_orientation.tooltip": "Keeps the sun and moon squares lined up with their path like vanilla, instead of turning as they cross the sky.",
   "options.radiante.first_person_shadow": "First Person Shadow",

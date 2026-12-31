@@ -477,6 +477,17 @@ struct SkyUBO {
     T_VEC4 snowPrintControl;
     T_VEC4 snowPrints[PRISM_SNOW_PRINT_MAX];
     T_VEC4 snowPrintAge[PRISM_SNOW_PRINT_MAX / 4];
+
+    // ---- The sky a resource pack draws (3488..3535), PackSky on the Java side; read while skyType is 3 (common/pack_sky.glsl).
+    // x: the id of its texture, y: pixels along a face, z: which of the pack's skies it is, so that going from one to another
+    // counts as the time being set, w: how dark the world under it is meant to look, 1 for a day.
+    T_VEC4 packSky;
+    // rgb: the light of the sky, colour times strength, linear; a: how much of it comes from the body in the sky, whose
+    // direction is sunDirection.
+    T_VEC4 packSkyLight;
+    // rgb: the light there is even in the shade, linear; w: how far away the world loaded ends, negative for a sky drawn in
+    // pixels and not smooth.
+    T_VEC4 packSkyShade;
 };
 
 // Per-texture lookup from an atlas texture to its PBR companions. specular, normal and rawMer are texture ids,

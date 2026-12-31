@@ -20,3 +20,4 @@ right is lit by a `minecraft:light` block, which has no lamp to be seen.*
 | Characters built out of player heads by the pack's shader | A small file, see [raised-parts.md](../dev/raised-parts.md) |
 | A held item animated by the pack's shader | A small file, see [baked-items.md](../dev/baked-items.md) |
 | A camera tilted to a side (driving on a wall) | A plugin message, or a small file in the pack, see [camera-roll.md](../dev/camera-roll.md) |
+| A sky of your own | Nothing: the sky your pack's shaders draw is shown, also in reflections and in the light. A small file can give the exact place of its sun, see [pack-sky.md](../dev/pack-sky.md) |

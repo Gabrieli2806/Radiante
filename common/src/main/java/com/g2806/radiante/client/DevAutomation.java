@@ -385,6 +385,10 @@ public final class DevAutomation {
             }
         }
         if (minecraft.player == null || minecraft.level == null) {
+            // RADIANTE_DEV_LIVE_TITLE: orders are taken outside a world as well, to join a test server again after it restarts.
+            if (System.getenv("RADIANTE_DEV_LIVE_TITLE") != null) {
+                runLive(minecraft);
+            }
             return;
         }
         openingTestWorld = false;
@@ -1084,6 +1088,12 @@ public final class DevAutomation {
             repository.setSelected(selected);
             minecraft.options.updateResourcePacks(repository);
             RadianteClient.LOGGER.info("[dev] packs {}", value);
+        } else if (action.startsWith("packsky=")) {
+            // packsky=<sky fog end>[,<cloud fog end>]: a server pack's sky without its server; 0 leaves it to the world.
+            String[] ends = action.substring(8).split(",");
+            com.g2806.radiante.client.render.PackSky.setDevSignal(Float.parseFloat(ends[0]),
+                ends.length > 1 ? Float.parseFloat(ends[1]) : 2048.0f);
+            RadianteClient.LOGGER.info("[dev] pack sky signal {}", action.substring(8));
         } else if (action.startsWith("title=")) {
             // Says on the window that a script is at work, so nobody closes it; Minecraft sets its own when it changes.
             minecraft.getWindow().setTitle(action.substring(6));

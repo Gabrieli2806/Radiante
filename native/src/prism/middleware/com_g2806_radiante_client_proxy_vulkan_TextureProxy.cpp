@@ -5,6 +5,8 @@
 #include "com_g2806_radiante_client_proxy_vulkan_TextureProxy.h"
 #include "prism/render/emission.hpp"
 #include "prism/render/opacity_micromaps.hpp"
+#include "prism/render/pack_sky.hpp"
+#include "prism/render/renderer.hpp"
 #include "prism/render/textures.hpp"
 
 #include <algorithm>
@@ -77,6 +79,44 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_
         if (emission == nullptr) return;
         emission->updateTile(static_cast<uint32_t>(textureId), static_cast<uint64_t>(tileKey),
                              jni::as<const EmissionCellUpload *>(cellsPtr), cellCount);
+    });
+}
+
+// The sky a resource pack draws (PackSky): the shader's whole source, and the texture its faces go into.
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_setPackSkyNative(
+    JNIEnv *env, jclass, jstring source, jint textureId, jint pixels) {
+    jni::guard("[Radiante] setPackSky", [=] {
+        Renderer *renderer = Renderer::try_instance();
+        auto sky = renderer != nullptr ? renderer->packSky() : nullptr;
+        if (sky == nullptr) return;
+        sky->setSource(jni::utf8(env, source).value_or(""), static_cast<uint32_t>(std::max(textureId, 0)),
+                       static_cast<uint32_t>(std::max(pixels, 1)));
+    });
+}
+
+// PackSky::State as a number.
+JNIEXPORT jint JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_packSkyState(JNIEnv *, jclass) {
+    return jni::guard("[Radiante] packSkyState", 0, [] {
+        Renderer *renderer = Renderer::try_instance();
+        auto sky = renderer != nullptr ? renderer->packSky() : nullptr;
+        return sky != nullptr ? static_cast<jint>(sky->state()) : 0;
+    });
+}
+
+JNIEXPORT jstring JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_packSkyError(JNIEnv *env, jclass) {
+    return jni::guard("[Radiante] packSkyError", static_cast<jstring>(nullptr), [env]() -> jstring {
+        Renderer *renderer = Renderer::try_instance();
+        auto sky = renderer != nullptr ? renderer->packSky() : nullptr;
+        return sky != nullptr ? env->NewStringUTF(sky->error().c_str()) : nullptr;
+    });
+}
+
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_TextureProxy_packSkyFrame(
+    JNIEnv *, jclass, jint work, jfloat signal, jfloat seconds, jfloat red, jfloat green, jfloat blue, jlong picture) {
+    jni::guard("[Radiante] packSkyFrame", [=] {
+        Renderer *renderer = Renderer::try_instance();
+        auto sky = renderer != nullptr ? renderer->packSky() : nullptr;
+        if (sky != nullptr) sky->setFrame(work, signal, seconds, glm::vec3(red, green, blue), jni::as<VkImage>(picture));
     });
 }
 

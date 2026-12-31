@@ -171,6 +171,11 @@ public final class RadianteRenderer {
         return overlayFrame;
     }
 
+    /** True while Minecraft's sky renderer runs over the traced world, and not to have its picture taken (SkyCapture). */
+    public static boolean isSkyOverTrace() {
+        return overlayFrame && !SkyCapture.isDrawing();
+    }
+
     /** Whether this frame was already traced; asked once, after Minecraft's level render. */
     public static boolean wasFrameTraced() {
         return frameTraced;
@@ -581,7 +586,12 @@ public final class RadianteRenderer {
             applyScreenWarp(minecraft, levelRenderState, projection);
         }
 
-        int skyType = skyTypeOf(levelRenderState.skyRenderState.skybox);
+        int dimensionSky = skyTypeOf(levelRenderState.skyRenderState.skybox);
+        // Far terrain from Distant Horizons lies past the render distance; haze meant to end there would hide it.
+        float farReach = com.g2806.radiante.client.compat.distanthorizons.DistantHorizonsCompat.reach();
+        PackSky.Frame packSky = PackSky.frame(minecraft, levelRenderState,
+            Math.max(farReach, fog.renderDistanceEnd), dayFraction(levelRenderState) * 1200.0f);
+        int skyType = packSky != null ? PackSky.SKY_TYPE : dimensionSky;
         // Environmental fog only applies inside water, lava or powder snow; elsewhere it is the
         // render distance haze that matters.
         // Blindness and Darkness close in through the same fog, pulsing with the effect.
@@ -589,11 +599,15 @@ public final class RadianteRenderer {
             || cameraState.fogType == FogType.POWDER_SNOW || cameraState.entityRenderState.doesMobEffectBlockSky;
         float fogStart = environmental ? fog.environmentalStart : fog.renderDistanceStart;
         float fogEnd = environmental ? fog.environmentalEnd : fog.renderDistanceEnd;
-        // Far terrain from Distant Horizons lies past the render distance; haze meant to end there would hide it.
-        float farReach = com.g2806.radiante.client.compat.distanthorizons.DistantHorizonsCompat.reach();
         if (!environmental && fogEnd > 0.0f && farReach > fogEnd) {
             fogStart *= farReach / fogEnd;
             fogEnd = farReach;
+        }
+        if (packSky != null && !environmental) {
+            // Under a sky a pack draws, the fog is the one the environment attributes ask for;
+            // the world's edge has one of its own (packSkyFog).
+            fogStart = fog.environmentalStart;
+            fogEnd = fog.environmentalEnd;
         }
 
         float currentDayFraction = dayFraction(levelRenderState);
@@ -652,6 +666,11 @@ public final class RadianteRenderer {
             // No moon either: what stands for it is the side of the sky opposite the flash, as it always was.
             moonDirection = new Vector3f(sunDirection).negate();
         }
+        if (packSky != null) {
+            // Neither the sun nor the moon: whatever asks for the one or the other finds the light the pack named.
+            sunDirection = packSky.direction();
+            moonDirection = new Vector3f(sunDirection);
+        }
         // Vanilla's sun and moon quads lie along the transform's local x and z, so their edges stay lined up with
         // the path; x is the axis the sky turns around.
         Vector3f celestialAxis = celestial.transformDirection(new Vector3f(1.0f, 0.0f, 0.0f)).normalize();
@@ -679,6 +698,12 @@ public final class RadianteRenderer {
         float[] ripplesAndPrints = java.util.Arrays.copyOf(waterRipples, waterRipples.length + snowPrints.length);
         System.arraycopy(snowPrints, 0, ripplesAndPrints, waterRipples.length, snowPrints.length);
         waterRipples = ripplesAndPrints;
+        // The sky a pack draws ends the sky uniform.
+        if (packSky != null) {
+            int ripples = waterRipples.length;
+            waterRipples = java.util.Arrays.copyOf(waterRipples, ripples + packSky.values().length);
+            System.arraycopy(packSky.values(), 0, waterRipples, ripples, packSky.values().length);
+        }
         // The ripples' control vec4 carries the camera's vanilla water colour in yzw (water_medium.glsl).
         Vector3f waterTint = BiomeAmbiance.waterTint();
         waterRipples[1] = waterTint.x;
@@ -688,10 +713,12 @@ public final class RadianteRenderer {
         BufferProxy.updateSkyUniform(new BufferProxy.SkyUniform(skyColor, horizonColor, sunDirection, skyType,
             Mth.sin(sunAngle) >= 0.0f && horizonColor.w() > 0.0f, VersionCompat.drawsDarkDisc(sky),
             mobEffect.x() > 0.0f, submersionTypeOf(cameraState.fogType),
-            sky.moonPhase.ordinal(), 1.0f - sky.rainBrightness, celestialsId, celestialsId,
+            sky.moonPhase.ordinal(), packSky != null ? 0.0f : 1.0f - sky.rainBrightness, celestialsId, celestialsId,
             spriteRect(celestials, SUN_SPRITE),
             spriteRect(celestials, moonSprite(sky.moonPhase)),
-            BiomeAmbiance.update(minecraft, cameraState.pos, skyType, 1.0f - sky.rainBrightness, fog.color),
+            packSky != null ? withoutHaze(BiomeAmbiance.update(minecraft, cameraState.pos, dimensionSky,
+                1.0f - sky.rainBrightness, fog.color))
+                : BiomeAmbiance.update(minecraft, cameraState.pos, skyType, 1.0f - sky.rainBrightness, fog.color),
             gameRenderer.gameRenderState().lightmapRenderState.nightVisionEffectIntensity,
             new Vector4f(celestialAxis, Options.vanillaCelestialOrientation ? 1.0f : 0.0f),
             BiomeAmbiance.chroma(), BiomeAmbiance.heights(), BiomeAmbiance.waterExtinction(),
@@ -833,7 +860,12 @@ public final class RadianteRenderer {
         return shake;
     }
 
-    /** The shaders use the same order as vanilla: none, overworld, end. */
+    /** The biome's haze left out: it is lit by the world's own sky, and a pack's comes with a fog. */
+    private static Vector4f withoutHaze(Vector4f haze) {
+        return new Vector4f(0.0f);
+    }
+
+    /** The shaders use the same order as vanilla: none, overworld, end; then a pack's (PackSky). */
     private static int skyTypeOf(DimensionType.Skybox skybox) {
         return skybox.ordinal();
     }

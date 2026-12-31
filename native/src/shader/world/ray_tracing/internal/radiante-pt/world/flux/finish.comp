@@ -40,7 +40,7 @@ void main() {
                 float level = skyUBO.nightVision * (1.0 - darkFloor) + darkFloor;
                 float facing = pow(max(dot(-direction, s.normal), 0.0), 1.1);
                 shown.rgb += view.through * s.mat.albedo * (1.0 - s.mat.metallic) *
-                             (5.0 * level * (0.2 + 0.8 * facing) * exp2(-lightMeter.bedrockMeter.y));
+                             (5.0 * level * (0.2 + 0.8 * facing) * exp2(-lightMeter.bedrockMeter.y) + packSkyShade());
             }
         }
     }

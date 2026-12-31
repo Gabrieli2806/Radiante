@@ -18,6 +18,7 @@ vec3 g_airLight = vec3(0.0);
 // What the light gathered by a ray that left for the sky is, along its way.
 vec3 fluxSky(vec3 direction) {
     if (worldUBO.skyType == 2) { return dot(max(worldUBO.fogColor.rgb, vec3(0.0)), vec3(0.2126, 0.7152, 0.0722)) * vec3(0.6, 0.4, 0.9); }
+    if (packSkyActive()) { return texture(skyFull, direction).rgb; }
     if (worldUBO.skyType != 1) { return vec3(0.0); }
     return mix(texture(skyFull, direction).rgb, celestialOvercastSky(direction, false), skyUBO.rainGradient);
 }
@@ -35,7 +36,7 @@ void fluxFindSun() {
     g_skyLight = 0.4 * fluxSky(vec3(0.0, 1.0, 0.0)) + 0.2 * fluxSky(vec3(0.8, 0.6, 0.0)) +
                  0.2 * fluxSky(vec3(-0.4, 0.6, 0.69282)) + 0.2 * fluxSky(vec3(-0.4, 0.6, -0.69282));
     bool flash = worldUBO.skyType == 2 && endFlashIntensity() > 1e-3;
-    if (worldUBO.skyType != 1 && !flash) { return; }
+    if (worldUBO.skyType != 1 && !flash && !(packSkyActive() && skyUBO.packSkyLight.a > 0.0)) { return; }
     bool lightning = lightningFlash() > 1e-3;
     g_sunDirection = lightning ? lightningDirection() : flash ? celestialSunDirection() : celestialLightDirection();
     g_sunSpread = lightning ? 400.0 : celestialSunDirection().y < 0.0 ? 1200.0 : 3000.0;

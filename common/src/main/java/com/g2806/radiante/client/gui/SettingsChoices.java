@@ -640,6 +640,7 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         stage("moonPathAzimuth", 0);
         stage("moonSpriteRotation", 0);
         stage("vanillaCelestialOrientation", true);
+        stage("packSkies", true);
         stage("outputResolution", OutputResolution.DEFAULT.name());
         stage("outputResolutionPercent", OutputResolution.DEFAULT_PERCENT);
         this.forgetStoredSettings = true;

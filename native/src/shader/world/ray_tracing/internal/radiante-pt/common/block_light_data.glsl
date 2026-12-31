@@ -147,7 +147,7 @@ float vptDayLift() {
     if (g_vptDayLift < 0.0) {
         float exposure = vptMeteredExposure();
         float daylight = clamp(lightMeter.daylight.x, 0.0, 1.0) * clamp(skyUBO.biomeFogHeights.z, 0.0, 1.0);
-        g_vptDayLift = exposure <= 0.0 || worldUBO.skyType != 1 ? 1.0 :
+        g_vptDayLift = exposure <= 0.0 || (worldUBO.skyType != 1 && worldUBO.skyType != 3) ? 1.0 :
                        mix(1.0, clamp(sqrt(VPT_LIFT_EXPOSURE / exposure), 1.0, VPT_LIFT_MAX), daylight);
     }
     return g_vptDayLift;

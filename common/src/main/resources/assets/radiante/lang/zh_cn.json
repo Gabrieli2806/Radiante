@@ -224,6 +224,8 @@
   "options.radiante.moon_path_azimuth.tooltip": "沿天空旋转月亮轨迹。正值为从上方看顺时针。",
   "options.radiante.moon_sprite_rotation": "月亮旋转",
   "options.radiante.moon_sprite_rotation.tooltip": "让月亮方块绕自身中心旋转。只改变外观，光照不变。",
+  "options.radiante.pack_skies": "资源包天空",
+  "options.radiante.pack_skies.tooltip": "在资源包（通常来自服务器）绘制的天空与 Minecraft 原版不同的地方显示它：头顶、反射和光照中都会出现。关闭后始终使用 Radiante 的天空。",
   "options.radiante.vanilla_celestial_orientation": "原版日月朝向",
   "options.radiante.vanilla_celestial_orientation.tooltip": "让太阳和月亮的方块像原版一样与轨迹对齐，而不是在划过天空时旋转。",
   "options.radiante.first_person_shadow": "第一人称阴影",

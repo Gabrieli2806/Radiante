@@ -112,6 +112,29 @@ public class TextureProxy {
     /** Only allocates an id, without the frame lock: answered at once even while a build runs. */
     public synchronized static native int generateTextureId();
 
+    /**
+     * The sky a resource pack draws (PackSky): the source of the compute shader that draws it, and the texture its faces go
+     * into. It is compiled on a thread of its own; {@link #packSkyState} says how far that is.
+     */
+    public static void setPackSky(String source, int textureId, int pixels) {
+        setPackSkyNative(source, textureId, pixels);
+    }
+
+    private static native void setPackSkyNative(String source, int textureId, int pixels);
+
+    /** 0 none, 1 being compiled, 2 ready, 3 failed for {@link #packSkyError}. */
+    public static native int packSkyState();
+
+    public static native String packSkyError();
+
+    /**
+     * What the next frame's faces are filled from ({@code work}, as the shader has it: 0 the function, 2 Minecraft's picture,
+     * -1 no sky of a pack's), what the function is called with - the signal, the seconds, the fog's colour - and Minecraft's
+     * image with the picture, RGBA8 and of the faces' size, or 0 when the faces have it already.
+     */
+    public static native void packSkyFrame(int work, float signal, float seconds, float red, float green, float blue,
+        long picture);
+
     public static void prepareImage(int id, int mipLevels, int width, int height, int format) {
         prepareImage(id, mipLevels, width, height, format, 0);
     }

@@ -12,6 +12,7 @@
 #include "prism/render/chunks.hpp"
 #include "prism/render/gpu_profiler.hpp"
 #include "prism/render/modules/world/ray_tracing/submodules/world_prepare.hpp"
+#include "prism/render/pack_sky.hpp"
 #include "prism/render/pipeline.hpp"
 #include "prism/render/render_framework.hpp"
 #include "prism/render/renderer.hpp"
