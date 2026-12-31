@@ -45,6 +45,7 @@ replay_pid*.log
 # --- IDE: Eclipse ---------------------------------------------------------
 bin/
 eclipse/
+.eclipse/
 .classpath
 .project
 .settings/
@@ -75,6 +76,8 @@ forge/*.launch
 /screenshots/*
 !/screenshots/*/
 !/screenshots/README.md
+# Folders with a date in their name hold the full-size originals of a photo session, hundreds of megabytes.
+/screenshots/*-20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]/
 
 # --- Python ----------------------------------------------------------------
 __pycache__/
