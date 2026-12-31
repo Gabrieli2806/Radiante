@@ -630,8 +630,8 @@ public final class RadianteRenderer {
             heldLightColor(minecraft, net.minecraft.world.InteractionHand.MAIN_HAND),
             heldLightPosition(minecraft, cameraState, net.minecraft.world.InteractionHand.OFF_HAND),
             heldLightColor(minecraft, net.minecraft.world.InteractionHand.OFF_HAND),
-            Options.parallaxTransparentEdges, Options.dayBrightness / 100.0f, Options.nightBrightness / 100.0f,
-            Options.emissionBrightness / 100.0f, false,
+            Options.dayBrightness / 100.0f, Options.nightBrightness / 100.0f,
+            Options.emissionBrightness / 100.0f,
             photo ? 0.0f : EntityWeather.rainFallPerFrame(levelRenderState), farReach, Options.heldLightBrightness / 100.0f,
             currentWindTime, com.g2806.radiante.client.pipeline.PipelineSettings.windStrength(),
             windWeather(minecraft, levelRenderState.worldPartialTicks)));

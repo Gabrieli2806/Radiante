@@ -52,11 +52,9 @@ public class BufferProxy {
                                Vector4fc heldLightColor,
                                Vector4fc offHandLightPos,
                                Vector4fc offHandLightColor,
-                               boolean parallaxTransparentEdges,
                                float sunBrightness,
                                float moonBrightness,
                                float emissionBrightness,
-                               boolean pixelLighting,
                                float rainFallPerFrame,
                                float traceDistance,
                                float heldLightBrightness,
@@ -136,7 +134,8 @@ public class BufferProxy {
             uniform.heldLightColor().get(offset, bb);
             offset += Float.BYTES * 4;
 
-            bb.putInt(offset, uniform.parallaxTransparentEdges() ? 1 : 0);
+            // parallaxTransparentEdges: nothing uses it, but shader packs know its place.
+            bb.putInt(offset, 0);
             offset += Integer.BYTES;
             bb.putFloat(offset, uniform.sunBrightness());
             offset += Float.BYTES;
@@ -144,7 +143,8 @@ public class BufferProxy {
             offset += Float.BYTES;
             bb.putFloat(offset, uniform.emissionBrightness());
             offset += Float.BYTES;
-            bb.putInt(offset, uniform.pixelLighting() ? 1 : 0);
+            // pixelLighting: the same.
+            bb.putInt(offset, 0);
             offset += Integer.BYTES;
             bb.putFloat(offset, uniform.traceDistance());
             offset += Float.BYTES;

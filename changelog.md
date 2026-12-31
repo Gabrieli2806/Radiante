@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 - Radiante Flux is now the only ray tracer. Radiante PT, the old one, is gone, and with it the Ray Tracer row, the NRD denoiser and the settings that only did something there. If you had chosen it, Radiante opens with Flux and keeps the rest of your settings. The renderer's file is 40 % smaller.
 - Shader packs keep working where they use hooks, settings, textures and passes of their own. A pack that changed files of Radiante PT is drawn without those changes, and Shader Packs says so. A pack with a ray tracing pipeline of its own, or that needs `denoiser_signals`, cannot be used any more ([what to change](docs/en/shader-packs.md)).
+- See-through Parallax Edges is gone from Performance: only Radiante PT drew it, and with Radiante Flux it did nothing.
 - Photo Mode no longer has Denoiser, whose Off took a picture of Radiante PT's paths with nothing cleaned.
 - Mirrors reflect each other: in a room of iron or gold, or between two mirrors, a reflection goes on through three more of them, and up to eight with Mirror Reflections, in Quality. They were painted in one flat colour (#106).
 - The light of a lamp walled in with solid blocks no longer shows as a faint glow at the foot of the wall beside it (#105).

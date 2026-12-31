@@ -512,7 +512,6 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         stage("unlitBlockLight", true);
         stage("hdrPeakNits", 1000);
         stage("hdrPaperWhiteNits", 200);
-        stage("parallaxTransparentEdges", false);
         stage("dayBrightness", 25);
         stage("nightBrightness", 35);
         stage("emissionBrightness", 12);

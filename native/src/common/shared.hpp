@@ -279,15 +279,14 @@ struct WorldUBO {
     T_VEC4 heldLightPos;
     T_VEC4 heldLightColor;
 
-    // Non-zero: where a parallax-carved face meets an outer edge of its block the carved corner is see-through; zero
-    // shows the border's colour instead.
+    // Always 0: nothing uses it, but shader packs know its place.
     T_UINT parallaxTransparentEdges;
     // Player brightness sliders, 1 meaning the shader pack's own values: sun and day sky, moon and night sky, and
     // light-giving blocks (their glow and the light they cast).
     T_FLOAT sunBrightness;
     T_FLOAT moonBrightness;
     T_FLOAT emissionBrightness;
-    // Non-zero lights each texel as a flat tile of its own, the blocky look of pixelated lighting; zero is smooth.
+    // Always 0, as parallaxTransparentEdges.
     T_UINT pixelLighting;
     // Ray reach for terrain in blocks when it has to go past the usual distance (Distant Horizons terrain); else 0.
     T_FLOAT traceDistance;

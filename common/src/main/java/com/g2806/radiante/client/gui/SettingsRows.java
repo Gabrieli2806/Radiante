@@ -748,11 +748,7 @@ abstract class SettingsRows extends SettingsUpscalerRows {
                 staged("phoneStaysCool", Options.phoneStaysCool), value -> stage("phoneStaysCool", value));
         addRows(phoneStaysCool, parallax, textureDetailOption(), backgroundFrameRate);
         group("materials");
-        addAdvanced(tunable(Tunable.PARALLAX_DEPTH, false),
-            OptionInstance.createBoolean("options.radiante.parallax_transparent_edges",
-                tooltip("options.radiante.parallax_transparent_edges"),
-                staged("parallaxTransparentEdges", Options.parallaxTransparentEdges),
-                value -> stage("parallaxTransparentEdges", value)));
+        addAdvanced(tunable(Tunable.PARALLAX_DEPTH, false));
         addAdvanced(packToggle(RtAttributes.BEDROCK_MATERIALS_ATTRIBUTE, "options.radiante.bedrock_materials"));
         group("tracing");
         addAdvanced(tunable(Tunable.MIRROR_SMOOTHNESS, false));

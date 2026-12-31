@@ -253,7 +253,6 @@
         "bedrock_materials",
         "pbr_sampling_mode",
         {"attr": "enable_parallax", "expect": "none", "why": "needs a resource pack with height maps"},
-        {"opt": "parallaxTransparentEdges", "to": "true", "expect": "none", "why": "needs a resource pack with height maps"},
         "albedo_gamma",
         "face_shading"
       ]

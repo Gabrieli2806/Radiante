@@ -75,7 +75,7 @@ struct RadianteWorld {
     // how far it reaches in blocks; rgb its light, and w not 0 while there is one.
     vec4 mainHandLightPosition;
     vec4 mainHandLightColor;
-    // Not 0: where a parallax-carved face meets its block's outer edge, the carved corner is see-through.
+    // Always 0: Radiante writes nothing here now.
     uint parallaxTransparentEdges;
     // The player's brightness sliders, 1 meaning the pack's own values: the sun and the day's sky, the moon and the
     // night's, and the blocks that give light (their glow and the light they cast).

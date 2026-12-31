@@ -137,8 +137,6 @@ public class Options {
     public static volatile boolean modOverlays = true;
     /** The translucent plate behind text displays (leaderboards, holograms), as Minecraft draws it. */
     public static volatile boolean textBackgrounds = true;
-    /** Carved (parallax) resource pack faces are see-through at the outer edges of their block. */
-    public static volatile boolean parallaxTransparentEdges = false;
     /** The Pipeline.SETTINGS_DEFAULTS_VERSION the stored pipeline settings were written under; 0 for none. */
     public static volatile int settingsDefaultsVersion = 0;
     /** The Pipeline.STORED_DEFAULT_CHANGES the shader packs' stored settings have been brought up to; 0 for none. */
@@ -326,7 +324,6 @@ public class Options {
         bool("phoneStarted", () -> phoneStarted, v -> phoneStarted = v),
         bool("modOverlays", () -> modOverlays, v -> modOverlays = v),
         bool("textBackgrounds", () -> textBackgrounds, v -> textBackgrounds = v),
-        bool("parallaxTransparentEdges", () -> parallaxTransparentEdges, v -> parallaxTransparentEdges = v),
         number("dayBrightness", () -> dayBrightness, v -> dayBrightness = v),
         number("nightBrightness", () -> nightBrightness, v -> nightBrightness = v),
         number("emissionBrightness", () -> emissionBrightness, v -> emissionBrightness = v),

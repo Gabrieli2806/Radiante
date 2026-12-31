@@ -9,8 +9,8 @@
 //   Heitz, "Sampling the GGX Distribution of Visible Normals" (JCGT 2018)
 //
 // Everything is evaluated in a local frame where the shading normal is +Z. The lobe sampling order and the number
-// of random draws per call are part of the renderer's contract (the denoisers and caches see the same sequence
-// every frame), so they must stay as they are.
+// of random draws per call are part of the renderer's contract (what gathers the light over frames sees the same
+// sequence every time), so they must stay as they are.
 
 #include "common/shared.hpp"
 #include "labpbr.glsl"
