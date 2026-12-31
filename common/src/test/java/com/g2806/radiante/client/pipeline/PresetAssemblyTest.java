@@ -327,6 +327,41 @@ class PresetAssemblyTest {
         }
     }
 
+    /** DLSS that a driver is too old for: another upscaler stands in, and DLSS is back as it was once the driver is new. */
+    @Test
+    void theChosenUpscalerStaysInTheFileWhileAnotherStandsIn() throws IOException {
+        Path before = Pipeline.PIPELINE_CONFIG_PATH;
+        Path file = folder.resolve("pipeline.yaml");
+        Pipeline.PIPELINE_CONFIG_PATH = file;
+        try {
+            Pipeline.switchToPresetMode(Presets.RT_DLSSRR.key);
+            Pipeline.savePipeline();
+            assertTrue(Files.readString(file).contains(Pipeline.DLSS_MODULE_NAME));
+
+            rayReconstruction = false;
+            superResolution = false;
+            assertTrue(Pipeline.assembleStored());
+            assertEquals(Presets.RT_NRD_FSR.key, Pipeline.INSTANCE.activePresetName);
+            Pipeline.savePipeline();
+            Pipeline.savePipeline();
+            assertTrue(Files.readString(file).contains("presetName: " + Presets.RT_DLSSRR.key));
+            assertTrue(Files.readString(file).contains(Pipeline.DLSS_MODULE_NAME));
+
+            rayReconstruction = true;
+            superResolution = true;
+            assertTrue(Pipeline.assembleStored());
+            assertEquals(Presets.RT_DLSSRR.key, Pipeline.INSTANCE.activePresetName);
+
+            // One the player chooses is the one in the file.
+            Pipeline.switchToPresetMode(Presets.RT_NRD_FSR.key);
+            Pipeline.savePipeline();
+            assertTrue(Files.readString(file).contains("presetName: " + Presets.RT_NRD_FSR.key));
+        } finally {
+            Pipeline.PIPELINE_CONFIG_PATH = before;
+            Files.deleteIfExists(file);
+        }
+    }
+
     /** A code made with the old tracer: its look is taken, and what only that one had is left out. */
     @Test
     void aSettingsCodeOfTheOldTracerIsReadWithoutIt() throws IOException {

@@ -35,6 +35,14 @@ JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isDl
 
 /*
  * Class:     com_g2806_radiante_client_pipeline_Pipeline
+ * Method:    isDlssDriverTooOld
+ * Signature: ()Z
+ */
+JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isDlssDriverTooOld
+  (JNIEnv *, jclass);
+
+/*
+ * Class:     com_g2806_radiante_client_pipeline_Pipeline
  * Method:    buildNative
  * Signature: (J)V
  */

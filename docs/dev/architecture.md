@@ -454,7 +454,9 @@ step and CI are in [Building and releasing](building.md).
     `GFSDK_Aftermath_GpuCrashDump_GenerateJSON` or open it in Nsight Graphics. The driver tracks more while it is on, so
     frame times measured with it are not comparable.
   - `RADIANTE_AS_PHONE`: a PC takes what a phone gets ([Android](android.md#trying-it-on-a-pc)).
-  - `RADIANTE_DLSS_FAILS`: DLSS is offered and cannot be started, to see the game go on with another upscaler.
+  - `RADIANTE_DLSS_FAILS`: DLSS is offered and does not work, to see the game go on with another upscaler: `create`
+    (cannot be made), `old` (the driver is too old for it), `old_rr` (too old for Ray Reconstruction alone) or `frames`
+    (made, and every frame refused). Delete `radiante/cache/ngx.txt` afterwards: `old` is remembered there.
   - `RADIANTE_NO_DLSS_FG`: do not ask NGX for DLSS frame generation's device extensions (it is only asked of NVIDIA
     GPUs from Ada on anyway).
   - `RADIANTE_FRAME_GENERATION`, `RADIANTE_FG_DUMP`, `RADIANTE_FG_SHOW_GENERATED`: frame generation debugging.

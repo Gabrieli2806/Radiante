@@ -75,6 +75,12 @@ Java_com_g2806_radiante_client_pipeline_Pipeline_isDlssSuperResolutionAvailable(
     }));
 }
 
+// Whether DLSS was given up because the graphics driver is older than its library asks for.
+JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isDlssDriverTooOld(JNIEnv *, jclass) {
+    return jni::boolean(
+        jni::guard("[Radiante] isDlssDriverTooOld", false, [] { return DLSSModule::driverTooOld(); }));
+}
+
 // The attributes a module offers and their translations, as JSON for the settings screen; "{}" for a module without
 // any. Only the ray tracing module has some: those of the shader pack the attributes point at.
 JNIEXPORT jstring JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_getAttributes(

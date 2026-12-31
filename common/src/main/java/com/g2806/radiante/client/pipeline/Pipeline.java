@@ -101,6 +101,11 @@ public class Pipeline {
     PipelineMode mode = PipelineMode.PRESET;
     String activePresetName = null;
     /**
+     * The player's own preset while another one stands in for it because its upscaler is not there (DLSS that the graphics
+     * driver is too old for); null otherwise. It stays the one in the file, so that it is back once the upscaler is.
+     */
+    String standsInFor = null;
+    /**
      * Runtime attributes changed since the last build, by name, for pushRuntimeChanges to hand to the renderer.
      * Names rather than the attributes themselves: every build replaces the attribute lists.
      */
@@ -220,6 +225,9 @@ public class Pipeline {
 
     /** Whether DLSS can upscale without Ray Reconstruction: a graphics driver may bring Ray Reconstruction alone. */
     public static native boolean isDlssSuperResolutionAvailable();
+
+    /** Whether DLSS was given up because the graphics driver is older than its library asks for. */
+    public static native boolean isDlssDriverTooOld();
 
     /**
      * The pipeline for a GPU without Ray Reconstruction (RT_DLSSRR is the default where it runs): the best upscaler
@@ -456,6 +464,7 @@ public class Pipeline {
         List<PresetStoredModule> carryOverModules = PipelineStore.capturePresetModules();
 
         INSTANCE.mode = PipelineMode.PRESET;
+        INSTANCE.standsInFor = null;
         assemblePreset(processPresetName(presetName));
 
         PipelineConfigStorage storage = PipelineStore.loadConfigStorage();
@@ -591,6 +600,7 @@ public class Pipeline {
 
     /** Puts together what is stored, or a new install's; whether it is to be built now. */
     static boolean assembleStored() {
+        INSTANCE.standsInFor = null;
         if (com.g2806.radiante.client.render.GpuCrashGuard.safeMode()) {
             // The GPU was lost in the sessions before: a fresh install's pipeline, on the built-in pack at its
             // defaults (PipelineShaderPack.settingsFileOf names no settings file now), without frame generation. Not
@@ -612,6 +622,10 @@ public class Pipeline {
         INSTANCE.mode = loadedMode;
         if (storage.presetName != null && !storage.presetName.isEmpty()) {
             INSTANCE.activePresetName = processPresetName(storage.presetName);
+            if (loadedMode == PipelineMode.PRESET && Presets.byKey(storage.presetName) != null
+                && !Objects.equals(storage.presetName, INSTANCE.activePresetName)) {
+                INSTANCE.standsInFor = storage.presetName;
+            }
         }
 
         if (loadedMode == PipelineMode.PRESET) {

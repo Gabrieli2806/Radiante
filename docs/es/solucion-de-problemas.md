@@ -60,6 +60,7 @@ su número de repeticiones. En Linux, ver [Linux](#linux).
 | DLSS no está en la lista de Escalador | DLSS es solo de NVIDIA RTX y viene con el controlador gráfico: actualízalo. Si hay una carpeta `radiante/dlss-custom`, bórrala para volver a usar el DLSS del controlador. |
 | XeSS no aparece | Radiante no lo trae: [añade su archivo](escaladores.md#añadir-xess). Es solo de Windows, y en GPUs que no son Intel el driver tiene que pasar la comprobación de XeSS. |
 | No puedo apagar la Reconstrucción de Rayos, o la generación de fotogramas de DLSS se queda en 2x | Es todo lo que tiene el DLSS del controlador. [Usa un DLSS más nuevo](escaladores.md#avanzado-un-dlss-más-nuevo). |
+| «Tu controlador gráfico es demasiado antiguo para este DLSS», o en la 1.5.0 y anteriores el cielo negro, parpadeos o el mundo en verde y azul chillones | El controlador de NVIDIA es más antiguo de lo que pide DLSS. Actualízalo; mientras tanto el juego sigue con otro escalador. En la 1.5.0 y anteriores, elige FSR en Escalador. |
 | Tenía DLSS descargado y ahora juego con FSR | Tu controlador no trae DLSS. Actualízalo, o cámbiale el nombre a la carpeta `radiante/dlss` por `dlss-custom`. |
 
 Más en [Escaladores](escaladores.md).

@@ -423,6 +423,7 @@
   "toast.radiante.warmup.failed": "Radiante: error al cargar",
   "toast.radiante.upscaler_missing": "Radiante: escalador no disponible",
   "toast.radiante.upscaler_missing.detail": "No se pudo iniciar %s. El juego sigue con %s hasta el próximo inicio. Si se repite, actualiza el controlador gráfico.",
+  "toast.radiante.upscaler_missing.driver": "Tu controlador gráfico es demasiado antiguo para este %s. El juego sigue con %s. Actualízalo para usarlo.",
   "toast.radiante.failed.reason": "%s",
   "options.radiante.upscaler_mode": "Modo de Escalado",
   "options.radiante.upscaler_mode.tooltip": "Resolución del trazado antes de que FSR o XeSS la escalen a la pantalla.\nAA Nativo: traza cada píxel, lo más nítido y lento.\nModos más bajos: cada paso es más rápido y más borroso.\nPersonalizado: la defines tú con Resolución de Render.",

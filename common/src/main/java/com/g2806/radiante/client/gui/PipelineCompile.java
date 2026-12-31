@@ -221,6 +221,11 @@ public final class PipelineCompile {
     /** Every client tick: ends a finished build and keeps the popup of a running one. */
     public static void tick(Minecraft minecraft) {
         finishIfDone(minecraft);
+        // Once a second: an upscaler that was built and then drew nothing is no longer offered (dlss_module.cpp).
+        if (++upscalerLook >= 20 && !running() && failedAt == null) {
+            upscalerLook = 0;
+            goOnWithoutUpscaler(minecraft);
+        }
         if (failedAt != null && !java.util.Arrays.equals(failedAt, PipelineWarmUp.traceSize(minecraft))) {
             // Another size of the window may have room where this one had none.
             anotherDescribed();
@@ -251,18 +256,17 @@ public final class PipelineCompile {
             sectionsChanged = true;
         }
         if (!result.isEmpty()) {
-            String wanted = Pipeline.INSTANCE.getActivePresetName();
-            run.replaced = PipelineBuild.leaveMissingUpscaler();
+            run.replaced = goOnWithoutUpscaler(minecraft);
             if (run.replaced) {
-                RebuildToast.failed(minecraft, Component.translatable("toast.radiante.upscaler_missing"),
-                    Component.translatable("toast.radiante.upscaler_missing.detail", Component.translatable(wanted),
-                        Component.translatable(Pipeline.INSTANCE.getActivePresetName())).getString());
                 return;
             }
             failedAt = run.size;
             sectionsChanged = true;
         }
         if (run.ownPopup) {
+            if (result.isEmpty() && System.nanoTime() < noticeUntil) {
+                return;
+            }
             if (result.isEmpty()) {
                 RebuildToast.done(minecraft, Component.translatable("toast.radiante.warmup.done"),
                     Component.translatable("toast.radiante.warmup.done.detail"));
@@ -270,6 +274,25 @@ public final class PipelineCompile {
                 RebuildToast.failed(minecraft, Component.translatable("toast.radiante.warmup.failed"), result);
             }
         }
+    }
+
+    private static int upscalerLook;
+    /** Until when the popup of an upscaler that is gone stays: the one of the build in its place would take it away. */
+    private static long noticeUntil;
+
+    /** Describes the best pipeline without the upscaler in use when that is not there any more, and tells the player. */
+    private static boolean goOnWithoutUpscaler(Minecraft minecraft) {
+        String wanted = Pipeline.INSTANCE.getActivePresetName();
+        if (!PipelineBuild.leaveMissingUpscaler()) {
+            return false;
+        }
+        noticeUntil = System.nanoTime() + 12_000_000_000L;
+        String detail = Pipeline.isDlssDriverTooOld() ? "toast.radiante.upscaler_missing.driver"
+            : "toast.radiante.upscaler_missing.detail";
+        RebuildToast.failed(minecraft, Component.translatable("toast.radiante.upscaler_missing"),
+            Component.translatable(detail, Component.translatable(wanted),
+                Component.translatable(Pipeline.INSTANCE.getActivePresetName())).getString());
+        return true;
     }
 
     /**
@@ -291,6 +314,9 @@ public final class PipelineCompile {
             progress = SHADER_SHARE * raw / 100.0f;
             status = raw > 0 ? Component.translatable("toast.radiante.compiling", raw)
                 : Component.translatable("toast.radiante.starting");
+        }
+        if (System.nanoTime() < noticeUntil) {
+            return;
         }
         int shown = (int) (progress * 1000.0f) * 1000 + (int) Math.min(seconds, 999L);
         if (shown == shownProgress) {

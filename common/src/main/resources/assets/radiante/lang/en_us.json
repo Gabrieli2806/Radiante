@@ -423,6 +423,7 @@
   "toast.radiante.warmup.failed": "Radiante: failed to load",
   "toast.radiante.upscaler_missing": "Radiante: upscaler not available",
   "toast.radiante.upscaler_missing.detail": "%s could not be started. The game goes on with %s until the next start. If it happens again, update the graphics driver.",
+  "toast.radiante.upscaler_missing.driver": "Your graphics driver is too old for this %s. The game goes on with %s. Update the driver to use it.",
   "toast.radiante.failed.reason": "%s",
   "options.radiante.upscaler_mode": "Upscaling Mode",
   "options.radiante.upscaler_mode.tooltip": "The resolution traced before FSR or XeSS scales it to the screen.\nNative AA: every pixel traced, sharpest and slowest.\nLower modes: faster and softer at each step.\nCustom: set it yourself with Render Resolution.",

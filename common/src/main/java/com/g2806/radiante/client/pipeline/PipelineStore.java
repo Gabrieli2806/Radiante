@@ -300,6 +300,10 @@ final class PipelineStore {
             storage.pipeline = capturePipelineStorage();
         } else {
             storage.presetModules = capturePresetModules();
+            if (INSTANCE.standsInFor != null) {
+                storage.presetName = INSTANCE.standsInFor;
+                keepModulesOfTheChosenPreset(storage.presetModules);
+            }
         }
 
         for (Module module : INSTANCE.modules) {
@@ -462,6 +466,20 @@ final class PipelineStore {
             out.add(storedAttribute);
         }
         return out;
+    }
+
+    /** The settings of the modules that are missing now (DLSS and its mode) go on as they are in the file. */
+    private static void keepModulesOfTheChosenPreset(List<PresetStoredModule> modules) {
+        PipelineConfigStorage before = loadConfigStorage();
+        if (before == null || before.presetModules == null) {
+            return;
+        }
+        for (PresetStoredModule stored : before.presetModules) {
+            if (stored != null && stored.entryName != null
+                && modules.stream().noneMatch(module -> stored.entryName.equals(module.entryName))) {
+                modules.add(stored);
+            }
+        }
     }
 
     static List<PresetStoredModule> capturePresetModules() {

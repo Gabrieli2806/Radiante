@@ -74,6 +74,11 @@ class DLSSModule : public WorldModule, public SharedObject<DLSSModule> {
         return superResolutionAvailable_;
     }
 
+    // Whether something of DLSS was withdrawn because NVIDIA's library said that this driver is too old for it.
+    static bool driverTooOld() {
+        return driverTooOld_;
+    }
+
     DLSSModule() = default;
 
     void init(std::shared_ptr<Framework> framework, std::shared_ptr<WorldPipeline> worldPipeline);
@@ -122,6 +127,10 @@ class DLSSModule : public WorldModule, public SharedObject<DLSSModule> {
     static bool
     startNgx(const std::filesystem::path &libraries, bool &rayReconstruction, bool &superResolution, bool &lasting);
     static void closeNgx();
+    // Takes a feature that could not be made, or drew nothing for several frames in a row, off the offer: the pipeline
+    // then goes on without it (PipelineCompile.goOnWithoutUpscaler). For good, until the driver or the player's files change, where
+    // the driver is too old for the library.
+    static void withdraw(bool rayReconstruction, NVSDK_NGX_Result why);
     // The version of the Ray Reconstruction library that came with the graphics driver ("310.9.0"); empty without one.
     static std::string driverVersion();
     static void waitForNgx();
@@ -132,6 +141,10 @@ class DLSSModule : public WorldModule, public SharedObject<DLSSModule> {
     // Written by the thread NGX starts on, read by the game.
     static std::atomic<bool> rayReconstructionAvailable_;
     static std::atomic<bool> superResolutionAvailable_;
+    static std::atomic<bool> driverTooOld_;
+    static std::atomic<bool> customLibraries_; // NGX runs those of the player's folder
+
+    uint32_t emptyFrames_ = 0; // frames in a row NGX refused to draw
 
     bool rayReconstruction_ = true;
     // Share of the output size to render at (0-1); 0 leaves it to the mode.

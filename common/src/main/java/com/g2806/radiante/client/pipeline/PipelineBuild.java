@@ -355,7 +355,7 @@ public final class PipelineBuild {
     /**
      * After a build the renderer could not finish: when the pipeline's upscaler turned out not to be there (DLSS that
      * NGX offered and could not start), describes the best pipeline there is without it, and says so by returning true.
-     * Nothing is saved: the next start tries the player's own choice again.
+     * The player's own choice stays the one in the file, and is tried again at the next start.
      */
     public static boolean leaveMissingUpscaler() {
         String wanted = INSTANCE.getActivePresetName();
@@ -368,7 +368,9 @@ public final class PipelineBuild {
         }
         try {
             RadianteClient.LOGGER.warn("[compile] {} did not start; going on with {}", wanted, instead);
+            String chosen = INSTANCE.standsInFor != null ? INSTANCE.standsInFor : wanted;
             Pipeline.switchToPresetMode(instead);
+            INSTANCE.standsInFor = chosen;
             buildInternal();
             INSTANCE.pendingRuntimeChanges.clear();
             INSTANCE.structuralChange = false;

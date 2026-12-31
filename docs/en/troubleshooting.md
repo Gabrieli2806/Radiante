@@ -58,6 +58,7 @@ count. On Linux, see [Linux](#linux).
 | DLSS is missing from the Upscaler list | DLSS is NVIDIA RTX only and comes with the graphics driver: update it. If there is a `radiante/dlss-custom` folder, delete it to use the driver's DLSS again. |
 | XeSS is missing | Radiante does not come with it: [add its file](upscalers.md#adding-xess). It is Windows only, and on non-Intel GPUs the driver must pass XeSS's own check. |
 | Ray Reconstruction cannot be turned off, or DLSS frame generation stops at 2x | That is all the driver's DLSS has. [Use a newer DLSS](upscalers.md#advanced-a-newer-dlss). |
+| "Your graphics driver is too old for this DLSS", or on 1.5.0 and older a black sky, flickering or a world in bright green and blue | The NVIDIA driver is older than DLSS asks for. Update it; until then the game goes on with another upscaler. On 1.5.0 and older, choose FSR in Upscaler. |
 | I had DLSS downloaded and now play with FSR | Your driver has no DLSS. Update it, or rename the folder `radiante/dlss` to `dlss-custom`. |
 
 More in [Upscalers](upscalers.md).

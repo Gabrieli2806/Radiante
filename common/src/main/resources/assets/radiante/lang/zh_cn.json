@@ -423,6 +423,7 @@
   "toast.radiante.warmup.failed": "Radiante：加载失败",
   "toast.radiante.upscaler_missing": "Radiante：超采样器不可用",
   "toast.radiante.upscaler_missing.detail": "无法启动 %s。在下次启动前游戏将使用 %s。如果再次出现，请更新显卡驱动。",
+  "toast.radiante.upscaler_missing.driver": "你的显卡驱动过旧，无法使用此 %s。游戏将继续使用 %s。更新驱动后即可使用。",
   "toast.radiante.failed.reason": "%s",
   "options.radiante.upscaler_mode": "超分模式",
   "options.radiante.upscaler_mode.tooltip": "FSR 或 XeSS 放大到屏幕前的追踪分辨率。\n原生抗锯齿：追踪每个像素，最清晰也最慢。\n较低模式：每档更快但更模糊。\n自定义：用渲染分辨率自行设置。",
