@@ -22,7 +22,7 @@ work the same.
 | [Bedrock RTX](bedrock-rtx.md) | Bedrock `.mcpack` packs and the Bedrock RTX look |
 | [Android](android.md) | Radiante on a phone (experimental), with pictures taken on one |
 | [Distant Horizons](distant-horizons.md) | Far terrain, traced (experimental) |
-| [Commands and keys](commands-and-keys.md) | Every key and every `/radiante` command |
+| [Keys](commands-and-keys.md) | Every key and what it does |
 | [Frequently asked questions](faq.md) | Short answers: hardware, servers, other shaders, noise |
 | [Troubleshooting](troubleshooting.md) | Start-up screens, upscalers, HDR, Linux, slow or wrong picture |
 

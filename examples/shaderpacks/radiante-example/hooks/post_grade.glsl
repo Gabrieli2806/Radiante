@@ -16,7 +16,7 @@
 #ifndef EXAMPLE_LENS
 #    define EXAMPLE_LENS 0.0
 #endif
-// The pack's own debug view (configs.json "debug_views", /radiante debug view example_bloom): 1 while chosen.
+// The pack's own debug view (configs.json "debug_views", Debug View, example_bloom): 1 while chosen.
 #ifndef EXAMPLE_DEBUG_BLOOM
 #    define EXAMPLE_DEBUG_BLOOM 0
 #endif

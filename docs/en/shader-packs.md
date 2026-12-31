@@ -60,7 +60,7 @@ small table, and under it a page of your own. All of it is optional.
 | `requires.radiante`, `api_version` | "Made for", and whether it works with the player's Radiante |
 
 Links have to be plain `https` addresses, and Minecraft asks before it opens one, with the whole address. A field that
-is written wrong is left out and the pack loads all the same: `/radiante pack validate` says which.
+is written wrong is left out and the pack loads all the same: **Check the Pack in Use**, in Debug, says which.
 
 ### The page: `about.md`
 
@@ -309,12 +309,10 @@ Put the pack in `radiante/shaderpacks/` as a folder, not a zip, and choose it.
   first (loaded and compiled in the background, while you keep playing); if it compiles, the pipeline is built again
   with it, the same way a settings change is applied. If it does not, the picture you had stays, a popup shows the
   first error, and the whole report is on the Shader Packs screen (**Copy Error**) and in the game log.
-- `/radiante pack reload` does the same now; `/radiante pack validate [name]` checks any pack in the folder (the
-  active one without a name) without switching to it, and prints the report in the chat.
-- **Debug views**: `/radiante debug view <view>` shows one of the frame's images instead of the picture: `albedo`,
-  `normal`, `roughness`, `metallic`, `emission`, `depth`, `motion` (motion vectors) or `flags` (the kind of surface:
-  water, lava, glass, leaves, plants...). `/radiante debug view off` goes back; without a view it
-  lists them all. The view is not saved.
+- **Reload the Pack in Use** does the same now, and **Check the Pack in Use** only checks it. Both are in Radiante's
+  settings, in [Debug](settings/other-and-debug.md#shader-pack), while **Advanced** is on.
+- **Debug View**, in the same section, shows one of the frame's images instead of the picture: albedo, normals, roughness,
+  metallic, emission, depth, motion vectors or the kind of surface (water, lava, glass, leaves, plants...). It is not saved.
 - Your own debug views: list them in `configs.json`, `"debug_views": [{"name": "wetness", "define": "MY_DEBUG_WET"}]`.
   The define is 0, and 1 (or `"value"`) while that view is chosen, so `#if MY_DEBUG_WET` in any shader shows what you
   want, for example in `hookPostGrade`. A pack that extends radiante-pt keeps its views and adds its own.

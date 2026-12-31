@@ -1,11 +1,9 @@
 package com.g2806.radiante.client;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
-import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -15,21 +13,23 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
- * {@code /radiante showcase}: builds a gallery of small rooms, each exercising one part of the renderer (glass, light
- * sources, water, foliage, entities, text...), so a new Minecraft version or a renderer change can be checked by
- * walking one corridor instead of hunting for each case in a world. Singleplayer only: the rooms are built by running
- * ordinary commands on the integrated server.
+ * A gallery of small rooms, each exercising one part of the renderer (glass, light sources, water, foliage, entities,
+ * text...), so a new Minecraft version or a renderer change can be checked by walking one corridor instead of hunting
+ * for each case in a world; and the gallery of every block ({@link BlockGallery}). Both stand in worlds of their own,
+ * which the settings' Debug section makes ({@link TestWorlds}), and are built by running ordinary commands on the
+ * integrated server.
  *
- * <p>The gallery runs east from where the player stands: a walkway with seven rooms on each side. Every room is
- * 9 x 9 with a sign at its entrance saying what to look at. The ground it is built on is kept and comes back when the
- * gallery is cleared ({@link ShowcaseGround}).
+ * <p>The gallery runs east from its start: a walkway with seven rooms on each side. Every room is 9 x 9 with a sign at
+ * its entrance saying what to look at.
  */
 public final class Showcase {
 
-    /** The kinds of gallery, as their files say. */
-    private static final String ROOMS = "rooms";
-    static final String BLOCKS = "blocks";
+    /** Where a gallery starts in its own world: on the grass of a flat one. */
+    static final BlockPos ORIGIN = new BlockPos(0, -60, 0);
+
     private static final int ROOMS_PER_SIDE = 7;
+    /** How many rooms there are, numbered from 1. */
+    public static final int ROOMS = ROOMS_PER_SIDE * 2;
     private static final int PITCH = 11;
     private static final int FIRST = 4;
 
@@ -41,167 +41,61 @@ public final class Showcase {
     private Showcase() {
     }
 
-    /** Handles a {@code radiante ...} command typed by the player; true when it was one of ours. */
-    public static boolean handle(String command) {
-        String[] parts = command.trim().toLowerCase(Locale.ROOT).split("\\s+");
-        if (parts.length == 0 || !parts[0].equals("radiante")) {
-            return false;
-        }
-        Minecraft minecraft = Minecraft.getInstance();
-        if (parts.length >= 2 && parts[1].equals("biome")) {
-            MinecraftServer server = minecraft.getSingleplayerServer();
-            if (server == null || minecraft.player == null) {
-                say(minecraft, "message.radiante.showcase.singleplayer");
-                return true;
-            }
-            if (!commandsAllowed(server)) {
-                say(minecraft, "message.radiante.showcase.cheats");
-                return true;
-            }
-            BiomeTour.handle(minecraft, server, java.util.Arrays.copyOfRange(parts, 2, parts.length));
-            return true;
-        }
-        if (parts.length < 2 || !parts[1].equals("showcase")) {
-            say(minecraft, "message.radiante.showcase.usage");
-            return true;
-        }
-        MinecraftServer server = minecraft.getSingleplayerServer();
-        if (server == null || minecraft.player == null) {
-            say(minecraft, "message.radiante.showcase.singleplayer");
-            return true;
-        }
-        if (!commandsAllowed(server)) {
-            say(minecraft, "message.radiante.showcase.cheats");
-            return true;
-        }
-        String action = parts.length > 2 ? parts[2] : "build";
-        BlockPos playerPos = minecraft.player.blockPosition();
+    /**
+     * Builds the gallery of rooms, or of blocks, in the player's dimension, and stands them at its start. Whatever is
+     * in the way is taken away, an earlier gallery too, so it is only for a world made for it. {@code done} runs on the
+     * server thread once it stands.
+     */
+    static void build(Minecraft minecraft, MinecraftServer server, boolean blocks, BlockPos origin, Runnable done) {
         UUID player = minecraft.player.getUUID();
-        float yaw = minecraft.player.getYRot();
         var dimension = minecraft.player.level().dimension();
         // Read here: the creative tabs the blocks are grouped by are the client's.
-        var categories = action.equals("blocks") ? BlockGallery.collect(minecraft) : null;
+        var categories = blocks ? BlockGallery.collect(minecraft) : null;
         server.execute(() -> {
             ServerLevel level = server.getLevel(dimension);
             if (level == null) {
                 return;
             }
-            String reply;
+            String reply = blocks ? "message.radiante.showcase.blocks" : "message.radiante.showcase.built";
             try {
-                reply = categories == null ? perform(server, level, action, playerPos, yaw, player)
-                    : build(server, level, BLOCKS, playerPos, BlockGallery.box(playerPos, categories),
-                        () -> BlockGallery.build(level, playerPos, categories));
+                Builder rooms = new Builder(origin);
+                BoundingBox box = blocks ? BlockGallery.box(origin, categories) : rooms.box();
+                ShowcaseGround.loaded(level, box.inflatedBy(1), () -> {
+                    ShowcaseGround.clear(level, box);
+                    run(server, level, blocks ? BlockGallery.build(level, origin, categories) : rooms.build());
+                    List<String> loose = ShowcaseGround.settle(level, box);
+                    RadianteClient.LOGGER.info("[showcase] {} built, {} blocks with nothing to hold on to{}",
+                        blocks ? "blocks" : "rooms", loose.size(),
+                        loose.isEmpty() ? "" : ": " + String.join(", ", loose));
+                });
+                teleport(server, level, player, origin, -90);
+                done.run();
             } catch (RuntimeException e) {
-                RadianteClient.LOGGER.error("/radiante showcase {} failed", action, e);
+                RadianteClient.LOGGER.error("The showcase could not be built", e);
                 reply = "message.radiante.showcase.failed";
             }
             String key = reply;
-            if (key != null) {
-                minecraft.execute(() -> say(minecraft, key));
-            }
+            minecraft.execute(() -> {
+                if (minecraft.player != null) {
+                    minecraft.player.sendSystemMessage(Component.translatable(key));
+                }
+            });
         });
-        return true;
     }
 
-    /**
-     * The gallery and the biome tour run fill, setblock and tp with the server's own permission, so they are only
-     * for a world whose owner allowed commands: in a survival world without them they would be a way around that
-     * choice, and the gallery clears the ground it is built on. A development script runs in its own test worlds.
-     */
-    private static boolean commandsAllowed(MinecraftServer server) {
-        return server.getWorldData().isAllowCommands() || System.getenv("RADIANTE_DEV_SCRIPT") != null
-            || System.getenv("RADIANTE_DEV_PRESCRIPT") != null;
+    /** Stands the player at the entrance of a room (1 to {@link #ROOMS}) of the gallery in its own world. */
+    public static void visit(Minecraft minecraft, int room) {
+        MinecraftServer server = minecraft.getSingleplayerServer();
+        if (server != null && minecraft.player != null) {
+            visit(minecraft, server, ORIGIN, room);
+        }
     }
 
-    /** Runs on the server thread; returns the message to show the player, if any. */
-    private static String perform(MinecraftServer server, ServerLevel level, String action, BlockPos playerPos,
-        float yaw, UUID player) {
-        if (action.equals("build")) {
-            Builder builder = new Builder(playerPos);
-            return build(server, level, ROOMS, playerPos, builder.box(), builder::build);
-        }
-        if (action.equals("clear")) {
-            ShowcaseGround.Site site = nearest(level, playerPos, null);
-            if (site == null) {
-                return "message.radiante.showcase.none";
-            }
-            ShowcaseGround.loaded(level, site.box().inflatedBy(1), () -> ShowcaseGround.giveBack(level, site));
-            if (site.box().inflatedBy(1).isInside(playerPos)) {
-                // Where the gallery was asked for, someone could stand. Here there may be a hill again.
-                teleport(server, level, player, site.origin(), 90);
-            }
-            return "message.radiante.showcase.cleared";
-        }
-        ShowcaseGround.Site site = nearest(level, playerPos, ROOMS);
-        int room = room(action, site, playerPos, yaw);
-        if (room == 0) {
-            return "message.radiante.showcase.usage";
-        }
-        if (site == null) {
-            return "message.radiante.showcase.none";
-        }
+    static void visit(Minecraft minecraft, MinecraftServer server, BlockPos origin, int room) {
+        UUID player = minecraft.player.getUUID();
         // 1-7 are on the north side of the walkway, 8-14 on the south side.
-        int index = (room - 1) % ROOMS_PER_SIDE;
-        teleport(server, level, player, site.origin().offset(FIRST + index * PITCH + 4, 0, 0),
-            room > ROOMS_PER_SIDE ? 0 : 180);
-        return null;
-    }
-
-    /** The room an action names: its number, or the one after or before the room the player is at. 0 for neither. */
-    private static int room(String action, ShowcaseGround.Site site, BlockPos playerPos, float yaw) {
-        int rooms = ROOMS_PER_SIDE * 2;
-        if (action.equals("next") || action.equals("back")) {
-            if (site == null) {
-                return 1;
-            }
-            int index = Math.floorDiv(playerPos.getX() - site.origin().getX() - FIRST + 1, PITCH);
-            if (index < 0) {
-                return action.equals("next") ? 1 : rooms;
-            }
-            // In a room the place says which side it is; on the walkway between two, the way the player looks.
-            int across = playerPos.getZ() - site.origin().getZ();
-            boolean south = Math.abs(across) > 3 ? across > 0 : Math.cos(Math.toRadians(yaw)) > 0;
-            int now = Math.min(index, ROOMS_PER_SIDE - 1) + (south ? ROOMS_PER_SIDE : 0);
-            return Math.floorMod(now + (action.equals("next") ? 1 : -1), rooms) + 1;
-        }
-        try {
-            int number = Integer.parseInt(action);
-            return number >= 1 && number <= rooms ? number : 0;
-        } catch (NumberFormatException e) {
-            return 0;
-        }
-    }
-
-    /**
-     * Builds a gallery: the galleries in its way are taken away first, the ground is kept, and once the commands ran
-     * everything is joined up and checked.
-     */
-    private static String build(MinecraftServer server, ServerLevel level, String kind, BlockPos origin,
-        BoundingBox wanted, Supplier<List<String>> commands) {
-        String[] reply = {kind.equals(BLOCKS) ? "message.radiante.showcase.blocks" : "message.radiante.showcase.built"};
-        for (ShowcaseGround.Site site : ShowcaseGround.sites(level)) {
-            if (site.box().inflatedBy(1).intersects(wanted.inflatedBy(1))) {
-                ShowcaseGround.loaded(level, site.box().inflatedBy(1), () -> ShowcaseGround.giveBack(level, site));
-            }
-        }
-        ShowcaseGround.loaded(level, wanted.inflatedBy(1), () -> {
-            BoundingBox box = ShowcaseGround.upToTheTop(level, wanted);
-            if (!ShowcaseGround.take(level, kind, origin, box)) {
-                reply[0] = "message.radiante.showcase.failed";
-                return;
-            }
-            run(server, level, commands.get());
-            List<String> loose = ShowcaseGround.settle(level, box);
-            RadianteClient.LOGGER.info("[showcase] {} built, {} blocks with nothing to hold on to{}", kind, loose.size(),
-                loose.isEmpty() ? "" : ": " + String.join(", ", loose));
-        });
-        return reply[0];
-    }
-
-    /** The gallery nearest to the player, of a kind or of any. Its file is in the world, so an earlier session's too. */
-    private static ShowcaseGround.Site nearest(ServerLevel level, BlockPos near, String kind) {
-        return ShowcaseGround.sites(level).stream().filter(site -> kind == null || site.kind().equals(kind))
-            .min(Comparator.comparingDouble(site -> site.origin().distSqr(near))).orElse(null);
+        BlockPos entrance = origin.offset(FIRST + (room - 1) % ROOMS_PER_SIDE * PITCH + 4, 0, 0);
+        server.execute(() -> teleport(server, server.overworld(), player, entrance, room > ROOMS_PER_SIDE ? 0 : 180));
     }
 
     private static void teleport(MinecraftServer server, ServerLevel level, UUID player, BlockPos to, int yaw) {
@@ -209,13 +103,7 @@ public final class Showcase {
             to.getZ(), yaw)));
     }
 
-    private static void say(Minecraft minecraft, String key) {
-        if (minecraft.player != null) {
-            minecraft.player.sendSystemMessage(Component.translatable(key));
-        }
-    }
-
-    private static void run(MinecraftServer server, ServerLevel level, List<String> commands) {
+    static void run(MinecraftServer server, ServerLevel level, List<String> commands) {
         CommandSourceStack source = server.createCommandSourceStack().withLevel(level);
         // The output of hundreds of fills would bury the chat; a development run keeps it for checking.
         if (System.getenv("RADIANTE_DEV_SCRIPT") == null) {
@@ -226,7 +114,7 @@ public final class Showcase {
         }
     }
 
-    /** Collects the commands of the gallery; coordinates are absolute, from the player's position at build time. */
+    /** Collects the commands of the gallery; coordinates are absolute, from where it starts. */
     private static final class Builder {
 
         private final int ox;

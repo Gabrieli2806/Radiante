@@ -55,7 +55,7 @@ interface, versioning, error reporting and a settings layout around the pack for
 | Java | `client/gui/ShaderPacksScreen.java` | The screen: list, Use, Open Folder, Refresh, Copy Error |
 | Java | `client/gui/ShaderPackTrial.java` | Watches a switch: rejected config, compile errors, failed rebuild, ten seconds of frames before a pack counts as good |
 | Java | `client/gui/ShaderPackHotReload.java`, `client/pipeline/ShaderPackValidation.java` | Hot reload of folder packs; a pack checked (loaded and compiled) without being used (section 10) |
-| Java | `client/command/RadianteCommands.java` | `/radiante pack validate`, `/radiante pack reload`, `/radiante debug view`; registered by each loader |
+| Java | `client/gui/PackCheck.java` | Check the Pack in Use and Reload the Pack in Use, in the settings' Debug section |
 | Java | `client/pipeline/Pipeline.java` | The selected pack (`shader_pack_path` attribute), per-pack values, `getModuleAttributes` in `ModuleAttributes.java` (values checked against the pack's types), runtime attributes |
 | Native | `prism/render/modules/world/shader_pack/shader_pack_loader.cpp` | Reads `configs.json` into `ShaderPack`, rejects bad configs (with the reason in the log) |
 | Native | `shader_pack/shader_pack_extends.cpp` | `extends`: stages the base and the pack, merges `configs.json` and `lang` (section 5); path checks for zips |
@@ -315,7 +315,7 @@ Lens flares read it at mirrored or stretched positions; chromatic aberration rea
 zips). `native/src/tools/compile_pack.py` compiles a staged pack's shaders with
 glslangValidator and the defines the loader gives at default settings (attributes, runtime attributes as
 `worldUBO.packParams` reads, debug view defines, pass defines, execution variables; `--debug-view`
-compiles with a view chosen). In game, `/radiante pack validate` does the same with the real settings. See
+compiles with a view chosen). In game, Check the Pack in Use does the same with the real settings. See
 [examples](../../examples/shaderpacks/README.md#check-a-pack-without-the-game).
 
 ## 6. Public headers (phase 2)
@@ -435,9 +435,8 @@ change that has settled for a second is checked; a pack that passes is built thr
 changes without a wait screen. A pack that fails is not built: the running pipeline stays, a popup gives the first
 error, and the report goes to the Shader Packs screen (`ShaderPackTrial.reportCheckFailure`) and the game log.
 
-**Commands** (`RadianteCommands`, registered as client commands by each loader): `/radiante pack validate [name]`
-checks a pack in the folder (the active one without a name) without switching and prints the report in the chat;
-`/radiante pack reload` checks and reloads the active folder pack now; `/radiante debug view [view|off]`.
+**By hand** (`PackCheck`, rows of the Debug section): Check the Pack in Use checks it without building it and says how it
+went in a popup; Reload the Pack in Use checks and builds the active folder pack now. Debug View picks a view.
 
 **Debug views**: a pack lists them in `configs.json`:
 

@@ -168,8 +168,9 @@ in `native/src/shader/world/ray_tracing/internal/radiante-pt/`.
   `upscaler_common.hpp`, `util/numeric.glsl`).
 - Settings files are written with `SettingsFile.write`, never with `Files.writeString`: a crash in the middle of a
   save must leave the old file. Code that gives up on a file it cannot read calls `SettingsFile.keepDamaged` first.
-- A command or tool that changes the world or moves the player (`/radiante showcase`, `/radiante biome`) checks that
-  the world allows commands.
+- Radiante registers no chat commands (CurseForge refuses debug commands in a release): a tool is a row of the settings'
+  Debug section. One that builds or moves the player works only in a world Radiante made for it (`TestWorlds`), never in
+  one of the player's.
 - `PBRVertex` (`common/shared.hpp`) is written by Java at fixed offsets (`PBRVertexWriter.OFF_*`): move a member in
   both, and in the `static_assert`s under the struct.
 - There is one ray tracer, Radiante Flux (`world/flux/`), for computers and phones; a second one is not wanted. How something

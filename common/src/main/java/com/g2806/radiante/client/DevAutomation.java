@@ -334,6 +334,9 @@ final class DevAutomation {
             .icon(net.minecraft.resources.Identifier.fromNamespaceAndPath("radiante", "textures/missing_icon.png"));
     }
 
+    /** Where the gallery the script had built starts. */
+    private static net.minecraft.core.BlockPos showcaseOrigin = Showcase.ORIGIN;
+
     /** Opens a test world, creating it as a flat creative world first if needed; only names with the test prefix. */
     private static void openOrCreateTestWorld(Minecraft minecraft, String name) {
         if (!name.startsWith(TEST_WORLD_PREFIX)) {
@@ -792,17 +795,25 @@ final class DevAutomation {
             String[] size = action.substring(7).split("x");
             minecraft.getWindow().setWindowed(Integer.parseInt(size[0]), Integer.parseInt(size[1]));
             RadianteClient.LOGGER.info("[dev] window {}", action.substring(7));
-        } else if (action.startsWith("ccmd=/")) {
-            // A client command (/radiante ...), which cmd= sends past to the server; on Fabric, by its dispatcher.
-            try {
-                var dispatcher = (com.mojang.brigadier.CommandDispatcher<Object>) Class.forName(
-                    "net.fabricmc.fabric.api.client.command.v2.ClientCommands").getMethod("getActiveDispatcher")
-                    .invoke(null);
-                int result = dispatcher.execute(action.substring(6), minecraft.getConnection().getSuggestionsProvider());
-                RadianteClient.LOGGER.info("[dev] client command {}: {}", action.substring(5), result);
-            } catch (ReflectiveOperationException | com.mojang.brigadier.exceptions.CommandSyntaxException e) {
-                RadianteClient.LOGGER.warn("[dev] client command {} failed", action.substring(5), e);
+        } else if (action.startsWith("showcase=")) {
+            // showcase=rooms or showcase=blocks: that gallery, from where the player stands; showcase=<1-14>: a room
+            // of the one just built. In the test worlds of the scripts, beside what else stands in them.
+            String what = action.substring(9);
+            var server = minecraft.getSingleplayerServer();
+            if (what.equals("rooms") || what.equals("blocks")) {
+                showcaseOrigin = minecraft.player.blockPosition();
+                Showcase.build(minecraft, server, what.equals("blocks"), showcaseOrigin, () -> { });
+            } else {
+                Showcase.visit(minecraft, server, showcaseOrigin, Integer.parseInt(what));
             }
+            RadianteClient.LOGGER.info("[dev] showcase {}", what);
+        } else if (action.startsWith("biome=")) {
+            BiomeTour.visit(minecraft, action.substring(6));
+            RadianteClient.LOGGER.info("[dev] biome {}", action.substring(6));
+        } else if (action.startsWith("debugworld=")) {
+            // debugworld=ROOMS, BLOCKS or BIOMES: what the Debug section's rows do on the title screen.
+            TestWorlds.open(minecraft, TestWorlds.Kind.valueOf(action.substring(11)));
+            RadianteClient.LOGGER.info("[dev] debug world {}", action.substring(11));
         } else if (action.startsWith("break=")) {
             String[] v = action.substring(6).split(",");
             minecraft.level.destroyBlockProgress(-4242, new net.minecraft.core.BlockPos(Integer.parseInt(v[0]),
@@ -1100,6 +1111,10 @@ final class DevAutomation {
         } else if (action.equals("reload")) {
             minecraft.reloadResourcePacks();
             RadianteClient.LOGGER.info("[dev] reload");
+        } else if (action.equals("totitle")) {
+            // Out of the world to the title screen, where live orders go on (RADIANTE_DEV_LIVE_TITLE).
+            minecraft.disconnectFromWorld(net.minecraft.client.multiplayer.ClientLevel.DEFAULT_QUIT_MESSAGE);
+            RadianteClient.LOGGER.info("[dev] left the world");
         } else if (action.startsWith("rejoin=")) {
             // Leave to the title screen and open the test world again; world ticks pause meanwhile.
             minecraft.disconnectFromWorld(net.minecraft.client.multiplayer.ClientLevel.DEFAULT_QUIT_MESSAGE);

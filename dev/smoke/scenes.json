@@ -6,7 +6,7 @@
     "cmd=/time set 6000",
     "cmd=/weather clear",
     "cmd=/tp @s 223.5 4 -11.5 -90 5",
-    "cmd=/radiante showcase"
+    "showcase=rooms"
   ],
   "setup_ticks": 320,
   "settle_ticks": 70,
@@ -22,86 +22,86 @@
       "name": "room_01",
       "what": "Glass: clear, stained and tinted, seen through both ways.",
       "actions": [
-        "cmd=/radiante showcase 1"
+        "showcase=1"
       ]
     },
     {
       "name": "room_02",
       "actions": [
-        "cmd=/radiante showcase 2"
+        "showcase=2"
       ]
     },
     {
       "name": "room_03",
       "actions": [
-        "cmd=/radiante showcase 3"
+        "showcase=3"
       ]
     },
     {
       "name": "room_04",
       "actions": [
-        "cmd=/radiante showcase 4"
+        "showcase=4"
       ]
     },
     {
       "name": "room_05",
       "actions": [
-        "cmd=/radiante showcase 5"
+        "showcase=5"
       ]
     },
     {
       "name": "room_06",
       "actions": [
-        "cmd=/radiante showcase 6"
+        "showcase=6"
       ]
     },
     {
       "name": "room_07",
       "actions": [
-        "cmd=/radiante showcase 7"
+        "showcase=7"
       ]
     },
     {
       "name": "room_08",
       "what": "Light blocks: each one lights the wall behind it in its own colour.",
       "actions": [
-        "cmd=/radiante showcase 8"
+        "showcase=8"
       ]
     },
     {
       "name": "room_09",
       "actions": [
-        "cmd=/radiante showcase 9"
+        "showcase=9"
       ]
     },
     {
       "name": "room_10",
       "actions": [
-        "cmd=/radiante showcase 10"
+        "showcase=10"
       ]
     },
     {
       "name": "room_11",
       "actions": [
-        "cmd=/radiante showcase 11"
+        "showcase=11"
       ]
     },
     {
       "name": "room_12",
       "actions": [
-        "cmd=/radiante showcase 12"
+        "showcase=12"
       ]
     },
     {
       "name": "room_13",
       "actions": [
-        "cmd=/radiante showcase 13"
+        "showcase=13"
       ]
     },
     {
       "name": "room_14",
       "actions": [
-        "cmd=/radiante showcase 14"
+        "showcase=14"
       ]
     },
     {
@@ -109,7 +109,7 @@
       "what": "The light blocks' room at night: block light alone lights the picture.",
       "actions": [
         "cmd=/time set 18000",
-        "cmd=/radiante showcase 8"
+        "showcase=8"
       ],
       "settle_ticks": 160,
       "after": [
@@ -379,7 +379,7 @@
       "name": "ray_tracing",
       "what": "Radiante's picture against Minecraft's own: they must differ.",
       "view": [
-        "cmd=/radiante showcase 8"
+        "showcase=8"
       ],
       "off": [
         "rt=false"
@@ -393,7 +393,7 @@
       "name": "volumetric_fog",
       "what": "Light shafts and fog in the air.",
       "view": [
-        "cmd=/radiante showcase 1",
+        "showcase=1",
         "cmd=/tp @s ~ ~ ~ -90 -15"
       ],
       "off": [

@@ -6,7 +6,7 @@
     "cmd=/time set 6000",
     "cmd=/weather clear",
     "cmd=/tp @s ~ ~ ~ -90 5",
-    "cmd=/radiante showcase"
+    "showcase=rooms"
   ],
   "setup_ticks": 320,
   "settle_ticks": 100,
@@ -20,7 +20,7 @@
     {
       "name": "room_09",
       "actions": [
-        "cmd=/radiante showcase 9"
+        "showcase=9"
       ]
     }
   ],

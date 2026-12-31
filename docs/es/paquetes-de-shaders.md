@@ -62,7 +62,7 @@ descripción, una tabla pequeña y, debajo, una página tuya. Todo es opcional.
 | `requires.radiante`, `api_version` | «Hecho para», y si funciona con el Radiante del jugador |
 
 Los enlaces tienen que ser direcciones `https` simples, y Minecraft pregunta antes de abrir uno, con la dirección
-completa. Un campo mal escrito se omite y el paquete carga igual: `/radiante pack validate` dice cuál.
+completa. Un campo mal escrito se omite y el paquete carga igual: **Comprobar el Paquete en Uso**, en Depuración, dice cuál.
 
 ### La página: `about.md`
 
@@ -317,11 +317,11 @@ Pon el paquete en `radiante/shaderpacks/` como carpeta, no como zip, y elígelo.
   construir con él, igual que al aplicar un ajuste. Si no compila, se queda la imagen que tenías, un aviso muestra el
   primer error, y el informe completo está en la pantalla de paquetes de shaders (**Copiar error**) y en el registro
   del juego.
-- `/radiante pack reload` hace lo mismo al momento; `/radiante pack validate [nombre]` comprueba cualquier paquete de
-  la carpeta (el activo si no das nombre) sin cambiar a él, y escribe el informe en el chat.
-- **Vistas de depuración**: `/radiante debug view <vista>` muestra una de las imágenes del fotograma en lugar de la
-  imagen final: `albedo`, `normal`, `roughness`, `metallic`, `emission`, `depth`, `motion` (vectores de movimiento) o
-  `flags` (el tipo de superficie: agua, lava, cristal, hojas, plantas...). `/radiante debug view off` vuelve a la imagen; sin vista, las lista todas. La vista no se guarda.
+- **Recargar el Paquete en Uso** hace lo mismo al momento, y **Comprobar el Paquete en Uso** solo lo comprueba. Están en los
+  ajustes de Radiante, en [Depuración](opciones/otros-y-depuracion.md#paquete-de-shaders), mientras **Avanzado** está activado.
+- **Vista de Depuración**, en la misma sección, muestra una de las imágenes del fotograma en lugar de la imagen final:
+  albedo, normales, rugosidad, metalicidad, emisión, profundidad, vectores de movimiento o el tipo de superficie (agua, lava,
+  cristal, hojas, plantas...). No se guarda.
 - Tus propias vistas: lístalas en `configs.json`,
   `"debug_views": [{"name": "wetness", "define": "MY_DEBUG_WET"}]`. El define vale 0, y 1 (o `"value"`) mientras esa
   vista está elegida, así que `#if MY_DEBUG_WET` en cualquier shader muestra lo que quieras, por ejemplo en

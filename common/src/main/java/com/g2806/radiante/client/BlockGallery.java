@@ -29,11 +29,10 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
- * {@code /radiante showcase blocks}: every block of the game laid out on a floor, one per spot with air around it,
- * grouped as the creative inventory groups them (building, coloured, natural, functional, redstone) and the blocks
+ * Every block of the game laid out on a floor, one per spot with air around it, grouped as the creative inventory groups them (building, coloured, natural, functional, redstone) and the blocks
  * no tab lists last. For checking how each block looks under the renderer and a resource pack.
  *
- * <p>Rows run east from the player, a category after the other going south, each started by a sign. Each block gets
+ * <p>Rows run east from its start, a category after the other going south, each started by a sign. Each block gets
  * what it needs to stay where it is: a wild flower its grass, a wall torch its wall, a door its other half, water and
  * ice a glass edge. Put on bare stone, leaves withered, plants fell off as items at the first change beside them, and
  * ice melted and washed its neighbours away.

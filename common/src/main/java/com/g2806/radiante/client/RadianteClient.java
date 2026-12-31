@@ -153,6 +153,7 @@ public final class RadianteClient {
         }
 
         PhoneStart.tick(minecraft);
+        TestWorlds.tick(minecraft);
         com.g2806.radiante.client.gui.BackgroundRebuild.tick(minecraft);
         com.g2806.radiante.client.render.WaterRapids.tick(minecraft);
         com.g2806.radiante.client.gui.ShaderPackHotReload.tick(minecraft);

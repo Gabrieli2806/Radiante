@@ -99,7 +99,7 @@ python dev/smoke/smoke.py
 ```
 
 It starts a development client, opens the test world `RadianteSmokeSuite`, builds the showcase gallery
-(`/radiante showcase`) and takes a picture of each of its rooms, by day and at night, then of each feature in
+(`showcase=rooms`, the rooms of the Debug section's Showcase) and takes a picture of each of its rooms, by day and at night, then of each feature in
 `toggles` off and on. It fails when the renderer did not start, a shader did not compile, the renderer logged an
 error or a pipeline that could not be built, a picture was not ray traced (no `flux_` pass in its GPU times), a
 picture is black or one flat colour, or a feature's two pictures do not differ. The pictures, each

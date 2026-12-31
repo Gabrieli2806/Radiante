@@ -14,7 +14,7 @@
 // sees the same smooth pattern, so nothing here is noise for the denoiser.
 //
 // Wet Surfaces sets how wet the lingering ground is, Puddles how far they spread. The pack's debug view
-// (/radiante debug view aether_wetness) paints the wet ground blue and the puddles white.
+// (Debug View, aether_wetness) paints the wet ground blue and the puddles white.
 #include <radiante/v1/surface.glsl>
 #include "aether/aether_noise.glsl"
 

@@ -22,14 +22,43 @@ there while **Advanced** is on.
 
 | Control | Range / Values | Default | What it does |
 |---|---|---|---|
-| **Debug View** | Off, and the views of the pack in use | Off (not saved) | Shows one of the renderer's inner images instead of the picture, the same as `/radiante debug view <view>`. Changing it rebuilds the shaders. |
+| **Debug View** | Off, and the views of the pack in use | Off (not saved) | Shows one of the renderer's inner images instead of the picture. Changing it rebuilds the shaders. |
 | **HDR Debug View** | On/Off, only while HDR Output is on | Off (not saved) | Tints the SDR parts of the picture blue. See [HDR](../hdr.md#check-that-hdr-is-really-on). |
 | **GPU Timings in F3** | On / Off | On | Lists on the F3 screen the time of each render pass, and the scene: TLAS instances, entity BLAS built per frame, sections waiting to build, and the device memory of the renderer's own allocator (Minecraft's is not counted). Both can also be hidden on their own in the debug options screen (`F3` + `F6`). |
 | **Debug Logging** | On / Off | On | Writes Radiante's and the native renderer's detail to `latest.log` (`[native] ...` lines). On by default so one log is enough to report a problem. Renderer errors reach the log even with it off. |
 | **Bug Report Summary** | Copy | | Copies the versions, the GPU, the running pipeline and every pipeline setting to the clipboard, and writes them to the game log. Paste it into your report. |
 | **A/B Capture** | Capture | | Closes the screen (applying what you changed), and a second later saves `screenshots/radiante_ab_<time>.png` with a `.txt` of the same name: the Bug Report Summary, GPU timings included. If the change rebuilds the shaders, wait for the rebuild with a second capture. |
 | **Game Logs** | Open Folder | | Opens the folder with `latest.log`. |
+
+### Shader Pack
+
+For whoever makes a [shader pack](../shader-packs.md).
+
+| Control | Range / Values | Default | What it does |
+|---|---|---|---|
+| **Check the Pack in Use** | Check | | Checks that the pack in use loads and compiles. A popup says how it went; what is wrong is in the game log and on the Shader Packs screen. |
+| **Reload the Pack in Use** | Reload | | Builds the pack in use again after its files were edited. Only for a pack that is a folder, not a zip. |
 | **Shader Packs** | Open Folder | | Opens the folder shader packs are loaded from. |
+
+### Test worlds
+
+Worlds made for looking at what Radiante draws. They are opened from the title screen, and each is a creative world of its
+own that is made the first time and stays in your list of worlds: delete it there when you no longer want it. Nothing is
+ever built in a world of yours, so inside one these rows are grey.
+
+| Row | World | What is in it |
+|---|---|---|
+| **Showcase** | `Radiante Showcase` | Fourteen rooms, each with one thing to look at: glass, lights, water, plants, entities, text... A sign at each says what. |
+| **Every Block** | `Radiante Block Gallery` | Every block of the game, by category. |
+| **Biome Tour** | `Radiante Biome Tour` | Normal terrain, for going from biome to biome. |
+
+Inside one of them, the section has what there is to do there:
+
+| Row | Where | What it does |
+|---|---|---|
+| **Room**, **Go to the Room** | Showcase | Takes you to the room you choose. |
+| **Biome**, **Go to the Biome** | Biome Tour | Takes you to the nearest place of the biome you choose, in the dimension you are in. |
+| **Build It Again** | Showcase, Every Block | Lays the gallery out as it was at first. What you changed in it is lost. |
 
 ### Debug views
 

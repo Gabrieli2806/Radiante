@@ -27,7 +27,7 @@ thicker Nether haze. Each change is a pack setting:
 | Underwater Ripple (0-1) | `hooks/underwater.glsl` | With the camera under water the picture ripples (read a few pixels aside from `hookPostGradeInput`) and its edges darken; 0 turns it off |
 | Nether Haze (0.5-3) | `hooks/dimension_sky.glsl` | How fast things fade into the Nether's fog (1 is radiante-pt's), warmer as it thickens |
 
-It also has a debug view of its own, `/radiante debug view example_bloom`: the bloom alone (`debug_views` in
+It also has a debug view of its own, `example_bloom` in Debug View: the bloom alone (`debug_views` in
 `configs.json`, `EXAMPLE_DEBUG_BLOOM` in the hook).
 
 ## inkwell

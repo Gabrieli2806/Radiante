@@ -1,5 +1,8 @@
 package com.g2806.radiante.client.gui;
 
+import com.g2806.radiante.client.BiomeTour;
+import com.g2806.radiante.client.Showcase;
+import com.g2806.radiante.client.TestWorlds;
 import com.g2806.radiante.client.addon.AddonImpl;
 import com.g2806.radiante.client.addon.AddonRegistry;
 import com.g2806.radiante.client.render.RadianteRenderer;
@@ -829,13 +832,84 @@ abstract class SettingsRows extends SettingsUpscalerRows {
                 onClose();
             }),
             actionRow("options.radiante.open_logs", () -> VersionCompat.openFolder(
-                this.minecraft.gameDirectory.toPath().resolve("logs"))),
+                this.minecraft.gameDirectory.toPath().resolve("logs"))));
+        group("pack_tools");
+        addRows(actionRow("options.radiante.pack_check", () -> PackCheck.start(this.minecraft)),
+            actionRow("options.radiante.pack_reload", () -> PackCheck.reload(this.minecraft)),
             actionRow("options.radiante.open_shader_packs", () -> {
                 java.nio.file.Path folder = com.g2806.radiante.client.pipeline.ShaderPackLibrary.folder();
                 if (folder != null) {
                     VersionCompat.openFolder(folder);
                 }
             }));
+        group("test_worlds");
+        addTestWorlds();
+    }
+
+    /** What was picked last, kept while the game runs: the screen is made anew each time it opens. */
+    private static int testRoom = 1;
+    private static String testBiome = "";
+
+    /**
+     * On the title screen, the worlds made for looking at the renderer. Inside one of them, what there is to do in it.
+     * In any other world they are there in grey (RadianteOptionsScreen.blockedReason): nothing is built in it.
+     */
+    private void addTestWorlds() {
+        TestWorlds.Kind kind = TestWorlds.current(this.minecraft);
+        if (kind == null) {
+            addRows(testWorldRow("options.radiante.test_rooms", TestWorlds.Kind.ROOMS),
+                testWorldRow("options.radiante.test_blocks", TestWorlds.Kind.BLOCKS),
+                testWorldRow("options.radiante.test_biomes", TestWorlds.Kind.BIOMES));
+            return;
+        }
+        if (kind == TestWorlds.Kind.ROOMS) {
+            String key = "options.radiante.test_room";
+            addRows(picker(key, java.util.stream.IntStream.rangeClosed(1, Showcase.ROOMS).boxed().toList(),
+                    com.mojang.serialization.Codec.INT, testRoom,
+                    room -> Component.translatable(key + ".value." + room), room -> testRoom = room),
+                actionRow("options.radiante.test_room_go", () -> {
+                    onClose();
+                    Showcase.visit(this.minecraft, testRoom);
+                }));
+        }
+        if (kind == TestWorlds.Kind.BIOMES) {
+            List<String> biomes = BiomeTour.names(this.minecraft);
+            if (!biomes.isEmpty()) {
+                // Another dimension has biomes of its own.
+                testBiome = biomes.contains(testBiome) ? testBiome : biomes.get(0);
+                addRows(picker("options.radiante.test_biome", biomes, com.mojang.serialization.Codec.STRING, testBiome,
+                        BiomeTour::title, biome -> testBiome = biome),
+                    actionRow("options.radiante.test_biome_go", () -> {
+                        onClose();
+                        BiomeTour.visit(this.minecraft, testBiome);
+                    }));
+            }
+        }
+        if (kind != TestWorlds.Kind.BIOMES) {
+            addRows(actionRow("options.radiante.test_rebuild", () -> {
+                onClose();
+                TestWorlds.rebuild(this.minecraft);
+            }));
+        }
+    }
+
+    private OptionInstance<Boolean> testWorldRow(String key, TestWorlds.Kind kind) {
+        return actionRow(key, () -> {
+            if (this.minecraft.level == null) {
+                onClose();
+                TestWorlds.open(this.minecraft, kind);
+            }
+        });
+    }
+
+    /** A choice for the row under it: no setting, so it is neither applied nor put back. */
+    private <T> OptionInstance<T> picker(String key, List<T> values, com.mojang.serialization.Codec<T> codec, T current,
+        java.util.function.Function<T, Component> name, java.util.function.Consumer<T> pick) {
+        OptionInstance<T> row = new OptionInstance<>(key, SettingsRows.<T>tooltip(key),
+            (caption, value) -> Component.empty().append(caption).append(": ").append(name.apply(value)),
+            new OptionInstance.Enum<>(values, codec), current, pick::accept);
+        this.instantRows.add(row);
+        return row;
     }
 
     /** The picker of debug views: off, and the ones the pack in use lists, its own among them. */

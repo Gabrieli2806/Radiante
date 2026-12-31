@@ -22,7 +22,7 @@ Radiante es un mod de trazado de rayos para Minecraft Java. Estas páginas descr
 | [Bedrock RTX](bedrock-rtx.md) | Packs `.mcpack` de Bedrock y el aspecto de Bedrock RTX |
 | [Android](android.md) | Radiante en un teléfono (experimental), con imágenes hechas en uno |
 | [Distant Horizons](distant-horizons.md) | Terreno lejano, también trazado (experimental) |
-| [Comandos y teclas](comandos-y-teclas.md) | Todas las teclas y todos los comandos `/radiante` |
+| [Teclas](comandos-y-teclas.md) | Todas las teclas y lo que hacen |
 | [Preguntas frecuentes](preguntas-frecuentes.md) | Respuestas cortas: hardware, servidores, otros shaders, grano |
 | [Solución de problemas](solucion-de-problemas.md) | Pantallas al arrancar, escaladores, HDR, Linux, imagen lenta o mal |
 

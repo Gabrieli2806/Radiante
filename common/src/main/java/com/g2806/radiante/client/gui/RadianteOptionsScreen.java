@@ -547,6 +547,10 @@ public class RadianteOptionsScreen extends SettingsRows {
                 depthOfField ? null : needs(O + "depth_of_field");
             case "tunable.dof_focus_distance" -> !depthOfField ? needs(O + "depth_of_field")
                 : packToggleOn(RtAttributes.DOF_AUTO_FOCUS_ATTRIBUTE) ? overriddenBy(O + "dof_auto_focus") : null;
+            case "test_rooms", "test_blocks", "test_biomes" -> this.minecraft.level == null ? null
+                : Component.translatable("options.radiante.blocked.title_screen");
+            case "pack_reload" -> ShaderPackHotReload.canReload() ? null
+                : Component.translatable("options.radiante.blocked.pack_folder");
             case "block_light_sampling" -> this.pendingCollectEmission ? null : needs(O + "collect_chunk_emission");
             case "adaptive_light_grid" -> !this.pendingCollectEmission ? needs(O + "collect_chunk_emission")
                 : blockLights ? null : needs(O + "block_light_sampling");
