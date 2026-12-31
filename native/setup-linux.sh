@@ -27,12 +27,11 @@ for tool in cmake git python3; do
     if command -v "$tool" >/dev/null; then report "$tool" 0 "$(command -v "$tool")"; else report "$tool" 1 "not on PATH"; fi
 done
 if command -v cmake >/dev/null; then
-    # NRD's CMakeLists asks for 3.30.
     cmake_version="$(cmake --version | head -n1 | awk '{print $3}')"
-    if [ "$(printf '%s\n3.30\n' "$cmake_version" | sort -V | head -n1)" = "3.30" ]; then
-        report "cmake 3.30+" 0 "$cmake_version"
+    if [ "$(printf '%s\n3.23\n' "$cmake_version" | sort -V | head -n1)" = "3.23" ]; then
+        report "cmake 3.23+" 0 "$cmake_version"
     else
-        report "cmake 3.30+" 1 "$cmake_version is too old for NRD"
+        report "cmake 3.23+" 1 "$cmake_version is too old"
     fi
 fi
 if command -v ninja >/dev/null || command -v make >/dev/null; then

@@ -31,7 +31,7 @@ public class RadianteOptionsScreen extends SettingsRows {
     /** The part of the settings shown; kept while the game runs, so the screen reopens where it was left. */
     enum Category {
         QUALITY, IMAGE, LIGHTING, SKY, EXTRAS, PERFORMANCE, OTHER,
-        /** The settings of the shader pack in use (PackSettingsPage), named after it; only with a pack other than Radiante PT. */
+        /** The settings of the shader pack in use (PackSettingsPage), named after it; only with a pack other than radiante-pt. */
         PACK,
         /** Other mods' options (RadianteAddons); only there when one registered. */
         ADDONS,
@@ -134,7 +134,7 @@ public class RadianteOptionsScreen extends SettingsRows {
      */
     private void readDefaults() {
         presetOption();
-        String of = this.pendingPreset + "|" + fluxPicked() + "|" + PipelineShaderPack.shaderPackPath();
+        String of = this.pendingPreset + "|" + PipelineShaderPack.shaderPackPath();
         if (of.equals(this.defaultsOf)) {
             return;
         }
@@ -145,8 +145,6 @@ public class RadianteOptionsScreen extends SettingsRows {
             fresh.buildPage();
             fresh.resetToDefaults();
             Presets preset = fresh.pendingPreset;
-            // The tracer chosen here stays as well: which rows there are hangs on it.
-            fresh.setTracer(fluxPicked());
             fresh.pendingPreset = this.pendingPreset;
             fresh.pendingUpscalerMode = fresh.upscalerModes() == null ? null : fresh.upscalerModes().get(0);
             fresh.pendingDebugView = Pipeline.DEBUG_VIEW_OFF;
@@ -164,7 +162,6 @@ public class RadianteOptionsScreen extends SettingsRows {
             fresh.buildPage();
             java.util.Map<String, Object> values = values(fresh);
             values.put(O + "preset", preset);
-            values.computeIfPresent(O + "tracer", (key, value) -> Tracer.FLUX);
             // Follows from the others, and which level is a machine's is not a default.
             values.remove(O + "quality");
             this.defaultValues = values;
@@ -324,10 +321,7 @@ public class RadianteOptionsScreen extends SettingsRows {
                 }
                 List<Component> names = new ArrayList<>();
                 for (String key : keys) {
-                    // Flux's own settings are only there with it.
-                    if (flux() || !FLUX_ROWS.contains(key)) {
-                        names.add(Component.translatable(key));
-                    }
+                    names.add(Component.translatable(key));
                 }
                 return names;
             }
@@ -391,9 +385,6 @@ public class RadianteOptionsScreen extends SettingsRows {
     private static final String O = "options.radiante.";
     private static final String T = "options.radiante.tunable.";
 
-    private static final List<String> FLUX_ROWS = List.of(O + "flux_full_light", T + "flux_gather_rays",
-        T + "flux_cache_updates", O + "flux_sharp_reflections");
-
     /** What a phone is offered like any other GPU and starts without, as it soon gets hot with it. */
     private static final java.util.Set<String> HEAVY_FOR_A_PHONE = java.util.Set.of(O + "flux_full_light",
         T + "flux_gather_rays", T + "flux_cache_updates", O + "flux_sharp_reflections", O + "upscaler_mode",
@@ -401,10 +392,8 @@ public class RadianteOptionsScreen extends SettingsRows {
 
     /** The options an option switches off or takes the place of, named under its description. */
     private static final java.util.Map<String, List<String>> AFFECTS = java.util.Map.ofEntries(
-        java.util.Map.entry(O + "volumetric_fog", List.of(O + "fog_style", O + "volumetric_fog_strength",
-            T + "fog_distance", T + "light_shafts", T + "fog_veil_dimming",
-            O + "volumetric_fog_samples")),
-        java.util.Map.entry(O + "fog_style", List.of(O + "volumetric_fog_samples")),
+        java.util.Map.entry(O + "volumetric_fog", List.of(O + "volumetric_fog_strength",
+            T + "fog_distance", T + "light_shafts", T + "fog_veil_dimming")),
         java.util.Map.entry(O + "motion_blur", List.of(T + "motion_blur_strength")),
         java.util.Map.entry(O + "light_style", List.of(T + "exposure_bias", T + "local_tone_mapping",
             T + "tone_brightness", T + "contrast", T + "shadow_depth")),
@@ -412,8 +401,8 @@ public class RadianteOptionsScreen extends SettingsRows {
             T + "dof_focus_distance")),
         java.util.Map.entry(O + "dof_auto_focus", List.of(T + "dof_focus_distance")),
         java.util.Map.entry(O + "collect_chunk_emission", List.of(O + "block_light_sampling",
-            O + "adaptive_light_grid", O + "restir")),
-        java.util.Map.entry(O + "block_light_sampling", List.of(O + "adaptive_light_grid", O + "restir")),
+            O + "adaptive_light_grid")),
+        java.util.Map.entry(O + "block_light_sampling", List.of(O + "adaptive_light_grid")),
         java.util.Map.entry(O + "held_item_light", List.of(O + "held_light_brightness")),
         java.util.Map.entry(O + "snow_accumulation", List.of(T + "snow_frost")),
         java.util.Map.entry(O + "rain_wetness", List.of(T + "puddles", T + "rain_wetness", T + "rain_wet_walls",
@@ -426,11 +415,9 @@ public class RadianteOptionsScreen extends SettingsRows {
         java.util.Map.entry(O + "realistic_look", List.of(O + "cloud_mode", WATER_SURFACE)),
         java.util.Map.entry(O + "parallax", List.of(O + "parallax_transparent_edges", T + "parallax_depth")),
         java.util.Map.entry(O + "preset", List.of(T + "fsr_sharpness")),
-        java.util.Map.entry(O + "tracer", List.of(O + "ray_bounces", O + "cache_deep_bounces",
-            O + "transparent_checkerboard", O + "restir", O + "restir_gi")),
         java.util.Map.entry(O + "ray_reconstruction", List.of(O + "flux_full_light")),
         java.util.Map.entry(O + "quality", List.of(O + "dlss_mode", O + "upscaler_mode", O + "block_light_sampling",
-            O + "volumetric_fog", O + "cloud_mode", O + "ray_bounces", O + "parallax", O + "volumetric_fog_samples",
+            O + "volumetric_fog", O + "cloud_mode", O + "parallax",
             O + "flux_full_light", T + "flux_gather_rays", T + "flux_cache_updates", O + "flux_sharp_reflections")));
 
     private static final String JITTER = "render_pipeline.module.ray_tracing.attribute.use_jitter";
@@ -519,10 +506,7 @@ public class RadianteOptionsScreen extends SettingsRows {
         if (RadianteRenderer.isActive() && !Options.rayTracingEnabled && !key.equals(O + "ray_tracing")) {
             return Component.translatable("options.radiante.blocked.ray_tracing");
         }
-        if (!counts(ShaderCompileRows.attributeOf(key))) {
-            return Component.translatable("options.radiante.blocked.flux");
-        }
-        if (key.equals(JITTER) && flux() && this.pendingPreset == Presets.RT_NRD) {
+        if (key.equals(JITTER) && this.pendingPreset == Presets.RT_NRD) {
             // Nothing gathers the moved camera's frames there, so it holds still (PipelineBuild.valueForBuild).
             return overriddenBy(O + "preset");
         }
@@ -530,8 +514,6 @@ public class RadianteOptionsScreen extends SettingsRows {
         boolean bedrock = bedrockFog();
         Component bedrockFogReason = Component.translatable("options.radiante.blocked.bedrock_fog");
         boolean fog = Boolean.TRUE.equals(this.pendingVolumetricFog);
-        boolean grid = bedrock || (this.pendingFroxelFog != null ? this.pendingFroxelFog
-            : packToggleOn(RtAttributes.FROXEL_FOG_ATTRIBUTE));
         boolean depthOfField = Boolean.TRUE.equals(this.pendingDepthOfField);
         boolean blockLights = staged("blockLightSampling", Options.blockLightSampling);
         String clouds = chosenClouds();
@@ -541,8 +523,6 @@ public class RadianteOptionsScreen extends SettingsRows {
         boolean bedrockMeter = METERING_BEDROCK.equals(advancedValue(Pipeline.TONE_MAPPING_MODULE_NAME, METERING_MODE));
         boolean exactTextures = "render_pipeline.true".equals(advancedValue(Pipeline.RAY_TRACING_MODULE_NAME,
             "render_pipeline.module.ray_tracing.attribute.albedo_srgb_exact"));
-        boolean radianceCache = !"render_pipeline.false".equals(advancedValue(Pipeline.RAY_TRACING_MODULE_NAME,
-            "render_pipeline.module.ray_tracing.attribute.use_sharc"));
         String volumetricCloudMode = PipelineSettings.CLOUD_MODES.get(PipelineSettings.CLOUD_MODES.size() - 1);
         if (key.equals(SEAMLESS_SCOPE)) {
             return Boolean.TRUE.equals(this.pendingSeamlessGlass) ? null : needs(O + "seamless_glass");
@@ -561,9 +541,6 @@ public class RadianteOptionsScreen extends SettingsRows {
             // Bedrock's fog volume lights the air's shafts too, but keeps its own fixed reach.
             case "volumetric_fog_strength", "tunable.light_shafts", "tunable.fog_veil_dimming" -> !fog ? needs(O + "volumetric_fog") : null;
             case "tunable.fog_distance" -> !fog ? needs(O + "volumetric_fog") : bedrock ? bedrockFogReason : null;
-            case "volumetric_fog_samples" ->
-                !fog ? needs(O + "volumetric_fog") : bedrock ? bedrockFogReason : grid ? overriddenBy(O + "fog_style") : null;
-            case "fog_style" -> !fog ? needs(O + "volumetric_fog") : bedrock ? bedrockFogReason : null;
             case "tunable.motion_blur_strength" ->
                 Boolean.TRUE.equals(this.pendingMotionBlur) ? null : needs(O + "motion_blur");
             case "tunable.dof_strength", "tunable.dof_range", "dof_auto_focus" ->
@@ -571,7 +548,7 @@ public class RadianteOptionsScreen extends SettingsRows {
             case "tunable.dof_focus_distance" -> !depthOfField ? needs(O + "depth_of_field")
                 : packToggleOn(RtAttributes.DOF_AUTO_FOCUS_ATTRIBUTE) ? overriddenBy(O + "dof_auto_focus") : null;
             case "block_light_sampling" -> this.pendingCollectEmission ? null : needs(O + "collect_chunk_emission");
-            case "adaptive_light_grid", "restir" -> !this.pendingCollectEmission ? needs(O + "collect_chunk_emission")
+            case "adaptive_light_grid" -> !this.pendingCollectEmission ? needs(O + "collect_chunk_emission")
                 : blockLights ? null : needs(O + "block_light_sampling");
             case "held_light_brightness" ->
                 staged("heldItemLight", Options.heldItemLight) ? null : needs(O + "held_item_light");
@@ -582,8 +559,6 @@ public class RadianteOptionsScreen extends SettingsRows {
                 staged("rainWetness", Options.rainWetness) ? null : needs(O + "rain_wetness");
             case "tunable.wind_strength" -> packToggleOn(RtAttributes.WIND_ATTRIBUTE) ? null : needs(O + "wind");
             case "biome_ambiance_strength" -> this.pendingBiomeAmbiance ? null : needs(O + "biome_ambiance");
-            case "tracer" -> fluxPicked() && !fluxCanDraw()
-                ? Component.translatable("options.radiante.blocked.pack_without_flux") : null;
             case "flux_full_light" -> cleansWithRayReconstruction() ? overriddenBy(O + "ray_reconstruction") : null;
             case "cloud_height", "cloud_thickness" -> clouds == null
                 || clouds.equals(PipelineSettings.CLOUD_MODES.get(1)) ? null
@@ -608,8 +583,6 @@ public class RadianteOptionsScreen extends SettingsRows {
                 WATER_SURFACE)) ? null : needsValue(WATER_SURFACE, WATER_REALISTIC);
             case "tunable.texture_contrast" -> exactTextures
                 ? overriddenBy("render_pipeline.module.ray_tracing.attribute.albedo_srgb_exact") : null;
-            case "cache_deep_bounces" -> radianceCache ? null
-                : needs("render_pipeline.module.ray_tracing.attribute.use_sharc");
             default -> null;
         };
     }

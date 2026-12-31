@@ -4,7 +4,7 @@
 // Aether: calmer, glassier water that roughens in storms. Calm Water lowers Radiante PT's waves to half their
 // steepness, slows them by a quarter and makes them two fifths longer, so the surface reads as a slow glassy swell
 // that mirrors the sky; rain and thunder bring the chop back. The caustics under the water follow the same waves.
-// Included by world/shadow.rahit too, where the world uniform has another name (radiante-pt defines worldUBO to it).
+// Included where the light under the water is worked out too.
 #include "aether/aether_common.glsl"
 
 void hookWaterWaves(inout float strength, inout float speed, inout float size) {

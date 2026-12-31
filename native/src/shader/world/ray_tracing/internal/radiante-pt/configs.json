@@ -1,13 +1,9 @@
 {
     "radiance": {
         "shader_pack": true,
-        "display_name": "Radiante PT"
+        "display_name": "Radiante Flux"
     },
     "requires_emission": false,
-    "sharc": {
-        "update_pass": "world",
-        "resolve_comp": "sharc_resolve.comp"
-    },
     "debug_views": [
         {
             "name": "albedo",
@@ -50,21 +46,6 @@
             "value": 8
         },
         {
-            "name": "anyhit",
-            "define": "RADIANTE_DEBUG_VIEW",
-            "value": 9
-        },
-        {
-            "name": "bounces",
-            "define": "RADIANTE_DEBUG_VIEW",
-            "value": 10
-        },
-        {
-            "name": "rain",
-            "define": "RADIANTE_DEBUG_VIEW",
-            "value": 11
-        },
-        {
             "name": "direct",
             "define": "RADIANTE_DEBUG_VIEW",
             "value": 12
@@ -75,19 +56,9 @@
             "value": 13
         },
         {
-            "name": "sharc",
-            "define": "RADIANTE_DEBUG_VIEW",
-            "value": 14
-        },
-        {
             "name": "raw_diffuse",
             "define": "RADIANTE_DEBUG_VIEW",
             "value": 15
-        },
-        {
-            "name": "raw_specular",
-            "define": "RADIANTE_DEBUG_VIEW",
-            "value": 16
         },
         {
             "name": "fog_inscatter",
@@ -107,20 +78,6 @@
             "default_value": "render_pipeline.false",
             "runtime": true,
             "define": "VPT_FACE_SHADING"
-        },
-        {
-            "name": "render_pipeline.module.ray_tracing.attribute.num_ray_bounces",
-            "type": "int_range:1-128",
-            "default_value": "4",
-            "runtime": true,
-            "define": "VPT_NUM_RAY_BOUNCES"
-        },
-        {
-            "name": "render_pipeline.module.ray_tracing.attribute.mirror_extra_bounces",
-            "type": "int_range:0-64",
-            "default_value": "8",
-            "runtime": true,
-            "define": "VPT_MIRROR_EXTRA_BOUNCES"
         },
         {
             "name": "render_pipeline.module.ray_tracing.attribute.pbr_sampling_mode",
@@ -165,18 +122,6 @@
             "default_value": "render_pipeline.true",
             "runtime": true,
             "define": "VPT_ADAPTIVE_LIGHT_GRID"
-        },
-        {
-            "name": "render_pipeline.module.ray_tracing.attribute.restir",
-            "type": "bool",
-            "default_value": "render_pipeline.false",
-            "define": "VPT_RESTIR"
-        },
-        {
-            "name": "render_pipeline.module.ray_tracing.attribute.restir_gi",
-            "type": "bool",
-            "default_value": "render_pipeline.false",
-            "define": "VPT_RESTIR_GI"
         },
         {
             "name": "render_pipeline.module.ray_tracing.attribute.capture_volumetric_cloud_indirect",
@@ -343,26 +288,6 @@
             "define": "VPT_VOLUMETRIC_LIGHT_MODE"
         },
         {
-            "name": "render_pipeline.module.ray_tracing.attribute.transparent_checkerboard",
-            "type": "bool",
-            "default_value": "render_pipeline.false",
-            "runtime": true,
-            "define": "VPT_TRANSPARENT_CHECKERBOARD"
-        },
-        {
-            "name": "render_pipeline.module.ray_tracing.attribute.nrd_signals",
-            "type": "bool",
-            "default_value": "render_pipeline.false",
-            "define": "VPT_NRD_SIGNALS"
-        },
-        {
-            "name": "render_pipeline.module.ray_tracing.attribute.cache_deep_bounces",
-            "type": "bool",
-            "default_value": "render_pipeline.true",
-            "runtime": true,
-            "define": "VPT_CACHE_DEEP_BOUNCES"
-        },
-        {
             "name": "render_pipeline.module.ray_tracing.attribute.seamless_glass",
             "type": "bool",
             "default_value": "render_pipeline.false",
@@ -378,12 +303,6 @@
             }
         },
         {
-            "name": "render_pipeline.module.ray_tracing.attribute.froxel_fog",
-            "type": "bool",
-            "default_value": "render_pipeline.true",
-            "define": "VPT_FROXEL_FOG"
-        },
-        {
             "name": "render_pipeline.module.ray_tracing.attribute.bedrock_volumetric_fog",
             "type": "bool",
             "default_value": "render_pipeline.true",
@@ -395,13 +314,6 @@
             "default_value": "0.4",
             "runtime": true,
             "define": "VPT_BEDROCK_FOG_G"
-        },
-        {
-            "name": "render_pipeline.module.ray_tracing.attribute.volumetric_light_samples",
-            "type": "int_range:4-128",
-            "default_value": "16",
-            "runtime": true,
-            "define": "VPT_VOLUMETRIC_LIGHT_MAX_STEPS"
         },
         {
             "name": "render_pipeline.module.ray_tracing.attribute.volumetric_light_scattering_strength",
@@ -713,15 +625,6 @@
             "define": "VPT_VOLUMETRIC_LIGHT_LUMINANCE_LIMIT"
         },
         {
-            "name": "render_pipeline.module.ray_tracing.attribute.transparent_split_mode",
-            "type": "enum:render_pipeline.module.ray_tracing.attribute.transparent_split_mode.deterministic-render_pipeline.module.ray_tracing.attribute.transparent_split_mode.stochastic",
-            "default_value": "render_pipeline.module.ray_tracing.attribute.transparent_split_mode.deterministic",
-            "runtime": true,
-            "define": {
-                "VPT_TRANSPARENT_SPLIT_MODE": "uint(X)"
-            }
-        },
-        {
             "name": "render_pipeline.module.ray_tracing.attribute.direct_light_strength",
             "type": "float_range:0.0-32.0",
             "default_value": "1.0",
@@ -876,13 +779,6 @@
             "define": "VPT_POST_DOF_MAX_RADIUS"
         },
         {
-            "name": "render_pipeline.module.ray_tracing.attribute.hand_samples",
-            "type": "int_range:1-8",
-            "default_value": "3",
-            "runtime": true,
-            "define": "VPT_HAND_SAMPLES"
-        },
-        {
             "name": "render_pipeline.module.ray_tracing.attribute.flux_full_light",
             "type": "bool",
             "default_value": "render_pipeline.false",
@@ -927,21 +823,12 @@
         {
             "name": "sky_cube",
             "type": "intermediate",
+            "shared": true,
             "dimension": "cube",
             "format": "R16G16B16A16_SFLOAT",
             "width": 128,
             "height": 128,
             "sampled_binding": 2
-        },
-        {
-            "name": "material_state",
-            "type": "intermediate",
-            "dimension": "2d_array",
-            "format": "R16G16B16A16_SFLOAT",
-            "width": "RENDER_WIDTH",
-            "height": "RENDER_HEIGHT",
-            "depth": 3,
-            "storage_binding": 3
         },
         {
             "name": "post_motion",
@@ -1084,108 +971,6 @@
             "address_mode": "clamp_to_edge"
         },
         {
-            "name": "volumetric_cloud_temporal",
-            "type": "intermediate",
-            "format": "R16G16B16A16_SFLOAT",
-            "scale": 1,
-            "storage_binding": 34
-        },
-        {
-            "name": "restir_reservoir",
-            "type": "intermediate",
-            "shared": true,
-            "dimension": "2d_array",
-            "format": "R32G32B32A32_SFLOAT",
-            "width": "RENDER_WIDTH",
-            "height": "RENDER_HEIGHT",
-            "depth": 4,
-            "storage_binding": 39
-        },
-        {
-            "name": "restir_gi_reservoir",
-            "type": "intermediate",
-            "shared": true,
-            "dimension": "2d_array",
-            "format": "R32G32B32A32_SFLOAT",
-            "width": "RENDER_WIDTH",
-            "height": "RENDER_HEIGHT",
-            "depth": 6,
-            "storage_binding": 48
-        },
-        {
-            "name": "volumetric_cloud_history",
-            "type": "intermediate",
-            "shared": true,
-            "dimension": "2d_array",
-            "format": "R16G16B16A16_SFLOAT",
-            "width": "RENDER_WIDTH",
-            "height": "RENDER_HEIGHT",
-            "depth": 2,
-            "storage_binding": 35
-        },
-        {
-            "name": "fog_sun_near",
-            "type": "intermediate",
-            "shared": true,
-            "dimension": "3d",
-            "format": "R16G16B16A16_SFLOAT",
-            "width": 128,
-            "height": 64,
-            "depth": 128,
-            "storage_binding": 40,
-            "sampled_binding": 42,
-            "filter": "linear",
-            "address_mode": "repeat"
-        },
-        {
-            "name": "fog_block_near",
-            "type": "intermediate",
-            "shared": true,
-            "dimension": "3d",
-            "format": "R16G16B16A16_SFLOAT",
-            "width": 128,
-            "height": 64,
-            "depth": 128,
-            "storage_binding": 41,
-            "sampled_binding": 43,
-            "filter": "linear",
-            "address_mode": "repeat"
-        },
-        {
-            "name": "fog_sun_far",
-            "type": "intermediate",
-            "shared": true,
-            "dimension": "3d",
-            "format": "R16G16B16A16_SFLOAT",
-            "width": 128,
-            "height": 64,
-            "depth": 128,
-            "storage_binding": 46,
-            "sampled_binding": 47,
-            "filter": "linear",
-            "address_mode": "repeat"
-        },
-        {
-            "name": "fog_block_far",
-            "type": "intermediate",
-            "shared": true,
-            "dimension": "3d",
-            "format": "R16G16B16A16_SFLOAT",
-            "width": 128,
-            "height": 64,
-            "depth": 128,
-            "storage_binding": 49
-        },
-        {
-            "name": "fog_march_record",
-            "type": "intermediate",
-            "shared": true,
-            "format": "R32G32B32A32_UINT",
-            "width": "RENDER_WIDTH",
-            "height": "RENDER_HEIGHT",
-            "storage_binding": 50
-        },
-        {
             "name": "radiante_debug_view",
             "type": "intermediate",
             "shared": true,
@@ -1198,12 +983,117 @@
             "address_mode": "clamp_to_edge"
         },
         {
-            "name": "radiante_debug_count",
+            "name": "flux_state",
             "type": "intermediate",
-            "format": "R32_UINT",
-            "width": "if(RADIANTE_DEBUG_VIEW, RENDER_WIDTH, 1)",
-            "height": "if(RADIANTE_DEBUG_VIEW, RENDER_HEIGHT, 1)",
-            "storage_binding": 122
+            "shared": true,
+            "dimension": "2d_array",
+            "format": "R32G32B32A32_UINT",
+            "width": "RENDER_WIDTH",
+            "height": "RENDER_HEIGHT",
+            "depth": 6,
+            "storage_binding": 56
+        },
+        {
+            "name": "flux_light",
+            "type": "intermediate",
+            "shared": true,
+            "dimension": "2d_array",
+            "format": "R16G16B16A16_SFLOAT",
+            "width": "RENDER_WIDTH",
+            "height": "RENDER_HEIGHT",
+            "depth": 3,
+            "storage_binding": 57
+        },
+        {
+            "name": "flux_frame",
+            "type": "intermediate",
+            "shared": true,
+            "format": "R32G32B32A32_SFLOAT",
+            "width": 4,
+            "height": 1,
+            "storage_binding": 58
+        },
+        {
+            "name": "flux_soft",
+            "type": "intermediate",
+            "shared": true,
+            "dimension": "2d_array",
+            "format": "R16G16B16A16_SFLOAT",
+            "width": "if(FLUX_FULL_LIGHT, RENDER_WIDTH, floor((RENDER_WIDTH + 1) / 2))",
+            "height": "if(FLUX_FULL_LIGHT, RENDER_HEIGHT, floor((RENDER_HEIGHT + 1) / 2))",
+            "depth": 8,
+            "storage_binding": 59
+        },
+        {
+            "name": "flux_shade",
+            "type": "intermediate",
+            "shared": true,
+            "dimension": "2d_array",
+            "format": "R16G16B16A16_SFLOAT",
+            "width": "if(FLUX_RAW_LIGHT, 1, RENDER_WIDTH)",
+            "height": "if(FLUX_RAW_LIGHT, 1, RENDER_HEIGHT)",
+            "depth": 2,
+            "storage_binding": 63
+        },
+        {
+            "name": "flux_clouds",
+            "type": "intermediate",
+            "shared": true,
+            "dimension": "2d_array",
+            "format": "R16G16B16A16_SFLOAT",
+            "width": "if(VPT_CLOUD_MODE == 2, floor((RENDER_WIDTH + 1) / 2), 1)",
+            "height": "if(VPT_CLOUD_MODE == 2, floor((RENDER_HEIGHT + 1) / 2), 1)",
+            "depth": 2,
+            "storage_binding": 8
+        },
+        {
+            "name": "flux_cloud_dome",
+            "type": "intermediate",
+            "shared": true,
+            "format": "R16G16B16A16_SFLOAT",
+            "width": "if(VPT_CLOUD_MODE == 2, 256, 1)",
+            "height": "if(VPT_CLOUD_MODE == 2, 256, 1)",
+            "storage_binding": 9,
+            "sampled_binding": 10,
+            "filter": "linear",
+            "address_mode": "clamp_to_edge"
+        },
+        {
+            "name": "flux_cloud_shade",
+            "type": "intermediate",
+            "shared": true,
+            "format": "R16G16B16A16_SFLOAT",
+            "width": "if(VPT_CLOUD_MODE == 2, 128, 1)",
+            "height": "if(VPT_CLOUD_MODE == 2, 128, 1)",
+            "storage_binding": 11,
+            "sampled_binding": 12,
+            "filter": "linear",
+            "address_mode": "repeat"
+        },
+        {
+            "name": "flux_air_light",
+            "type": "intermediate",
+            "shared": true,
+            "dimension": "3d",
+            "format": "R16G16B16A16_SFLOAT",
+            "width": "floor((RENDER_WIDTH + 11) / 12)",
+            "height": "floor((RENDER_HEIGHT + 11) / 12)",
+            "depth": 32,
+            "storage_binding": 60
+        },
+        {
+            "name": "flux_air",
+            "type": "intermediate",
+            "shared": true,
+            "dimension": "3d",
+            "format": "R16G16B16A16_SFLOAT",
+            "width": "floor((RENDER_WIDTH + 11) / 12)",
+            "height": "floor((RENDER_HEIGHT + 11) / 12)",
+            "depth": 32,
+            "storage_binding": 61,
+            "sampled_binding": 62,
+            "filter": "linear",
+            "address_mode": "clamp_to_edge"
         }
     ],
     "buffers": [
@@ -1220,6 +1110,27 @@
             "shared": true,
             "size": "16777216",
             "binding": 52
+        },
+        {
+            "name": "flux_faces",
+            "type": "intermediate",
+            "shared": true,
+            "size": "50331648",
+            "binding": 27
+        },
+        {
+            "name": "flux_asks",
+            "type": "intermediate",
+            "shared": true,
+            "size": "2097168",
+            "binding": 28
+        },
+        {
+            "name": "flux_work",
+            "type": "intermediate",
+            "shared": true,
+            "size": "FLUX_CACHE_UPDATES * 1024 * 80",
+            "binding": 29
         }
     ],
     "execution": {
@@ -1228,10 +1139,10 @@
                 "VPT_TRANS_LUT_READY": false
             },
             {
-                "VPT_VOLUMETRIC_CLOUD_HISTORY_PING_INPUT": true
+                "FLUX_SKY_READY": false
             },
             {
-                "VPT_VOLUMETRIC_CLOUD_HISTORY_READY": false
+                "FLUX_SKY_FACE": 0
             }
         ],
         "commands": [
@@ -1252,32 +1163,206 @@
                 }
             },
             {
-                "pass": "sky_cube"
+                "if_else": {
+                    "condition": "!FLUX_SKY_READY",
+                    "then": [
+                        {
+                            "pass": "sky_cube"
+                        },
+                        {
+                            "assign": {
+                                "FLUX_SKY_READY": true
+                            }
+                        }
+                    ],
+                    "else": [
+                        {
+                            "if_else": {
+                                "condition": "FLUX_SKY_FACE == 0",
+                                "then": [
+                                    {
+                                        "pass": "flux_sky_face_0"
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "if_else": {
+                                "condition": "FLUX_SKY_FACE == 1",
+                                "then": [
+                                    {
+                                        "pass": "flux_sky_face_1"
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "if_else": {
+                                "condition": "FLUX_SKY_FACE == 2",
+                                "then": [
+                                    {
+                                        "pass": "flux_sky_face_2"
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "if_else": {
+                                "condition": "FLUX_SKY_FACE == 3",
+                                "then": [
+                                    {
+                                        "pass": "flux_sky_face_3"
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "if_else": {
+                                "condition": "FLUX_SKY_FACE == 4",
+                                "then": [
+                                    {
+                                        "pass": "flux_sky_face_4"
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "if_else": {
+                                "condition": "FLUX_SKY_FACE == 5",
+                                "then": [
+                                    {
+                                        "pass": "flux_sky_face_5"
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "assign": {
+                    "FLUX_SKY_FACE": "(FLUX_SKY_FACE + 1) % 6"
+                }
+            },
+            {
+                "pass": "flux_frame"
+            },
+            {
+                "pass": "flux_ask_begin"
+            },
+            {
+                "pass": "flux_camera"
+            },
+            {
+                "pass": "flux_fall"
             },
             {
                 "if_else": {
-                    "condition": "VPT_FROXEL_FOG",
+                    "condition": "VPT_CLOUD_MODE == 2",
                     "then": [
                         {
-                            "if_else": {
-                                "condition": "VPT_VOLUMETRIC_LIGHT_MODE == 1",
-                                "then": [
-                                    {
-                                        "pass": "fog_volume_shift"
-                                    }
-                                ],
-                                "else": []
-                            }
+                            "pass": "flux_cloud_shade"
                         }
                     ],
                     "else": []
                 }
             },
             {
-                "pass": "world"
+                "pass": "flux_through"
             },
             {
-                "pass": "checkerboard_fill"
+                "pass": "flux_trace"
+            },
+            {
+                "pass": "flux_through"
+            },
+            {
+                "pass": "flux_trace"
+            },
+            {
+                "pass": "flux_through"
+            },
+            {
+                "pass": "flux_trace_last"
+            },
+            {
+                "pass": "flux_wet"
+            },
+            {
+                "pass": "flux_carve"
+            },
+            {
+                "pass": "flux_carve_smooth"
+            },
+            {
+                "pass": "flux_snow"
+            },
+            {
+                "pass": "flux_rain"
+            },
+            {
+                "pass": "flux_surface"
+            },
+            {
+                "pass": "flux_motion"
+            },
+            {
+                "pass": "flux_sun"
+            },
+            {
+                "pass": "flux_mirror"
+            },
+            {
+                "pass": "flux_mirrored"
+            },
+            {
+                "if_else": {
+                    "condition": "FLUX_SHARP_REFLECTIONS != 0",
+                    "then": [
+                        {
+                            "pass": "flux_mirror_sun"
+                        }
+                    ],
+                    "else": []
+                }
+            },
+            {
+                "if_else": {
+                    "condition": "VPT_CLOUD_MODE == 2",
+                    "then": [
+                        {
+                            "pass": "flux_cloud_dome"
+                        },
+                        {
+                            "pass": "flux_clouds"
+                        }
+                    ],
+                    "else": []
+                }
+            },
+            {
+                "pass": "flux_over"
+            },
+            {
+                "pass": "flux_sky"
+            },
+            {
+                "if_else": {
+                    "condition": "FLUX_RAW_LIGHT == 0",
+                    "then": [
+                        {
+                            "pass": "flux_sun_settle"
+                        }
+                    ],
+                    "else": [
+                        {
+                            "pass": "flux_guides"
+                        }
+                    ]
+                }
+            },
+            {
+                "pass": "flux_lamps"
             },
             {
                 "if_else": {
@@ -1291,74 +1376,78 @@
                 }
             },
             {
+                "pass": "flux_bounce"
+            },
+            {
+                "pass": "flux_gather"
+            },
+            {
                 "if_else": {
-                    "condition": "VPT_FROXEL_FOG",
+                    "condition": "FLUX_GATHER_RAYS > 1",
                     "then": [
                         {
-                            "if_else": {
-                                "condition": "VPT_VOLUMETRIC_LIGHT_MODE == 1",
-                                "then": [
-                                    {
-                                        "pass": "fog_march"
-                                    }
-                                ],
-                                "else": []
-                            }
+                            "pass": "flux_bounce_2"
+                        },
+                        {
+                            "pass": "flux_gather_2"
                         }
                     ],
                     "else": []
                 }
             },
             {
+                "pass": "flux_face_sun"
+            },
+            {
+                "pass": "flux_face_lamp"
+            },
+            {
+                "pass": "flux_face_bounce"
+            },
+            {
+                "pass": "flux_face_gather"
+            },
+            {
                 "if_else": {
-                    "condition": "VPT_CLOUD_MODE == 2",
+                    "condition": "FLUX_RAW_LIGHT == 0",
                     "then": [
                         {
-                            "if_else": {
-                                "condition": "VPT_ENABLE_VOLUMETRIC_CLOUD_TEMPORAL",
-                                "then": [
-                                    {
-                                        "pass": "volumetric_cloud_temporal"
-                                    },
-                                    {
-                                        "pass": "volumetric_cloud_apply"
-                                    },
-                                    {
-                                        "assign": {
-                                            "VPT_VOLUMETRIC_CLOUD_HISTORY_PING_INPUT": "!VPT_VOLUMETRIC_CLOUD_HISTORY_PING_INPUT"
-                                        }
-                                    },
-                                    {
-                                        "assign": {
-                                            "VPT_VOLUMETRIC_CLOUD_HISTORY_READY": true
-                                        }
-                                    }
-                                ],
-                                "else": [
-                                    {
-                                        "assign": {
-                                            "VPT_VOLUMETRIC_CLOUD_HISTORY_READY": false
-                                        }
-                                    }
-                                ]
-                            }
+                            "pass": "flux_settle"
+                        },
+                        {
+                            "pass": "flux_smooth_1"
+                        },
+                        {
+                            "pass": "flux_smooth_2"
+                        },
+                        {
+                            "pass": "flux_smooth_3"
                         }
                     ],
-                    "else": [
-                        {
-                            "assign": {
-                                "VPT_VOLUMETRIC_CLOUD_HISTORY_READY": false
-                            }
-                        }
-                    ]
+                    "else": []
                 }
+            },
+            {
+                "pass": "flux_outline"
+            },
+            {
+                "pass": "flux_meter"
+            },
+            {
+                "pass": "flux_air"
+            },
+            {
+                "pass": "flux_air_sum"
+            },
+            {
+                "pass": "flux_finish"
             },
             {
                 "if_else": {
                     "condition": "RADIANTE_DEBUG_VIEW != 0",
                     "then": [
                         {
-                            "pass": "debug_view_capture"
+                            "pass": "flux_debug"
                         }
                     ],
                     "else": []
@@ -1520,41 +1609,675 @@
             "target": "sky_cube"
         },
         {
-            "type": "compute",
-            "name": "fog_volume_shift",
+            "type": "full_screen",
+            "name": "flux_sky_face_0",
+            "fragment": "sky_cube/sky_cube.frag",
             "inputs": {
                 "images": [
-                    "fog_sun_far"
+                    "trans_lut"
                 ]
             },
             "outputs": {
                 "images": [
-                    "fog_sun_near",
-                    "fog_block_near",
-                    "fog_block_far"
+                    "sky_cube"
                 ]
             },
-            "compute": "froxel/shift.comp",
-            "gx": "16",
-            "gy": "8",
-            "gz": "256"
+            "target": "sky_cube",
+            "face": 0
         },
         {
-            "type": "ray_tracing",
-            "name": "world",
-            "query_sharc": true,
+            "type": "full_screen",
+            "name": "flux_sky_face_1",
+            "fragment": "sky_cube/sky_cube.frag",
+            "inputs": {
+                "images": [
+                    "trans_lut"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "sky_cube"
+                ]
+            },
+            "target": "sky_cube",
+            "face": 1
+        },
+        {
+            "type": "full_screen",
+            "name": "flux_sky_face_2",
+            "fragment": "sky_cube/sky_cube.frag",
+            "inputs": {
+                "images": [
+                    "trans_lut"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "sky_cube"
+                ]
+            },
+            "target": "sky_cube",
+            "face": 2
+        },
+        {
+            "type": "full_screen",
+            "name": "flux_sky_face_3",
+            "fragment": "sky_cube/sky_cube.frag",
+            "inputs": {
+                "images": [
+                    "trans_lut"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "sky_cube"
+                ]
+            },
+            "target": "sky_cube",
+            "face": 3
+        },
+        {
+            "type": "full_screen",
+            "name": "flux_sky_face_4",
+            "fragment": "sky_cube/sky_cube.frag",
+            "inputs": {
+                "images": [
+                    "trans_lut"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "sky_cube"
+                ]
+            },
+            "target": "sky_cube",
+            "face": 4
+        },
+        {
+            "type": "full_screen",
+            "name": "flux_sky_face_5",
+            "fragment": "sky_cube/sky_cube.frag",
+            "inputs": {
+                "images": [
+                    "trans_lut"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "sky_cube"
+                ]
+            },
+            "target": "sky_cube",
+            "face": 5
+        },
+        {
+            "type": "compute",
+            "name": "flux_frame",
+            "inputs": {
+                "images": [
+                    "trans_lut",
+                    "sky_cube"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "flux_frame"
+                ]
+            },
+            "compute": "world/flux/frame.comp",
+            "gx": "1",
+            "gy": "1",
+            "gz": "1"
+        },
+        {
+            "type": "compute",
+            "name": "flux_ask_begin",
+            "inputs": {
+                "images": [],
+                "buffers": [
+                    "flux_asks"
+                ]
+            },
+            "outputs": {
+                "images": [],
+                "buffers": [
+                    "flux_asks"
+                ]
+            },
+            "compute": "world/flux/ask_begin.comp",
+            "gx": "1",
+            "gy": "1",
+            "gz": "1"
+        },
+        {
+            "type": "compute",
+            "name": "flux_camera",
+            "inputs": {
+                "images": []
+            },
+            "outputs": {
+                "images": [
+                    "flux_state",
+                    "flux_light"
+                ]
+            },
+            "compute": "world/flux/camera.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1"
+        },
+        {
+            "type": "compute",
+            "name": "flux_fall",
+            "inputs": {
+                "images": [
+                    "sky_cube",
+                    "flux_state"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "radiante_weather_layer"
+                ]
+            },
+            "compute": "world/flux/fall.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1",
+            "definitions": {
+                "FLUX_STATE_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_cloud_shade",
+            "inputs": {
+                "images": [
+                    "trans_lut",
+                    "sky_cube"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "flux_cloud_shade"
+                ]
+            },
+            "compute": "world/flux/cloud_shade.comp",
+            "gx": "16",
+            "gy": "16",
+            "gz": "1"
+        },
+        {
+            "type": "compute",
+            "name": "flux_through",
+            "inputs": {
+                "images": [
+                    "sky_cube",
+                    "flux_frame"
+                ],
+                "buffers": [
+                    "flux_faces",
+                    "flux_asks"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "flux_state",
+                    "flux_light"
+                ],
+                "buffers": [
+                    "flux_faces",
+                    "flux_asks"
+                ]
+            },
+            "compute": "world/flux/through.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1",
+            "definitions": {
+                "FLUX_FRAME_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_trace",
+            "inputs": {
+                "images": []
+            },
+            "outputs": {
+                "images": [
+                    "flux_state"
+                ]
+            },
+            "compute": "world/flux/trace.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1"
+        },
+        {
+            "type": "compute",
+            "name": "flux_trace_last",
+            "inputs": {
+                "images": []
+            },
+            "outputs": {
+                "images": [
+                    "flux_state"
+                ]
+            },
+            "compute": "world/flux/trace.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1",
+            "definitions": {
+                "FLUX_LAST_TURN": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_wet",
+            "inputs": {
+                "images": [
+                    "sky_cube",
+                    "flux_frame"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "flux_state",
+                    "flux_light"
+                ]
+            },
+            "compute": "world/flux/wet.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1",
+            "definitions": {
+                "FLUX_FRAME_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_carve",
+            "inputs": {
+                "images": [
+                    "flux_frame"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "flux_state"
+                ]
+            },
+            "compute": "world/flux/carve.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1",
+            "definitions": {
+                "FLUX_FRAME_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_carve_smooth",
+            "inputs": {
+                "images": [
+                    "flux_frame"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "flux_state"
+                ]
+            },
+            "compute": "world/flux/carve.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1",
+            "definitions": {
+                "FLUX_SMOOTH": "1",
+                "FLUX_FRAME_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_snow",
+            "inputs": {
+                "images": [
+                    "flux_state"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "flux_light"
+                ]
+            },
+            "compute": "world/flux/weather.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1",
+            "definitions": {
+                "FLUX_SNOW": "1",
+                "FLUX_STATE_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_rain",
+            "inputs": {
+                "images": [
+                    "flux_state"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "flux_light"
+                ]
+            },
+            "compute": "world/flux/weather.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1",
+            "definitions": {
+                "FLUX_STATE_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_surface",
+            "inputs": {
+                "images": [
+                    "sky_cube",
+                    "flux_frame"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "flux_state",
+                    "flux_light"
+                ]
+            },
+            "compute": "world/flux/surface.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1",
+            "definitions": {
+                "FLUX_FRAME_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_motion",
+            "inputs": {
+                "images": [
+                    "flux_state"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "out:normal_roughness",
+                    "out:motion_vector",
+                    "out:linear_depth",
+                    "out:first_hit_depth"
+                ]
+            },
+            "compute": "world/flux/motion.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1",
+            "definitions": {
+                "FLUX_STATE_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_sun",
+            "inputs": {
+                "images": [
+                    "flux_frame",
+                    "flux_state",
+                    "flux_cloud_shade"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "flux_light"
+                ]
+            },
+            "compute": "world/flux/sun.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1",
+            "definitions": {
+                "FLUX_FRAME_READ": "1",
+                "FLUX_STATE_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_mirror",
+            "inputs": {
+                "images": []
+            },
+            "outputs": {
+                "images": [
+                    "flux_state",
+                    "flux_light"
+                ]
+            },
+            "compute": "world/flux/mirror.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1"
+        },
+        {
+            "type": "compute",
+            "name": "flux_mirrored",
+            "inputs": {
+                "images": [
+                    "sky_cube",
+                    "flux_frame",
+                    "flux_cloud_shade"
+                ],
+                "buffers": [
+                    "flux_faces",
+                    "flux_asks"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "flux_state",
+                    "flux_light"
+                ],
+                "buffers": [
+                    "flux_faces",
+                    "flux_asks"
+                ]
+            },
+            "compute": "world/flux/mirrored.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1",
+            "definitions": {
+                "FLUX_FRAME_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_mirror_sun",
+            "inputs": {
+                "images": [
+                    "flux_frame",
+                    "flux_state"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "flux_light"
+                ]
+            },
+            "compute": "world/flux/mirror_sun.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1",
+            "definitions": {
+                "FLUX_FRAME_READ": "1",
+                "FLUX_STATE_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_cloud_dome",
+            "inputs": {
+                "images": [
+                    "trans_lut",
+                    "sky_cube"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "flux_cloud_dome"
+                ]
+            },
+            "compute": "world/flux/clouds.comp",
+            "gx": "8",
+            "gy": "8",
+            "gz": "1",
+            "definitions": {
+                "FLUX_DOME": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_clouds",
             "inputs": {
                 "images": [
                     "trans_lut",
                     "sky_cube",
-                    "volumetric_cloud_basic_noise",
-                    "volumetric_cloud_detail_noise",
-                    "volumetric_cloud_weather",
-                    "volumetric_cloud_curl",
-                    "volumetric_cloud_coverage_noise",
-                    "fog_sun_near",
-                    "fog_block_near",
-                    "fog_sun_far"
+                    "flux_state"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "flux_clouds"
+                ]
+            },
+            "compute": "world/flux/clouds.comp",
+            "gx": "(RENDER_WIDTH + 15) / 16",
+            "gy": "(RENDER_HEIGHT + 15) / 16",
+            "gz": "1",
+            "definitions": {
+                "FLUX_STATE_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_over",
+            "inputs": {
+                "images": [
+                    "trans_lut",
+                    "sky_cube",
+                    "flux_clouds",
+                    "flux_cloud_dome"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "flux_state",
+                    "flux_light"
+                ]
+            },
+            "compute": "world/flux/over.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1",
+            "definitions": {
+                "FLUX_CLOUDS_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_sky",
+            "inputs": {
+                "images": [
+                    "trans_lut",
+                    "sky_cube",
+                    "flux_frame"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "flux_state",
+                    "flux_light"
+                ]
+            },
+            "compute": "world/flux/sky.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1",
+            "definitions": {
+                "FLUX_FRAME_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_sun_settle",
+            "inputs": {
+                "images": [
+                    "out:motion_vector",
+                    "flux_frame",
+                    "flux_state",
+                    "flux_light",
+                    "flux_soft"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "flux_shade"
+                ]
+            },
+            "compute": "world/flux/sun_settle.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1",
+            "definitions": {
+                "FLUX_FRAME_READ": "1",
+                "FLUX_STATE_READ": "1",
+                "FLUX_LIGHT_READ": "1",
+                "FLUX_SOFT_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_guides",
+            "inputs": {
+                "images": [
+                    "flux_state",
+                    "flux_light"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "out:diffuse_albedo_metallic",
+                    "out:specular_albedo",
+                    "out:specular_hit_depth"
+                ]
+            },
+            "compute": "world/flux/guides.comp",
+            "gx": "(RENDER_WIDTH + 7) / 8",
+            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "gz": "1",
+            "definitions": {
+                "FLUX_STATE_READ": "1",
+                "FLUX_LIGHT_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_lamps",
+            "inputs": {
+                "images": [
+                    "flux_state"
                 ],
                 "buffers": [
                     "light_grid_resolved"
@@ -1562,180 +2285,19 @@
             },
             "outputs": {
                 "images": [
-                    "out:radiance",
-                    "out:diffuse_albedo_metallic",
-                    "out:specular_albedo",
-                    "out:normal_roughness",
-                    "out:motion_vector",
-                    "out:linear_depth",
-                    "out:specular_hit_depth",
-                    "out:first_hit_depth",
-                    "out:first_hit_diffuse_direct_light",
-                    "out:first_hit_diffuse_indirect_light",
-                    "out:first_hit_specular",
-                    "out:first_hit_clear",
-                    "out:first_hit_base_emission",
-                    "out:fog_image",
-                    "out:first_hit_refraction",
-                    "post_star_cloud_transmittance",
-                    "material_state",
-                    "restir_reservoir",
-                    "restir_gi_reservoir",
-                    "fog_sun_near",
-                    "fog_block_near",
-                    "fog_sun_far",
-                    "fog_block_far",
-        "fog_march_record",
-                    "out:fog_transmission",
-                    "radiante_weather_layer"
+                    "flux_soft"
                 ],
                 "buffers": [
                     "light_grid_feedback"
                 ]
             },
+            "compute": "world/flux/lamps.comp",
+            "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
+            "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
+            "gz": "1",
             "definitions": {
-                "VPT_MATERIAL_STATE_BINDING": "3"
-            },
-            "rgen": "world/world.rgen",
-            "default_hit_group": "default",
-            "hit_groups": {
-                "default": {
-                    "type": "triangle",
-                    "shaders": {
-                        "rchit": "world/default.rchit",
-                        "rahit": "world/default.rahit"
-                    }
-                },
-                "shadow": {
-                    "type": "triangle",
-                    "shaders": {
-                        "rchit": "world/shadow.rchit",
-                        "rahit": "world/shadow.rahit"
-                    }
-                },
-                "clouds": {
-                    "type": "triangle",
-                    "shaders": {
-                        "rchit": "world/clouds.rchit",
-                        "rahit": "world/clouds.rahit"
-                    }
-                },
-                "end_gateway": {
-                    "type": "triangle",
-                    "shaders": {
-                        "rchit": "world/end_gateway.rchit",
-                        "rahit": "world/end_gateway.rahit"
-                    }
-                },
-                "end_portal": {
-                    "type": "triangle",
-                    "shaders": {
-                        "rchit": "world/end_portal.rchit",
-                        "rahit": "world/end_portal.rahit"
-                    }
-                },
-                "water_mask": {
-                    "type": "triangle",
-                    "shaders": {
-                        "rchit": "world/water_mask.rchit",
-                        "rahit": "world/water_mask.rahit"
-                    }
-                },
-                "world_no_reflect": {
-                    "type": "triangle",
-                    "shaders": {
-                        "rchit": "world/world_no_reflect.rchit",
-                        "rahit": "world/world_no_reflect.rahit"
-                    }
-                },
-                "text_see_through": {
-                    "type": "triangle",
-                    "shaders": {
-                        "rchit": "world/default.rchit",
-                        "rahit": "world/text.rahit"
-                    }
-                },
-                "text_intensity_see_through": {
-                    "type": "triangle",
-                    "shaders": {
-                        "rchit": "world/default.rchit",
-                        "rahit": "world/text.rahit"
-                    }
-                },
-                "text_polygon_offset": {
-                    "type": "triangle",
-                    "shaders": {
-                        "rchit": "world/default.rchit",
-                        "rahit": "world/text.rahit"
-                    }
-                },
-                "text_intensity_polygon_offset": {
-                    "type": "triangle",
-                    "shaders": {
-                        "rchit": "world/default.rchit",
-                        "rahit": "world/text.rahit"
-                    }
-                },
-                "lightning": {
-                    "type": "triangle",
-                    "shaders": {
-                        "rchit": "world/transparent_only.rchit",
-                        "rahit": "world/transparent_only.rahit"
-                    }
-                },
-                "beacon_beam": {
-                    "type": "triangle",
-                    "shaders": {
-                        "rchit": "world/transparent_only.rchit",
-                        "rahit": "world/transparent_only.rahit"
-                    }
-                }
-            },
-            "miss": [
-                {
-                    "name": "shadow",
-                    "shader": "world/shadow.rmiss"
-                },
-                {
-                    "name": "world",
-                    "shader": "world/world.rmiss"
-                },
-                {
-                    "name": "hand",
-                    "shader": "world/hand.rmiss"
-                },
-                {
-                    "name": "world_no_volumetric",
-                    "shader": "world/world_no_volumetric.rmiss"
-                }
-            ]
-        },
-        {
-            "type": "compute",
-            "name": "checkerboard_fill",
-            "inputs": {
-                "images": [
-                    "out:normal_roughness",
-                    "out:linear_depth"
-                ]
-            },
-            "outputs": {
-                "images": [
-                    "out:radiance",
-                    "out:diffuse_albedo_metallic",
-                    "out:specular_albedo",
-                    "out:specular_hit_depth",
-                    "out:first_hit_diffuse_direct_light",
-                    "out:first_hit_diffuse_indirect_light",
-                    "out:first_hit_specular",
-                    "out:first_hit_clear",
-                    "out:first_hit_refraction"
-                ]
-            },
-            "compute": "world/checkerboard_fill.comp",
-            "gx": "(RENDER_WIDTH + 7) / 8",
-            "gy": "(RENDER_HEIGHT + 7) / 8",
-            "gz": "1"
+                "FLUX_STATE_READ": "1"
+            }
         },
         {
             "type": "compute",
@@ -1758,99 +2320,445 @@
         },
         {
             "type": "compute",
-            "name": "fog_march",
+            "name": "flux_bounce",
+            "inputs": {
+                "images": []
+            },
+            "outputs": {
+                "images": [
+                    "flux_state",
+                    "flux_soft"
+                ]
+            },
+            "compute": "world/flux/bounce.comp",
+            "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
+            "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
+            "gz": "1"
+        },
+        {
+            "type": "compute",
+            "name": "flux_gather",
             "inputs": {
                 "images": [
                     "sky_cube",
-                    "fog_sun_near",
-                    "fog_block_near",
-                    "fog_sun_far",
-                    "fog_march_record"
+                    "flux_frame",
+                    "flux_cloud_shade"
+                ],
+                "buffers": [
+                    "flux_faces",
+                    "flux_asks"
                 ]
             },
             "outputs": {
                 "images": [
-                    "out:radiance",
-                    "out:fog_image",
-                    "out:fog_transmission"
+                    "flux_state",
+                    "flux_soft"
+                ],
+                "buffers": [
+                    "flux_faces",
+                    "flux_asks"
                 ]
             },
-            "compute": "froxel/march.comp",
-            "gx": "(RENDER_WIDTH + 7) / 8",
-            "gy": "(RENDER_HEIGHT + 7) / 8",
+            "compute": "world/flux/gather.comp",
+            "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
+            "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
+            "gz": "1",
+            "definitions": {
+                "FLUX_FRAME_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_bounce_2",
+            "inputs": {
+                "images": []
+            },
+            "outputs": {
+                "images": [
+                    "flux_state",
+                    "flux_soft"
+                ]
+            },
+            "compute": "world/flux/bounce.comp",
+            "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
+            "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
+            "gz": "1",
+            "definitions": {
+                "FLUX_TURN": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_gather_2",
+            "inputs": {
+                "images": [
+                    "sky_cube",
+                    "flux_frame",
+                    "flux_cloud_shade"
+                ],
+                "buffers": [
+                    "flux_faces",
+                    "flux_asks"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "flux_state",
+                    "flux_soft"
+                ],
+                "buffers": [
+                    "flux_faces",
+                    "flux_asks"
+                ]
+            },
+            "compute": "world/flux/gather.comp",
+            "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
+            "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
+            "gz": "1",
+            "definitions": {
+                "FLUX_TURN": "1",
+                "FLUX_FRAME_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_face_sun",
+            "inputs": {
+                "images": [
+                    "flux_frame"
+                ],
+                "buffers": [
+                    "flux_faces",
+                    "flux_asks"
+                ]
+            },
+            "outputs": {
+                "images": [],
+                "buffers": [
+                    "flux_work"
+                ]
+            },
+            "compute": "world/flux/face_sun.comp",
+            "gx": "FLUX_CACHE_UPDATES * 2",
+            "gy": "8",
+            "gz": "1",
+            "definitions": {
+                "FLUX_FRAME_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_face_lamp",
+            "inputs": {
+                "images": [],
+                "buffers": [
+                    "light_grid_resolved",
+                    "flux_faces"
+                ]
+            },
+            "outputs": {
+                "images": [],
+                "buffers": [
+                    "flux_work"
+                ]
+            },
+            "compute": "world/flux/face_lamp.comp",
+            "gx": "FLUX_CACHE_UPDATES * 2",
+            "gy": "8",
             "gz": "1"
         },
         {
             "type": "compute",
-            "name": "volumetric_cloud_temporal",
+            "name": "flux_face_bounce",
+            "inputs": {
+                "images": [],
+                "buffers": [
+                    "flux_faces"
+                ]
+            },
+            "outputs": {
+                "images": [],
+                "buffers": [
+                    "flux_work"
+                ]
+            },
+            "compute": "world/flux/face_bounce.comp",
+            "gx": "FLUX_CACHE_UPDATES * 2",
+            "gy": "8",
+            "gz": "1"
+        },
+        {
+            "type": "compute",
+            "name": "flux_face_gather",
+            "inputs": {
+                "images": [
+                    "sky_cube",
+                    "flux_frame",
+                    "flux_cloud_shade"
+                ],
+                "buffers": [
+                    "flux_work",
+                    "flux_faces",
+                    "flux_asks"
+                ]
+            },
+            "outputs": {
+                "images": [],
+                "buffers": [
+                    "flux_faces",
+                    "flux_asks"
+                ]
+            },
+            "compute": "world/flux/face_gather.comp",
+            "gx": "FLUX_CACHE_UPDATES * 2",
+            "gy": "8",
+            "gz": "1",
+            "definitions": {
+                "FLUX_FRAME_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_settle",
             "inputs": {
                 "images": [
                     "out:motion_vector",
-                    "out:first_hit_clear",
-                    "post_star_cloud_transmittance",
-                    "volumetric_cloud_history"
+                    "flux_frame",
+                    "flux_state"
+                ],
+                "buffers": [
+                    "flux_faces",
+                    "flux_asks"
                 ]
             },
             "outputs": {
                 "images": [
-                    "volumetric_cloud_temporal",
-                    "volumetric_cloud_history"
+                    "flux_soft"
+                ],
+                "buffers": [
+                    "flux_faces",
+                    "flux_asks"
                 ]
             },
-            "compute": "volumetric_cloud/temporal.comp",
+            "compute": "world/flux/settle.comp",
+            "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
+            "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
+            "gz": "1",
+            "definitions": {
+                "FLUX_FRAME_READ": "1",
+                "FLUX_STATE_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_smooth_1",
+            "inputs": {
+                "images": []
+            },
+            "outputs": {
+                "images": [
+                    "flux_soft"
+                ]
+            },
+            "compute": "world/flux/smooth.comp",
+            "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
+            "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
+            "gz": "1"
+        },
+        {
+            "type": "compute",
+            "name": "flux_smooth_2",
+            "inputs": {
+                "images": []
+            },
+            "outputs": {
+                "images": [
+                    "flux_soft"
+                ]
+            },
+            "compute": "world/flux/smooth.comp",
+            "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
+            "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
+            "gz": "1",
+            "definitions": {
+                "FLUX_STEP": "2",
+                "FLUX_FROM": "FLUX_SOFT_B",
+                "FLUX_TO": "FLUX_SOFT_A"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_smooth_3",
+            "inputs": {
+                "images": []
+            },
+            "outputs": {
+                "images": [
+                    "flux_soft"
+                ]
+            },
+            "compute": "world/flux/smooth.comp",
+            "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
+            "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
+            "gz": "1",
+            "definitions": {
+                "FLUX_STEP": "4"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_outline",
+            "inputs": {
+                "images": []
+            },
+            "outputs": {
+                "images": [
+                    "flux_state"
+                ]
+            },
+            "compute": "world/flux/outline.comp",
             "gx": "(RENDER_WIDTH + 7) / 8",
             "gy": "(RENDER_HEIGHT + 7) / 8",
             "gz": "1"
         },
         {
             "type": "compute",
-            "name": "volumetric_cloud_apply",
+            "name": "flux_meter",
             "inputs": {
                 "images": [
-                    "out:fog_image",
-                    "volumetric_cloud_temporal",
-                    "out:fog_transmission"
+                    "flux_frame",
+                    "flux_state",
+                    "flux_light",
+                    "flux_soft",
+                    "flux_shade"
+                ]
+            },
+            "outputs": {
+                "images": []
+            },
+            "compute": "world/flux/meter.comp",
+            "gx": "3",
+            "gy": "2",
+            "gz": "1",
+            "definitions": {
+                "FLUX_FRAME_READ": "1",
+                "FLUX_STATE_READ": "1",
+                "FLUX_LIGHT_READ": "1",
+                "FLUX_SOFT_READ": "1",
+                "FLUX_SHADE_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_air",
+            "inputs": {
+                "images": [
+                    "flux_frame",
+                    "flux_state",
+                    "flux_cloud_shade"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "flux_air_light"
+                ]
+            },
+            "compute": "world/flux/air.comp",
+            "gx": "(RENDER_WIDTH + 95) / 96",
+            "gy": "(RENDER_HEIGHT + 95) / 96",
+            "gz": "16",
+            "definitions": {
+                "FLUX_FRAME_READ": "1",
+                "FLUX_STATE_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_air_sum",
+            "inputs": {
+                "images": [
+                    "sky_cube",
+                    "flux_frame",
+                    "flux_air_light"
+                ]
+            },
+            "outputs": {
+                "images": [
+                    "flux_air"
+                ]
+            },
+            "compute": "world/flux/air_sum.comp",
+            "gx": "(RENDER_WIDTH + 95) / 96",
+            "gy": "(RENDER_HEIGHT + 95) / 96",
+            "gz": "1",
+            "definitions": {
+                "FLUX_FRAME_READ": "1",
+                "FLUX_AIR_LIGHT_READ": "1"
+            }
+        },
+        {
+            "type": "compute",
+            "name": "flux_finish",
+            "inputs": {
+                "images": [
+                    "sky_cube",
+                    "flux_frame",
+                    "flux_state",
+                    "flux_light",
+                    "flux_soft",
+                    "flux_shade",
+                    "flux_air"
                 ]
             },
             "outputs": {
                 "images": [
                     "out:radiance",
-                    "out:first_hit_clear",
                     "post_star_cloud_transmittance"
                 ]
             },
-            "compute": "volumetric_cloud/apply.comp",
+            "compute": "world/flux/finish.comp",
             "gx": "(RENDER_WIDTH + 7) / 8",
             "gy": "(RENDER_HEIGHT + 7) / 8",
-            "gz": "1"
+            "gz": "1",
+            "definitions": {
+                "FLUX_FRAME_READ": "1",
+                "FLUX_STATE_READ": "1",
+                "FLUX_LIGHT_READ": "1",
+                "FLUX_SOFT_READ": "1",
+                "FLUX_SHADE_READ": "1"
+            }
         },
         {
             "type": "compute",
-            "name": "debug_view_capture",
+            "name": "flux_debug",
             "inputs": {
                 "images": [
-                    "out:diffuse_albedo_metallic",
-                    "out:normal_roughness",
-                    "out:motion_vector",
-                    "out:linear_depth",
-                    "out:first_hit_base_emission",
-                    "out:first_hit_diffuse_direct_light",
-                    "out:first_hit_diffuse_indirect_light",
-                    "out:first_hit_specular",
-                    "out:fog_image",
-                    "out:fog_transmission"
+                    "sky_cube",
+                    "flux_frame",
+                    "flux_state",
+                    "flux_light",
+                    "flux_soft",
+                    "flux_shade",
+                    "flux_air",
+                    "out:motion_vector"
                 ]
             },
             "outputs": {
                 "images": [
-                    "radiante_debug_view",
-                    "radiante_debug_count"
+                    "radiante_debug_view"
                 ]
             },
-            "compute": "debug/debug_view.comp",
+            "compute": "world/flux/debug.comp",
             "gx": "(RENDER_WIDTH + 7) / 8",
             "gy": "(RENDER_HEIGHT + 7) / 8",
-            "gz": "1"
+            "gz": "1",
+            "definitions": {
+                "FLUX_FRAME_READ": "1",
+                "FLUX_STATE_READ": "1",
+                "FLUX_LIGHT_READ": "1",
+                "FLUX_SOFT_READ": "1",
+                "FLUX_SHADE_READ": "1"
+            }
         },
         {
             "type": "render",
@@ -2058,1612 +2966,5 @@
             },
             "target": "out:ldr"
         }
-    ],
-    "ray_query": {
-        "textures": [
-            {
-                "name": "sky_cube",
-                "type": "intermediate",
-                "shared": true,
-                "dimension": "cube",
-                "format": "R16G16B16A16_SFLOAT",
-                "width": 128,
-                "height": 128,
-                "sampled_binding": 2
-            },
-            {
-                "name": "flux_state",
-                "type": "intermediate",
-                "shared": true,
-                "dimension": "2d_array",
-                "format": "R32G32B32A32_UINT",
-                "width": "RENDER_WIDTH",
-                "height": "RENDER_HEIGHT",
-                "depth": 6,
-                "storage_binding": 56
-            },
-            {
-                "name": "flux_light",
-                "type": "intermediate",
-                "shared": true,
-                "dimension": "2d_array",
-                "format": "R16G16B16A16_SFLOAT",
-                "width": "RENDER_WIDTH",
-                "height": "RENDER_HEIGHT",
-                "depth": 3,
-                "storage_binding": 57
-            },
-            {
-                "name": "flux_frame",
-                "type": "intermediate",
-                "shared": true,
-                "format": "R32G32B32A32_SFLOAT",
-                "width": 4,
-                "height": 1,
-                "storage_binding": 58
-            },
-            {
-                "name": "flux_soft",
-                "type": "intermediate",
-                "shared": true,
-                "dimension": "2d_array",
-                "format": "R16G16B16A16_SFLOAT",
-                "width": "if(FLUX_FULL_LIGHT, RENDER_WIDTH, floor((RENDER_WIDTH + 1) / 2))",
-                "height": "if(FLUX_FULL_LIGHT, RENDER_HEIGHT, floor((RENDER_HEIGHT + 1) / 2))",
-                "depth": 8,
-                "storage_binding": 59
-            },
-            {
-                "name": "flux_shade",
-                "type": "intermediate",
-                "shared": true,
-                "dimension": "2d_array",
-                "format": "R16G16B16A16_SFLOAT",
-                "width": "if(FLUX_RAW_LIGHT, 1, RENDER_WIDTH)",
-                "height": "if(FLUX_RAW_LIGHT, 1, RENDER_HEIGHT)",
-                "depth": 2,
-                "storage_binding": 63
-            },
-            {
-                "name": "flux_clouds",
-                "type": "intermediate",
-                "shared": true,
-                "dimension": "2d_array",
-                "format": "R16G16B16A16_SFLOAT",
-                "width": "if(VPT_CLOUD_MODE == 2, floor((RENDER_WIDTH + 1) / 2), 1)",
-                "height": "if(VPT_CLOUD_MODE == 2, floor((RENDER_HEIGHT + 1) / 2), 1)",
-                "depth": 2,
-                "storage_binding": 8
-            },
-            {
-                "name": "flux_cloud_dome",
-                "type": "intermediate",
-                "shared": true,
-                "format": "R16G16B16A16_SFLOAT",
-                "width": "if(VPT_CLOUD_MODE == 2, 256, 1)",
-                "height": "if(VPT_CLOUD_MODE == 2, 256, 1)",
-                "storage_binding": 9,
-                "sampled_binding": 10,
-                "filter": "linear",
-                "address_mode": "clamp_to_edge"
-            },
-            {
-                "name": "flux_cloud_shade",
-                "type": "intermediate",
-                "shared": true,
-                "format": "R16G16B16A16_SFLOAT",
-                "width": "if(VPT_CLOUD_MODE == 2, 128, 1)",
-                "height": "if(VPT_CLOUD_MODE == 2, 128, 1)",
-                "storage_binding": 11,
-                "sampled_binding": 12,
-                "filter": "linear",
-                "address_mode": "repeat"
-            },
-            {
-                "name": "flux_air_light",
-                "type": "intermediate",
-                "shared": true,
-                "dimension": "3d",
-                "format": "R16G16B16A16_SFLOAT",
-                "width": "floor((RENDER_WIDTH + 11) / 12)",
-                "height": "floor((RENDER_HEIGHT + 11) / 12)",
-                "depth": 32,
-                "storage_binding": 60
-            },
-            {
-                "name": "flux_air",
-                "type": "intermediate",
-                "shared": true,
-                "dimension": "3d",
-                "format": "R16G16B16A16_SFLOAT",
-                "width": "floor((RENDER_WIDTH + 11) / 12)",
-                "height": "floor((RENDER_HEIGHT + 11) / 12)",
-                "depth": 32,
-                "storage_binding": 61,
-                "sampled_binding": 62,
-                "filter": "linear",
-                "address_mode": "clamp_to_edge"
-            }
-        ],
-        "buffers": [
-            {
-                "name": "flux_faces",
-                "type": "intermediate",
-                "shared": true,
-                "size": "50331648",
-                "binding": 27
-            },
-            {
-                "name": "flux_asks",
-                "type": "intermediate",
-                "shared": true,
-                "size": "2097168",
-                "binding": 28
-            },
-            {
-                "name": "flux_work",
-                "type": "intermediate",
-                "shared": true,
-                "size": "FLUX_CACHE_UPDATES * 1024 * 80",
-                "binding": 29
-            }
-        ],
-        "passes": [
-            {
-                "type": "compute",
-                "name": "flux_frame",
-                "inputs": {
-                    "images": [
-                        "trans_lut",
-                        "sky_cube"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "flux_frame"
-                    ]
-                },
-                "compute": "world/flux/frame.comp",
-                "gx": "1",
-                "gy": "1",
-                "gz": "1"
-            },
-            {
-                "type": "compute",
-                "name": "flux_camera",
-                "inputs": {
-                    "images": []
-                },
-                "outputs": {
-                    "images": [
-                        "flux_state",
-                        "flux_light"
-                    ]
-                },
-                "compute": "world/flux/camera.comp",
-                "gx": "(RENDER_WIDTH + 7) / 8",
-                "gy": "(RENDER_HEIGHT + 7) / 8",
-                "gz": "1"
-            },
-            {
-                "type": "compute",
-                "name": "flux_fall",
-                "inputs": {
-                    "images": [
-                        "sky_cube",
-                        "flux_state"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "radiante_weather_layer"
-                    ]
-                },
-                "compute": "world/flux/fall.comp",
-                "gx": "(RENDER_WIDTH + 7) / 8",
-                "gy": "(RENDER_HEIGHT + 7) / 8",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_STATE_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_through",
-                "inputs": {
-                    "images": [
-                        "sky_cube",
-                        "flux_frame"
-                    ],
-                    "buffers": [
-                        "flux_faces",
-                        "flux_asks"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "flux_state",
-                        "flux_light"
-                    ],
-                    "buffers": [
-                        "flux_faces",
-                        "flux_asks"
-                    ]
-                },
-                "compute": "world/flux/through.comp",
-                "gx": "(RENDER_WIDTH + 7) / 8",
-                "gy": "(RENDER_HEIGHT + 7) / 8",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_FRAME_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_trace",
-                "inputs": {
-                    "images": []
-                },
-                "outputs": {
-                    "images": [
-                        "flux_state"
-                    ]
-                },
-                "compute": "world/flux/trace.comp",
-                "gx": "(RENDER_WIDTH + 7) / 8",
-                "gy": "(RENDER_HEIGHT + 7) / 8",
-                "gz": "1"
-            },
-            {
-                "type": "compute",
-                "name": "flux_trace_last",
-                "inputs": {
-                    "images": []
-                },
-                "outputs": {
-                    "images": [
-                        "flux_state"
-                    ]
-                },
-                "compute": "world/flux/trace.comp",
-                "gx": "(RENDER_WIDTH + 7) / 8",
-                "gy": "(RENDER_HEIGHT + 7) / 8",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_LAST_TURN": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_wet",
-                "inputs": {
-                    "images": [
-                        "sky_cube",
-                        "flux_frame"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "flux_state",
-                        "flux_light"
-                    ]
-                },
-                "compute": "world/flux/wet.comp",
-                "gx": "(RENDER_WIDTH + 7) / 8",
-                "gy": "(RENDER_HEIGHT + 7) / 8",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_FRAME_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_carve",
-                "inputs": {
-                    "images": [
-                        "flux_frame"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "flux_state"
-                    ]
-                },
-                "compute": "world/flux/carve.comp",
-                "gx": "(RENDER_WIDTH + 7) / 8",
-                "gy": "(RENDER_HEIGHT + 7) / 8",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_FRAME_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_carve_smooth",
-                "inputs": {
-                    "images": [
-                        "flux_frame"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "flux_state"
-                    ]
-                },
-                "compute": "world/flux/carve.comp",
-                "gx": "(RENDER_WIDTH + 7) / 8",
-                "gy": "(RENDER_HEIGHT + 7) / 8",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_SMOOTH": "1",
-                    "FLUX_FRAME_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_snow",
-                "inputs": {
-                    "images": [
-                        "flux_state"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "flux_light"
-                    ]
-                },
-                "compute": "world/flux/weather.comp",
-                "gx": "(RENDER_WIDTH + 7) / 8",
-                "gy": "(RENDER_HEIGHT + 7) / 8",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_SNOW": "1",
-                    "FLUX_STATE_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_rain",
-                "inputs": {
-                    "images": [
-                        "flux_state"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "flux_light"
-                    ]
-                },
-                "compute": "world/flux/weather.comp",
-                "gx": "(RENDER_WIDTH + 7) / 8",
-                "gy": "(RENDER_HEIGHT + 7) / 8",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_STATE_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_surface",
-                "inputs": {
-                    "images": [
-                        "sky_cube",
-                        "flux_frame"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "flux_state",
-                        "flux_light"
-                    ]
-                },
-                "compute": "world/flux/surface.comp",
-                "gx": "(RENDER_WIDTH + 7) / 8",
-                "gy": "(RENDER_HEIGHT + 7) / 8",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_FRAME_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_motion",
-                "inputs": {
-                    "images": [
-                        "flux_state"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "out:normal_roughness",
-                        "out:motion_vector",
-                        "out:linear_depth",
-                        "out:first_hit_depth"
-                    ]
-                },
-                "compute": "world/flux/motion.comp",
-                "gx": "(RENDER_WIDTH + 7) / 8",
-                "gy": "(RENDER_HEIGHT + 7) / 8",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_STATE_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_mirror",
-                "inputs": {
-                    "images": []
-                },
-                "outputs": {
-                    "images": [
-                        "flux_state",
-                        "flux_light"
-                    ]
-                },
-                "compute": "world/flux/mirror.comp",
-                "gx": "(RENDER_WIDTH + 7) / 8",
-                "gy": "(RENDER_HEIGHT + 7) / 8",
-                "gz": "1"
-            },
-            {
-                "type": "compute",
-                "name": "flux_mirrored",
-                "inputs": {
-                    "images": [
-                        "sky_cube",
-                        "flux_frame",
-                        "flux_cloud_shade"
-                    ],
-                    "buffers": [
-                        "flux_faces",
-                        "flux_asks"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "flux_state",
-                        "flux_light"
-                    ],
-                    "buffers": [
-                        "flux_faces",
-                        "flux_asks"
-                    ]
-                },
-                "compute": "world/flux/mirrored.comp",
-                "gx": "(RENDER_WIDTH + 7) / 8",
-                "gy": "(RENDER_HEIGHT + 7) / 8",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_FRAME_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_mirror_sun",
-                "inputs": {
-                    "images": [
-                        "flux_frame",
-                        "flux_state"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "flux_light"
-                    ]
-                },
-                "compute": "world/flux/mirror_sun.comp",
-                "gx": "(RENDER_WIDTH + 7) / 8",
-                "gy": "(RENDER_HEIGHT + 7) / 8",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_FRAME_READ": "1",
-                    "FLUX_STATE_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_cloud_shade",
-                "inputs": {
-                    "images": [
-                        "trans_lut",
-                        "sky_cube"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "flux_cloud_shade"
-                    ]
-                },
-                "compute": "world/flux/cloud_shade.comp",
-                "gx": "16",
-                "gy": "16",
-                "gz": "1"
-            },
-            {
-                "type": "compute",
-                "name": "flux_cloud_dome",
-                "inputs": {
-                    "images": [
-                        "trans_lut",
-                        "sky_cube"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "flux_cloud_dome"
-                    ]
-                },
-                "compute": "world/flux/clouds.comp",
-                "gx": "8",
-                "gy": "8",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_DOME": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_clouds",
-                "inputs": {
-                    "images": [
-                        "trans_lut",
-                        "sky_cube",
-                        "flux_state"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "flux_clouds"
-                    ]
-                },
-                "compute": "world/flux/clouds.comp",
-                "gx": "(RENDER_WIDTH + 15) / 16",
-                "gy": "(RENDER_HEIGHT + 15) / 16",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_STATE_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_over",
-                "inputs": {
-                    "images": [
-                        "trans_lut",
-                        "sky_cube",
-                        "flux_clouds",
-                        "flux_cloud_dome"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "flux_state",
-                        "flux_light"
-                    ]
-                },
-                "compute": "world/flux/over.comp",
-                "gx": "(RENDER_WIDTH + 7) / 8",
-                "gy": "(RENDER_HEIGHT + 7) / 8",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_CLOUDS_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_sky",
-                "inputs": {
-                    "images": [
-                        "trans_lut",
-                        "sky_cube",
-                        "flux_frame"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "flux_state",
-                        "flux_light"
-                    ]
-                },
-                "compute": "world/flux/sky.comp",
-                "gx": "(RENDER_WIDTH + 7) / 8",
-                "gy": "(RENDER_HEIGHT + 7) / 8",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_FRAME_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_guides",
-                "inputs": {
-                    "images": [
-                        "flux_state",
-                        "flux_light"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "out:diffuse_albedo_metallic",
-                        "out:specular_albedo",
-                        "out:specular_hit_depth"
-                    ]
-                },
-                "compute": "world/flux/guides.comp",
-                "gx": "(RENDER_WIDTH + 7) / 8",
-                "gy": "(RENDER_HEIGHT + 7) / 8",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_STATE_READ": "1",
-                    "FLUX_LIGHT_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_sun",
-                "inputs": {
-                    "images": [
-                        "flux_frame",
-                        "flux_state",
-                        "flux_cloud_shade"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "flux_light"
-                    ]
-                },
-                "compute": "world/flux/sun.comp",
-                "gx": "(RENDER_WIDTH + 7) / 8",
-                "gy": "(RENDER_HEIGHT + 7) / 8",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_FRAME_READ": "1",
-                    "FLUX_STATE_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_sun_settle",
-                "inputs": {
-                    "images": [
-                        "out:motion_vector",
-                        "flux_frame",
-                        "flux_state",
-                        "flux_light",
-                        "flux_soft"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "flux_shade"
-                    ]
-                },
-                "compute": "world/flux/sun_settle.comp",
-                "gx": "(RENDER_WIDTH + 7) / 8",
-                "gy": "(RENDER_HEIGHT + 7) / 8",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_FRAME_READ": "1",
-                    "FLUX_STATE_READ": "1",
-                    "FLUX_LIGHT_READ": "1",
-                    "FLUX_SOFT_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_lamps",
-                "inputs": {
-                    "images": [
-                        "flux_state"
-                    ],
-                    "buffers": [
-                        "light_grid_resolved"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "flux_soft"
-                    ],
-                    "buffers": [
-                        "light_grid_feedback"
-                    ]
-                },
-                "compute": "world/flux/lamps.comp",
-                "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
-                "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_STATE_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_bounce",
-                "inputs": {
-                    "images": []
-                },
-                "outputs": {
-                    "images": [
-                        "flux_state",
-                        "flux_soft"
-                    ]
-                },
-                "compute": "world/flux/bounce.comp",
-                "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
-                "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
-                "gz": "1"
-            },
-            {
-                "type": "compute",
-                "name": "flux_gather",
-                "inputs": {
-                    "images": [
-                        "sky_cube",
-                        "flux_frame",
-                        "flux_cloud_shade"
-                    ],
-                    "buffers": [
-                        "flux_faces",
-                        "flux_asks"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "flux_state",
-                        "flux_soft"
-                    ],
-                    "buffers": [
-                        "flux_faces",
-                        "flux_asks"
-                    ]
-                },
-                "compute": "world/flux/gather.comp",
-                "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
-                "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_FRAME_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_bounce_2",
-                "inputs": {
-                    "images": []
-                },
-                "outputs": {
-                    "images": [
-                        "flux_state",
-                        "flux_soft"
-                    ]
-                },
-                "compute": "world/flux/bounce.comp",
-                "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
-                "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_TURN": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_gather_2",
-                "inputs": {
-                    "images": [
-                        "sky_cube",
-                        "flux_frame",
-                        "flux_cloud_shade"
-                    ],
-                    "buffers": [
-                        "flux_faces",
-                        "flux_asks"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "flux_state",
-                        "flux_soft"
-                    ],
-                    "buffers": [
-                        "flux_faces",
-                        "flux_asks"
-                    ]
-                },
-                "compute": "world/flux/gather.comp",
-                "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
-                "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_TURN": "1",
-                    "FLUX_FRAME_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_ask_begin",
-                "inputs": {
-                    "images": [],
-                    "buffers": [
-                        "flux_asks"
-                    ]
-                },
-                "outputs": {
-                    "images": [],
-                    "buffers": [
-                        "flux_asks"
-                    ]
-                },
-                "compute": "world/flux/ask_begin.comp",
-                "gx": "1",
-                "gy": "1",
-                "gz": "1"
-            },
-            {
-                "type": "compute",
-                "name": "flux_face_sun",
-                "inputs": {
-                    "images": [
-                        "flux_frame"
-                    ],
-                    "buffers": [
-                        "flux_faces",
-                        "flux_asks"
-                    ]
-                },
-                "outputs": {
-                    "images": [],
-                    "buffers": [
-                        "flux_work"
-                    ]
-                },
-                "compute": "world/flux/face_sun.comp",
-                "gx": "FLUX_CACHE_UPDATES * 2",
-                "gy": "8",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_FRAME_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_face_lamp",
-                "inputs": {
-                    "images": [],
-                    "buffers": [
-                        "light_grid_resolved",
-                        "flux_faces"
-                    ]
-                },
-                "outputs": {
-                    "images": [],
-                    "buffers": [
-                        "flux_work"
-                    ]
-                },
-                "compute": "world/flux/face_lamp.comp",
-                "gx": "FLUX_CACHE_UPDATES * 2",
-                "gy": "8",
-                "gz": "1"
-            },
-            {
-                "type": "compute",
-                "name": "flux_face_bounce",
-                "inputs": {
-                    "images": [],
-                    "buffers": [
-                        "flux_faces"
-                    ]
-                },
-                "outputs": {
-                    "images": [],
-                    "buffers": [
-                        "flux_work"
-                    ]
-                },
-                "compute": "world/flux/face_bounce.comp",
-                "gx": "FLUX_CACHE_UPDATES * 2",
-                "gy": "8",
-                "gz": "1"
-            },
-            {
-                "type": "compute",
-                "name": "flux_face_gather",
-                "inputs": {
-                    "images": [
-                        "sky_cube",
-                        "flux_frame",
-                        "flux_cloud_shade"
-                    ],
-                    "buffers": [
-                        "flux_work",
-                        "flux_faces",
-                        "flux_asks"
-                    ]
-                },
-                "outputs": {
-                    "images": [],
-                    "buffers": [
-                        "flux_faces",
-                        "flux_asks"
-                    ]
-                },
-                "compute": "world/flux/face_gather.comp",
-                "gx": "FLUX_CACHE_UPDATES * 2",
-                "gy": "8",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_FRAME_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_settle",
-                "inputs": {
-                    "images": [
-                        "out:motion_vector",
-                        "flux_frame",
-                        "flux_state"
-                    ],
-                    "buffers": [
-                        "flux_faces",
-                        "flux_asks"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "flux_soft"
-                    ],
-                    "buffers": [
-                        "flux_faces",
-                        "flux_asks"
-                    ]
-                },
-                "compute": "world/flux/settle.comp",
-                "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
-                "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_FRAME_READ": "1",
-                    "FLUX_STATE_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_smooth_1",
-                "inputs": {
-                    "images": []
-                },
-                "outputs": {
-                    "images": [
-                        "flux_soft"
-                    ]
-                },
-                "compute": "world/flux/smooth.comp",
-                "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
-                "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
-                "gz": "1"
-            },
-            {
-                "type": "compute",
-                "name": "flux_smooth_2",
-                "inputs": {
-                    "images": []
-                },
-                "outputs": {
-                    "images": [
-                        "flux_soft"
-                    ]
-                },
-                "compute": "world/flux/smooth.comp",
-                "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
-                "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_STEP": "2",
-                    "FLUX_FROM": "FLUX_SOFT_B",
-                    "FLUX_TO": "FLUX_SOFT_A"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_smooth_3",
-                "inputs": {
-                    "images": []
-                },
-                "outputs": {
-                    "images": [
-                        "flux_soft"
-                    ]
-                },
-                "compute": "world/flux/smooth.comp",
-                "gx": "(RENDER_WIDTH * (1 + FLUX_FULL_LIGHT) + 15) / 16",
-                "gy": "(RENDER_HEIGHT * (1 + FLUX_FULL_LIGHT) + 15) / 16",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_STEP": "4"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_outline",
-                "inputs": {
-                    "images": []
-                },
-                "outputs": {
-                    "images": [
-                        "flux_state"
-                    ]
-                },
-                "compute": "world/flux/outline.comp",
-                "gx": "(RENDER_WIDTH + 7) / 8",
-                "gy": "(RENDER_HEIGHT + 7) / 8",
-                "gz": "1"
-            },
-            {
-                "type": "compute",
-                "name": "flux_air",
-                "inputs": {
-                    "images": [
-                        "flux_frame",
-                        "flux_state",
-                        "flux_cloud_shade"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "flux_air_light"
-                    ]
-                },
-                "compute": "world/flux/air.comp",
-                "gx": "(RENDER_WIDTH + 95) / 96",
-                "gy": "(RENDER_HEIGHT + 95) / 96",
-                "gz": "16",
-                "definitions": {
-                    "FLUX_FRAME_READ": "1",
-                    "FLUX_STATE_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_air_sum",
-                "inputs": {
-                    "images": [
-                        "sky_cube",
-                        "flux_frame",
-                        "flux_air_light"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "flux_air"
-                    ]
-                },
-                "compute": "world/flux/air_sum.comp",
-                "gx": "(RENDER_WIDTH + 95) / 96",
-                "gy": "(RENDER_HEIGHT + 95) / 96",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_FRAME_READ": "1",
-                    "FLUX_AIR_LIGHT_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_finish",
-                "inputs": {
-                    "images": [
-                        "sky_cube",
-                        "flux_frame",
-                        "flux_state",
-                        "flux_light",
-                        "flux_soft",
-                        "flux_shade",
-                        "flux_air"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "out:radiance",
-                        "post_star_cloud_transmittance"
-                    ]
-                },
-                "compute": "world/flux/finish.comp",
-                "gx": "(RENDER_WIDTH + 7) / 8",
-                "gy": "(RENDER_HEIGHT + 7) / 8",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_FRAME_READ": "1",
-                    "FLUX_STATE_READ": "1",
-                    "FLUX_LIGHT_READ": "1",
-                    "FLUX_SOFT_READ": "1",
-                    "FLUX_SHADE_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_debug",
-                "inputs": {
-                    "images": [
-                        "sky_cube",
-                        "flux_frame",
-                        "flux_state",
-                        "flux_light",
-                        "flux_soft",
-                        "flux_shade",
-                        "flux_air",
-                        "out:motion_vector"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "radiante_debug_view"
-                    ]
-                },
-                "compute": "world/flux/debug.comp",
-                "gx": "(RENDER_WIDTH + 7) / 8",
-                "gy": "(RENDER_HEIGHT + 7) / 8",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_FRAME_READ": "1",
-                    "FLUX_STATE_READ": "1",
-                    "FLUX_LIGHT_READ": "1",
-                    "FLUX_SOFT_READ": "1",
-                    "FLUX_SHADE_READ": "1"
-                }
-            },
-            {
-                "type": "compute",
-                "name": "flux_meter",
-                "inputs": {
-                    "images": [
-                        "flux_frame",
-                        "flux_state",
-                        "flux_light",
-                        "flux_soft",
-                        "flux_shade"
-                    ]
-                },
-                "outputs": {
-                    "images": []
-                },
-                "compute": "world/flux/meter.comp",
-                "gx": "3",
-                "gy": "2",
-                "gz": "1",
-                "definitions": {
-                    "FLUX_FRAME_READ": "1",
-                    "FLUX_STATE_READ": "1",
-                    "FLUX_LIGHT_READ": "1",
-                    "FLUX_SOFT_READ": "1",
-                    "FLUX_SHADE_READ": "1"
-                }
-            },
-            {
-                "type": "full_screen",
-                "name": "flux_sky_face_0",
-                "fragment": "sky_cube/sky_cube.frag",
-                "inputs": {
-                    "images": [
-                        "trans_lut"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "sky_cube"
-                    ]
-                },
-                "target": "sky_cube",
-                "face": 0
-            },
-            {
-                "type": "full_screen",
-                "name": "flux_sky_face_1",
-                "fragment": "sky_cube/sky_cube.frag",
-                "inputs": {
-                    "images": [
-                        "trans_lut"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "sky_cube"
-                    ]
-                },
-                "target": "sky_cube",
-                "face": 1
-            },
-            {
-                "type": "full_screen",
-                "name": "flux_sky_face_2",
-                "fragment": "sky_cube/sky_cube.frag",
-                "inputs": {
-                    "images": [
-                        "trans_lut"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "sky_cube"
-                    ]
-                },
-                "target": "sky_cube",
-                "face": 2
-            },
-            {
-                "type": "full_screen",
-                "name": "flux_sky_face_3",
-                "fragment": "sky_cube/sky_cube.frag",
-                "inputs": {
-                    "images": [
-                        "trans_lut"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "sky_cube"
-                    ]
-                },
-                "target": "sky_cube",
-                "face": 3
-            },
-            {
-                "type": "full_screen",
-                "name": "flux_sky_face_4",
-                "fragment": "sky_cube/sky_cube.frag",
-                "inputs": {
-                    "images": [
-                        "trans_lut"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "sky_cube"
-                    ]
-                },
-                "target": "sky_cube",
-                "face": 4
-            },
-            {
-                "type": "full_screen",
-                "name": "flux_sky_face_5",
-                "fragment": "sky_cube/sky_cube.frag",
-                "inputs": {
-                    "images": [
-                        "trans_lut"
-                    ]
-                },
-                "outputs": {
-                    "images": [
-                        "sky_cube"
-                    ]
-                },
-                "target": "sky_cube",
-                "face": 5
-            }
-        ],
-        "execution": {
-            "global_variables": [
-                {
-                    "VPT_TRANS_LUT_READY": false
-                },
-                {
-                    "FLUX_SKY_READY": false
-                },
-                {
-                    "FLUX_SKY_FACE": 0
-                }
-            ],
-            "commands": [
-                {
-                    "if_else": {
-                        "condition": "!VPT_TRANS_LUT_READY",
-                        "then": [
-                            {
-                                "pass": "trans_lut"
-                            },
-                            {
-                                "assign": {
-                                    "VPT_TRANS_LUT_READY": true
-                                }
-                            }
-                        ],
-                        "else": []
-                    }
-                },
-                {
-                    "if_else": {
-                        "condition": "!FLUX_SKY_READY",
-                        "then": [
-                            {
-                                "pass": "sky_cube"
-                            },
-                            {
-                                "assign": {
-                                    "FLUX_SKY_READY": true
-                                }
-                            }
-                        ],
-                        "else": [
-                            {
-                                "if_else": {
-                                    "condition": "FLUX_SKY_FACE == 0",
-                                    "then": [
-                                        {
-                                            "pass": "flux_sky_face_0"
-                                        }
-                                    ]
-                                }
-                            },
-                            {
-                                "if_else": {
-                                    "condition": "FLUX_SKY_FACE == 1",
-                                    "then": [
-                                        {
-                                            "pass": "flux_sky_face_1"
-                                        }
-                                    ]
-                                }
-                            },
-                            {
-                                "if_else": {
-                                    "condition": "FLUX_SKY_FACE == 2",
-                                    "then": [
-                                        {
-                                            "pass": "flux_sky_face_2"
-                                        }
-                                    ]
-                                }
-                            },
-                            {
-                                "if_else": {
-                                    "condition": "FLUX_SKY_FACE == 3",
-                                    "then": [
-                                        {
-                                            "pass": "flux_sky_face_3"
-                                        }
-                                    ]
-                                }
-                            },
-                            {
-                                "if_else": {
-                                    "condition": "FLUX_SKY_FACE == 4",
-                                    "then": [
-                                        {
-                                            "pass": "flux_sky_face_4"
-                                        }
-                                    ]
-                                }
-                            },
-                            {
-                                "if_else": {
-                                    "condition": "FLUX_SKY_FACE == 5",
-                                    "then": [
-                                        {
-                                            "pass": "flux_sky_face_5"
-                                        }
-                                    ]
-                                }
-                            }
-                        ]
-                    }
-                },
-                {
-                    "assign": {
-                        "FLUX_SKY_FACE": "(FLUX_SKY_FACE + 1) % 6"
-                    }
-                },
-                {
-                    "pass": "flux_frame"
-                },
-                {
-                    "pass": "flux_ask_begin"
-                },
-                {
-                    "pass": "flux_camera"
-                },
-                {
-                    "pass": "flux_fall"
-                },
-                {
-                    "if_else": {
-                        "condition": "VPT_CLOUD_MODE == 2",
-                        "then": [
-                            {
-                                "pass": "flux_cloud_shade"
-                            }
-                        ],
-                        "else": []
-                    }
-                },
-                {
-                    "pass": "flux_through"
-                },
-                {
-                    "pass": "flux_trace"
-                },
-                {
-                    "pass": "flux_through"
-                },
-                {
-                    "pass": "flux_trace"
-                },
-                {
-                    "pass": "flux_through"
-                },
-                {
-                    "pass": "flux_trace_last"
-                },
-                {
-                    "pass": "flux_wet"
-                },
-                {
-                    "pass": "flux_carve"
-                },
-                {
-                    "pass": "flux_carve_smooth"
-                },
-                {
-                    "pass": "flux_snow"
-                },
-                {
-                    "pass": "flux_rain"
-                },
-                {
-                    "pass": "flux_surface"
-                },
-                {
-                    "pass": "flux_motion"
-                },
-                {
-                    "pass": "flux_sun"
-                },
-                {
-                    "pass": "flux_mirror"
-                },
-                {
-                    "pass": "flux_mirrored"
-                },
-                {
-                    "if_else": {
-                        "condition": "FLUX_SHARP_REFLECTIONS != 0",
-                        "then": [
-                            {
-                                "pass": "flux_mirror_sun"
-                            }
-                        ],
-                        "else": []
-                    }
-                },
-                {
-                    "if_else": {
-                        "condition": "VPT_CLOUD_MODE == 2",
-                        "then": [
-                            {
-                                "pass": "flux_cloud_dome"
-                            },
-                            {
-                                "pass": "flux_clouds"
-                            }
-                        ],
-                        "else": []
-                    }
-                },
-                {
-                    "pass": "flux_over"
-                },
-                {
-                    "pass": "flux_sky"
-                },
-                {
-                    "if_else": {
-                        "condition": "FLUX_RAW_LIGHT == 0",
-                        "then": [
-                            {
-                                "pass": "flux_sun_settle"
-                            }
-                        ],
-                        "else": [
-                            {
-                                "pass": "flux_guides"
-                            }
-                        ]
-                    }
-                },
-                {
-                    "pass": "flux_lamps"
-                },
-                {
-                    "if_else": {
-                        "condition": "VPT_ADAPTIVE_LIGHT_GRID != 0",
-                        "then": [
-                            {
-                                "pass": "light_grid_resolve"
-                            }
-                        ],
-                        "else": []
-                    }
-                },
-                {
-                    "pass": "flux_bounce"
-                },
-                {
-                    "pass": "flux_gather"
-                },
-                {
-                    "if_else": {
-                        "condition": "FLUX_GATHER_RAYS > 1",
-                        "then": [
-                            {
-                                "pass": "flux_bounce_2"
-                            },
-                            {
-                                "pass": "flux_gather_2"
-                            }
-                        ],
-                        "else": []
-                    }
-                },
-                {
-                    "pass": "flux_face_sun"
-                },
-                {
-                    "pass": "flux_face_lamp"
-                },
-                {
-                    "pass": "flux_face_bounce"
-                },
-                {
-                    "pass": "flux_face_gather"
-                },
-                {
-                    "if_else": {
-                        "condition": "FLUX_RAW_LIGHT == 0",
-                        "then": [
-                            {
-                                "pass": "flux_settle"
-                            },
-                            {
-                                "pass": "flux_smooth_1"
-                            },
-                            {
-                                "pass": "flux_smooth_2"
-                            },
-                            {
-                                "pass": "flux_smooth_3"
-                            }
-                        ],
-                        "else": []
-                    }
-                },
-                {
-                    "pass": "flux_outline"
-                },
-                {
-                    "pass": "flux_meter"
-                },
-                {
-                    "pass": "flux_air"
-                },
-                {
-                    "pass": "flux_air_sum"
-                },
-                {
-                    "pass": "flux_finish"
-                },
-                {
-                    "if_else": {
-                        "condition": "RADIANTE_DEBUG_VIEW != 0",
-                        "then": [
-                            {
-                                "pass": "flux_debug"
-                            }
-                        ],
-                        "else": []
-                    }
-                }
-            ]
-        }
-    }
+    ]
 }

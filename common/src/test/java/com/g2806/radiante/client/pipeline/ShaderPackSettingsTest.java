@@ -48,7 +48,7 @@ class ShaderPackSettingsTest {
     void onlyThePacksOwnAttributes() {
         ShaderPackSettings settings = parse("{\"attributes\": ["
             + attribute("mine", "bool", "") + ","
-            // Radiante PT's attribute with a new default, and a new type: still Radiante PT's.
+            // radiante-pt's attribute with a new default, and a new type: still radiante-pt's.
             + "{\"name\": \"" + P + "cloud_mode\", \"default_value\": \"x\"},"
             + attribute("bedrock_materials", "bool", "\"group\": \"g\"") + ","
             // No type: not something the renderer would load as a new attribute.
@@ -147,7 +147,7 @@ class ShaderPackSettingsTest {
         ShaderPackSettings.Preset soft = settings.presets().get(0);
         assertEquals("pack.preset.soft", soft.name());
         assertEquals("pack.preset.soft.desc", soft.description());
-        // Only the pack's own settings; Radiante PT's and unknown names are dropped with a warning.
+        // Only the pack's own settings; radiante-pt's and unknown names are dropped with a warning.
         assertEquals(Map.of(P + "sky", "0.5", P + "style", "2"), soft.values());
         assertEquals(4, settings.warnings().size(), settings.warnings().toString());
     }

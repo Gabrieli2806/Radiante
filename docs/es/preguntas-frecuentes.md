@@ -25,10 +25,11 @@ Los paquetes de shaders de Iris u OptiFine no funcionan en Radiante: tiene [los 
 No. Radiante trae sus propios mapas para 159 texturas vanilla. Los paquetes LabPBR y los de Bedrock RTX (`.mcpack`) añaden
 más detalle: mira [Bedrock RTX](bedrock-rtx.md).
 
-## ¿Radiante Flux o Radiante PT?
+## ¿Qué pasó con Radiante PT?
 
-Flux. Es el trazador actual: muchos más fotogramas por segundo con casi el mismo aspecto. Radiante PT sigue funcionando, pero
-está obsoleto. [Aquí](trazadores.md) se ven los mismos sitios con cada uno.
+Radiante tuvo dos trazadores de rayos hasta la versión 1.5.0. Radiante PT, el primero, ya no está: Radiante Flux dibuja muchos más
+fotogramas por segundo con casi el mismo aspecto, y todo lo nuevo ya se hacía para él. Si todavía usabas PT, Radiante empieza con
+Flux y conserva el resto de tus ajustes.
 
 ## ¿Cómo consigo más FPS?
 

@@ -119,7 +119,7 @@ float vptPointLightFalloff(VptPackedLight light, vec3 scenePos) {
     return (light.normal.y > 0.5 ? 1.0 / max(d2, 0.25) : vptFlameFalloff(d2)) * vptLightRangeFade(d);
 }
 
-// The exposure the picture is shown at, as Radiante PT's meter tells it (exposure.comp), or a negative value where
+// The exposure the picture is shown at, as radiante-pt's meter tells it (exposure.comp), or a negative value where
 // that meter is not the one in use.
 float vptMeteredExposure() {
     if (lightMeter.bedrockMeter.w != 1.0) { return -1.0; }
@@ -186,7 +186,7 @@ float vptSeenGlowFloor(float emission) {
 // in its texture (the square of its luminance against LUMINANCE_FULL), down to the floor above. In the dark the eye
 // opens and a glow went far over white: glowstone and shroomlight came out a pale salmon, the froglights and a lit
 // redstone lamp near white, their texture gone and the block flat, like lit plastic, next to the coloured light
-// they cast. Held here, as lava is (pt_material.glsl), the bright specks of glowstone stand out gold on its amber.
+// they cast. Held here, as lava is, the bright specks of glowstone stand out gold on its amber.
 #ifndef VPT_GLOW_DISPLAY_MAX
 #    define VPT_GLOW_DISPLAY_MAX 2.4
 #endif
@@ -227,7 +227,7 @@ float vptOwnColours() {
 
 // The light of an exact light (radiance.w 1) on the scale of the others, which the shaders multiply by
 // VPT_INDIRECT_LIGHT_STRENGTH and the Emission Brightness setting: what its surface shows, which is its radiance
-// times VPT_BEDROCK_SEEN_EMISSION and the same setting (default.rchit).
+// times VPT_BEDROCK_SEEN_EMISSION and the same setting.
 float vptExactLightScale() {
 #ifdef VPT_INDIRECT_LIGHT_STRENGTH
     return VPT_BEDROCK_SEEN_EMISSION / max(VPT_INDIRECT_LIGHT_STRENGTH, 1e-3);

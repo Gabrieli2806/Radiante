@@ -2,7 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 
 // The light meter: it reads the light on the surfaces seen in the middle of each of 16 by 16 cells, as the PC's does
-// (world/main/main_light_meter.glsl, there part of the ray generation). One invocation a cell, and one more for what it notes
+// (world/main/main_light_meter.glsl). One invocation a cell, and one more for what it notes
 // once a frame.
 #include "world/flux/flux_pass.glsl"
 #include "world/flux/flux_surface.glsl"

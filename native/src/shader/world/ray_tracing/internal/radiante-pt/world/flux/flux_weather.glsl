@@ -1,7 +1,7 @@
 #ifndef VPT_FLUX_WEATHER_GLSL
 #define VPT_FLUX_WEATHER_GLSL
 
-// Rain, snow and footprints on the surface seen (common/rain_wetness.glsl), as pt/pt_material.glsl lays them. How much of each
+// Rain, snow and footprints on the surface seen (common/rain_wetness.glsl). How much of each
 // lies there is worked out in passes of their own before the surface's (weather.comp), which only lays it on: together they
 // are more than one of Flux's shaders may hold.
 

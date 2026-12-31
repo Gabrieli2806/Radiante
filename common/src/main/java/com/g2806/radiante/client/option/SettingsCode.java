@@ -21,8 +21,7 @@ import java.util.zip.Inflater;
 /**
  * The look of the game as one line of text, to hand to someone else: the shader pack's settings, tone mapping, the
  * night sky and the lighting options. What depends on the machine is left out - the upscaler and its mode, frame
- * generation, HDR, render distance, chunk building - so a code from a strong GPU does not slow down a weak one. The ray
- * tracer goes with the look, as the two do not draw everything alike; one the GPU cannot run is not used there.
+ * generation, HDR, render distance, chunk building - so a code from a strong GPU does not slow down a weak one.
  *
  * <p>A code is text from a stranger. Importing one only ever sets settings that exist here, to values their own type
  * allows; anything else in it is skipped.
@@ -295,11 +294,6 @@ public final class SettingsCode {
             values.put(name, value);
         }
         if (!values.isEmpty()) {
-            // A code from before there were two ray tracers is a look of the path tracer.
-            if (moduleName.equals(Pipeline.RAY_TRACING_MODULE_NAME) && !values.containsKey(RtAttributes.TRACER_ATTRIBUTE)
-                && PipelineSettings.getModuleAttributeType(moduleName, RtAttributes.TRACER_ATTRIBUTE) != null) {
-                values.put(RtAttributes.TRACER_ATTRIBUTE, "pt");
-            }
             parsed.modules.put(moduleName, values);
         }
     }

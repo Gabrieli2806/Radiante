@@ -29,66 +29,39 @@
       "name": "default"
     },
     {
-      "name": "bounces_3",
+      "name": "full_light",
       "actions": [
-        "pipe=attr:render_pipeline.module.ray_tracing.attribute.num_ray_bounces:3"
+        "pipe=attr:render_pipeline.module.ray_tracing.attribute.flux_full_light:render_pipeline.true"
       ],
       "undo": [
-        "pipe=attr:render_pipeline.module.ray_tracing.attribute.num_ray_bounces:4"
+        "pipe=attr:render_pipeline.module.ray_tracing.attribute.flux_full_light:render_pipeline.false"
       ]
     },
     {
-      "name": "bounces_2",
+      "name": "gather_rays_2",
       "actions": [
-        "pipe=attr:render_pipeline.module.ray_tracing.attribute.num_ray_bounces:2"
+        "pipe=attr:render_pipeline.module.ray_tracing.attribute.flux_gather_rays:2"
       ],
       "undo": [
-        "pipe=attr:render_pipeline.module.ray_tracing.attribute.num_ray_bounces:4"
+        "pipe=attr:render_pipeline.module.ray_tracing.attribute.flux_gather_rays:1"
       ]
     },
     {
-      "name": "no_deep_bounce_cache",
+      "name": "cache_updates_128",
       "actions": [
-        "pipe=attr:render_pipeline.module.ray_tracing.attribute.cache_deep_bounces:render_pipeline.false"
+        "pipe=attr:render_pipeline.module.ray_tracing.attribute.flux_cache_updates:128"
       ],
       "undo": [
-        "pipe=attr:render_pipeline.module.ray_tracing.attribute.cache_deep_bounces:render_pipeline.true"
+        "pipe=attr:render_pipeline.module.ray_tracing.attribute.flux_cache_updates:32"
       ]
     },
     {
-      "name": "hand_samples_1",
+      "name": "no_sharp_reflections",
       "actions": [
-        "pipe=attr:render_pipeline.module.ray_tracing.attribute.hand_samples:1"
+        "pipe=attr:render_pipeline.module.ray_tracing.attribute.flux_sharp_reflections:render_pipeline.false"
       ],
       "undo": [
-        "pipe=attr:render_pipeline.module.ray_tracing.attribute.hand_samples:3"
-      ]
-    },
-    {
-      "name": "transparent_checkerboard",
-      "actions": [
-        "pipe=attr:render_pipeline.module.ray_tracing.attribute.transparent_checkerboard:render_pipeline.true"
-      ],
-      "undo": [
-        "pipe=attr:render_pipeline.module.ray_tracing.attribute.transparent_checkerboard:render_pipeline.false"
-      ]
-    },
-    {
-      "name": "fog_samples_8",
-      "actions": [
-        "pipe=attr:render_pipeline.module.ray_tracing.attribute.volumetric_light_samples:8"
-      ],
-      "undo": [
-        "pipe=attr:render_pipeline.module.ray_tracing.attribute.volumetric_light_samples:16"
-      ]
-    },
-    {
-      "name": "mirror_bounces_0",
-      "actions": [
-        "pipe=attr:render_pipeline.module.ray_tracing.attribute.mirror_extra_bounces:0"
-      ],
-      "undo": [
-        "pipe=attr:render_pipeline.module.ray_tracing.attribute.mirror_extra_bounces:8"
+        "pipe=attr:render_pipeline.module.ray_tracing.attribute.flux_sharp_reflections:render_pipeline.true"
       ]
     },
     {

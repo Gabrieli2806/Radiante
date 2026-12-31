@@ -1,6 +1,6 @@
 # Radiante
 
-**Path-traced rendering for Minecraft Java**, on Minecraft's own Vulkan backend. For Minecraft 26.4.1 and 26.3 (Fabric,
+**Ray-traced rendering for Minecraft Java**, on Minecraft's own Vulkan backend. For Minecraft 26.4.1 and 26.3 (Fabric,
 NeoForge and Forge) and 26.2 (Fabric).
 
 [Modrinth](https://modrinth.com/project/radiante) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/radiante) ·
@@ -24,16 +24,15 @@ resource pack.
 
 ## Features
 
-- **Path tracing** of the whole world: sunlight, shadows, bounced light, reflections and block lights, on
+- **Ray tracing** of the whole world: sunlight, shadows, bounced light, reflections and block lights, on
   Windows and Linux.
 - **The Bedrock RTX look** by default, and Bedrock RTX `.mcpack` resource packs read directly. LabPBR packs too.
 - **Sky and weather:** physical sky, volumetric fog and clouds, rain with wet ground and puddles, a look of its own
   for every biome.
-- **Upscalers:** FSR built in; DLSS (with Ray Reconstruction) from your NVIDIA driver or downloaded in game, and XeSS
-  downloaded in game. Frame generation up to 4x
-  and NVIDIA Reflex.
+- **Upscalers:** FSR built in, and DLSS with Ray Reconstruction from your NVIDIA driver. Frame generation and NVIDIA
+  Reflex. Nothing is downloaded.
 - **HDR output**, motion blur and depth of field.
-- **Shader packs** to make your own path-traced look, and **presets** to save and share yours.
+- **Shader packs** to make your own look, and **presets** to save and share yours.
 - **Distant Horizons** far terrain, traced too (experimental).
 - **Android phones** that trace rays in hardware ([experimental](#android-experimental)).
 - **Light:** about 20 MB per loader. It runs on the Vulkan device Minecraft already creates.

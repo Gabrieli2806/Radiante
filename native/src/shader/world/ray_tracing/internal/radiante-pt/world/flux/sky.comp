@@ -1,7 +1,7 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
 
-// The sky where the view ends in it, or where the mirror ray did: the miss shader's own, with the sun, the moon and a
+// The sky where the view ends in it, or where the mirror ray did: the sun, the moon and a
 // pack's hooks (common/world_miss_eval.glsl).
 #include "world/flux/flux_pass.glsl"
 #include "world/flux/flux_surface.glsl"
@@ -16,7 +16,6 @@ vec3 g_skyRay = vec3(0.0, 1.0, 0.0);
 #define main fluxSkyMiss
 #define gl_WorldRayDirectionEXT g_skyRay
 #define gl_WorldRayOriginEXT vec3(0.0)
-#define VPT_ALLOW_VOLUMETRIC_CLOUD_MISS 0
 #include "common/world_miss_eval.glsl"
 #undef main
 #undef gl_WorldRayDirectionEXT

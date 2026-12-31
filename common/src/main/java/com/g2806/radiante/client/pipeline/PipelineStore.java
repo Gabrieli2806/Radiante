@@ -2,15 +2,12 @@ package com.g2806.radiante.client.pipeline;
 
 import static com.g2806.radiante.client.pipeline.ModuleAttributes.collectStaticAttributeNames;
 import static com.g2806.radiante.client.pipeline.ModuleAttributes.getModuleAttributes;
-import static com.g2806.radiante.client.pipeline.Pipeline.BUILT_IN_SHADER_PACK_PATH;
 import static com.g2806.radiante.client.pipeline.Pipeline.INSTANCE;
 import static com.g2806.radiante.client.pipeline.Pipeline.PIPELINE_CONFIG_PATH;
 import static com.g2806.radiante.client.pipeline.Pipeline.RAY_TRACING_MODULE_NAME;
 import static com.g2806.radiante.client.pipeline.Pipeline.TONE_MAPPING_MODULE_NAME;
-import static com.g2806.radiante.client.pipeline.Pipeline.RAY_TRACING_SHADER_PACK_PATH_ATTRIBUTE;
 import static com.g2806.radiante.client.pipeline.Pipeline.addModule;
 import static com.g2806.radiante.client.pipeline.Pipeline.assembleDefault;
-import static com.g2806.radiante.client.pipeline.Pipeline.assembleNRDFSR;
 import static com.g2806.radiante.client.pipeline.Pipeline.clear;
 import static com.g2806.radiante.client.pipeline.Pipeline.connect;
 import static com.g2806.radiante.client.pipeline.Pipeline.isModuleAvailable;
@@ -224,33 +221,6 @@ final class PipelineStore {
         }
     }
 
-    /** A module's stored value, of a preset or a pipeline of the player's own; null when there is none. */
-    static String storedValue(PipelineConfigStorage storage, String moduleName, String attributeName) {
-        if (storage == null) {
-            return null;
-        }
-        List<StoredAttribute> attributes = null;
-        if (storage.pipeline != null && PipelineMode.fromString(storage.mode) == PipelineMode.PIPELINE) {
-            for (StoredModule module : storage.pipeline.modules == null ? List.<StoredModule>of()
-                : storage.pipeline.modules) {
-                attributes = module != null && Objects.equals(module.entryName, moduleName) ? module.attributes
-                    : attributes;
-            }
-        } else if (storage.presetModules != null) {
-            for (PresetStoredModule module : storage.presetModules) {
-                attributes = module != null && Objects.equals(module.entryName, moduleName) ? module.attributes
-                    : attributes;
-            }
-        }
-        if (attributes != null) {
-            for (StoredAttribute attribute : attributes) {
-                if (attribute != null && Objects.equals(attribute.name, attributeName)) {
-                    return attribute.value;
-                }
-            }
-        }
-        return null;
-    }
 
     static void applyPresetModuleOverrides(List<PresetStoredModule> storedModules) {
         if (storedModules == null || storedModules.isEmpty()) {
@@ -578,8 +548,8 @@ final class PipelineStore {
         }
 
         if (hasUnavailableStoredModules(pipelineStorage)) {
-            RadianteClient.LOGGER.warn("Stored pipeline contains unavailable modules. Falling back to NRD+FSR.");
-            assembleNRDFSR();
+            RadianteClient.LOGGER.warn("Stored pipeline contains unavailable modules. The default is used instead.");
+            assembleDefault();
             return;
         }
 

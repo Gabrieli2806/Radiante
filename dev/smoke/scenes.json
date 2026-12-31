@@ -233,7 +233,7 @@
     {
       "name": "water_floor",
       "max_flicker": 0.5,
-      "max_flicker_nrd": 0.6,
+      "max_flicker_without_rr": 0.6,
       "what": "A pool's floor through the water and walls mirrored in it: the blocks' joints and textures sharp under the water, the walls' in the reflection, and no colour of one block spilling into the next.",
       "actions": [
         "cmd=/tp @s 3042.5 201.4 22.5 0 32",
@@ -265,7 +265,7 @@
     {
       "name": "glass_wall",
       "max_flicker": 0.6,
-      "max_flicker_nrd": 1.0,
+      "max_flicker_without_rr": 1.0,
       "actions": [
         "cmd=/tp @s 3100.5 201 0.5 180 0",
         "cmd=/time set 3000",
@@ -307,7 +307,7 @@
       ],
       "settle_ticks": 120,
       "max_flicker": 0.3,
-      "max_flicker_nrd": 0.8,
+      "max_flicker_without_rr": 0.8,
       "after": [
         "cmd=/setblock 3026 206 31 minecraft:air",
         "cmd=/fill 3023 199 21 3029 199 27 minecraft:lava",
@@ -329,7 +329,7 @@
       ],
       "settle_ticks": 200,
       "max_flicker": 0.5,
-      "max_flicker_nrd": 0.8,
+      "max_flicker_without_rr": 0.8,
       "alike": {
         "what": "the sky through the glass and beside it",
         "boxes": [
@@ -368,7 +368,7 @@
       ],
       "settle_ticks": 200,
       "max_flicker": 1.0,
-      "max_flicker_nrd": 1.5,
+      "max_flicker_without_rr": 1.5,
       "after": [
         "cmd=/fill 3216 57 -8 3244 70 20 air"
       ]

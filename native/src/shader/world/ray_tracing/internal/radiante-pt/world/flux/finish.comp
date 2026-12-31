@@ -34,7 +34,7 @@ void main() {
         if (!ownColours) {
             direct = fluxSunlight(pixel, size, s, view.travelled);
             gathered = fluxSoftShare(s, -direction) * fluxSoftLight(pixel, s);
-            // Bedrock's ambient (world/main/main_compose.glsl): night vision, and a faint floor in the dark.
+            // Bedrock's ambient: night vision, and a faint floor in the dark.
             if (lightMeter.bedrockMeter.w == 1.0) {
                 float darkFloor = clamp(0.25 * lightMeter.bedrockMeter.x - 2.5, 0.0, 1.0) * 0.05;
                 float level = skyUBO.nightVision * (1.0 - darkFloor) + darkFloor;

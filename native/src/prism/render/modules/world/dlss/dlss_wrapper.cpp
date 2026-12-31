@@ -567,10 +567,6 @@ void DlssRR::setResource(DlssResource resourceId, std::shared_ptr<gpu::DeviceLoc
         image == nullptr ? NVSDK_NGX_Resource_VK{} : resourceFor(*image, resourceId == RESOURCE_COLOR_OUT);
 }
 
-void DlssRR::resetResource(DlssResource resourceId) {
-    resources_[resourceId] = {};
-}
-
 NVSDK_NGX_Resource_VK *DlssRR::bound(DlssResource resourceId) {
     NVSDK_NGX_Resource_VK &resource = resources_[resourceId];
     return resource.Resource.ImageViewInfo.ImageView != VK_NULL_HANDLE ? &resource : nullptr;
@@ -652,10 +648,6 @@ void DlssSR::setResource(DlssResource resourceId, std::shared_ptr<gpu::DeviceLoc
     assert(ready());
     resources_[resourceId] =
         image == nullptr ? NVSDK_NGX_Resource_VK{} : resourceFor(*image, resourceId == RESOURCE_COLOR_OUT);
-}
-
-void DlssSR::resetResource(DlssResource resourceId) {
-    resources_[resourceId] = {};
 }
 
 NVSDK_NGX_Resource_VK *DlssSR::bound(DlssResource resourceId) {

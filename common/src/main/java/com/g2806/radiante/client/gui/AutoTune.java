@@ -4,7 +4,6 @@ import com.g2806.radiante.client.option.Options;
 import com.g2806.radiante.client.pipeline.Pipeline;
 import com.g2806.radiante.client.pipeline.PipelineSettings;
 import com.g2806.radiante.client.pipeline.Presets;
-import com.g2806.radiante.client.pipeline.RtAttributes;
 import com.g2806.radiante.client.proxy.vulkan.RendererProxy;
 import com.g2806.radiante.client.render.FrameGeneration;
 import com.g2806.radiante.client.render.OutputResolution;
@@ -19,7 +18,7 @@ import net.minecraft.client.Minecraft;
 /**
  * Automatic hardware and live GPU frame-time tuner ("Optimize for my GPU").
  *
- * <p>Combines available denoiser/upscaler modules, physical and driver-budgeted VRAM, window pixel count, and
+ * <p>Combines available upscaler modules, physical and driver-budgeted VRAM, window pixel count, and
  * hardware GPU timestamp measurements (normalized by the relative cost of whichever settings were active during the
  * probe, so running it repeatedly converges to the same tier rather than oscillating) to pick the optimal pipeline,
  * quality preset, render distance, texture detail, Reflex and automatic chunk building.
@@ -29,8 +28,9 @@ public final class AutoTune {
     private static final Pattern LEADING_MS = Pattern.compile("^\\s*([0-9]+(?:\\.[0-9]+)?)\\s*ms\\b");
 
     /**
-     * What a frame of Flux is taken to cost of one of the path tracer's, where nothing was measured. On an RTX 5070 it was
-     * a fifth to a quarter with fewer rays than High has; no other GPU was measured, so this leaves room.
+     * The hardware estimates below were made with the path tracer Radiante had before Flux: what a frame of Flux is
+     * taken to cost of one of those. On an RTX 5070 it was a fifth to a quarter with fewer rays than High has; no other
+     * GPU was measured, so this leaves room.
      */
     private static final float FLUX_SHARE = 0.5f;
 
@@ -54,14 +54,13 @@ public final class AutoTune {
         long vramTotalMb,
         float measuredGpuMs,
         double currentLoadFactor,
-        boolean phone,
-        boolean flux
+        boolean phone
     ) {
         Probe(String gpuName, boolean nvidia, boolean intel, boolean dlssRrAvailable, boolean dlssSrAvailable,
             boolean xessAvailable, boolean fsrAvailable, boolean reflexSupported, int windowWidth, int windowHeight,
             long vramUsedMb, long vramBudgetMb, long vramTotalMb, float measuredGpuMs, double currentLoadFactor) {
             this(gpuName, nvidia, intel, dlssRrAvailable, dlssSrAvailable, xessAvailable, fsrAvailable, reflexSupported,
-                windowWidth, windowHeight, vramUsedMb, vramBudgetMb, vramTotalMb, measuredGpuMs, currentLoadFactor, false,
+                windowWidth, windowHeight, vramUsedMb, vramBudgetMb, vramTotalMb, measuredGpuMs, currentLoadFactor,
                 false);
         }
     }
@@ -105,13 +104,11 @@ public final class AutoTune {
 
         boolean live = probe.measuredGpuMs() > 0.05f;
         double loadFactor = Math.clamp(probe.currentLoadFactor(), 0.30, 3.50);
-        // NRD + spatial/temporal upscaler is ~15% heavier at equal internal scale than DLSS Ray Reconstruction.
-        double denoiserAdjust = (!rayReconstruction && probe.dlssRrAvailable() && !probe.flux()) ? 0.88 : 1.0;
         float normalizedMs = live
-            ? (float) ((probe.measuredGpuMs() / loadFactor) * denoiserAdjust)
+            ? (float) (probe.measuredGpuMs() / loadFactor)
             : estimateNormalizedMsFromHardware(probe.gpuName(), probe.nvidia(), probe.intel(),
                 probe.windowWidth(), probe.windowHeight(), probe.vramTotalMb(), probe.vramBudgetMb())
-                * (probe.flux() ? FLUX_SHARE : 1.0f);
+                * FLUX_SHARE;
 
         QualityPreset quality;
         if (normalizedMs <= 7.2f) {
@@ -252,8 +249,7 @@ public final class AutoTune {
             totalMb,
             gpuMs,
             computeActiveLoadFactor(winW, winH),
-            RadianteRenderer.isPhone(),
-            Pipeline.usesFlux()
+            RadianteRenderer.isPhone()
         );
     }
 
@@ -309,7 +305,7 @@ public final class AutoTune {
                 scaleFactor = modeIndexLoadFactor(PipelineSettings.XESS_MODES.indexOf(mode)) * 1.10;
             }
         } else {
-            // Unupscaled native NRD.
+            // Nothing upscales: every pixel is traced.
             scaleFactor = 2.35;
         }
 
@@ -317,22 +313,8 @@ public final class AutoTune {
         double outRatio = ((double) outSize[0] * outSize[1]) / ((double) Math.max(1, winW) * Math.max(1, winH));
         scaleFactor *= Math.pow(Math.clamp(outRatio, 0.25, 1.0), 0.85);
 
-        int bounces = parsePositiveInt(PipelineSettings.getShaderPackValue(RtAttributes.RAY_BOUNCES_ATTRIBUTE));
-        if (bounces <= 0) bounces = 3;
-        // Flux has no bounces to pay for; what its own settings cost against each other was not measured.
-        double bounceFactor = Pipeline.usesFlux() ? 1.00 : switch (bounces) {
-            case 1 -> 0.65;
-            case 2 -> 0.82;
-            case 3 -> 1.00;
-            case 4 -> 1.22;
-            default -> 1.22 + 0.10 * (bounces - 4);
-        };
-
         boolean fogOn = !PipelineSettings.supportsVolumetricFog() || PipelineSettings.isVolumetricFog();
-        boolean froxel = !PipelineSettings.supportsShaderPackToggle(RtAttributes.FROXEL_FOG_ATTRIBUTE)
-            || PipelineSettings.isShaderPackToggleOn(RtAttributes.FROXEL_FOG_ATTRIBUTE);
-        int fogSamples = parsePositiveInt(PipelineSettings.getShaderPackValue(RtAttributes.VOLUMETRIC_SAMPLES_ATTRIBUTE));
-        double fogFactor = !fogOn ? 0.90 : froxel ? 1.00 : (0.94 + 0.012 * Math.max(8, fogSamples));
+        double fogFactor = fogOn ? 1.00 : 0.90;
 
         String clouds = PipelineSettings.getCloudMode();
         double cloudFactor = clouds != null && clouds.endsWith(".volumetric") ? 1.08
@@ -340,7 +322,7 @@ public final class AutoTune {
 
         double blockLightFactor = (Options.collectChunkEmission && Options.blockLightSampling) ? 1.00 : 0.84;
 
-        return Math.clamp(scaleFactor * bounceFactor * fogFactor * cloudFactor * blockLightFactor, 0.30, 3.50);
+        return Math.clamp(scaleFactor * fogFactor * cloudFactor * blockLightFactor, 0.30, 3.50);
     }
 
     private static double modeIndexLoadFactor(int idx) {

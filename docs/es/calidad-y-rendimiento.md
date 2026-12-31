@@ -12,15 +12,14 @@ Pulsa **Optimizar para mi GPU** en la barra lateral izquierda de los ajustes de 
 El selector **Calidad**, arriba en la [sección Calidad](opciones/calidad-y-escalado.md), ajusta de una vez los
 controles que más cuestan, en combinaciones ya probadas:
 
-| Nivel | Modo del escalador | Niebla Volumétrica | Nubes | Distancia de render | Rebotes de Luz | Relieve de Texturas | Calidad de niebla |
-|---|---|---|---|---|---|---|---|
-| **Baja** | Ultra Performance | No | No | 8 chunks | 2 | No | 8 muestras |
-| **Media** | Performance | No | Vanilla | 12 chunks | 2 | No | 8 muestras |
-| **Alta** | Balanced | Sí | Vanilla | 16 chunks | 3 | Sí | 16 muestras |
-| **Ultra** | Quality | Sí | Vanilla | 24 chunks | 4 | Sí | 24 muestras |
+| Nivel | Modo del escalador | Niebla Volumétrica | Nubes | Distancia de render | Relieve de Texturas |
+|---|---|---|---|---|---|
+| **Baja** | Ultra Performance | No | No | 8 chunks | No |
+| **Media** | Performance | No | Vanilla | 12 chunks | No |
+| **Alta** | Balanced | Sí | Vanilla | 16 chunks | Sí |
+| **Ultra** | Quality | Sí | Vanilla | 24 chunks | Sí |
 
-Con [Radiante Flux](opciones/calidad-y-escalado.md#los-trazadores) como Trazador, estos ocupan el lugar de los Rebotes de
-Luz:
+Y cuánta luz se calcula en cada fotograma:
 
 | Nivel | Luz a Resolución Completa | Rayos de Luz Suave | Actualizaciones de Luz | Sombras Nítidas en Reflejos |
 |---|---|---|---|---|
@@ -52,9 +51,8 @@ Medido en una escena, desde DLSS Ultra Performance (~150 fps) o Balanced (~80 fp
 | Control | Coste | Notas |
 |---|---|---|
 | **Modo del escalador** | Performance −45%, Quality −65% (desde Ultra Performance) | La palanca más grande. Tócala primero. |
-| **Rebotes de Luz** (4 por defecto) | De 4 a 2 gana ~55% | Poco cambio visible, pero la vista desde debajo del agua puede verse oscura. Con **Caché en Rebotes Profundos** (activado), más de 4 cuesta casi lo mismo que 4. |
 | **Distancia de render** | 24 chunks cuesta ~30% más que 16 | |
-| **Niebla Volumétrica** | ~10% | 32 muestras cuestan ~30% más que 16. |
+| **Niebla Volumétrica** | ~10% | |
 | **Muestreo de Luz de Bloques** | ~20% | Sin él hay mucho más ruido de noche y en cuevas. Suele merecer la pena dejarlo. |
 | **Relieve de Texturas, Nubes** | Unos pocos % cada uno | Lo último que tocar. |
 

@@ -1,7 +1,7 @@
 #ifndef VPT_FLUX_WATER_GLSL
 #define VPT_FLUX_WATER_GLSL
 
-// The surface of water with everything that moves it, as pt/pt_material.glsl has it: its waves, the rings of what swims in
+// The surface of water with everything that moves it: its waves, the rings of what swims in
 // it (common/water_ripples.glsl) and of the rain. Water's sides stay flat. Its texture keeps its own colour, the biome's goes
 // into the water under it. Returns how high the waves are there, for a pack (hooks/water_surface.glsl).
 float fluxShapeWater(inout FluxSurface s, vec3 direction, float width) {

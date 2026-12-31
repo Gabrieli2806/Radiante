@@ -1,7 +1,7 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
 
-// The volumetric clouds, marched as the path tracer marches them (flux_clouds.glsl): for the camera's sky, or for the sky all
+// The volumetric clouds, marched (flux_clouds.glsl): for the camera's sky, or for the sky all
 // round (FLUX_DOME), with the fewer steps that has for reflections.
 #ifndef FLUX_DOME
 #    define FLUX_DOME 0

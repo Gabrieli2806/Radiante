@@ -47,14 +47,8 @@ public class Pipeline {
 
         boolean dlssSuperResolution();
 
-        /** Whether this is a phone, or a PC that plays one: the renderer then has Radiante Flux and no other tracer. */
+        /** Whether this is a phone, or a PC that plays one: the renderer then has GSR 2 and no other upscaler. */
         boolean phone();
-
-        /** Whether the GPU can run Radiante Flux. */
-        boolean flux();
-
-        /** Whether a shader pack, by its stored path, has a frame for Radiante Flux. */
-        boolean packHasFlux(String pack);
 
         String language();
     }
@@ -86,16 +80,6 @@ public class Pipeline {
         }
 
         @Override
-        public boolean flux() {
-            return isFluxAvailable();
-        }
-
-        @Override
-        public boolean packHasFlux(String pack) {
-            return ShaderPackLibrary.hasFluxFrame(pack);
-        }
-
-        @Override
         public String language() {
             return ModuleAttributes.getCurrentLanguageCode();
         }
@@ -107,8 +91,6 @@ public class Pipeline {
     static final String BUILT_IN_SHADER_PACK_PATH = "shaders/world/ray_tracing/radiante-pt.zip";
     static final String SHADER_PACK_CONFIG_FILE = "configs.json";
     public static final String DLSS_MODULE_NAME = "render_pipeline.module.dlss.name";
-    static final String NRD_MODULE_NAME = "render_pipeline.module.nrd.name";
-    static final String TEMPORAL_ACCUMULATION_MODULE_NAME = "render_pipeline.module.temporal_accumulation.name";
     public static final String TONE_MAPPING_MODULE_NAME = "render_pipeline.module.tone_mapping.name";
     public static final String POST_RENDER_MODULE_NAME = "render_pipeline.module.post_render.name";
     static Path PIPELINE_CONFIG_PATH = null;
@@ -118,12 +100,6 @@ public class Pipeline {
 
     PipelineMode mode = PipelineMode.PRESET;
     String activePresetName = null;
-    /**
-     * Whether the modules are put together for Radiante Flux. The choice itself is an attribute of the ray tracing
-     * module (TRACER_ATTRIBUTE), but what a preset is made of hangs on it, and it is put together before its modules
-     * have their stored values. {@link #followTracer()} keeps the two in step.
-     */
-    private volatile boolean flux;
     /**
      * Runtime attributes changed since the last build, by name, for pushRuntimeChanges to hand to the renderer.
      * Names rather than the attributes themselves: every build replaces the attribute lists.
@@ -197,166 +173,29 @@ public class Pipeline {
         return true;
     }
 
-    static final String FLUX = "flux";
-    static final String PATH_TRACER = "pt";
-
-    /** Whether the renderer can draw with Radiante Flux here. On a phone it draws with nothing else. */
-    public static boolean fluxAvailable() {
-        if (host.phone()) {
-            return true;
-        }
-        try {
-            return host.flux();
-        } catch (UnsatisfiedLinkError olderRenderer) {
-            return false;
-        }
-    }
-
-    /** Whether Radiante Flux draws the pipeline as it is put together now. */
-    public static boolean usesFlux() {
-        return INSTANCE.flux || host.phone();
-    }
-
-    /** Whether Flux is the tracer chosen, although it may not draw: see {@link #fluxDraws}. */
-    public static boolean fluxChosen() {
-        AttributeConfig tracer = findAttribute(getRayTracingModule(), RtAttributes.TRACER_ATTRIBUTE);
-        return tracer != null && FLUX.equals(tracer.value);
-    }
-
     /**
-     * Whether Flux draws with this choice and this shader pack: chosen, on a GPU that can, with a pack that has a frame
-     * for it. The renderer decides the same way, and draws with the path tracer otherwise.
+     * The preset that stands for an upscaler before anyone chose about Ray Reconstruction: with it wherever it runs. The
+     * ray tracer can clean its own light, but reflections and the shade in corners are finer with it.
      */
-    public static boolean fluxDraws(boolean chosen, String pack) {
-        return host.phone() || chosen && fluxAvailable() && host.packHasFlux(pack);
-    }
-
-    /**
-     * Chooses the tracer and puts the preset together for it, keeping the settings as {@link #switchToPresetMode} does:
-     * Flux cleans its own light, so its pipelines have no NRD. The caller builds it.
-     */
-    public static void switchTracer(boolean toFlux, String presetName) {
-        setModuleValue(RAY_TRACING_MODULE_NAME, RtAttributes.TRACER_ATTRIBUTE, toFlux ? FLUX : PATH_TRACER);
-        INSTANCE.flux = fluxDraws(toFlux, shaderPackPath());
-        switchToPresetMode(presetName);
-    }
-
-    /**
-     * Puts the preset together anew when it is not the one for the tracer that is going to draw: the tracer came with a
-     * settings code, or another shader pack was chosen that has no frame for Flux. Every module keeps the values it
-     * has, the ones not saved yet too. A pipeline of the player's own is left as it is.
-     */
-    static void followTracer() {
-        boolean draws = fluxDraws(fluxChosen(), shaderPackPath());
-        if (draws == usesFlux()) {
-            return;
-        }
-        INSTANCE.flux = draws;
-        Presets active = Presets.byKey(INSTANCE.activePresetName);
-        if (INSTANCE.mode != PipelineMode.PRESET || active == null) {
-            return;
-        }
-        List<Module> before = new ArrayList<>(INSTANCE.modules);
-        // Ray Reconstruction stays as it was: trying a pack Flux cannot draw, and going back, turned it off.
-        assemblePreset(isPresetAvailable(active.key, draws) ? active.key : byDefault(active, draws).key);
-        for (Module module : INSTANCE.modules) {
-            for (Module old : before) {
-                if (Objects.equals(module.name, old.name)) {
-                    module.takeSettingsOf(old);
-                }
-            }
-        }
-        normaliseRayReconstruction();
-        RadianteClient.LOGGER.info("The world is drawn by {} now: {}", draws ? "Radiante Flux" : "Radiante PT",
-            INSTANCE.activePresetName);
-    }
-
-    /**
-     * The preset that stands for an upscaler before anyone chose about Ray Reconstruction: with it wherever it runs, for
-     * either tracer. Flux can clean its own light, but reflections and the shade in corners are finer with it.
-     */
-    public static Presets byDefault(Presets preset, boolean withFlux) {
+    public static Presets byDefault(Presets preset) {
         if (!preset.usesDlss()) {
             return preset;
         }
-        return isPresetAvailable(Presets.RT_NRD_DLSS.key, withFlux) && !isPresetAvailable(Presets.RT_DLSSRR.key, withFlux)
+        return isPresetAvailable(Presets.RT_NRD_DLSS.key) && !isPresetAvailable(Presets.RT_DLSSRR.key)
             ? Presets.RT_NRD_DLSS : Presets.RT_DLSSRR;
     }
 
+    /** Whether a preset can run here: on a phone GSR 2 alone, which has no DLSS or XeSS and needs none of FSR's size. */
     public static boolean isPresetAvailable(String presetName) {
-        return isPresetAvailable(presetName, usesFlux());
-    }
-
-    /** Whether a preset can run here with that tracer. Those of Flux are the same without NRD: it cleans its own light. */
-    public static boolean isPresetAvailable(String presetName, boolean withFlux) {
-        // Where there is nothing but ray queries the renderer has no DLSS, XeSS or NRD either.
-        if (host.phone() != Objects.equals(presetName, Presets.RT_GSR.key)) {
+        Presets preset = Presets.byKey(presetName);
+        if (preset == null || host.phone() != (preset == Presets.RT_GSR)) {
             return false;
         }
-        if (withFlux && !host.phone()) {
-            Presets preset = Presets.byKey(presetName);
-            String upscaler = preset == null ? null : PresetAssembly.upscalerOf(preset);
-            return preset != null
-                    && areModulesAvailable(RAY_TRACING_MODULE_NAME, TONE_MAPPING_MODULE_NAME, POST_RENDER_MODULE_NAME)
-                    && (upscaler == null || isModuleAvailable(upscaler))
-                    && (preset != Presets.RT_DLSSRR || rayReconstructionAvailable())
-                    && (preset != Presets.RT_NRD_DLSS || host.dlssSuperResolution());
-        }
-        if (Objects.equals(presetName, Presets.RT_GSR.key)) {
-            return areModulesAvailable(
-                    RAY_TRACING_MODULE_NAME,
-                    FSR_MODULE_NAME,
-                    TONE_MAPPING_MODULE_NAME,
-                    POST_RENDER_MODULE_NAME);
-        }
-
-        if (Objects.equals(presetName, Presets.RT_DLSSRR.key)) {
-            return areModulesAvailable(
-                    RAY_TRACING_MODULE_NAME,
-                    DLSS_MODULE_NAME,
-                    TONE_MAPPING_MODULE_NAME,
-                    POST_RENDER_MODULE_NAME)
-                    && rayReconstructionAvailable();
-        }
-
-        if (Objects.equals(presetName, Presets.RT_NRD.key)) {
-            return areModulesAvailable(
-                    RAY_TRACING_MODULE_NAME,
-                    NRD_MODULE_NAME,
-                    TEMPORAL_ACCUMULATION_MODULE_NAME,
-                    TONE_MAPPING_MODULE_NAME,
-                    POST_RENDER_MODULE_NAME);
-        }
-
-        if (Objects.equals(presetName, Presets.RT_NRD_FSR.key)) {
-            return areModulesAvailable(
-                    RAY_TRACING_MODULE_NAME,
-                    NRD_MODULE_NAME,
-                    FSR_MODULE_NAME,
-                    TONE_MAPPING_MODULE_NAME,
-                    POST_RENDER_MODULE_NAME);
-        }
-
-        if (Objects.equals(presetName, Presets.RT_NRD_XESS.key)) {
-            return areModulesAvailable(
-                    RAY_TRACING_MODULE_NAME,
-                    NRD_MODULE_NAME,
-                    XESS_MODULE_NAME,
-                    TONE_MAPPING_MODULE_NAME,
-                    POST_RENDER_MODULE_NAME);
-        }
-
-        if (Objects.equals(presetName, Presets.RT_NRD_DLSS.key)) {
-            return areModulesAvailable(
-                    RAY_TRACING_MODULE_NAME,
-                    NRD_MODULE_NAME,
-                    DLSS_MODULE_NAME,
-                    TONE_MAPPING_MODULE_NAME,
-                    POST_RENDER_MODULE_NAME)
-                    && host.dlssSuperResolution();
-        }
-
-        return false;
+        String upscaler = PresetAssembly.upscalerOf(preset);
+        return areModulesAvailable(RAY_TRACING_MODULE_NAME, TONE_MAPPING_MODULE_NAME, POST_RENDER_MODULE_NAME)
+            && (upscaler == null || isModuleAvailable(upscaler))
+            && (preset != Presets.RT_DLSSRR || rayReconstructionAvailable())
+            && (preset != Presets.RT_NRD_DLSS || host.dlssSuperResolution());
     }
 
     /**
@@ -372,10 +211,7 @@ public class Pipeline {
         }
     }
 
-    /** Whether the GPU can run Radiante Flux: ray queries, and as many descriptor sets at once as its passes bind. */
-    public static native boolean isFluxAvailable();
-
-    /** Whether DLSS Ray Reconstruction denoises the picture now, in place of NRD or a shader pack's own denoiser. */
+    /** Whether DLSS Ray Reconstruction denoises the picture now, in place of the ray tracer itself. */
     public static boolean usesRayReconstruction() {
         return Objects.equals(INSTANCE.getActivePresetName(), Presets.RT_DLSSRR.key);
     }
@@ -386,9 +222,9 @@ public class Pipeline {
     public static native boolean isDlssSuperResolutionAvailable();
 
     /**
-     * The pipeline for a GPU without Ray Reconstruction (RT_DLSSRR is the default where it runs): NRD with the best
-     * upscaler there is. DLSS super resolution where NGX offers it without Ray Reconstruction; XeSS before FSR on an
-     * Intel GPU, which runs it on its matrix units; FSR before XeSS everywhere else; NRD alone without any of them.
+     * The pipeline for a GPU without Ray Reconstruction (RT_DLSSRR is the default where it runs): the best upscaler
+     * there is. DLSS super resolution where NGX offers it without Ray Reconstruction; XeSS before FSR on an Intel GPU,
+     * which runs it on its matrix units; FSR before XeSS everywhere else; full size without any of them.
      */
     static String getBestAvailablePresetName() {
         if (isPresetAvailable(Presets.RT_GSR.key)) {
@@ -478,14 +314,6 @@ public class Pipeline {
         PresetAssembly.assemblePresetByKeyInternal(defaultPresetName);
     }
 
-    public static void assembleNRDFSR() {
-        if (!isPresetAvailable(Presets.RT_NRD_FSR.key)) {
-            assembleBestAvailablePreset("NRD+FSR preset is unavailable.");
-            return;
-        }
-        PresetAssembly.assemblePresetByKeyInternal(Presets.RT_NRD_FSR.key);
-    }
-
     public static native void buildNative(long params);
 
     public static native void collectNativeModules();
@@ -548,7 +376,7 @@ public class Pipeline {
 
     /**
      * Shows a debug view as the picture instead of the lit world: one the shader pack lists in its configs.json
-     * ({@code debug_views}), such as Radiante PT's guide images ("albedo", "normal"...), which packs that extend it
+     * ({@code debug_views}), such as radiante-pt's guide images ("albedo", "normal"...), which packs that extend it
      * inherit. Not saved: a session's debugging never outlives it. The renderer reads it as an attribute of the ray
      * tracing module that no file lists.
      */
@@ -574,15 +402,13 @@ public class Pipeline {
         return true;
     }
 
-    /** Whether a view is chosen that the tracer in use has. One it has not would leave the picture black. */
     static boolean debugViewShown() {
-        return !DEBUG_VIEW_OFF.equals(debugView) && !(usesFlux() && FluxSettings.hasNoView(debugView));
+        return !DEBUG_VIEW_OFF.equals(debugView);
     }
 
-    /** Every view {@link #setDebugView} takes for the active pack and the tracer in use, in the pack's order. */
+    /** Every view {@link #setDebugView} takes for the active pack, in the pack's order. */
     public static List<String> availableDebugViews() {
-        return usesFlux() ? shaderPackDebugViews.stream().filter(view -> !FluxSettings.hasNoView(view)).toList()
-            : shaderPackDebugViews;
+        return shaderPackDebugViews;
     }
 
     /**
@@ -592,15 +418,15 @@ public class Pipeline {
     public static native boolean setRuntimeAttribute(String name, String value);
 
     /**
-     * Starts compiling, in the background, the shaders and ray tracing pipelines the described pipeline will need
+     * Starts compiling, in the background, the shaders and pipelines the described pipeline will need
      * (the same block {@link #buildNative(long)} takes), while frames keep using the current pipeline. False when
-     * there is nothing it can warm (no ray tracing pipeline running, another shader pack, SHaRC switched).
+     * there is nothing it can warm (no pipeline running, another shader pack).
      */
     public static native boolean prewarmNative(long params);
 
     /**
-     * Writes the newest prewarm's state into {@code out} (length 5): {@link #PREWARM_IDLE} and the other states, then
-     * shaders compiled, shaders to compile, pipelines built and pipelines to build.
+     * Writes the newest prewarm's state into {@code out} (length 3): 0 before the first, or one of the states below, then
+     * shaders compiled and shaders to compile.
      */
     public static native void prewarmStatus(int[] out);
 
@@ -610,7 +436,6 @@ public class Pipeline {
     /** TLAS instances, entity BLAS built last frame, the renderer's device memory used and its budget in MB. */
     public static native long[] sceneStats();
 
-    public static final int PREWARM_IDLE = 0;
     public static final int PREWARM_RUNNING = 1;
     public static final int PREWARM_DONE = 2;
     public static final int PREWARM_FAILED = 3;
@@ -657,7 +482,7 @@ public class Pipeline {
     public static String processPresetName(String presetName) {
         String requestedPresetName = presetName;
         if (requestedPresetName == null || requestedPresetName.isEmpty()) {
-            requestedPresetName = byDefault(Presets.RT_DLSSRR, usesFlux()).key;
+            requestedPresetName = byDefault(Presets.RT_DLSSRR).key;
         }
 
         // Checked against the enum rather than a hand written list: a preset missing from that list was silently
@@ -670,7 +495,7 @@ public class Pipeline {
             }
         }
         if (!known) {
-            requestedPresetName = byDefault(Presets.RT_DLSSRR, usesFlux()).key;
+            requestedPresetName = byDefault(Presets.RT_DLSSRR).key;
         }
 
         if (isPresetAvailable(requestedPresetName)) {
@@ -684,7 +509,7 @@ public class Pipeline {
      * Which NGX feature the DLSS module creates is decided by the preset, not by the player and not by whatever a
      * previous pipeline happened to save. Stored attribute overrides are applied after a preset is assembled, so
      * without this a pipeline saved under ray reconstruction would drag it into the preset that must not have it -
-     * DLSS would then denoise a picture NRD had already cleaned.
+     * DLSS would then denoise a picture the ray tracer had already cleaned.
      */
     static void normaliseRayReconstruction() {
         boolean wanted = Objects.equals(Presets.RT_DLSSRR.key, INSTANCE.activePresetName);
@@ -772,19 +597,10 @@ public class Pipeline {
             // a plainer preset: its shaders are not in the bundle compiled with Radiante, and building them held the
             // first safe start for minutes with nothing on screen, much like the hang it stands in for.
             INSTANCE.mode = PipelineMode.PRESET;
-            INSTANCE.flux = fluxDraws(true, null);
             assembleDefault();
             return true;
         }
         PipelineConfigStorage storage = PipelineStore.loadConfigStorage();
-        // Before anything is put together: it says what a preset is made of, and which ones there are.
-        // A new install starts with Flux. One that says nothing of a tracer was saved before there were two: it stays with
-        // the path tracer, which is what it was set up for.
-        String tracer = storage == null ? FLUX
-            : PipelineStore.storedValue(storage, RAY_TRACING_MODULE_NAME, RtAttributes.TRACER_ATTRIBUTE);
-        INSTANCE.flux = fluxDraws(FLUX.equals(tracer),
-            PipelineStore.storedValue(storage, RAY_TRACING_MODULE_NAME, RAY_TRACING_SHADER_PACK_PATH_ATTRIBUTE));
-
         if (storage == null) {
             INSTANCE.mode = PipelineMode.PRESET;
             assembleDefault();
@@ -802,27 +618,17 @@ public class Pipeline {
             assemblePreset(INSTANCE.activePresetName);
             PipelineStore.applyPresetModuleOverrides(storage.presetModules);
             normaliseRayReconstruction();
-            keepPathTracer(tracer);
             return true;
         }
 
         if (storage.pipeline != null) {
             PipelineStore.applyPipelineStorage(storage.pipeline);
-            keepPathTracer(tracer);
             return true;
         }
 
         // fallback
         assembleDefault();
-        keepPathTracer(tracer);
         return true;
-    }
-
-    /** Writes the path tracer down as the choice of an install that never made one, where the module's default is Flux. */
-    private static void keepPathTracer(String stored) {
-        if (stored == null && !host.phone()) {
-            setModuleValue(RAY_TRACING_MODULE_NAME, RtAttributes.TRACER_ATTRIBUTE, PATH_TRACER);
-        }
     }
 
     public enum PipelineMode {

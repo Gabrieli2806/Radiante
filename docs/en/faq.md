@@ -25,10 +25,11 @@ Shader packs for Iris or OptiFine do not work in Radiante: it has [shader packs 
 No. Radiante brings its own maps for 159 vanilla textures. LabPBR packs and Bedrock RTX packs (`.mcpack`) add more detail:
 see [Bedrock RTX](bedrock-rtx.md).
 
-## Radiante Flux or Radiante PT?
+## What happened to Radiante PT?
 
-Flux. It is the current ray tracer: many more frames a second with nearly the same look. Radiante PT still works, but it is
-deprecated. [Here](ray-tracers.md) you can see the same places with each one.
+Radiante had two ray tracers up to version 1.5.0. Radiante PT, the first one, is gone: Radiante Flux draws many more frames a second
+with nearly the same look, and everything new was already made for it. If you still used PT, Radiante starts with Flux and
+keeps the rest of your settings.
 
 ## How do I get more FPS?
 

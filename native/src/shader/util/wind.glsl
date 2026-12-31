@@ -2,7 +2,7 @@
 #define WIND_GLSL
 
 // Foliage wind. The pass that moves foliage (world/wind/wind_displace.comp, recorded by render/chunks.cpp) and the
-// path tracer's motion vectors both evaluate it, so the two always agree on where a leaf is and where it was.
+// ray tracer's motion vectors both evaluate it, so the two always agree on where a leaf is and where it was.
 //
 // Java marks every vertex of a swaying block with a wind code (ChunkManager, PBRVertexWriter.wind): 0 for a vertex
 // that stays put, else column * WIND_COLUMN_STRIDE + kind * WIND_KIND_STRIDE + weight. The weight, 0 to
@@ -35,7 +35,7 @@ float windFade(float distanceToCamera) {
     return 1.0 - smoothstep(WIND_FADE_START, WIND_FADE_END, distanceToCamera);
 }
 
-// Splits a wind code into its column, kind and weight. Each step is read with a margin: the path tracer's motion
+// Splits a wind code into its column, kind and weight. Each step is read with a margin: the ray tracer's motion
 // vectors interpolate the code across a triangle, which can leave it a hair under a step, where a bare floor would
 // read the column or kind below.
 void windDecode(float code, out float column, out float kind, out float weight) {

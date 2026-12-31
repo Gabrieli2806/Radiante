@@ -11,7 +11,7 @@
 #include "world/flux/flux_surface.glsl"
 #include "world/flux/flux_light.glsl"
 
-// Where the light on what the hand holds is worked out (ptHandLightPos in pt/pt_direct.glsl). The hand is drawn in front of the
+// Where the light on what the hand holds is worked out . The hand is drawn in front of the
 // eye wherever the eye is, so close to a wall it reaches into the rock: there the sun and the torches were hidden from it, and
 // lava buried behind the wall was not, which made the hand glow orange in a dark room (#7, #98). What is behind the first solid
 // block on the way from the eye is lit as if it stood just before it.
@@ -50,7 +50,7 @@ void main() {
     // Lava flows, and a pack may say that a surface is another picture every frame (hookChangesEveryFrame): the upscaler is to
     // favour this one. On a flame, a cut-out that glows and whose texture is animated (Glow.ANIMATED, a trace of vertex glow),
     // it starts over. Nothing else may: with no history a surface shows a frame's bare noise and trembles, as vines and
-    // powered rails did (pt/pt_shade_default.glsl has the same two).
+    // powered rails did.
     bool changes = false;
 #ifndef RADIANTE_HOOK_SURFACE_DEFAULT
     changes = g_hookChangesEveryFrame;

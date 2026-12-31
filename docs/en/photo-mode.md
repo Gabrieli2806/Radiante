@@ -2,7 +2,7 @@
 
 # Photo Mode
 
-Photo Mode freezes the world, frees the camera and averages frame after frame of the traced picture through a camera-traced physical thin-lens model. With **Denoiser** on (the default) it averages the denoised picture and comes out clean in a few dozen samples; off, it averages the raw path tracing for a reference picture with no denoiser in it, which needs thousands of samples before the noise is gone.
+Photo Mode freezes the world, frees the camera and averages frame after frame of the traced picture through a camera-traced physical thin-lens model. It averages the cleaned picture, so it comes out without noise in a few dozen samples.
 
 ## Opening Photo Mode
 
@@ -69,11 +69,10 @@ What the photo is cut to (the screen, `16:9`, `2.39:1`, `1.85:1`, `4:3`, `1:1` o
 
 ### Quality
 
-![Photo Mode's Quality tab: how long it gathers, the denoiser and the file](../images/ui/photo-save.png)
+![Photo Mode's Quality tab: how long it gathers and the file](../images/ui/photo-save.png)
 
 - **Draft / Good / High / Best**: how many frames are averaged (64, 256, 1024 or 4096). Good is clean in almost every scene.
 - **Resolution**: **Full to save** (the default) frames at the game's resolution and traces the photo at every pixel of the screen, for finer detail; a quarter of the frames is enough for it. **As in game** is quicker, and **Full** does it all the time. Without enough video memory the photo is saved as in game.
-- **Denoiser**: on, each frame is cleaned and then averaged. Off, the raw rays are averaged: a reference picture that needs the Best quality and minutes.
 - **Format**: PNG, EXR (linear HDR light in 16-bit float, for Blender, Darktable, DaVinci Resolve or Photoshop) or both.
 
 ## Saving

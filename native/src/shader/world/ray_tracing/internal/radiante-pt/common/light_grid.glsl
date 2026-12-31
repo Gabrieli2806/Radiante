@@ -5,7 +5,7 @@
 //
 // Uniformly picking among every emissive triangle in the 27 chunk sections around a surface wastes most shadow rays on
 // lights hidden behind walls, floors or pillars when a building or cave has dozens of lamps. Each two-block world cell
-// keeps up to seven lights that actually delivered shadowed light there, updated after the world pass from a subsampled
+// keeps up to seven lights that actually delivered shadowed light there, updated after the lamps from a subsampled
 // feedback table. Sampling draws from a defensive mixture (75% learned cell weights, 25% uniform over all reachable
 // lights) and divides by the exact combined discrete probability, so every reachable light keeps a positive PDF and the
 // converged image is unchanged.
@@ -168,18 +168,6 @@ VptLightGridCell vptLoadLightGridCell(vec3 scenePos, vec3 geometricNormal) {
         cell.count++;
     }
     return cell;
-}
-
-// Whether a light that lit this surface went out or was taken away in the last few frames. With the camera still,
-// DLSS Ray Reconstruction sees nothing move there and blends the change away: the light stayed on the ground for a
-// second or more after its lamp was gone.
-bool vptLightRecentlyLost(vec3 scenePos, vec3 geometricNormal) {
-    if (int(VPT_ADAPTIVE_LIGHT_GRID) == 0 || worldUBO.blockLightSampling == 0u) { return false; }
-    ivec3 worldCell = vptLightGridWorldCell(scenePos, geometricNormal);
-    int cellIdx = vptLightGridIndex(worldCell, vptLightGridCameraCell(worldUBO.cameraPos.xyz));
-    if (cellIdx < 0) { return false; }
-    uvec4 header = vptLightGridResolved.words[uint(cellIdx) * VPT_LIGHT_GRID_WORDS_PER_CELL];
-    return vptLightGridHeaderCell(header) == worldCell && vptLightGridRecentlyLost(header);
 }
 
 float vptLightGridProb(VptLightGridCell cell, int slot, uint index) {

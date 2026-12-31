@@ -74,7 +74,6 @@ void PostRenderModule::ensureDynamicPipelines() {
                 renderPasses_.push_back(std::move(pass));
                 break;
             }
-            case ShaderPackLoader::PassConfig::Type::RayTracing:
             case ShaderPackLoader::PassConfig::Type::Compute:
                 throw std::runtime_error("post_render stage only supports full_screen and render passes");
         }

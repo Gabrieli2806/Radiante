@@ -1,10 +1,9 @@
-#ifndef VPT_SHADOW_MISS_GLSL
-#define VPT_SHADOW_MISS_GLSL
+#ifndef VPT_CELESTIAL_LIGHT_GLSL
+#define VPT_CELESTIAL_LIGHT_GLSL
 
-// What a shadow ray that nothing stopped brings back, by its query: "unblocked" for glow-outline and block-light
-// queries, the sun or moon for celestial ones, attenuated by the atmosphere (transmittance LUT, or Bedrock's own table)
-// and by biome fog, and faded near the horizon. The shadow miss shader (world/shadow.rmiss) and the hit shaders' ray
-// queries (pt/pt_direct.glsl) both answer through it. Needs transLUT, worldUBO and skyUBO declared before it.
+// What the sun, the moon or what stands in for them sends a surface nothing shades: attenuated by the atmosphere
+// (transmittance LUT, or Bedrock's own table) and by biome fog, and faded near the horizon. Needs transLUT, worldUBO
+// and skyUBO declared before it.
 
 #include "common/celestial.glsl"
 #include "common/bedrock_atmosphere.glsl"
@@ -32,35 +31,22 @@ vec3 vptShadowCelestialRadiance(vec3 origin, vec3 toSun) {
     return (VPT_SUN_RADIANCE * worldUBO.sunBrightness) * atmosphere;
 }
 
-void vptShadowMiss(inout ShadowRay shadowRay, vec3 origin) {
-    uint query = shadowRay.pad0;
-    if (query == GLOW_OUTLINE_QUERY || query == HAND_CLEARANCE_QUERY || query == WEATHER_VIEW_QUERY) { return; }
-    if (query == BLOCK_LIGHT_QUERY || query == SKY_VISIBILITY_QUERY) {
-        shadowRay.radiance = vec3(1.0);
-        return;
-    }
-    // An underwater celestial query pays for the water it crossed only once it is known to reach the sky.
-    if (query == UNDERWATER_CELESTIAL_QUERY) {
-        shadowRay.throughput *= shadowRay.waterTransmission;
-    }
-
+// The light of the sun or the moon at the ray's origin, or of what stands in for it.
+vec3 vptCelestialLight(vec3 origin) {
     // A lightning flash takes the sun's or moon's place while it lasts (celestial.glsl).
     float lightning = lightningFlash();
     if (lightning > 1e-3) {
-        shadowRay.radiance += LIGHTNING_RADIANCE * lightning * shadowRay.throughput;
-        return;
+        return LIGHTNING_RADIANCE * lightning;
     }
 
     // The End has no sun or moon; its only sky light is the flash.
     if (worldUBO.skyType == 2) {
-        shadowRay.radiance += END_FLASH_RADIANCE * endFlashIntensity() * shadowRay.throughput;
-        return;
+        return END_FLASH_RADIANCE * endFlashIntensity();
     }
 
     // A pack's sky has the light the pack and the game give it, and neither the sun nor the moon.
     if (packSkyActive()) {
-        shadowRay.radiance += packSkySunlight() * shadowRay.throughput;
-        return;
+        return packSkySunlight();
     }
 
     vec3 toSun = celestialSunDirection();
@@ -76,24 +62,22 @@ void vptShadowMiss(inout ShadowRay shadowRay, vec3 origin) {
         // sunlit ground near white. The sky's light is left as it is, so the meter is not handed the whole cut back.
         vec3 bedrockLight = bedrockCelestialLight(toSun.y) * brightnessScale * (toSun.y >= 0.0 ? BEDROCK_SUN_SCALE : 1.0);
         bedrockLight *= biomeFogLightTransmittance(worldHeight, toSun);
-        shadowRay.radiance += bedrockLight * shadowRay.throughput;
-        return;
+        return bedrockLight;
     }
 
     vec3 light = vptShadowCelestialRadiance(origin, toSun);
     light *= biomeFogLightTransmittance(worldHeight, toSun);
 
     // Fade the light in over the last 0.3 of height above (or below) the horizon as a quarter sine, so sunrise and
-    // moonrise do not switch on. Bedrock's sun table already includes this fade, so its sun is left alone.
+    // moonrise do not switch on. (Bedrock's sun table, above, already includes this fade.)
     const float horizonBand = 0.3;
     // The height is that of the body giving the light: by night the moon's, whose path can lean apart from the sun's.
     float lightHeight = toSun.y > 0 ? toSun.y : celestialMoonDirection().y;
-    bool bedrockSun = bedrockAtmosphereActive() && toSun.y > 0;
-    if (abs(lightHeight) < horizonBand && !bedrockSun) {
+    if (abs(lightHeight) < horizonBand) {
         light *= sin(PI / (2 * horizonBand) * abs(lightHeight));
     }
 
-    shadowRay.radiance += light * shadowRay.throughput;
+    return light;
 }
 
-#endif // VPT_SHADOW_MISS_GLSL
+#endif // VPT_CELESTIAL_LIGHT_GLSL

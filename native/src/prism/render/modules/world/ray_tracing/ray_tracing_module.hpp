@@ -29,10 +29,9 @@ class WorldPrepare;
 struct WorldPrepareContext;
 struct RayTracingModuleContext;
 
-// The path tracing stage of the world pipeline. It runs the ray tracing stage of the shader pack - its ray tracing,
-// compute and full-screen passes, in the order the pack's execution script calls them - over the scene WorldPrepare
-// gathers each frame, after updating SHaRC (the radiance cache) when the pack has one, and writes the images the
-// stages after it read.
+// The ray tracing stage of the world pipeline. It runs that stage of the shader pack - its compute and full-screen
+// passes, in the order the pack's execution script calls them - over the scene WorldPrepare gathers each frame, and
+// writes the images the stages after it read. Rays are traced inside the compute passes (ray queries).
 class RayTracingModule : public WorldModule, public SharedObject<RayTracingModule> {
     friend RayTracingModuleContext;
 
@@ -45,7 +44,7 @@ class RayTracingModule : public WorldModule, public SharedObject<RayTracingModul
 
     constexpr static std::string_view NAME = "render_pipeline.module.ray_tracing.name";
     constexpr static uint32_t inputImageNum = 0;
-    constexpr static uint32_t outputImageNum = 16;
+    constexpr static uint32_t outputImageNum = 8;
 
     // The output images as the pack's passes name them, in output order: an image's index among the outputs is also
     // its binding in descriptor set 3.
@@ -57,14 +56,6 @@ class RayTracingModule : public WorldModule, public SharedObject<RayTracingModul
     constexpr static std::string_view TARGET_LINEAR_DEPTH = "out:linear_depth";
     constexpr static std::string_view TARGET_SPECULAR_HIT_DEPTH = "out:specular_hit_depth";
     constexpr static std::string_view TARGET_FIRST_HIT_DEPTH = "out:first_hit_depth";
-    constexpr static std::string_view TARGET_FIRST_HIT_DIFFUSE_DIRECT_LIGHT = "out:first_hit_diffuse_direct_light";
-    constexpr static std::string_view TARGET_FIRST_HIT_DIFFUSE_INDIRECT_LIGHT = "out:first_hit_diffuse_indirect_light";
-    constexpr static std::string_view TARGET_FIRST_HIT_SPECULAR = "out:first_hit_specular";
-    constexpr static std::string_view TARGET_FIRST_HIT_CLEAR = "out:first_hit_clear";
-    constexpr static std::string_view TARGET_FIRST_HIT_BASE_EMISSION = "out:first_hit_base_emission";
-    constexpr static std::string_view TARGET_FOG_IMAGE = "out:fog_image";
-    constexpr static std::string_view TARGET_FIRST_HIT_REFRACTION = "out:first_hit_refraction";
-    constexpr static std::string_view TARGET_FOG_TRANSMISSION = "out:fog_transmission";
 
     RayTracingModule();
 
@@ -88,10 +79,10 @@ class RayTracingModule : public WorldModule, public SharedObject<RayTracingModul
     void noteShaderPackRuntimeChange();
 
     // The background compile (see ShaderPrewarm) of what this module, built again with the attributes
-    // `attributeKVs`, will need: its passes' shaders with those settings' defines, and their ray tracing pipelines.
+    // `attributeKVs`, will need: its passes' shaders with those settings' defines.
     // Copies what it needs of the module now, so the work reads nothing the frames use; call it while no frame is
     // being recorded (under the framework's frame lock). Empty when it cannot apply: the module is not built, or the
-    // new attributes name another shader pack or switch SHaRC (the pipeline layout would differ).
+    // new attributes name another shader pack.
     ShaderPrewarm::Work preparePrewarm(const std::vector<std::string> &attributeKVs);
 
     void build() override;
@@ -105,39 +96,11 @@ class RayTracingModule : public WorldModule, public SharedObject<RayTracingModul
     void preClose() override;
 
   private:
-    // SHaRC's hash grid entries, and the threads per group of its resolve pass.
-    constexpr static uint32_t sharcCapacity = 1u << 23;
-    constexpr static uint32_t sharcResolveWorkgroupSize = 64;
     // How often a loop of the execution script may repeat before it counts as endless.
     constexpr static uint32_t executionLoopLimit = 1u << 16;
 
-    // The SHaRC parameters the shaders read (set 4, binding 0), laid out as the shaders declare them.
-    struct SharcConfigData {
-        uint32_t hashEntriesAddress[2];
-        uint32_t lockAddress[2];
-        uint32_t accumulationAddress[2];
-        uint32_t resolvedAddress[2];
-        glm::vec4 cameraPosition;
-        glm::vec4 cameraPositionPrev;
-        float sceneScale;
-        float radianceScale;
-        uint32_t accumulationFrameNum;
-        uint32_t staleFrameNumMax;
-        uint32_t capacity;
-        uint32_t frameIndex;
-        // The accumulation window of SHaRC's responsive entries (SHARC_ENABLE_RESPONSIVE_LIGHTING), which
-        // radiante-pt leaves off; this slot held the anti-firefly switch, which SHaRC 1.7 removed.
-        uint32_t responsiveFrameNum;
-        uint32_t useLockBuffer;
-        uint32_t debugMode;
-        uint32_t updateDownsampleFactor;
-    };
-    static_assert(sizeof(SharcConfigData) == 104, "SharcConfigData must keep the layout the shaders read");
-
     using ExecutionVariables = ShaderPack::ExecutionVariables;
-    using PassVariant = std::variant<std::shared_ptr<FullScreenPass>,
-                                     std::shared_ptr<RayTracingPass>,
-                                     std::shared_ptr<ComputePass>>;
+    using PassVariant = std::variant<std::shared_ptr<FullScreenPass>, std::shared_ptr<ComputePass>>;
     using TargetImages = std::array<std::shared_ptr<gpu::DeviceLocalImage>, outputImageNum>;
     using ShaderList = std::span<const std::shared_ptr<gpu::Shader>>;
 
@@ -192,39 +155,21 @@ class RayTracingModule : public WorldModule, public SharedObject<RayTracingModul
         // The shader_pack_path attribute as given (empty for the built-in pack).
         std::string shaderPackPath;
         bool jitter = true;
-        bool sharc = true;
-        uint32_t sharcDebugMode = 0;
-        float sharcSceneScale = 64.0f;
-        uint32_t sharcAccumulationFrameNum = 64;
-        uint32_t sharcStaleFrameNumMax = 256;
-        uint32_t sharcUpdateDownsampleFactor = 5;
     };
 
     void loadShaderPack();
     void initDescriptorTables();
     void initRuntimeResources();
-    void initSharc();
     void initPipelines();
     void initContexts();
 
     void addPass(const ShaderPackLoader::PassConfig &config, const std::shared_ptr<gpu::DeviceLocalBuffer> &executionBuffer);
-    void selectSharcUpdatePass();
     void makeRenderTargets(Pass &entry, FullScreenPass &pass);
 
     void collectShaders(Pass &entry, FullScreenPass &pass, std::vector<ShaderPack::ShaderCreateInfo> &requests);
-    void collectShaders(Pass &entry, RayTracingPass &pass, std::vector<ShaderPack::ShaderCreateInfo> &requests);
     void collectShaders(Pass &entry, ComputePass &pass, std::vector<ShaderPack::ShaderCreateInfo> &requests);
     void buildPass(Pass &entry, FullScreenPass &pass, ShaderList shaders);
-    void buildPass(Pass &entry, RayTracingPass &pass, ShaderList shaders);
     void buildPass(Pass &entry, ComputePass &pass, ShaderList shaders);
-    // Hands a ray tracing pass the shaders compiled for it, in the order collectShaders asked for them.
-    static void takeShaders(RayTracingPass &pass, ShaderList shaders);
-    // The pass's pipeline with all its ray generation shaders, laid out as its shader binding tables expect.
-    static std::shared_ptr<gpu::RayTracingPipeline>
-    buildRayTracingPipeline(const RayTracingPass &pass,
-                            const std::shared_ptr<gpu::DescriptorTable> &layout,
-                            const std::shared_ptr<gpu::Device> &device);
-    void uploadStaticSbts();
 
     void render(RayTracingModuleContext &context);
     void logRayQueryFrames();
@@ -234,7 +179,6 @@ class RayTracingModule : public WorldModule, public SharedObject<RayTracingModul
     void uploadExecution(const std::shared_ptr<gpu::DeviceLocalBuffer> &buffer,
                          const ExecutionVariables &variables,
                          const Frame &frame);
-    void updateSharcConfig(uint32_t frameIndex);
 
     std::shared_ptr<gpu::DeviceLocalImage> findImage(const ImageResource &resource, uint32_t frameIndex);
     Resources passResources(const ShaderPackLoader::ResourceList &inputs,
@@ -250,9 +194,7 @@ class RayTracingModule : public WorldModule, public SharedObject<RayTracingModul
                           const std::string &passName);
 
     void renderPass(Pass &entry, FullScreenPass &pass, const Frame &frame, const ExecutionVariables &variables);
-    void renderPass(Pass &entry, RayTracingPass &pass, const Frame &frame, const ExecutionVariables &variables);
     void renderPass(Pass &entry, ComputePass &pass, const Frame &frame, const ExecutionVariables &variables);
-    void renderSharcUpdate(Pass &entry, RayTracingPass &pass, const Frame &frame, const ExecutionVariables &variables);
 
     // Per frame slot.
     std::vector<TargetImages> targets_;
@@ -261,7 +203,6 @@ class RayTracingModule : public WorldModule, public SharedObject<RayTracingModul
     std::shared_ptr<gpu::Shader> fullScreenVertexShader_;
 
     std::shared_ptr<ShaderPack> shaderPack_;
-    bool hasSharcRuntime_ = false;
     std::unordered_map<std::string, ShaderPackLoader::VariableConfig> executionVariableConfigs_;
     std::unordered_map<std::string, std::string> globalVariables_;
     // The values the pack's expressions may name besides its variables, as of the frame being recorded.
@@ -273,22 +214,10 @@ class RayTracingModule : public WorldModule, public SharedObject<RayTracingModul
 
     std::vector<Pass> passes_;
     std::unordered_map<std::string, size_t> passIndices_;
-    std::optional<size_t> sharcUpdatePass_;
 
     // The barriers of the pass being recorded; kept to reuse their memory.
     std::vector<gpu::CommandBuffer::BufferMemoryBarrier> bufferBarriers_;
     std::vector<gpu::CommandBuffer::ImageMemoryBarrier> imageBarriers_;
-
-    std::shared_ptr<gpu::DeviceLocalBuffer> sharcHashEntriesBuffer_;
-    std::shared_ptr<gpu::DeviceLocalBuffer> sharcLockBuffer_;
-    std::shared_ptr<gpu::DeviceLocalBuffer> sharcAccumulationBuffer_;
-    std::shared_ptr<gpu::DeviceLocalBuffer> sharcResolvedBuffer_;
-    std::vector<std::shared_ptr<gpu::HostVisibleBuffer>> sharcConfigBuffers_;
-    glm::dvec3 sharcPreviousCamera_ = glm::dvec3(0.0);
-    bool sharcCameraKnown_ = false;
-    uint32_t sharcFrameIndex_ = 0;
-    // The downsample factor this frame's update traces with (renderSharcUpdate), which the raygen reads too.
-    uint32_t sharcDownsample_ = 5;
 
     Settings settings_;
 

@@ -66,7 +66,7 @@ void main() {
     vec4 clip = before * vec4(was, 1.0);
     vec3 previous;
     if (hand) {
-        // Fixed to the camera, not to the world, and drawn with its own field of view (main_paths.glsl). It moves by itself as
+        // Fixed to the camera, not to the world, and drawn with its own field of view. It moves by itself as
         // well, in a swing: followed where that is more than its vertices tell of a hand held still.
         clip = before * vec4(transpose(mat3(lastWorldUBO.cameraViewMat)) * (mat3(worldUBO.cameraViewMat) * at), 1.0);
         float scale = lastWorldUBO.handFovScale > 0.0 ? lastWorldUBO.handFovScale : 1.0;

@@ -2,7 +2,6 @@ package com.g2806.radiante.client.gui;
 
 import com.g2806.radiante.client.RadianteClient;
 import com.g2806.radiante.client.compat.vivecraft.VivecraftCompat;
-import com.g2806.radiante.client.pipeline.Pipeline;
 import com.g2806.radiante.client.pipeline.PipelineBuild;
 import com.g2806.radiante.platform.RadiantePlatform;
 import com.g2806.radiante.client.render.OutputResolution;
@@ -195,8 +194,12 @@ public final class PipelineWarmUp {
             PipelineCompile.showProgress(minecraft, run, Component.translatable("toast.radiante.warmup"));
             return;
         }
+        PipelineCompile.finishIfDone(minecraft);
         long millis = run.millis();
-        if (result.isEmpty()) {
+        if (run.replaced()) {
+            // The popup says so already; the pipeline that took its place is built with the first world.
+            RadianteClient.LOGGER.info("[warmup] another pipeline takes its place");
+        } else if (result.isEmpty()) {
             remember();
             RebuildToast.done(minecraft, Component.translatable("toast.radiante.warmup.done"),
                 Component.translatable("toast.radiante.warmup.done.detail"));

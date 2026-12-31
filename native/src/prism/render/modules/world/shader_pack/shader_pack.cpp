@@ -1,7 +1,6 @@
 #include "prism/render/modules/world/shader_pack/shader_pack_internal.hpp"
 
 #include "prism/render/renderer.hpp"
-#include "prism/render/tracer.hpp"
 #include "prism/util/logging.hpp"
 
 #include <algorithm>
@@ -23,15 +22,10 @@ ShaderPack::BuildConfig ShaderPack::buildConfigFromRayTracingAttributes(const st
         config.staticAttributes[key] = value;
         if (key == "render_pipeline.module.ray_tracing.attribute.shader_pack_path") {
             config.shaderPackPath = value;
-        } else if (key == "render_pipeline.module.ray_tracing.attribute.use_sharc") {
-            config.shouldUseSharc = value == "render_pipeline.true";
         } else if (key == "render_pipeline.module.ray_tracing.attribute.debug_view") {
             config.debugView = value;
-        } else if (key == "render_pipeline.module.ray_tracing.attribute.tracer") {
-            config.flux = value == "flux";
         }
     }
-    config.flux = (config.flux && tracer::fluxAvailable()) || gpu::Device::mobile();
     return config;
 }
 
@@ -41,9 +35,7 @@ bool ShaderPack::initialize(const BuildConfig &config, std::string &error) {
 
 bool ShaderPack::initialize(const BuildConfig &config,
                             std::string &error,
-                            const ShaderPackLoader::LoadOptions &given) {
-    ShaderPackLoader::LoadOptions options = given;
-    options.flux = config.flux;
+                            const ShaderPackLoader::LoadOptions &options) {
     const fs::path builtIn = builtInShaderPackPath();
     // RADIANTE_PACK_FOLDER: a pack's folder, beside the settings, in place of the chosen one. On a phone a shader is tried
     // out by copying its file there, without a new jar.
@@ -92,7 +84,6 @@ bool ShaderPack::initialize(const BuildConfig &config,
 
     initStageRuntime(rayTracingStageRuntime_, shaderPack_.rayTracingExecution);
     initStageRuntime(postRenderStageRuntime_, shaderPack_.postRenderExecution);
-    hasSharcRuntime_ = config.shouldUseSharc && shaderPack_.sharc.has_value();
     return true;
 }
 
@@ -112,7 +103,7 @@ void ShaderPack::rebuildAttributeNumbers() {
         if (names.insert(name).second) attributeNumbers_.push_back({.name = std::move(name), .value = value});
     }
     // The debug views' defines too, so an execution script runs a view's passes only while it is chosen and a
-    // texture can be sized by it (Radiante PT's radiante_debug_view is one texel otherwise).
+    // texture can be sized by it (radiante-pt's radiante_debug_view is one texel otherwise).
     std::unordered_map<std::string, std::string> views;
     ShaderPackLoader::addDebugViewDefinitions(shaderPack_.debugViews, debugView_, views);
     for (const auto &[name, value] : views) {
@@ -133,21 +124,8 @@ const ShaderPackLoader::ShaderPack &ShaderPack::shaderPack() const {
     return shaderPack_;
 }
 
-bool ShaderPack::hasSharcRuntime() const {
-    return hasSharcRuntime_;
-}
-
 const std::array<glm::vec4, PRISM_PACK_PARAM_COUNT> &ShaderPack::runtimeValues() const {
     return runtimeValues_;
-}
-
-std::optional<uint32_t> ShaderPack::runtimeSlot(const std::string &name) const {
-    for (const auto &attribute : shaderPack_.attributes) {
-        if (attribute.name != name) continue;
-        if (!attribute.runtime) return std::nullopt;
-        return attribute.runtimeSlot;
-    }
-    return std::nullopt;
 }
 
 bool ShaderPack::setRuntimeAttribute(const std::string &name,

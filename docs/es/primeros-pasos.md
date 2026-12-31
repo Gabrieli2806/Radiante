@@ -17,15 +17,15 @@ Java de 32 bits no están soportados: ahí el juego arranca con el renderizador 
 
 ### GPU
 
-Hace falta trazado de rayos en Vulkan (`VK_KHR_ray_tracing_pipeline` y `VK_KHR_acceleration_structure`). No hay modo
+Hace falta trazado de rayos en Vulkan (`VK_KHR_ray_query` y `VK_KHR_acceleration_structure`). No hay modo
 por software.
 
 | | NVIDIA | AMD | Intel |
 |---|---|---|---|
 | Tarjetas | RTX 20 o más nueva | RX 6000 o más nueva | Arc |
 | FSR (escalado, generación de fotogramas) | Incluido | Incluido | Incluido |
-| DLSS (escalado, Reconstrucción de Rayos, generación de fotogramas) | En los controladores NVIDIA recientes, o se descarga en el juego | — | — |
-| XeSS (solo Windows) | Si el driver pasa la comprobación de XeSS | Igual | Recomendado |
+| DLSS (escalado, Reconstrucción de Rayos, generación de fotogramas) | En los controladores NVIDIA recientes | — | — |
+| XeSS (solo Windows) | Con [un archivo que añades tú](escaladores.md#añadir-xess), si el driver pasa la comprobación de XeSS | Igual | Igual, recomendado |
 | NVIDIA Reflex | Con un driver reciente | — | — |
 
 NVIDIA es el objetivo principal: DLSS con Reconstrucción de Rayos da la imagen más limpia. AMD e Intel funcionan,
@@ -84,9 +84,8 @@ o [GitHub](https://github.com/Gabrieli2806/Radiante/releases).
 2. **Los shaders se compilan en segundo plano.** Un aviso arriba a la derecha muestra el progreso, unos segundos
    después del menú principal. Solo vuelve a pasar tras una actualización o un driver nuevo. Puedes usar los menús
    mientras tanto.
-3. **Se ofrece DLSS o XeSS.** FSR viene incluido. En NVIDIA una ventana ofrece DLSS (~115 MB); en Intel (Windows),
-   XeSS (~73 MB). Descárgalo, déjalo para luego o que no vuelva a preguntar. Ver [Escaladores](escaladores.md).
-4. **Entra en un mundo.** Radiante se activa con el aspecto de Bedrock RTX.
+3. **Entra en un mundo.** Radiante se activa con el aspecto de Bedrock RTX, y con DLSS si tu controlador de NVIDIA lo trae o
+   con FSR si no. No se descarga nada. Ver [Escaladores](escaladores.md).
 
 Si en vez de eso aparece otra pantalla:
 

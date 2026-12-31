@@ -25,7 +25,7 @@ layout(set = 5, binding = 60, rgba16f) uniform FLUX_AIR_LIGHT_ACCESS image3D flu
 #endif
 
 // With the camera under water the grid holds the sun in that: shafts through the waves (Underwater Light Rays; waterGodRays
-// in pt/pt_volumetric.glsl), as far as those reach.
+//), as far as those reach.
 const float FLUX_WATER_SHAFTS = 48.0;
 bool fluxAirWet() {
     return worldUBO.skyType == 1 && skyUBO.cameraSubmersionType == 1 && skyUBO.hasBlindnessOrDarkness == 0 &&
@@ -80,7 +80,7 @@ vec2 fluxAirAcross(ivec2 pixel) {
 }
 
 // The air's own haze over the distance (aerialPerspective in common/biome_haze.glsl): far land fades towards the sky behind
-// it, in every fog mode, as at the end of world/main/main_fog.glsl.
+// it, in every fog mode.
 void fluxDistance(vec3 direction, float distance, inout vec3 through, inout vec3 added) {
     if (VPT_AERIAL_PERSPECTIVE <= 0.0 || distance >= INF_DISTANCE) { return; }
     // Radiante's own air, with Bedrock's fog off, hazes the distance already.
@@ -118,7 +118,6 @@ void fluxAir(vec3 direction, float distance, float open, vec2 across, out vec3 t
     bool sky = distance >= INF_DISTANCE;
     float fogDensity = 2.0 / max(worldUBO.fogEnd - worldUBO.fogStart, 0.01);
     if (skyUBO.hasBlindnessOrDarkness > 0) {
-        // As world/main/main_fog.glsl has it.
         float reach = 1.0 - 0.5 * skyUBO.fogControls.y;
         float from = worldUBO.fogStart * reach;
         float to = worldUBO.fogEnd * reach;

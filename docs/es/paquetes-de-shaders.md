@@ -2,8 +2,8 @@
 
 Idiomas: **ES** · [EN](../en/shader-packs.md)
 
-Un paquete de shaders es el path tracer que usa Radiante: un zip con shaders GLSL y un `configs.json`. Radiante trae
-Radiante PT y un paquete construido sobre él, Pixelated Lighting; los jugadores añaden otros en `radiante/shaderpacks/` y los eligen en **Paquetes de shaders** dentro de los
+Un paquete de shaders es cómo dibuja Radiante el mundo: un zip con shaders GLSL y un `configs.json`. Radiante trae el suyo,
+Radiante Flux (`radiante-pt` para los demás paquetes), y uno construido sobre él, Pixelated Lighting; los jugadores añaden otros en `radiante/shaderpacks/` y los eligen en **Paquetes de shaders** dentro de los
 ajustes de Radiante ([opciones](opciones.md#paquetes-de-shaders)).
 
 Esta página es para quien hace paquetes, tal como está hoy. El soporte de paquetes es nuevo: la interfaz sobre la que se
@@ -13,10 +13,10 @@ y cómo los paquetes seguirán funcionando entre versiones, está en el [diseño
 
 ## Empieza desde un ejemplo
 
-Un paquete se construye sobre Radiante PT y solo contiene lo que cambia. Hay dos ejemplos en el repositorio,
+Un paquete se construye sobre radiante-pt y solo contiene lo que cambia. Hay dos ejemplos en el repositorio,
 [`examples/shaderpacks/`](../../examples/shaderpacks/): `radiante-example` (un gradeo de color, luz a través de las
 hojas, tonos del agua y del cielo) e `inkwell` (aspecto de cómic: luz en bandas, colores de póster, contornos de
-tinta). Un paquete también puede limitarse a dar otros valores por defecto a los ajustes de Radiante PT y corregir la
+tinta). Un paquete también puede limitarse a dar otros valores por defecto a los ajustes de radiante-pt y corregir la
 imagen, la forma más sencilla de hacer un aspecto propio. `pixelated-lighting`, que viene con Radiante como paquete incluido, cambia de dónde
 salen los rayos de sombra y de reflejo (abajo).
 
@@ -128,45 +128,48 @@ Una o dos frases: cómo se ve y para quién es.
 `radiante-example` tiene una página con un ejemplo de cada cosa para copiar; Aether tiene una terminada, en dos idiomas.
 Un cambio en la página de un paquete en carpeta se ve tras **Actualizar**.
 
-## Construir sobre Radiante PT: `extends`
+## Construir sobre radiante-pt: `extends`
 
-Con `"extends": "radiante-pt"` (o `"radiante-pt@1"`, la versión de los hooks de Radiante PT para la que está hecho) en
-el manifiesto, Radiante pone Radiante PT debajo del paquete al cargarlo:
+Con `"extends": "radiante-pt"` (o `"radiante-pt@1"`, la versión de los hooks de radiante-pt para la que está hecho) en
+el manifiesto, Radiante pone radiante-pt debajo del paquete al cargarlo:
 
-- **Archivos**: los de Radiante PT y encima los tuyos. Un archivo en la misma ruta sustituye al de Radiante PT.
+- **Archivos**: los de radiante-pt y encima los tuyos. Un archivo en la misma ruta sustituye al de radiante-pt.
 - **`configs.json`**: se combina. Atributos, texturas, buffers y pases se emparejan por `name`: los tuyos se añaden, y
-  una entrada con el nombre de una de Radiante PT solo cambia los campos que des (`{"name": "...", "default_value":
+  una entrada con el nombre de una de radiante-pt solo cambia los campos que des (`{"name": "...", "default_value":
   "..."}` cambia un valor por defecto). Un pase nuevo se ejecuta al final de su etapa salvo que diga `"before"` o
   `"after"` otro pase. Las variables del script (`global_variables`) se emparejan por nombre; los `commands` que des
-  sustituyen a los de Radiante PT, y un comando `{"base": true}` entre ellos ejecuta ahí los de Radiante PT.
-- **`lang/*.lang`**: los nombres de Radiante PT y después los tuyos.
+  sustituyen a los de radiante-pt, y un comando `{"base": true}` entre ellos ejecuta ahí los de radiante-pt.
+- **`lang/*.lang`**: los nombres de radiante-pt y después los tuyos.
 
 Las reglas exactas están en el [diseño, sección 5](../dev/shader-packs.md#5-inheritance-and-hook-points) (en
 inglés).
 
-Con [Radiante Flux](opciones/calidad-y-escalado.md#los-trazadores) (el de por defecto), que es lo único que hay en un teléfono
-Android, el mundo se dibuja con otros pases más pequeños, la sección `"ray_query"` de su
-`configs.json`. Un paquete que lo extiende los recibe también, y sus hooks cuentan ahí igual que en Radiante PT. Lo que
-un paquete cambia en las señales que Radiante PT da a NRD (un limpiador de ruido propio) ahí no tiene sobre qué actuar. Un
-paquete que sustituye archivos que solo lee Radiante PT (en `pt/`, o en `world/` fuera de `world/flux/`) lo dibuja Radiante PT
-aunque esté elegido Flux, así que se ve como lo hiciste; la pantalla de paquetes de shaders lo dice. Si el tuyo funciona en los
-dos, dilo con `"flux?"` en `"requires": {"features": [...]}`. Un paquete que no extiende Radiante PT
-necesita para él su propia sección `"ray_query"`; sin ella lo dibuja Radiante PT, y en un teléfono se rechaza.
+Los rayos se trazan dentro de shaders de cómputo (ray queries), igual en ordenadores y en teléfonos Android. El mundo lo dibujan
+muchos pases pequeños, todos en `world/flux/` y listados en `"passes"` y `"execution"` del `configs.json` de radiante-pt; sus
+nombres empiezan por `flux_`, y un pase tuyo puede ir `"before"` (antes) o `"after"` (después) de cualquiera.
+
+> [!NOTE]
+> **Paquetes hechos para Radiante PT.** Hasta la versión 1.5.0 Radiante tenía un segundo trazador, Radiante PT, y algunos paquetes
+> cambiaban sus archivos. Ya no está. Los hooks, los ajustes, las texturas y los pases de un paquete funcionan como antes. Los
+> archivos en `pt/`, o en `world/` fuera de `world/flux/`, ya no los lee nadie, y la pantalla de paquetes de shaders se lo dice
+> al jugador; si el paquete también está hecho para Flux, dilo con `"flux?"` en `"requires": {"features": [...]}` y ese aviso se
+> va. Un paquete con un pipeline de trazado propio (un pase de tipo `ray_tracing`), o que necesita `denoiser_signals`, no se puede
+> usar.
 
 ## Hooks
 
-Radiante PT llama a una pequeña función en los sitios que un paquete suele querer cambiar. Cada una es un archivo en
-`hooks/` que en Radiante PT no hace nada; pon tu propio archivo en la misma ruta:
+radiante-pt llama a una pequeña función en los sitios que un paquete suele querer cambiar. Cada una es un archivo en
+`hooks/` que en radiante-pt no hace nada; pon tu propio archivo en la misma ruta:
 
 | Archivo | Función | Qué puedes hacer ahí |
 | --- | --- | --- |
 | `hooks/surface.glsl` | `hookSurface(inout SampledSurface surface, uint surfaceFlags, uint bounce)` | Cambiar el color, la rugosidad, la normal o el brillo de una superficie tras leer sus texturas. `radianteIsLeaves(surfaceFlags)` y las demás pruebas de `radiante/v1/surface.glsl` dicen qué se golpeó. `hookTexelCentre(surface.uv, surface.worldPos)` da el centro del texel golpeado; mover `surface.worldPos` ahí y ajustar `g_hookViewDir` ilumina y refleja por texel (mira el paquete Pixelated Lighting). Algo que cambia solo en cada fotograma (un parpadeo, un brillo) llama a `hookChangesEveryFrame()`, para que DLSS Ray Reconstruction no lo borre mientras la cámara está quieta |
-| `hooks/ray_origins.glsl` | `vec3 hookShadowOffset()`, `vec3 hookReflectionOffset()` y, opcional, `float hookShadowSoftness()` (1 deja las sombras suaves del sol y la luna de radiante-pt, 0 las hace duras; el archivo que la tiene lo dice con `#define RADIANTE_HOOK_SHADOW_SOFTNESS 1`). También opcionales, cada una con su define: `bool hookPlayerShadow(uint light)` (`RADIANTE_HOOK_PLAYER_SHADOWS`) dice si el cuerpo del propio jugador tapa `RADIANTE_PLAYER_BLOCK_LIGHT`, `RADIANTE_PLAYER_HELD_LIGHT` o `RADIANTE_PLAYER_BOUNCE` en primera persona, donde si no solo el sol le da sombra, y `vec3 hookHeldLightPosition(vec3 position)` (`RADIANTE_HOOK_HELD_LIGHT_POSITION`) de dónde sale la luz de lo que lleva en la mano | Mover de dónde salen los rayos de sombra y de reflejo de un impacto, aparte de dónde se ilumina: los rayos de sombra del sol, de las luces de bloque y de las luces en la mano (apuntando a la misma luz), el lóbulo de reflejo, el reflejo del agua y del cristal y los espejos (girados a la vista del punto movido; da a `material_state` `"depth": 4` en tus `textures`). Devuelve desplazamientos desde el impacto, calculados en `hookSurface`; cero deja los de Radiante PT. Mira Pixelated Lighting |
-| `hooks/rain_surface.glsl` | `vec3 hookRainPosition(vec3 worldPos)`, `float hookPuddleEdge(float puddle)` | Dónde se calculan los charcos y los anillos de las gotas de lluvia (relativo a la cámara; devuélvelo igual para dejar los de Radiante PT) y lo duro que es el borde de un charco. Mira Pixelated Lighting |
+| `hooks/ray_origins.glsl` | `vec3 hookShadowOffset()`, `vec3 hookReflectionOffset()` y, opcional, `float hookShadowSoftness()` (1 deja las sombras suaves del sol y la luna de radiante-pt, 0 las hace duras; el archivo que la tiene lo dice con `#define RADIANTE_HOOK_SHADOW_SOFTNESS 1`). También opcionales, cada una con su define: `bool hookPlayerShadow(uint light)` (`RADIANTE_HOOK_PLAYER_SHADOWS`) dice si el cuerpo del propio jugador tapa `RADIANTE_PLAYER_BLOCK_LIGHT`, `RADIANTE_PLAYER_HELD_LIGHT` o `RADIANTE_PLAYER_BOUNCE` en primera persona, donde si no solo el sol le da sombra, y `vec3 hookHeldLightPosition(vec3 position)` (`RADIANTE_HOOK_HELD_LIGHT_POSITION`) de dónde sale la luz de lo que lleva en la mano | Mover de dónde salen los rayos de sombra y de reflejo de un impacto, aparte de dónde se ilumina: los rayos de sombra del sol, de las luces de bloque y de las luces en la mano (apuntando a la misma luz), el lóbulo de reflejo, el reflejo del agua y del cristal y los espejos (girados a la vista del punto movido; da a `material_state` `"depth": 4` en tus `textures`). Devuelve desplazamientos desde el impacto, calculados en `hookSurface`; cero deja los de radiante-pt. Mira Pixelated Lighting |
+| `hooks/rain_surface.glsl` | `vec3 hookRainPosition(vec3 worldPos)`, `float hookPuddleEdge(float puddle)` | Dónde se calculan los charcos y los anillos de las gotas de lluvia (relativo a la cámara; devuélvelo igual para dejar los de radiante-pt) y lo duro que es el borde de un charco. Mira Pixelated Lighting |
 | `hooks/footprints.glsl` | `hookFootprints(inout float soft, inout float packed, inout float slush, inout float snow, inout float wet, inout float rim, vec3 position, uint surfaceFlags)` | Las huellas de jugadores y mobs, cada una de 0 a 1: pisadas en arena y barro (`soft`), nieve apisonada, aguanieve, nieve y agua llevadas a un suelo, y el borde de la huella. Escálalas para huellas más hondas o más tenues, o déjalas en 0 y dibuja las tuyas en `hookSurface`. Mira Aether |
-| `hooks/glass_frost.glsl` | `hookGlassFrost(inout float growth, vec3 position)` | Cuánto ha crecido la escarcha de las ventanas, de 0 a 1: Radiante PT la hace crecer mientras nieva; hazla crecer en otros momentos (Aether: en noches frías y despejadas) o nunca. Su color es cosa de `hookSurface`, donde `radianteIsGlassFrost(surfaceFlags)` reconoce un píxel de escarcha |
+| `hooks/glass_frost.glsl` | `hookGlassFrost(inout float growth, vec3 position)` | Cuánto ha crecido la escarcha de las ventanas, de 0 a 1: radiante-pt la hace crecer mientras nieva; hazla crecer en otros momentos (Aether: en noches frías y despejadas) o nunca. Su color es cosa de `hookSurface`, donde `radianteIsGlassFrost(surfaceFlags)` reconoce un píxel de escarcha |
 | `hooks/falling_weather.glsl` | `hookFallingWeather(inout vec3 light, inout vec3 tint, float coverage, vec3 position, bool snow)` | Cómo se ven la lluvia y la nieve al caer: la luz que añade una gota o un copo y lo que deja pasar de lo que hay detrás (`snow` dice cuál). Radiante pone lo que la cámara ve de ellas sobre la imagen terminada, después del denoiser, así que nunca se emborronan. Mira Neon Dusk, cuya lluvia y nieve brillan |
-| `hooks/weather_surface.glsl` | `hookWeatherSurface(inout float wetness, inout float puddle, inout float frost, inout float snow, vec3 position, vec3 normal, uint surfaceFlags, vec2 exposure)` | Tu propia lluvia y nieve en cualquier superficie y con cualquier clima: cambia cuánto se moja, cuánta agua estancada, escarcha y nieve pone Radiante PT (cada una de 0 a 1), ponlas donde y cuando él no las pone (cuevas húmedas, escarcha de noche, nieve en cualquier bioma), o déjalas en 0 y dibuja las tuyas en `hookSurface`; `exposure` es cuán expuesta está la cara a la lluvia (x) y a la nieve (y) |
+| `hooks/weather_surface.glsl` | `hookWeatherSurface(inout float wetness, inout float puddle, inout float frost, inout float snow, vec3 position, vec3 normal, uint surfaceFlags, vec2 exposure)` | Tu propia lluvia y nieve en cualquier superficie y con cualquier clima: cambia cuánto se moja, cuánta agua estancada, escarcha y nieve pone radiante-pt (cada una de 0 a 1), ponlas donde y cuando él no las pone (cuevas húmedas, escarcha de noche, nieve en cualquier bioma), o déjalas en 0 y dibuja las tuyas en `hookSurface`; `exposure` es cuán expuesta está la cara a la lluvia (x) y a la nieve (y) |
 | `hooks/direct_light.glsl` | `hookDirectLight(SampledSurface surface, vec3 viewDir, vec3 lightDir, float NoL, inout vec3 lightBRDF)` | Cambiar cómo iluminan el sol y la luna una superficie (bandas de cel, luz a través de las hojas cuando `NoL < 0`) |
 | `hooks/water.glsl` | `hookWaterAbsorption(inout vec3 extinction)` | Color del agua: lo rápido que se absorbe cada color |
 | `hooks/sky.glsl` | `hookSky(inout vec3 radiance, vec3 direction)` | Color del cielo; también tiñe la luz que da el cielo |
@@ -186,11 +189,11 @@ Radiante PT llama a una pequeña función en los sitios que un paquete suele que
 
 Mantén la guarda `#ifndef`/`#define` del archivo y no copies el define `RADIANTE_HOOK_..._DEFAULT` que tiene el archivo
 por defecto. Los ajustes de tu paquete son defines de GLSL, usables en cualquier hook. Déjalos fijos al compilar salvo
-que deban cambiar en vivo: Radiante PT solo deja a un paquete dos ajustes `"runtime": true`. Un archivo de hook sigue
-solo las actualizaciones de Radiante PT, cosa que un archivo de sombreado copiado no hace.
+que deban cambiar en vivo: radiante-pt solo deja a un paquete dos ajustes `"runtime": true`. Un archivo de hook sigue
+solo las actualizaciones de radiante-pt, cosa que un archivo de sombreado copiado no hace.
 
 Las hojas y plantas que se mecen con el viento se mueven fuera del paquete, así que no hay hook para ello; un paquete
-puede activar el Viento de Radiante PT por defecto (`{"name": "render_pipeline.module.ray_tracing.attribute.wind",
+puede activar el Viento de radiante-pt por defecto (`{"name": "render_pipeline.module.ray_tracing.attribute.wind",
 "default_value": "render_pipeline.true"}` en sus atributos) y ajustar `wind_strength` igual.
 
 ### Clima, bioma y hora del día
@@ -225,7 +228,7 @@ explica cómo calcular su valor a partir de su id. Por ejemplo, una aurora solo 
 ### Ajustes en vivo, bloom y efectos de lente en el gradeo
 
 Un atributo con `"runtime": true` cambia sin recompilar, tanto en los shaders de ray tracing como en los pases de
-post: su define lee el uniform del mundo (`worldUBO.packParams`, 256 huecos; Radiante PT usa unos 60). Como el valor
+post: su define lee el uniform del mundo (`worldUBO.packParams`, 256 huecos; radiante-pt usa unos 60). Como el valor
 se lee mientras corre el shader, se prueba con `if`, no con `#if`: `if (int(MY_PALETTE) > 1) { ... }`. La paleta y el
 tramado de Pixelated Lighting y el gradeo del port de Mellow funcionan así.
 
@@ -248,8 +251,8 @@ ejemplo hace las tres cosas, cada intensidad como ajuste en vivo.
 
 ## Tu página de ajustes
 
-Los ajustes que añade tu paquete (los atributos que Radiante PT no tiene) tienen una página propia en los ajustes de
-Radiante, con el nombre y el icono del paquete; los ajustes de Radiante PT siguen en las páginas de Radiante. Todas
+Los ajustes que añade tu paquete (los atributos que radiante-pt no tiene) tienen una página propia en los ajustes de
+Radiante, con el nombre y el icono del paquete; los ajustes de radiante-pt siguen en las páginas de Radiante. Todas
 las claves de abajo son opcionales, el renderizador las ignora, y una clave con un valor del tipo equivocado se salta
 con una línea en el registro:
 
@@ -295,9 +298,9 @@ cuál está en uso:
 ]
 ```
 
-Los **ajustes de Radiante PT** empiezan en los valores por defecto de Radiante PT, el aspecto Bedrock RTX, en un
+Los **ajustes de radiante-pt** empiezan en los valores por defecto de radiante-pt, el aspecto Bedrock RTX, en un
 paquete hecho sobre él. Para que uno empiece en otro valor, ponlo en tu `configs.json` con el mismo nombre y otro valor
-por defecto; el resto de la entrada viene de Radiante PT
+por defecto; el resto de la entrada viene de radiante-pt
 (`{"name": "render_pipeline.module.ray_tracing.attribute.sun_glow", "default_value": "0.5"}`). El jugador puede
 cambiarlo igual. El ejemplo `mellow-port` activa así el Viento. El mapeo de tonos (exposición,
 contraste, saturación, bloom) no es del paquete: cambia la imagen en `hooks/post_grade.glsl`.
@@ -318,15 +321,11 @@ Pon el paquete en `radiante/shaderpacks/` como carpeta, no como zip, y elígelo.
   la carpeta (el activo si no das nombre) sin cambiar a él, y escribe el informe en el chat.
 - **Vistas de depuración**: `/radiante debug view <vista>` muestra una de las imágenes del fotograma en lugar de la
   imagen final: `albedo`, `normal`, `roughness`, `metallic`, `emission`, `depth`, `motion` (vectores de movimiento) o
-  `flags` (el tipo de superficie: agua, lava, cristal, hojas, plantas...). Los mapas de calor `anyhit` y `bounces`
-  muestran las ejecuciones any-hit por píxel en el rayo de cámara y los rayos tras él, de azul con 1 a rojo con 16 o más.
-  `/radiante debug view off` vuelve a la
-  normal; sin vista, las lista. Radiante Flux las tiene todas menos los mapas de calor, `rain`, `sharc` y `raw_specular`.
-  La vista no se guarda.
+  `flags` (el tipo de superficie: agua, lava, cristal, hojas, plantas...). `/radiante debug view off` vuelve a la imagen; sin vista, las lista todas. La vista no se guarda.
 - Tus propias vistas: lístalas en `configs.json`,
   `"debug_views": [{"name": "wetness", "define": "MY_DEBUG_WET"}]`. El define vale 0, y 1 (o `"value"`) mientras esa
   vista está elegida, así que `#if MY_DEBUG_WET` en cualquier shader muestra lo que quieras, por ejemplo en
-  `hookPostGrade`. Un paquete que extiende Radiante PT conserva sus vistas y añade las suyas.
+  `hookPostGrade`. Un paquete que extiende radiante-pt conserva sus vistas y añade las suyas.
 
 ## Comprobar un paquete sin el juego
 
@@ -345,7 +344,7 @@ herramientas de `native/src/tools/`: los errores salen con archivo y línea, com
 | Página de ajustes | `configs.json`, claves de los atributos, `"presets"` | Grupos, orden, descripciones, coste, preajustes ([arriba](#tu-página-de-ajustes)) |
 | Pases | `configs.json`, `"passes"` | Pases de ray tracing, compute y pantalla completa, por ejemplo un gradeo después del tone mapping |
 | Shaders | las carpetas del paquete, `hooks/` | GLSL, se compilan al elegir el paquete |
-| Base | `configs.json`, `"radiante"`, `"extends"` | `radiante-pt@1`: Radiante PT debajo del paquete |
+| Base | `configs.json`, `"radiante"`, `"extends"` | `radiante-pt@1`: radiante-pt debajo del paquete |
 
 Ayudas útiles: qué golpeó un rayo, con `#include <radiante/v1/surface.glsl>` (`radianteIsLeaves`, `radianteIsPlant`,
 `radianteIsWater`, `radianteIsGlass` y una para cada otro tipo de superficie), siempre la del Radiante en el que corre
@@ -366,88 +365,28 @@ layout(set = RADIANTE_PACK_SET_RAY_TRACING, binding = RADIANTE_TEXTURE_MY_NOISE)
 `RADIANTE_PACK_SET_RAY_TRACING` en un hook de los shaders del mundo y `RADIANTE_PACK_SET_POST` en un pase de post o en
 `hooks/post_grade.glsl`. Así el paquete no contiene ningún número que un Radiante posterior pueda ocupar.
 
-Los números escritos a mano siguen funcionando, del 64 al 119: un paquete que extiende Radiante PT comparte los
-números con él, Radiante PT se queda con los más bajos y del 120 en adelante, y dos recursos en el mismo número
+Los números escritos a mano siguen funcionando, del 64 al 119: un paquete que extiende radiante-pt comparte los
+números con él, radiante-pt se queda con los más bajos y del 120 en adelante, y dos recursos en el mismo número
 impiden que el paquete cargue.
 
 Un ajuste `vec3` aparece en los ajustes del paquete como tres deslizadores, uno por canal, de 0 a 4. Un paquete con pases propios declara esos uniforms
 con `#include <radiante/v1/uniforms.glsl>`: `RadianteWorld` (la cámara, la niebla, las luces de las manos, el viento,
 sus ajustes en vivo) y `RadianteSky` (el sol y la luna, el clima, el bioma, el agua).
 
-### Un reductor de ruido propio
-
-En los pipelines sin DLSS Ray Reconstruction, Radiante limpia el ruido con NRD. Un paquete puede hacerlo él mismo: pases
-de compute que corren después de trazar el mundo, guardan lo que necesitan de un fotograma a otro en texturas propias y
-escriben la imagen terminada. El ejemplo `own-denoiser` es uno completo (SVGF, con un historial que se abandona tan
-rápido como cambia la luz), en cuatro shaders cortos.
-
-- **Que corra solo ahí.** `VPT_NRD_SIGNALS` vale 1 mientras el pipeline tiene NRD. Úsalo como condición en el script y
-  para que tus texturas midan un texel cuando no: `"width": "if(VPT_NRD_SIGNALS, RENDER_WIDTH, 1)"`.
-- **Después de todo lo demás.** En `"execution"`, `"commands": [{"base": true}, ...]` ejecuta primero el script de
-  Radiante PT y luego tus pases. `"while"` repite un pase; una variable del script es un define en cada shader, con el
-  valor que tiene en esa pasada.
-- **Avisa.** Escribe la imagen en `out:first_hit_clear` con alfa 1. NRD deja ese píxel como está.
-- **Guarda el historial** en texturas con `"shared": true`, con una capa para este fotograma y otra para el anterior, y
-  una variable que las intercambie.
-
-Lo que un pase de compute encuentra en el set 3, a la resolución a la que se traza el mundo:
-
-| Enlace | Imagen | Contiene |
-| --- | --- | --- |
-| 1 | `out:diffuse_albedo_metallic` | rgb el color difuso |
-| 2 | `out:specular_albedo` | rgb el color especular; a por encima de 0.9: aquí se acaba de apagar una luz, descarta el historial |
-| 3 | `out:normal_roughness` | xyz la normal en el mundo, w la rugosidad |
-| 4 | `out:motion_vector` | dónde estaba el píxel en el fotograma anterior menos dónde está, en píxeles |
-| 5 | `out:linear_depth` | la profundidad a lo largo del eje de la cámara, en bloques; más de 60000 es el cielo |
-| 6 | `out:specular_hit_depth` | hasta dónde llegó el rayo reflejado |
-| 8 | `out:first_hit_diffuse_direct_light` | rgb la luz del sol y de las lámparas |
-| 9 | `out:first_hit_diffuse_indirect_light` | rgb la luz rebotada, a desde qué distancia vino (0: el rayo de este fotograma fue al reflejo) |
-| 10 | `out:first_hit_specular` | rgb la luz reflejada |
-| 11 | `out:first_hit_clear` | un color ya terminado, donde su alfa pasa de 0 |
-| 12 | `out:first_hit_base_emission` | rgb por a: luz sin ruido, se suma al final |
-| 13 | `out:fog_image` | rgb la luz de la niebla, a lo que deja pasar; -1 sin niebla, -2 una de color que añade Radiante |
-| 14 | `out:first_hit_refraction` | rgb luz vista a través de la superficie; a desde 2 marca el agua, por debajo de -2 el cristal |
-
-Divide la luz por el color de su superficie antes de desenfocarla y multiplícala después, o se borran las texturas.
-
-**El agua** son dos imágenes en un píxel, lo que refleja y lo que hay debajo, y cada una se limpia por separado. Donde
-el alfa de `first_hit_refraction` es 2 o más, restándole 2 dice cuáles muestran una superficie (1 el reflejo, 2 lo que
-hay bajo el agua; una vista del cielo no tiene ruido), y las imágenes las guardan en lugar de lo anterior:
-
-| | El reflejo | Bajo el agua |
-| --- | --- | --- |
-| Luz | `first_hit_specular` rgb | `first_hit_refraction` rgb |
-| Color de la superficie | `first_hit_clear` rgb | `diffuse_albedo_metallic` rgb |
-| Su normal (octaédrica) | `specular_albedo` rg, desde 0..1 | `first_hit_diffuse_direct_light` xy |
-| Profundidad a la que aparece | `first_hit_diffuse_direct_light` w | `first_hit_diffuse_direct_light` z |
-| Movimiento | `first_hit_diffuse_indirect_light` zw | `first_hit_diffuse_indirect_light` xy |
-
-**Cristal** delante de una superficie: donde el alfa de `first_hit_refraction` baja de -2, su rgb es lo que refleja el
-cristal, que hay que sumar a la imagen, y los canales libres describen la superficie reflejada: su color en
-`first_hit_clear` rgb, la profundidad a la que aparece como -2 menos ese alfa, su movimiento en los alfas de
-`first_hit_diffuse_direct_light` (x) y `first_hit_specular` (y), y su normal en el alfa de `diffuse_albedo_metallic`:
-por 255 es x + 15 y, cada una de 0 a 14 para -1 a 1 de la normal octaédrica.
-
-Pon `denoiser_signals` en `"requires"`: las versiones anteriores de Radiante no separan la luz así,
-y con eso sabe Radiante que debe avisar al jugador, en la pantalla de paquetes y en el propio ajuste, de que con
-Reconstrucción de Rayos activada DLSS limpia el ruido en su lugar. El resto del paquete funciona igual. Estas imágenes son
-de Radiante PT y aún no forman parte de `radiante/v1`, así que un Radiante posterior puede cambiarlas.
-
 ## Si algo falla
 
-- Un paquete que no carga o no compila se cambia por Radiante PT, y los mensajes del compilador (archivo y línea)
+- Un paquete que no carga o no compila se cambia por radiante-pt, y los mensajes del compilador (archivo y línea)
   aparecen bajo la lista. **Copiar error** los copia. Un cambio en un paquete de carpeta que no compila no se llega a
   construir: el paquete que estaba en marcha se queda.
-- Si el juego se cierra probando un paquete, el siguiente inicio vuelve a Radiante PT y dice qué paquete era.
-- Los ajustes se guardan por paquete, así que un paquete empieza con sus propios valores, no con los de Radiante PT.
+- Si el juego se cierra probando un paquete, el siguiente inicio vuelve a Radiante Flux y dice qué paquete era.
+- Los ajustes se guardan por paquete, así que un paquete empieza con sus propios valores, no con los de radiante-pt.
 - Un paquete hecho para otro Radiante (`extends` de otra base o versión de hooks, un `api_version` más nuevo, o
   `"requires": {"radiante": ">=..."}` que esta versión no cumple) aparece con el motivo y no se puede elegir.
 - Mejor que un número de versión: nombra lo que usa tu paquete en `"requires": {"features": [...]}`, entre `noise`
   (`radiante/v1/noise.glsl`), `clock` (`radianteTime`, `radianteFrame`), `player_state` (`radianteHealth`...),
   `named_resources` (texturas sin enlace), `shadow_softness`, `player_shadows`, `colour_settings` (deslizadores `vec3`),
   `glass_frost` (`hookGlassFrost`, `radianteIsGlassFrost`), `footprints` (`hookFootprints`), `falling_weather`
-  (`hookFallingWeather`), `changes_every_frame` (`hookChangesEveryFrame`) y `denoiser_signals`
-  ([un reductor de ruido propio](#un-reductor-de-ruido-propio)). Un Radiante sin alguna de ellas muestra el paquete con el nombre que falta
+  (`hookFallingWeather`), `changes_every_frame` (`hookChangesEveryFrame`) y `flux`. Un Radiante sin alguna de ellas muestra el paquete con el nombre que falta
   en vez de fallar al compilarlo, en todas las versiones de Minecraft por igual.
 - Una función de la que tu paquete puede prescindir: no la pongas en la lista y usa
   `#ifdef RADIANTE_FEATURE_GLASS_FROST` alrededor del código que la usa. Todo Radiante que la tiene la define para tus
@@ -457,8 +396,8 @@ de Radiante PT y aún no forman parte de `radiante/v1`, así que un Radiante pos
 
 ## Licencia
 
-Radiante y Radiante PT son GPL-3.0, pero un paquete que los usa solo a través de la interfaz para paquetes puede tener
+Radiante y radiante-pt son GPL-3.0, pero un paquete que los usa solo a través de la interfaz para paquetes puede tener
 cualquier licencia ([LICENSE-EXCEPTION.md](../../LICENSE-EXCEPTION.md)): las cabeceras `radiante/v1` y los hooks de
-`radiante-pt@1` (tus propios archivos de hooks, `common/pack_*.glsl`). Un paquete que copia archivos de Radiante PT o
+`radiante-pt@1` (tus propios archivos de hooks, `common/pack_*.glsl`). Un paquete que copia archivos de radiante-pt o
 lee otras partes del renderizador, como `common/shared.hpp` y `util/`, es GPL-3.0. La interfaz crece con cada cabecera que
 publica `radiante/v1`.

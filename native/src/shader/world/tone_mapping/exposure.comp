@@ -31,7 +31,7 @@ layout(set = 0, binding = 2) buffer ExposureBuffer {
 }
 expData;
 
-// The incident light meter (Buffers::lightMeterBuffer), shared with world.rgen.
+// The incident light meter (Buffers::lightMeterBuffer), shared with world/flux/meter.comp.
 layout(set = 0, binding = 5) buffer LightMeterBuffer {
     // Per sample: the cube root of the light a white surface would show there (per channel), and the sample's weight.
     vec4 samples[256];
@@ -42,7 +42,7 @@ layout(set = 0, binding = 5) buffer LightMeterBuffer {
     // the eye's adaptation, in stops, which the exposure and x follow (meterBedrock); w is 1 once they hold
     // a value. Zero in every other mode.
     vec4 bedrockMeter;
-    // Mode 4: each sample's light accumulated over frames by world.rgen, and its frame count.
+    // Mode 4: each sample's light accumulated over frames by world/flux/meter.comp, and its frame count.
     vec4 sampleHistory[256];
 }
 lightMeter;
@@ -162,7 +162,7 @@ void meterBedrock(float previous, bool fresh) {
     float easedEV = eased + log2(darkness);
     expData.exposure = exp2(fresh ? easedEV : mix(previousEV, easedEV, adaptationShare(previousEV, easedEV)));
 
-    // The two other values the game keeps from the same reading, for world.rgen. Within the limits the level follows
+    // The two other values the game keeps from the same reading, for the ray tracing passes. Within the limits the level follows
     // the same first stage as the exposure, so what is shown by it (lava, lamps) moves with the picture.
     float levelEV = heldEV == meterEV ? eased : meterEV;
     lightMeter.bedrockMeter = meterFresh ? vec4(meterEV, workingEV, eased, 1.0) :
@@ -271,7 +271,8 @@ void meterHistogram(float previous) {
 }
 
 void main() {
-    // The Nether is flagged to the tone mapper (it holds the hue of what is brighter than white there): world.rgen
+    // The Nether is flagged to the tone mapper (it holds the hue of what is brighter than white there): the ray tracing
+    // passes
     // sends a negative daylight.w for it. Elsewhere a negative value says how much of a day it is.
     expData.padding0 = lightMeter.daylight.w < 0.0 ? 1.0 : -clamp(lightMeter.daylight.x, 0.0, 1.0);
     expData.padding1 = classicCurveKnee(pc.toneMappingMethod, pc.whitePoint);
@@ -283,7 +284,7 @@ void main() {
     bool fresh = isnan(stored) || isinf(stored) || stored <= 0.0;
     float previous = fresh ? clamp(pc.manualExposure, pc.minExposure, pc.maxExposure) : stored;
 
-    // Under water the exposure is held where it was when the camera went in (world.rgen sets daylight.z): deeper
+    // Under water the exposure is held where it was when the camera went in (daylight.z): deeper
     // water is darker, as in Bedrock RTX, rather than brought back up by the eye.
     if (lightMeter.daylight.z > 0.5) {
         expData.exposure = previous;

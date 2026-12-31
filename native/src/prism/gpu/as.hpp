@@ -76,7 +76,7 @@ class BlasBuild : public SharedObject<BlasBuild> {
     explicit BlasBuild(VkBuildAccelerationStructureFlagsKHR flags);
 
     // Indexed triangles with an explicit vertex format and stride. An empty draw becomes an empty geometry, so
-    // geometry indices still line up with the hit groups.
+    // geometry indices still line up with the tables the shaders read.
     // A non-opaque geometry may come with an opacity micromap, whose build is recorded ahead of this structure's.
     BlasBuild &triangles(VkDeviceAddress vertices,
                          VkFormat vertexFormat,
@@ -203,14 +203,12 @@ class TlasBuilder : public SharedObject<TlasBuilder> {
     void add(const VkTransformMatrixKHR &transform,
              uint32_t customIndex,
              uint8_t mask,
-             uint32_t sbtOffset,
              VkGeometryInstanceFlagsKHR flags,
              VkDeviceAddress blas) {
         VkAccelerationStructureInstanceKHR &instance = instances_.emplace_back();
         instance.transform = transform;
         instance.instanceCustomIndex = customIndex & 0xFFFFFFu;
         instance.mask = mask;
-        instance.instanceShaderBindingTableRecordOffset = sbtOffset & 0xFFFFFFu;
         instance.flags = flags & 0xFFu;
         instance.accelerationStructureReference = blas;
     }

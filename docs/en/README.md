@@ -4,7 +4,7 @@ Languages: **EN** · [ES](../es/README.md)
 
 ![Radiante with DLAA: a lush cave open to the sunrise, with sun shafts in the fog over a small pond](../images/scenes/hero.webp)
 
-Radiante is a path tracing mod for Minecraft Java. These pages describe the 26.4.1 version; the 26.2 and 26.3 builds
+Radiante is a ray tracing mod for Minecraft Java. These pages describe the 26.4.1 version; the 26.2 and 26.3 builds
 work the same.
 
 ## Playing
@@ -12,12 +12,11 @@ work the same.
 | Page | What it covers |
 |---|---|
 | [Getting started](getting-started.md) | Requirements, installation, first start, keys |
-| [Radiante Flux and Radiante PT](ray-tracers.md) | The two ray tracers, compared, and which one to use |
 | [Settings](settings.md) | The settings screen, presets and shader packs, with a page per section |
 | [Quality and performance](quality-and-performance.md) | Quality levels, what costs the most FPS, stutter and VRAM |
 | [Upscalers, frame generation and Reflex](upscalers.md) | FSR, DLSS and XeSS, installing them, frame generation, Reflex |
 | [HDR](hdr.md) | Turning HDR on and calibrating it |
-| [Photo Mode](photo-mode.md) | Progressive reference path tracing, physical thin-lens bokeh and PNG / HDR OpenEXR export |
+| [Photo Mode](photo-mode.md) | Many frames averaged into one clean picture, physical thin-lens bokeh and PNG / HDR OpenEXR export |
 | [Gallery](gallery.md) | Eighteen scenes with Radiante off and on |
 | [A sky of your own](atmosphere.md) | Painting the sky as a picture, without a shader pack |
 | [Bedrock RTX](bedrock-rtx.md) | Bedrock `.mcpack` packs and the Bedrock RTX look |
@@ -39,7 +38,7 @@ work the same.
 |---|---|
 | [For servers and resource packs](servers.md) | Lights on models, texts and menus, light with no lamp: what a server can do for Radiante with what Minecraft already has |
 | [Making mods for Radiante](api.md) | The public API, with a complete example: ray tracing state, the sun, your own geometry, your options in Radiante's settings |
-| [Making a shader pack](shader-packs.md) | Your own path-traced look on top of Radiante PT |
+| [Making a shader pack](shader-packs.md) | Your own look on top of Radiante |
 | [Contributing](../../CONTRIBUTING.md) | Building Radiante, testing a change, opening a pull request |
 
 ## Known limitations

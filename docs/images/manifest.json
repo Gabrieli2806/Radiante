@@ -83,38 +83,6 @@
       }
     },
     {
-      "id": "download-offer",
-      "file": "ui/download-offer.png",
-      "alt": {
-        "en": "First-start offer to download DLSS",
-        "es": "Oferta de descargar DLSS en el primer inicio"
-      }
-    },
-    {
-      "id": "pipeline-install",
-      "file": "ui/pipeline-install.png",
-      "alt": {
-        "en": "Upscaler selector showing (Install) and the Install row",
-        "es": "Selector de escalador con (Instalar) y la fila para instalarlo"
-      }
-    },
-    {
-      "id": "download-progress",
-      "file": "ui/download-progress.png",
-      "alt": {
-        "en": "DLSS download with a progress bar",
-        "es": "Descarga de DLSS con barra de progreso"
-      }
-    },
-    {
-      "id": "download-restart",
-      "file": "ui/download-restart.png",
-      "alt": {
-        "en": "Forced restart screen after installing or deleting an upscaler",
-        "es": "Pantalla de reinicio obligatorio tras instalar o borrar un escalador"
-      }
-    },
-    {
       "id": "frame-generation-f3",
       "file": "ui/frame-generation-f3.png",
       "alt": {

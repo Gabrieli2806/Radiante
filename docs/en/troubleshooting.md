@@ -30,16 +30,16 @@ ran short. Close the other instances and restart. If it repeats, the log says wh
 
 ### My GPU does not support ray tracing
 
-"Radiante: ray tracing unavailable" means the GPU or driver does not report `VK_KHR_ray_tracing_pipeline`. Check the
+"Radiante: ray tracing unavailable" means the GPU or driver does not report `VK_KHR_ray_query`. Check the
 [requirements](getting-started.md#gpu) and update the driver. On Linux it also happens when the game runs on software
 Vulkan (`llvmpipe`): see [Linux](#linux). You can keep playing on Minecraft's renderer.
 
-A phone needs `VK_KHR_ray_query` instead: see [Android](getting-started.md#android-experimental).
+A phone needs the same: see [Android](getting-started.md#android-experimental).
 
 ### "Radiante: safe mode"
 
 When the GPU crashes (the driver resets, the game closes with a lost device) in two sessions in a row, the next one
-starts in safe mode: a fresh install's settings (pipeline, built-in Radiante PT at its defaults) without frame
+starts in safe mode: a fresh install's settings (pipeline, built-in shader pack at its defaults) without frame
 generation. Left alone, nothing of it is saved and your own settings come back at the next start. To change the
 setting that crashes, change it in that session and press **Apply** (or choose a shader pack): safe mode ends and
 what you applied is saved. A session that closes the game normally, or plays about ten minutes without a crash,
@@ -55,11 +55,10 @@ count. On Linux, see [Linux](#linux).
 
 | Problem | Cause and fix |
 |---|---|
-| DLSS is missing from the Upscaler list | DLSS is NVIDIA only. Not installed, it shows as `DLSS (Install)`. |
-| XeSS is missing | XeSS is Windows only, and on non-Intel GPUs the driver must pass XeSS's own check. |
-| It shows `(Restart required)` | Installed, but your driver only starts it together with the game: restart. |
-| I installed DLSS and still use FSR | You chose **Keep the current one**. Pick **DLSS** in the Upscaler list. |
-| The download failed | Usually a firewall, proxy or no connection. FSR keeps working; retry from the settings. |
+| DLSS is missing from the Upscaler list | DLSS is NVIDIA RTX only and comes with the graphics driver: update it. If there is a `radiante/dlss-custom` folder, delete it to use the driver's DLSS again. |
+| XeSS is missing | Radiante does not come with it: [add its file](upscalers.md#adding-xess). It is Windows only, and on non-Intel GPUs the driver must pass XeSS's own check. |
+| Ray Reconstruction cannot be turned off, or DLSS frame generation stops at 2x | That is all the driver's DLSS has. [Use a newer DLSS](upscalers.md#advanced-a-newer-dlss). |
+| I had DLSS downloaded and now play with FSR | Your driver has no DLSS. Update it, or rename the folder `radiante/dlss` to `dlss-custom`. |
 
 More in [Upscalers](upscalers.md).
 
@@ -75,7 +74,7 @@ More in [Upscalers](upscalers.md).
 ## Picture and speed
 
 - **It runs slowly:** see [Quality and performance](quality-and-performance.md). Start with the Quality level, then
-  the upscaler mode and Light Bounces.
+  the upscaler mode and the render distance.
 - **The picture looks wrong after changing settings:** hold **Ctrl** and press **Rebuild Shaders** (bottom left of
   the settings) to apply and build the shaders again.
 - **I want a fresh install's settings back:** **Reset to Defaults**, bottom left of the settings.

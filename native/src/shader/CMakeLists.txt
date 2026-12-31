@@ -5,12 +5,8 @@ else()
     set(GLSLVALIDATOR glslangValidator)
 endif(WIN32)
 
-file(GLOB_RECURSE GLSL_SHADERS CONFIGURE_DEPENDS "*.vert" "*.frag" "*.rgen" "*.rmiss" "*.rchit" "*.rahit" "*.comp")
+file(GLOB_RECURSE GLSL_SHADERS CONFIGURE_DEPENDS "*.vert" "*.frag" "*.comp")
 list(FILTER GLSL_SHADERS EXCLUDE REGEX "world/ray_tracing/internal") # exclude world shaders
-if(NOT PRISM_ENABLE_NRD)
-    # They include a header NRD's own build writes.
-    list(FILTER GLSL_SHADERS EXCLUDE REGEX "/world/nrd/")
-endif()
 file(GLOB_RECURSE GLSL_DEPENDS CONFIGURE_DEPENDS "../common/*.hpp" "../common/*.glsl" "util/*.glsl")
 
 set(SPIRV_OUTPUT_PATH "${CMAKE_CURRENT_BINARY_DIR}/shaders")
@@ -89,7 +85,6 @@ set(ZIP_INSTALL_DEST "${PRISM_INSTALL_LIB_DIR}/shaders/world/ray_tracing")
 set(RT_INTERNAL_ROOT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/world/ray_tracing/internal")
 set(RT_UTIL_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/util")
 set(RT_COMMON_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../common")
-set(RT_SHARC_SRC_DIR "${PROJECT_SOURCE_DIR}/extern/sharc/include")
 set(RT_ZIP_STAGING_DIR "${CMAKE_CURRENT_BINARY_DIR}/ray_tracing_internal_zip")
 # Packs no longer built; install removes them so an old copy is not offered in the shader pack list.
 set(RT_LEGACY_SHADER_PACK_ZIPS restir-di.zip advanced.zip advanced.zip.txt vanilla-pt.zip vanilla-pt.zip.txt)
@@ -124,7 +119,6 @@ install(CODE "
         file(COPY \"\${RT_PACK_SRC_DIR}/\" DESTINATION \"\${RT_PACK_STAGING_DIR}\")
         file(COPY \"${RT_UTIL_SRC_DIR}/\" DESTINATION \"\${RT_PACK_STAGING_DIR}/util\")
         file(COPY \"${RT_COMMON_SRC_DIR}/\" DESTINATION \"\${RT_PACK_STAGING_DIR}/common\")
-        file(COPY \"${RT_SHARC_SRC_DIR}/\" DESTINATION \"\${RT_PACK_STAGING_DIR}/extern/sharc/include\")
         file(REMOVE \"\${RT_PACK_OUTPUT}\")
 
         execute_process(

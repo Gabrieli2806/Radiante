@@ -215,7 +215,7 @@ FluxSurface fluxPlaceSurface(FluxHit hit, vec3 direction, float coneRadius) {
         float lod = lodWithCone(textures[nonuniformEXT(textureID)], uv, coneRadius, dPdu, dPdv);
         TextureMapEntry maps = mapping.entries[textureID];
         if (maps.specular >= 0) {
-            // At full detail, its glow above all: see sampleSurfaceState (pt/pt_material.glsl).
+            // At full detail, its glow above all: see sampleSurfaceState.
             specular = textureLod(textures[nonuniformEXT(maps.specular)], uv, 0.0);
             if (specular.a > 0.5 / 255.0 && specular.a < 254.5 / 255.0) { lod = 0.0; }
         }
@@ -321,7 +321,7 @@ FluxSurface fluxPlaceSurface(FluxHit hit, vec3 direction, float coneRadius) {
         s.mat.emission = s.mat.metallic = 0.0;
         s.vertexGlow = 2.0 * VPT_OWN_COLOURS_MARK;
     }
-    // Small plants are lit as if they faced half way up (pt/pt_shade_default.glsl).
+    // Small plants are lit as if they faced half way up.
     if (radianteIsPlant(s.flags)) {
         float lift = direction.y > 0.0 ? min(0.75, max(dot(s.face, -direction) - 0.1, 0.0) / direction.y) : 0.75;
         s.normal = normalize(s.face + vec3(0.0, lift, 0.0));

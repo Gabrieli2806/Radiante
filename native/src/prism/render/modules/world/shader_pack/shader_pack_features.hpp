@@ -9,7 +9,8 @@
 // pack does not list it, or lists it with a "?" ("glass_frost?"), which Radiante after 1.2.0 skips; 1.2.0 itself
 // refuses any name it does not know, "?" or not.
 //
-// Only ever added to. The same names are in ShaderPackManifest.FEATURES (Java, which refuses a pack that needs one it
+// Only ever added to, but for "denoiser_signals", which went with the ray tracer it was of (ShaderPackManifest.RETIRED).
+// The same names are in ShaderPackManifest.FEATURES (Java, which refuses a pack that needs one it
 // does not know) and read from this file by compile_pack.py and ShaderPackManifestTest, which checks the two lists
 // agree.
 inline constexpr std::string_view kShaderPackFeatures[] = {
@@ -24,6 +25,5 @@ inline constexpr std::string_view kShaderPackFeatures[] = {
     "falling_weather",  // hooks/rain_streak.glsl, radianteIsSnowfall
     "changes_every_frame",  // hookChangesEveryFrame() for hookSurface
     "player_shadows",       // hookPlayerShadow, hookHeldLightPosition in hooks/ray_origins.glsl
-    "flux",                 // the pack is written for Radiante Flux too, although it replaces files of Radiante PT's
-    "denoiser_signals",     // the first hit's light split for a denoiser, water's two views apart (VPT_NRD_SIGNALS)
+    "flux",                 // the pack is written for Radiante Flux, whatever it brings for older versions of Radiante
 };

@@ -4,7 +4,7 @@
 // Hook point (shader packs that extend radiante-pt replace this file). Part of the pack interface: the signature
 // stays as it is within radiante-pt@1.
 //
-// How far the camera sees while it is under water, and the colour the view fades into (world/world.rgen, once per
+// How far the camera sees while it is under water, and the colour the view fades into (world/flux/flux_view.glsl, once per
 // pixel, only with the camera in water). What lies behind the water fades towards the colour over the distance; the
 // light of the water round the camera (the sky over it, dimmer deeper down) is applied after this hook.
 //   colour     the colour the view fades into, before that light: the biome's water fog (Biome Ambiance on) or a

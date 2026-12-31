@@ -35,7 +35,7 @@ const uint PLANT_SURFACE_BIT = 1u << 21u;
 const uint PANE_SURFACE_BIT = 1u << 22u;
 const uint PANE_CAP_UP_BIT = 1u << 23u;
 const uint PANE_CAP_DOWN_BIT = 1u << 24u;
-// Ice, slime and honey blocks: seen through as glass is by Radiante PT, as Bedrock RTX draws
+// Ice, slime and honey blocks: seen through as glass is by radiante-pt, as Bedrock RTX draws
 // every block of its blended layer.
 const uint BLEND_SURFACE_BIT = 1u << 25u;
 // A light block in a state that gives no light while drawing the sprites its lit states glow with (unlit redstone
@@ -90,42 +90,6 @@ bool isCompactAddress(GpuAddress address) {
 
 GpuAddress untagAddress(GpuAddress address) {
     return GpuAddress(address.x & ~COMPACT_ADDRESS_TAG, address.y);
-}
-
-vec2 materialSignNotZero(vec2 v) {
-    return vec2(v.x >= 0.0 ? 1.0 : -1.0, v.y >= 0.0 ? 1.0 : -1.0);
-}
-
-// See PackedMaterialVertex in common/shared.hpp for the layout.
-MaterialVertex unpackMaterialVertex(PackedMaterialVertex p) {
-    MaterialVertex m;
-    if (p.normal == 0x80008000u) {
-        m.norm = vec3(0.0);
-    } else {
-        vec2 e = unpackSnorm2x16(p.normal);
-        vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y));
-        if (n.z < 0.0) { n.xy = (1.0 - abs(n.yx)) * materialSignNotZero(n.xy); }
-        m.norm = normalize(n);
-    }
-    m.textureID = p.textures & 0xFFFFu;
-    m.colorLayer = unpackUnorm4x8(p.color);
-    m.textureUV = vec2(p.u, p.v);
-    m.overlayUV = ivec2(int(p.overlay << 16u) >> 16, int(p.overlay) >> 16);
-    m.glintUV = unpackHalf2x16(p.glintUV);
-    m.glintTexture = p.textures >> 16u;
-    m.albedoEmission = p.albedoEmission;
-    bool overridden = (p.packedData & EMISSION_OVERRIDE_BIT) != 0u;
-    uint rgb = ((p.light >> 8u) & 255u) | ((p.light >> 24u) << 8u) |
-               (((p.overlay >> 8u) & 255u) << 16u) | ((p.overlay >> 24u) << 24u);
-    m.emissionTint = overridden ? vec3(rgb & 511u, (rgb >> 9u) & 511u, (rgb >> 18u) & 511u) *
-                                 exp2(float(rgb >> 27u) - 24.0) : vec3(1.0);
-    m.emissionMultiplier = max(m.emissionTint.r, max(m.emissionTint.g, m.emissionTint.b));
-    m.emissionPad = 0u;
-    m.lightUV = overridden ? ivec2(int(p.light & 255u), int((p.light >> 16u) & 255u)) :
-                            ivec2(int(p.light & 65535u), int(p.light >> 16u));
-    if (overridden) m.overlayUV = ivec2(int(p.overlay & 255u), int((p.overlay >> 16u) & 255u));
-    m.packedData = p.packedData;
-    return m;
 }
 
 uint getGeometryBufferIndex(uint instanceID, uint geometryID) {
@@ -267,61 +231,6 @@ void loadTrianglePositions(uint geometryBufferIndex,
     p0 = positionBufferRef.vertices[i0];
     p1 = positionBufferRef.vertices[i1];
     p2 = positionBufferRef.vertices[i2];
-}
-
-void loadTriangleMaterial(uint geometryBufferIndex,
-                          uint i0,
-                          uint i1,
-                          uint i2,
-                          out MaterialVertex m0,
-                          out MaterialVertex m1,
-                          out MaterialVertex m2) {
-    GpuAddress materialAddress = materialBufferAddrs.addrs[geometryBufferIndex];
-    if (isCompactAddress(materialAddress)) {
-        CompactWords words = CompactWords(untagAddress(materialAddress));
-        PackedMaterialVertex perGeometry;
-        perGeometry.textures = words.w[0];
-        perGeometry.overlay = words.w[1];
-        perGeometry.glintUV = words.w[2];
-        perGeometry.albedoEmission = uintBitsToFloat(words.w[3]);
-        perGeometry.packedData = words.w[4];
-        uint indicesOf[3] = uint[3](i0, i1, i2);
-        MaterialVertex result[3];
-        for (int k = 0; k < 3; k++) {
-            uint base = 5u + indicesOf[k] * 5u;
-            PackedMaterialVertex p = perGeometry;
-            p.normal = words.w[base];
-            p.color = words.w[base + 1u];
-            p.u = uintBitsToFloat(words.w[base + 2u]);
-            p.v = uintBitsToFloat(words.w[base + 3u]);
-            p.light = words.w[base + 4u];
-            result[k] = unpackMaterialVertex(p);
-        }
-        m0 = result[0];
-        m1 = result[1];
-        m2 = result[2];
-        return;
-    }
-    MaterialBuffer materialBufferRef = MaterialBuffer(materialAddress);
-    m0 = unpackMaterialVertex(materialBufferRef.vertices[i0]);
-    m1 = unpackMaterialVertex(materialBufferRef.vertices[i1]);
-    m2 = unpackMaterialVertex(materialBufferRef.vertices[i2]);
-}
-
-void loadTriangle(uint geometryBufferIndex,
-                  uint primitiveID,
-                  out uint i0,
-                  out uint i1,
-                  out uint i2,
-                  out PositionVertex p0,
-                  out PositionVertex p1,
-                  out PositionVertex p2,
-                  out MaterialVertex m0,
-                  out MaterialVertex m1,
-                  out MaterialVertex m2) {
-    loadTriangleIndices(geometryBufferIndex, primitiveID, i0, i1, i2);
-    loadTrianglePositions(geometryBufferIndex, i0, i1, i2, p0, p1, p2);
-    loadTriangleMaterial(geometryBufferIndex, i0, i1, i2, m0, m1, m2);
 }
 
 #endif

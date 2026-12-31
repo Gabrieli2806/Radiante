@@ -12,7 +12,7 @@ void main() {
     if ((flags & FLUX_MIRRORS) == 0u) { return; }
     uvec4 ray = imageLoad(fluxStateImage, ivec3(pixel, FLUX_MIRROR));
     vec3 passed;
-    // The player sees themselves in it in first person too, as in pt/pt_bounce.glsl: the body is there while First Person Shadow
+    // The player sees themselves in it in first person too: the body is there while First Person Shadow
     // is on.
     uvec4 record = fluxTrace(FLUX_FOR_LIGHT, WORLD_MASK | ((flags & FLUX_ON_HAND) == 0u ? PLAYER_MASK : 0u),
                               uintBitsToFloat(ray.xyz), fluxUnpackNormal(ray.w), 512.0, passed);

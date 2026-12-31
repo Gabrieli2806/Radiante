@@ -1,10 +1,4 @@
 file(GLOB_RECURSE SOURCE_FILES CONFIGURE_DEPENDS "*.cpp")
-# A build without NRD (-DPRISM_ENABLE_NRD=OFF) leaves its module out: the pipelines that denoise with it are then
-# not offered, as with any module a build lacks.
-if(NOT PRISM_ENABLE_NRD)
-    list(FILTER SOURCE_FILES EXCLUDE REGEX "/render/modules/world/nrd/")
-endif()
-
 if(PRISM_ENABLE_DLSS)
     list(FILTER SOURCE_FILES EXCLUDE REGEX "/dlss/ngx_absent\\.cpp$")
 endif()
@@ -54,12 +48,6 @@ if(PRISM_ENABLE_FFX_UPSCALER)
     target_link_libraries(prismrt PUBLIC amd_fidelityfx_vk ffx_backend_vk_x64 ffx_fsr3_x64 ffx_fsr3upscaler_x64
                                       ffx_frameinterpolation_x64 ffx_opticalflow_x64)
     target_compile_definitions(prismrt PUBLIC PRISM_ENABLE_FFX_UPSCALER)
-endif()
-if(PRISM_ENABLE_NRD)
-    target_link_libraries(prismrt PUBLIC NRD)
-    target_include_directories(prismrt PUBLIC ${NRD_INCLUDE_DIR})
-    target_compile_definitions(prismrt PUBLIC NRD_STATIC_LIBRARY=1)
-    target_compile_definitions(prismrt PUBLIC PRISM_ENABLE_NRD)
 endif()
 if(PRISM_ENABLE_XESS)
     find_library(XESS_RUNTIME_LIB

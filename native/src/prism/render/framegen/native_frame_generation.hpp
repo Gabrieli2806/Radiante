@@ -29,7 +29,7 @@ namespace framegen {
  * Frame generation without Streamline: DLSS through NGX, FSR through the FidelityFX API, fitted to Minecraft owning
  * the swapchain.
  *
- * Each frame the world pass hands over its finished image, depth and motion vectors (captureWorldFrame). When
+ * Each frame the world pipeline hands over its finished image, depth and motion vectors (captureWorldFrame). When
  * Minecraft blits its final image (world plus UI) into the swapchain, the generated frames are evaluated in that same
  * command buffer and the first of them goes to the swapchain in place of the real frame (evaluateAndBlit). After
  * Minecraft has presented it, the other generated frames and then the real one are shown on further swapchain images
@@ -46,9 +46,6 @@ class NativeFrameGeneration {
     uint32_t maxGeneratedFrames();
     // The backend the player asked for; Off is automatic (DLSS where it runs, FSR otherwise).
     void setPreference(Backend preference);
-    // Lets go of the backend in use, before the NGX context it was made with goes; the backends are looked for again
-    // at the next question.
-    void releaseBackend();
     bool available(Backend which);
     uint32_t maxGeneratedFramesFor(Backend which);
 

@@ -7,8 +7,6 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-#undef com_g2806_radiante_client_pipeline_Pipeline_PREWARM_IDLE
-#define com_g2806_radiante_client_pipeline_Pipeline_PREWARM_IDLE 0L
 #undef com_g2806_radiante_client_pipeline_Pipeline_PREWARM_RUNNING
 #define com_g2806_radiante_client_pipeline_Pipeline_PREWARM_RUNNING 1L
 #undef com_g2806_radiante_client_pipeline_Pipeline_PREWARM_DONE
@@ -19,14 +17,6 @@ extern "C" {
 #define com_g2806_radiante_client_pipeline_Pipeline_PREWARM_CANCELLED 4L
 #undef com_g2806_radiante_client_pipeline_Pipeline_SETTINGS_DEFAULTS_VERSION
 #define com_g2806_radiante_client_pipeline_Pipeline_SETTINGS_DEFAULTS_VERSION 3L
-/*
- * Class:     com_g2806_radiante_client_pipeline_Pipeline
- * Method:    isFluxAvailable
- * Signature: ()Z
- */
-JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isFluxAvailable
-  (JNIEnv *, jclass);
-
 /*
  * Class:     com_g2806_radiante_client_pipeline_Pipeline
  * Method:    isRayReconstructionAvailable

@@ -8,12 +8,11 @@
 radiante-pt), or a pack that extends it, staged with shader_pack_stage (src/tools/shader_pack_stage.cpp). The defines
 are the ones the loader gives a pack at its default settings (shader_pack/attribute_values.cpp): attributes, a
 runtime attribute as its worldUBO.packParams read, the debug views' defines (0, or the view's value with
---debug-view), the passes' own defines, the execution variables, and the renderer's (no micromaps, no SER; SHaRC variants of the ray generation shader as the ray tracing module asks for
-them). glslangValidator stands in for shaderc: same front end, so a shader that compiles here compiles in game, short
+--debug-view), the passes' own defines, the execution variables, and the renderer's (no micromaps). glslangValidator stands in for shaderc: same front end, so a shader that compiles here compiles in game, short
 of driver limits. With --opt the SPIR-V also goes through spirv-opt -O --strip-debug (about shaderc's performance
 level), so two builds can be compared byte for byte.
 
---set gives an attribute another value than its default, by the last part of its name (--set restir=false,
+--set gives an attribute another value than its default, by the last part of its name (--set wind=true,
 --set cloud_mode=volumetric); check_shaders.py uses it to compile the pack under every setting.
 
 Exit status 0 when every shader compiles.
@@ -29,7 +28,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-HIT_EXTENSIONS = (".rchit", ".rahit", ".rint", ".rmiss")
 # Radiante's public headers (radiante/v1/...), searched before the pack's folder as the loader does
 # (shader_pack_loader.cpp).
 PUBLIC_INCLUDE = Path(__file__).resolve().parents[1] / "shader" / "include"
@@ -104,7 +102,8 @@ def resource_defines(config):
     def macro(prefix, name):
         return prefix + "".join(c.upper() if c.isalnum() else "_" for c in name)
 
-    defines = {"RADIANTE_PACK_SET_RAY_TRACING": "5", "RADIANTE_PACK_SET_POST": "4"}
+    defines = {"RADIANTE_PACK_SET_RAY_TRACING": "5", "RADIANTE_PACK_SET_POST": "4", "RADIANTE_FLUX": "1",
+               "RADIANTE_NO_FLOAT64": "1"}
     for feature in shader_pack_features():
         defines[macro("RADIANTE_FEATURE_", feature)] = "1"
     textures = [t for t in config.get("textures", []) if isinstance(t, dict)]
@@ -249,20 +248,17 @@ def passes_run(commands):
     return names
 
 
-def frame_of(config, ray_query):
-    """The pack as a device loads it: with the frame under "ray_query" where it traces with ray queries only (a phone),
-    without it anywhere else (takeRayQueryFrame in shader_pack_loader.cpp)."""
+def frame_of(config):
+    """The pack as the loader reads it: with the passes of its own under "ray_query", if it still has that section, in
+    place of the others (takeRayQueryFrame in shader_pack_loader.cpp)."""
     config = dict(config)
     frame = config.pop("ray_query", None)
-    if not ray_query:
-        return config
     if frame is None:
-        raise SystemExit("the pack has no ray_query passes")
+        return config
     run = passes_run(frame["execution"])
     config["passes"] = [p for p in config.get("passes", []) if p.get("stage") == "post_render" or p.get("name") in run]
     config["passes"] += frame["passes"]
     config["execution"] = frame["execution"]
-    config.pop("sharc", None)
     replaced = {texture["name"] for texture in frame.get("textures", [])}
     config["buffers"] = config.get("buffers", []) + frame.get("buffers", [])
     config["textures"] = [t for t in config.get("textures", []) if t["name"] not in replaced] + frame.get("textures", [])
@@ -272,7 +268,6 @@ def frame_of(config, ray_query):
 def collect(root, config):
     """(shader path, defines, post render?) for every shader the renderer would compile."""
     requests = []
-    sharc = config.get("sharc") or {}
     for pass_ in config.get("passes", []):
         type_ = pass_.get("type")
         own = {}
@@ -281,33 +276,9 @@ def collect(root, config):
                 own.update(pass_[key])
         post = str(pass_.get("stage", "ray_tracing")).lower() == "post_render"
         if type_ == "ray_tracing":
-            # The renderer turns ray queries on where the device has them (VPT_RAY_QUERY_SUPPORTED); the hit
-            # shaders are checked both ways.
-            base = dict(own, VPT_OMM_SUPPORTED="0", VPT_RAY_QUERY_SUPPORTED="1")
-            for miss in pass_.get("miss", []):
-                requests.append((root / miss["shader"], base, False))
-            hit_files = set()
-            groups = pass_.get("hit_groups") if isinstance(pass_.get("hit_groups"), dict) else {}
-            for group in groups.values():
-                for shader in (group.get("shaders") or {}).values():
-                    if isinstance(shader, str):
-                        hit_files.add(root / shader)
-            for path in sorted(root.rglob("*")):
-                if path.suffix.lower() in (".rchit", ".rahit", ".rint") and "extern" not in path.parts:
-                    hit_files.add(path)
-            for path in sorted(hit_files):
-                requests.append((path, base, False))
-                requests.append((path, dict(base, VPT_RAY_QUERY_SUPPORTED="0"), False))
-            rgen = dict(base)
-            query = dict(rgen)
-            if pass_.get("query_sharc"):
-                query.update(USE_SHARC="1", SHARC_QUERY="1")
-            requests.append((root / pass_["rgen"], query, False))
-            if sharc.get("update_pass") == pass_.get("name"):
-                update = dict(rgen, USE_SHARC="1", SHARC_UPDATE="1")
-                requests.append((root / pass_["rgen"], update, False))
-                requests.append((root / sharc["resolve_comp"], update, False))
-        elif type_ == "compute":
+            raise SystemExit(f"{pass_.get('name')} is a ray_tracing pass, which only Radiante PT ran: Radiante no longer "
+                             "has it")
+        if type_ == "compute":
             requests.append((root / pass_["compute"], own, post))
         elif type_ == "full_screen":
             # A pass that draws a cube map is compiled once per face, with FACE set (ray_tracing_module.cpp).
@@ -367,7 +338,7 @@ def expanded_size(text):
     return size(entry)
 
 
-def flux_problem(spv):
+def flux_problem(spv, limit=FLUX_MAX_EXPANDED):
     """What keeps a compiled shader from a phone: not valid for Vulkan 1.3, or asking for something it lacks."""
     validate, disassemble = shutil.which("spirv-val"), shutil.which("spirv-dis")
     if validate:
@@ -390,8 +361,8 @@ def flux_problem(spv):
         size = expanded_size(subprocess.run([disassemble, "--no-color", str(trimmed)], capture_output=True,
                                             text=True).stdout)
         trimmed.unlink()
-        if size > FLUX_MAX_EXPANDED:
-            return f"{size} instructions with its calls in place, {FLUX_MAX_EXPANDED} at most"
+        if size > limit:
+            return f"{size} instructions with its calls in place, {limit} at most"
     return None
 
 
@@ -403,13 +374,13 @@ def main():
     parser.add_argument("--opt", action="store_true")
     parser.add_argument("--debug-view")
     parser.add_argument("--set", action="append", default=[], metavar="ATTRIBUTE=VALUE")
-    parser.add_argument("--ray-query", action="store_true",
-                        help="compile what a device with ray queries only runs (a phone), and check what it asks of the GPU")
+    parser.add_argument("--max-size", type=int, default=FLUX_MAX_EXPANDED, metavar="INSTRUCTIONS",
+                        help="how large a shader may be, for a phone")
     parser.add_argument("--quiet", action="store_true", help="print only what fails and the count")
     args = parser.parse_args()
 
     root = Path(args.pack).resolve()
-    config = frame_of(json.loads((root / "configs.json").read_text(encoding="utf-8")), args.ray_query)
+    config = frame_of(json.loads((root / "configs.json").read_text(encoding="utf-8")))
     for override in args.set:
         name, _, value = override.partition("=")
         matches = [a for a in config.get("attributes", []) if a.get("name", "").rsplit(".", 1)[-1] == name]
@@ -432,9 +403,8 @@ def main():
 
     failures = 0
     requests = collect(root, config)
-    vulkan = "vulkan1.3" if args.ray_query else "vulkan1.4"
-    if args.ray_query:
-        attributes["RADIANTE_NO_FLOAT64"] = "1"
+    # What a phone has; a PC takes the same shaders.
+    vulkan = "vulkan1.3"
     for path, own, post in requests:
         if not path.exists():
             print(f"MISSING {path.relative_to(root)}")
@@ -452,11 +422,8 @@ def main():
         fd, temp = tempfile.mkstemp(prefix=path.stem + ".offline.", suffix=path.suffix, dir=path.parent)
         os.close(fd)
         Path(temp).write_text("\n".join(lines), encoding="utf-8")
-        tag = "_".join(f"{k}" for k in ("USE_SHARC", "SHARC_QUERY", "SHARC_UPDATE") if own.get(k) == "1")
-        if own.get("VPT_RAY_QUERY_SUPPORTED") == "0":
-            tag = "_".join(t for t in (tag, "NO_RAY_QUERY") if t)
-        # A phone's pass can be one shader compiled twice (world/flux/weather.comp for rain and for snow).
-        tag = "_".join([t for t in (tag,) if t] + sorted(k for k in own if k.startswith("FLUX_")))
+        # A pass can be one shader compiled twice (world/flux/weather.comp for rain and for snow).
+        tag = "_".join(sorted(k for k in own if k.startswith("FLUX_")))
         name = str(path.relative_to(root)).replace(os.sep, "_").replace("/", "_") + (f".{tag}" if tag else "") + ".spv"
         spv = (out / name) if out else Path(temp + ".spv")
         command = [args.glslang, "-V", "--target-env", vulkan, f"-I{PUBLIC_INCLUDE}", f"-I{root}", "-o", str(spv),
@@ -469,7 +436,7 @@ def main():
             failures += 1
             print(f"FAIL {label}")
             print((result.stdout + result.stderr).replace(temp, str(path)).strip())
-        elif args.ray_query and (problem := flux_problem(spv)):
+        elif problem := flux_problem(spv, args.max_size):
             failures += 1
             print(f"FAIL {label}\n{problem}")
         else:

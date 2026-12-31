@@ -12,15 +12,14 @@ Press **Optimize for my GPU** in the left sidebar of Radiante's settings (`F6`) 
 The **Quality** selector, at the top of the [Quality section](settings/quality-and-upscaling.md), sets the controls
 that cost the most at once, in combinations already tested:
 
-| Level | Upscaler mode | Volumetric Fog | Clouds | Render Distance | Light Bounces | Carved Surfaces | Fog Quality |
-|---|---|---|---|---|---|---|---|
-| **Low** | Ultra Performance | Off | Off | 8 chunks | 2 | Off | 8 samples |
-| **Medium** | Performance | Off | Vanilla | 12 chunks | 2 | Off | 8 samples |
-| **High** | Balanced | On | Vanilla | 16 chunks | 3 | On | 16 samples |
-| **Ultra** | Quality | On | Vanilla | 24 chunks | 4 | On | 24 samples |
+| Level | Upscaler mode | Volumetric Fog | Clouds | Render Distance | Carved Surfaces |
+|---|---|---|---|---|---|
+| **Low** | Ultra Performance | Off | Off | 8 chunks | Off |
+| **Medium** | Performance | Off | Vanilla | 12 chunks | Off |
+| **High** | Balanced | On | Vanilla | 16 chunks | On |
+| **Ultra** | Quality | On | Vanilla | 24 chunks | On |
 
-With [Radiante Flux](settings/quality-and-upscaling.md#the-ray-tracers) as the Ray Tracer, these take the place of Light
-Bounces:
+And how much light is worked out each frame:
 
 | Level | Full-Resolution Light | Soft Light Rays | Light Updates | Sharp Shadows in Reflections |
 |---|---|---|---|---|
@@ -52,9 +51,8 @@ Measured on one scene, from DLSS Ultra Performance (~150 fps) or Balanced (~80 f
 | Control | Cost | Notes |
 |---|---|---|
 | **Upscaler mode** | Performance −45%, Quality −65% (from Ultra Performance) | The biggest lever. Touch it first. |
-| **Light Bounces** (default 4) | 4 → 2 gains ~55% | Little visible change, but the view from under water can go dark. With **Cache Deep Bounces** (on), more than 4 costs about the same as 4. |
 | **Render distance** | 24 chunks costs ~30% more than 16 | |
-| **Volumetric Fog** | ~10% | 32 samples cost ~30% more than 16. |
+| **Volumetric Fog** | ~10% | |
 | **Block Light Sampling** | ~20% | Off is much noisier at night and in caves. Usually worth keeping. |
 | **Carved Surfaces, Clouds** | A few % each | Last to touch. |
 

@@ -19,7 +19,7 @@ bool opacityMicromapsEnabled();
 void setOpacityMicromapsEnabled(bool enabled);
 
 // An opacity micromap: per micro-triangle of each of its triangles, whether a ray passes there (transparent), stops
-// there (opaque), or has to ask the any-hit shader (unknown). Bottom-level structures reference it by handle, so it is
+// there (opaque), or has to ask the shader (unknown). Bottom-level structures reference it by handle, so it is
 // kept alive as long as any structure built with it may be traced; destruction is deferred like theirs (gpu::retire).
 class Micromap : public SharedObject<Micromap> {
   public:

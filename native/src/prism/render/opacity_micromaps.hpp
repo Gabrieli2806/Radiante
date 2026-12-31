@@ -14,26 +14,26 @@
 
 // Opacity micromaps for cut-out terrain (leaves, grass, flowers, rails...).
 //
-// A cut-out surface is solid where its texture's alpha reaches one half and absent elsewhere, and the any-hit shaders
+// A cut-out surface is solid where its texture's alpha reaches one half and absent elsewhere, and the shaders
 // find out which for every ray that meets one: in a forest a shadow ray runs the shader once per leaf block it passes.
 // A micromap holds that answer per micro-triangle (VK_EXT_opacity_micromap): each triangle is cut into 4^level smaller
-// ones, and the traversal hardware answers the ones marked opaque or transparent itself, running the any-hit shader
-// only on those marked unknown.
+// ones, and the traversal hardware answers the ones marked opaque or transparent itself, asking the shader
+// only about those marked unknown.
 //
 // The micromaps must answer exactly as the shaders do, and the shaders do not all ask the same question:
-// - Camera and bounce rays (default.rahit) test cut-out surfaces at the full-size texel at any distance, as shadow
+// - Camera and bounce rays test cut-out surfaces at the full-size texel at any distance, as shadow
 //   rays do, so every micro-triangle the full-size texture decides is answered the same for them too.
 // - Solid micro-triangles are stored as "unknown opaque", gaps as transparent. The rays above all trace with
 //   gl_RayFlagsForceOpacityMicromap2StateEXT and read them as opaque, so nothing changes for them; a ray traced
-//   without it has the any-hit shader asked on the solid parts of cut-out terrain and nowhere else, which is how a
-//   shader pack can let light through leaves (a shadow any-hit that tints it) without every opaque block asking too.
-// - Shadow rays (shadow.rahit) test the full-size texture only. They trace with
+//   without it has the shader asked about the solid parts of cut-out terrain and nowhere else, which is how a
+//   shader pack can let light through leaves (a test that tints it) without every opaque block asking too.
+// - Shadow rays test the full-size texture only. They trace with
 //   gl_RayFlagsForceOpacityMicromap2StateEXT, which reads "unknown opaque" as opaque and "unknown transparent" as
 //   transparent, and each unknown micro-triangle is given the full-size answer that way: these rays never need the
 //   shader on terrain with a micromap.
 // The forced reading has to be right for every micro-triangle of a geometry with a micromap, so a triangle that one
 // state cannot describe at full size - a micro-triangle straddling texels that disagree, an animated sprite, or a
-// surface whose any-hit test is more than the alpha test (glass, a tinted vertex) - is moved, with its quad, to a
+// surface whose test is more than the alpha test (glass, a tinted vertex) - is moved, with its quad, to a
 // geometry of its own without one (bakeSection).
 //
 // Minecraft's block faces map whole texels onto their quads, and a triangle whose sides run along u and v is cut at

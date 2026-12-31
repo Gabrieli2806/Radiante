@@ -105,7 +105,6 @@ class DeviceLocalBuffer : public Buffer, public SharedObject<DeviceLocalBuffer> 
     void uploadToBuffer(std::shared_ptr<CommandBuffer> cmdBuffer, size_t size, size_t srcOffset, size_t dstOffset);
 
     size_t size() override;
-    VkBuffer &vkStagingBuffer();
     VkBuffer &vkBuffer() override;
     void *mappedPtr();
     VkDeviceAddress &bufferAddress();

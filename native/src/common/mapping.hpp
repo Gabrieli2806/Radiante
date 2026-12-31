@@ -14,7 +14,6 @@
 #    define T_FLOAT float
 #    define T_INT int32_t
 #    define T_UINT uint32_t
-#    define T_BOOL bool
 #    define T_VEC2 glm::vec2
 #    define T_VEC3 glm::vec3
 #    define T_VEC4 glm::vec4
@@ -43,7 +42,6 @@
 #    define T_FLOAT float
 #    define T_INT int
 #    define T_UINT uint
-#    define T_BOOL bool
 #    define T_VEC2 vec2
 #    define T_VEC3 vec3
 #    define T_VEC4 vec4
@@ -72,24 +70,6 @@
 #    define PARTICLE_MASK 32
 #    define CLOUD_MASK 64
 #    define BOAT_WATER_MASK 128
-
-// What a ShadowRay is asking, stored in its pad0 so the any-hit and miss shaders can tell the kinds apart. 0 is a
-// plain shadow ray towards the sun or moon.
-// Looks for the glow outline copies instead of for shadows.
-#    define GLOW_OUTLINE_QUERY 1u
-// Visibility towards a sampled block light: a miss means "unblocked", not sunlight.
-#    define BLOCK_LIGHT_QUERY 2u
-// Bedrock original profile: direct sun or moon visibility for an opaque surface that is already under water.
-#    define UNDERWATER_CELESTIAL_QUERY 3u
-// Whether the open sky is in sight that way: a miss means "unblocked", like a block light query, but what the
-// see-through surfaces on the way take from the light is not asked for.
-#    define SKY_VISIBILITY_QUERY 4u
-// How far from the camera the first world surface lies along a ray (first person hand lighting): the any-hit shader
-// keeps the nearest opaque hit in the payload's radiance.x and lets every ray run on, the miss shader leaves it be.
-#    define HAND_CLEARANCE_QUERY 5u
-// The rain and snow the camera's view passes on its way (pt/pt_weather_view.glsl): the any-hit shader keeps the two
-// nearest streaks or flakes in the payload and lets the ray run on, the miss shader leaves the payload be.
-#    define WEATHER_VIEW_QUERY 6u
 
 #endif
 

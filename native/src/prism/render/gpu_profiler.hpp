@@ -16,7 +16,7 @@ bool enabled();
 // RADIANTE_GPU_PROFILE is set: the per-stage averages are also logged.
 bool verbose();
 
-// The last averages, "13.14 ms (world 11.35, sharc_paths 0.32, DLSS 0.56)", or empty before the first.
+// The last averages, "3.98 ms (prepare 0.26, flux_lamps 0.51, DLSS 1.74)", or empty before the first.
 std::string summary();
 // A step within a module, timed only when the marks are exact (RADIANTE_GPU_EXACT).
 void detail(VkCommandBuffer commandBuffer, std::string_view name);

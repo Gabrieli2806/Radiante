@@ -2,7 +2,7 @@
 #define RADIANTE_PACK_POST_GLSL
 
 // What a pack's post passes and hooks/post_grade.glsl can read besides the picture: the post stage's uniforms and the
-// bloom pyramid. Radiante PT's own post passes do not include it, so they render as before.
+// bloom pyramid. radiante-pt's own post passes do not include it, so they render as before.
 //
 // Uniforms (set 1, which the post stage always binds): worldUBO holds the pack's live settings, so a "runtime": true
 // attribute works in a post pass as in the ray tracing shaders (its define reads worldUBO.packParams); skyUBO holds

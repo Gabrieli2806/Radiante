@@ -10,6 +10,7 @@
 #include "prism/render/modules/world/world_module.hpp"
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <filesystem>
 #include <future>
@@ -28,7 +29,7 @@ struct DLSSModuleContext;
 
 /**
  * The NVIDIA module of the world pipeline. With ray reconstruction on, DLSS_RR denoises and upscales in one step and
- * the G-buffer inputs matter; with it off, plain DLSS only upscales a picture NRD has already denoised, and wants
+ * the G-buffer inputs matter; with it off, plain DLSS only upscales a picture Flux has already cleaned, and wants
  * nothing but colour, depth and motion vectors. Either way first-hit depth, motion vectors and normal/roughness are
  * brought to the output size for the modules after it.
  */
@@ -115,9 +116,11 @@ class DLSSModule : public WorldModule, public SharedObject<DLSSModule> {
     void chooseRenderSize();
 
     // Starts NGX with the graphics driver's DLSS, or with the files a player put in the custom folder, and asks what it offers.
-    static bool startNgx();
-    // The same with the libraries of one folder; those of the driver where that has none.
-    static bool startNgx(const std::filesystem::path &libraries, bool &rayReconstruction, bool &superResolution);
+    static bool startNgx(bool &lasting);
+    // The same with the libraries of one folder; those of the driver where that has none. An answer that will be the same
+    // at the next start sets lasting; anything else that went wrong (no room, a folder that cannot be made) does not.
+    static bool
+    startNgx(const std::filesystem::path &libraries, bool &rayReconstruction, bool &superResolution, bool &lasting);
     static void closeNgx();
     // The version of the Ray Reconstruction library that came with the graphics driver ("310.9.0"); empty without one.
     static std::string driverVersion();
@@ -126,8 +129,9 @@ class DLSSModule : public WorldModule, public SharedObject<DLSSModule> {
     static std::shared_ptr<NgxContext> ngxContext_;
     static std::mutex ngxStartMutex_;
     static std::future<void> ngxStart_; // NGX starting beside the game
-    static bool rayReconstructionAvailable_;
-    static bool superResolutionAvailable_;
+    // Written by the thread NGX starts on, read by the game.
+    static std::atomic<bool> rayReconstructionAvailable_;
+    static std::atomic<bool> superResolutionAvailable_;
 
     bool rayReconstruction_ = true;
     // Share of the output size to render at (0-1); 0 leaves it to the mode.

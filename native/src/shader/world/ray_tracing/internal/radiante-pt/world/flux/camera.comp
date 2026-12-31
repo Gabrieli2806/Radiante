@@ -33,7 +33,7 @@ void main() {
         vec3 origin = fluxEye();
         vec3 direction = fluxCameraRay(center, resolution, turn == 0);
         if (fluxLens()) {
-            // From a point of the lens by chance towards what the pixel has in focus, as world.rgen does.
+            // From a point of the lens by chance towards what the pixel has in focus.
             vec3 from, way;
             sampleThinLensViewRay(transpose(mat3(worldUBO.cameraEffectedViewMatInv)) * direction, worldUBO.cameraLens,
                                   uvec2(pixel), worldUBO.seed, worldUBO.frameCounter, from, way);

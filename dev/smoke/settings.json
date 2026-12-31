@@ -42,16 +42,9 @@
         {"attr": "cloud_mode", "to": "off"},
         "face_shading",
         "translucency",
-        {"attr": "num_ray_bounces", "to": "1"},
-        "cache_deep_bounces",
-        "restir_gi",
-        "transparent_split_mode",
-        "transparent_checkerboard",
         "pbr_sampling_mode",
-        "nrd_signals",
         {"module": "tone_mapping"},
         {"mattr": "ray_tracing.use_jitter"},
-        {"mattr": "ray_tracing.use_sharc"},
         {"mattr": "dlss.mode", "to": "quality"},
         {"mattr": "dlss.render_scale", "to": "100.0"}
       ]
@@ -182,22 +175,8 @@
         {"opt": "glowingPixelLight", "to": "true", "settle": 200},
         {"opt": "unlitBlockLight", "to": "false", "settle": 200},
         {"opt": "collectChunkEmission", "to": "false", "settle": 260},
-        "restir",
         "bedrock_emission",
-        "indirect_light_strength",
-        {"attr": "num_ray_bounces", "to": "1"},
-        "cache_deep_bounces",
-        "restir_gi"
-      ]
-    },
-    {
-      "name": "lights_restir",
-      "what": "The same room without block light sampling: ReSTIR hangs on it.",
-      "actions": ["cmd=/time set 18000", "cmd=/radiante showcase 8", "cmd=/tp @s ^2 ^1.5 ^1.5", "opt=blockLightSampling=false"],
-      "after": ["opt=blockLightSampling=true", "cmd=/time set 1000"],
-      "settle_ticks": 220,
-      "tests": [
-        {"attr": "restir", "expect": "none", "why": "needs Block Light Sampling"}
+        "indirect_light_strength"
       ]
     },
     {
@@ -209,8 +188,7 @@
       "tests": [
         {"opt": "heldItemLight", "to": "false"},
         {"opt": "heldLightBrightness", "to": "100"},
-        {"opt": "emissionBrightness", "to": "100", "expect": "none", "why": "held lights have their own brightness"},
-        "hand_samples"
+        {"opt": "emissionBrightness", "to": "100", "expect": "none", "why": "held lights have their own brightness"}
       ]
     },
     {
@@ -253,8 +231,6 @@
         "bedrock_shadow_tint",
         "bedrock_fresnel",
         "bedrock_medium_clamp",
-        "transparent_checkerboard",
-        "transparent_split_mode",
         {"attr": "seamless_glass_scope", "to": "panes", "expect": "none", "why": "needs Seamless Glass"}
       ]
     },
@@ -273,7 +249,6 @@
       "what": "The materials room: metals, gems, polished stone.",
       "actions": ["cmd=/radiante showcase 13", "cmd=/tp @s ^2 ^1.5 ^1.5"],
       "tests": [
-        {"attr": "mirror_extra_bounces", "to": "0"},
         "mirror_max_roughness",
         "bedrock_materials",
         "pbr_sampling_mode",
@@ -290,9 +265,7 @@
       "tests": [
         {"attr": "portal_transparency", "to": "0.0"},
         {"attr": "portal_transparency", "to": "1.0", "name": "portal_transparency_full"},
-        "translucency",
-        "transparent_checkerboard",
-        "transparent_split_mode"
+        "translucency"
       ]
     },
     {
@@ -324,8 +297,6 @@
         "light_shafts",
         "fog_veil_dimming",
         "volumetric_light_max_distance",
-        "volumetric_light_samples",
-        "froxel_fog",
         "bedrock_volumetric_fog",
         "bedrock_fog_anisotropy",
         "volumetric_light_scattering_strength",
@@ -333,8 +304,8 @@
       ]
     },
     {
-      "name": "fog_grid",
-      "what": "The same with Bedrock's fog volume off: the air's own fog, on the grid.",
+      "name": "fog_air",
+      "what": "The same with Bedrock's fog volume off: the air's own fog.",
       "actions": ["cmd=/radiante showcase 1", "cmd=/tp @s ~ ~ ~ -90 -15", "pipe=attr:render_pipeline.module.ray_tracing.attribute.bedrock_volumetric_fog:render_pipeline.false"],
       "after": ["pipe=attr:render_pipeline.module.ray_tracing.attribute.bedrock_volumetric_fog:render_pipeline.true"],
       "tests": [
@@ -342,24 +313,7 @@
         "light_shafts",
         "fog_veil_dimming",
         "volumetric_light_max_distance",
-        "volumetric_light_samples",
-        "froxel_fog",
         "bedrock_fog_anisotropy",
-        "volumetric_light_scattering_strength",
-        "volumetric_light_luminance_limit"
-      ]
-    },
-    {
-      "name": "fog_march",
-      "what": "The same with the grid off too: the fog marched along each ray.",
-      "actions": ["cmd=/radiante showcase 1", "cmd=/tp @s ~ ~ ~ -90 -15", "pipe=attr:render_pipeline.module.ray_tracing.attribute.bedrock_volumetric_fog:render_pipeline.false", "pipe=attr:render_pipeline.module.ray_tracing.attribute.froxel_fog:render_pipeline.false"],
-      "after": ["pipe=attr:render_pipeline.module.ray_tracing.attribute.froxel_fog:render_pipeline.true", "pipe=attr:render_pipeline.module.ray_tracing.attribute.bedrock_volumetric_fog:render_pipeline.true"],
-      "tests": [
-        {"opt": "volumetricFogStrength", "to": "400"},
-        "light_shafts",
-        "fog_veil_dimming",
-        "volumetric_light_max_distance",
-        "volumetric_light_samples",
         "volumetric_light_scattering_strength",
         "volumetric_light_luminance_limit"
       ]
@@ -447,14 +401,13 @@
         {"attr": "water_surface_mode", "to": "vanilla"},
         {"attr": "water_surface_mode", "to": "realistic", "name": "water_surface_mode_realistic"},
         {"attr": "water_wave_strength", "to": "0.0", "expect": "none", "why": "only the Realistic surface has waves of its own"},
-        {"attr": "transparent_checkerboard"},
         {"attr": "bedrock_fresnel"},
         {"attr": "bedrock_medium_clamp"}
       ]
     },
     {
       "name": "fsr",
-      "what": "The materials room on the NRD + FSR pipeline.",
+      "what": "The materials room on the FSR pipeline.",
       "actions": ["cmd=/time set 6000", "cmd=/radiante showcase 13", "cmd=/tp @s ^2 ^1.5 ^1.5", "pipe=preset:render_pipeline.preset.rt_nrd_fsr"],
       "after": ["pipe=preset:render_pipeline.preset.rt_dlss"],
       "settle_ticks": 260,
@@ -462,8 +415,7 @@
         {"mattr": "fsr_upscaler.sharpness", "to": "0.0"},
         {"mattr": "fsr_upscaler.quality_mode", "to": "quality"},
         {"mattr": "fsr_upscaler.render_scale", "to": "100.0"},
-        {"mattr": "fsr_upscaler.enable"},
-        {"module": "nrd"}
+        {"mattr": "fsr_upscaler.enable"}
       ]
     }
   ]

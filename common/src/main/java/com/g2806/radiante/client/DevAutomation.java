@@ -1001,7 +1001,7 @@ final class DevAutomation {
                 case "fog" -> com.g2806.radiante.client.pipeline.PipelineSettings.setVolumetricFog(Boolean.parseBoolean(parts[1]));
                 // view:<debug view>, or view:off.
                 case "view" -> com.g2806.radiante.client.pipeline.Pipeline.setDebugView(parts[1]);
-                // preset:<preset key>, e.g. the NRD + FSR pipeline.
+                // preset:<preset key>, e.g. the FSR pipeline.
                 case "preset" -> {
                     com.g2806.radiante.client.pipeline.Pipeline.switchToPresetMode(parts[1]);
                     yield true;
@@ -1286,11 +1286,6 @@ final class DevAutomation {
             com.g2806.radiante.client.photo.PhotoMode.setDetail(
                 com.g2806.radiante.client.photo.PhotoMode.Detail.valueOf(spec.substring(7)));
             RadianteClient.LOGGER.info("[dev] photo detail {}", spec.substring(7));
-            return;
-        }
-        if (spec.startsWith("denoise:")) {
-            com.g2806.radiante.client.photo.PhotoMode.setDenoise(Boolean.parseBoolean(spec.substring(8)));
-            RadianteClient.LOGGER.info("[dev] photo denoise {}", spec.substring(8));
             return;
         }
         if (spec.startsWith("focusclick:")) {

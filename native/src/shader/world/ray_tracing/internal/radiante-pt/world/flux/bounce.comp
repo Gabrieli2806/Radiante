@@ -39,7 +39,7 @@ void main() {
                               s.position + s.face * 0.0004, way, FLUX_BOUNCE_REACH, passed);
     imageStore(fluxStateImage, ivec3(cell, FLUX_HIT), record);
     // Where the surface lies under water, how much of that the ray crossed. Minecraft draws the top of water as two faces at
-    // one place, one for each side, so light that goes out through it is in the water still (world/default.rahit): each
+    // one place, one for each side, so light that goes out through it is in the water still: each
     // takes its share, and from the sky comes the glow of water without end. It is what lights a shadow down there.
     float wet = 0.0;
     if ((imageLoad(fluxStateImage, ivec3(pixel, FLUX_VIEW)).w & FLUX_IN_WATER) != 0u && waterMediumActive()) {

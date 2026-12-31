@@ -1,7 +1,7 @@
 #ifndef VPT_LAVA_LOOK_GLSL
 #define VPT_LAVA_LOOK_GLSL
 
-// How lava and the light a glowing texel takes are shown, for the hit shaders and for Radiante Flux.
+// How lava and the light a glowing texel takes are shown.
 
 // How much of lava's colour its surface shows once the exposure is applied (linear, before
 // the tone curve), and the share of its colour that is left to the light other things throw on it.
@@ -56,12 +56,12 @@
 #ifndef LAVA_HEAT_MID
 #    define LAVA_HEAT_MID 0.2
 #endif
-// The share of its glow a surface shows in the Nether (pt/pt_material.glsl says why).
+// The share of its glow a surface shows in the Nether.
 #ifndef NETHER_GLOW_SCALE
 #    define NETHER_GLOW_SCALE 0.5
 #endif
 
-// Lava as a self-lit sheet; see pt_shade_default.glsl. Radiante PT has the meter that tells the exposure here
+// Lava as a self-lit sheet. Radiante has the meter that tells the exposure here
 // (lightMeter, which the including shader binds).
 void shapeLava(inout vec3 albedo, inout vec3 f0, inout vec3 tint, inout float emission) {
     float exposure = 1.0;

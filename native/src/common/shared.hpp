@@ -16,11 +16,10 @@
 #define PI 3.14159265358979323
 #define INV_PI 0.31830988618379067
 #define TWO_PI 6.28318530717958648
-#define INV_TWO_PI 0.15915494309189533
 #define INV_4_PI 0.07957747154594766
 
-// Slots in WorldUBO.packParams: shader pack settings the shaders read live instead of having them compiled in. Radiante
-// PT takes about 60; 256 leaves a pack that extends it room for its own. 4 KB of the world uniform, well inside the
+// Slots in WorldUBO.packParams: shader pack settings the shaders read live instead of having them compiled in. radiante-pt
+// takes about 60; 256 leaves a pack that extends it room for its own. 4 KB of the world uniform, well inside the
 // 16 KB every Vulkan device allows a uniform buffer.
 #define PRISM_PACK_PARAM_COUNT 256
 #define PRISM_WATER_RIPPLE_MAX 16
@@ -227,7 +226,7 @@ namespace Data {
 // Uniform and storage blocks.
 // ---------------------------------------------------------------------------------------------------------------------
 
-// Per-frame state of the world pass. Java writes everything before packParams (736 bytes, BufferProxy.java's
+// Per-frame state of the world. Java writes everything before packParams (736 bytes, BufferProxy.java's
 // WORLD_UBO_SIZE) each frame; the native side fills the fields marked as set natively and packParams before upload.
 // Offsets in the comments are bytes, identical in C++ and std140.
 struct WorldUBO {
@@ -300,7 +299,7 @@ struct WorldUBO {
     T_FLOAT heldLightBrightness;
 
     // ---- Mostly set natively (656..703)
-    // Frames rendered so far; picks which half of a ping-pong history (the ReSTIR reservoirs) is read this frame.
+    // Frames rendered so far.
     T_UINT frameCounter;
     // Lights inside emissive entities (dropped items, item frames...), sampled with the block lights: their count and
     // the device address of their buffer, split in two 32-bit halves.
@@ -365,7 +364,7 @@ struct SkyUBO {
     T_UINT sunTextureID;
     T_UINT moonTextureID;
     // Night vision strength 0..1, fading out over its last ten seconds like vanilla's. Vanilla applies it through the
-    // lightmap, which a path tracer never reads, so the shaders get it here.
+    // lightmap, which the ray tracer never reads, so the shaders get it here.
     T_FLOAT nightVision;
 
     // Each body's rectangle (u0, v0, u1, v1) in the celestials atlas. Minecraft 26.3 stitches the sun and all eight

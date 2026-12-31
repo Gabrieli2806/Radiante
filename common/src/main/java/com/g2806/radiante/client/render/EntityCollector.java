@@ -479,7 +479,7 @@ public class EntityCollector implements SubmitNodeCollector {
         writer.layerOffset(layer * LAYER_OFFSET);
         if (waterMask) {
             // A boat's water patch sits at the water line, level with the water surface around it. Rays have to
-            // meet the patch before the water to know they are inside the boat (see world/water_mask.rchit), so
+            // meet the patch before the water to know they are inside the boat, so
             // it is lifted a little; nothing of it is ever drawn.
             return new VertexConsumerWrapper(writer) {
                 @Override

@@ -468,7 +468,7 @@ public final class EntityManager {
         if (state.appearsGlowing()) {
             // Vanilla's glowing effect is an outline of the entity in its team colour, seen through walls. A copy of
             // the entity painted in that colour goes under a mask of its own that only the outline rays in
-            // world.rgen look for; they draw the rim wherever a pixel misses the copy but a neighbour hits it.
+            // the renderer looks for; they draw the rim wherever a pixel misses the copy but a neighbour hits it.
             COLLECTOR.reset();
             if (!still) {
                 COLLECTOR.rigidInstancing(true);

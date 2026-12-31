@@ -35,12 +35,11 @@ public final class PipelineSettings {
 
     /**
      * The upscaler of the active pipeline and its quality mode, for the debug screen: "DLSS Balanced + Ray
-     * Reconstruction", "DLSS Balanced (NRD denoiser)", "FSR3 Upscaler Quality", on a phone "GSR 2 Performance", or
-     * "Native" when nothing upscales; with "(Radiante Flux)" after it on a PC that draws with that.
+     * Reconstruction", "DLSS Balanced", "FSR3 Upscaler Quality", on a phone "GSR 2 Performance", or "Native" when nothing
+     * upscales.
      */
     public static String describeUpscaler() {
-        String upscaler = describePipelineUpscaler()
-            + (Pipeline.usesFlux() && !Pipeline.host.phone() ? " (Radiante Flux)" : "");
+        String upscaler = describePipelineUpscaler();
         int[] size = com.g2806.radiante.client.render.RadianteRenderer.lastOutputSize();
         if (size[0] > 0 && (size[0] != size[2] || size[1] != size[3])) {
             // A lower output resolution: what the pipeline upscales to, then what brings that to the window.
@@ -74,9 +73,6 @@ public final class PipelineSettings {
                 AttributeConfig rayReconstruction = findAttribute(module, RAY_RECONSTRUCTION_ATTRIBUTE);
                 if (rayReconstruction != null && Objects.equals(rayReconstruction.value, "render_pipeline.true")) {
                     description.append(" + ").append(I18n.get(RAY_RECONSTRUCTION_ATTRIBUTE));
-                } else if (!Pipeline.usesFlux()) {
-                    // Said outright: without it the line read the same as DLSS with a missing suffix.
-                    description.append(" (NRD denoiser)");
                 }
             }
             return description.toString();
@@ -183,21 +179,9 @@ public final class PipelineSettings {
         return true;
     }
 
-    /** The clouds there are now, which with Radiante Flux may be other than the ones stored (shownCloudMode). */
     public static String getCloudMode() {
         AttributeConfig attribute = findAttribute(getRayTracingModule(), CLOUD_MODE_ATTRIBUTE);
-        return attribute == null ? null : shownCloudMode(attribute.value, usesFlux());
-    }
-
-    /** The modes a tracer can draw, the same on every GPU: Flux has the volumetric ones once it reads their settings. */
-    public static List<String> offeredCloudModes(boolean flux) {
-        return flux && !FluxSettings.hasVolumetricClouds() ? CLOUD_MODES.subList(0, 2) : CLOUD_MODES;
-    }
-
-    /** The mode a tracer draws where this one is chosen: Minecraft's clouds for one it does not have. */
-    public static String shownCloudMode(String mode, boolean flux) {
-        return mode == null || !CLOUD_MODES.contains(mode) || offeredCloudModes(flux).contains(mode) ? mode
-            : CLOUD_MODES.get(1);
+        return attribute == null ? null : attribute.value;
     }
 
     public static boolean supportsClouds() {
@@ -225,7 +209,7 @@ public final class PipelineSettings {
 
     /** On, but for a phone, which starts at the Medium level. */
     public static boolean volumetricFogByDefault() {
-        return !VOLUMETRIC_LIGHT_OFF.equals(FluxSettings.phoneDefault(VOLUMETRIC_LIGHT_ATTRIBUTE));
+        return !VOLUMETRIC_LIGHT_OFF.equals(PhoneDefaults.of(VOLUMETRIC_LIGHT_ATTRIBUTE));
     }
 
     public static boolean isVolumetricFog() {
@@ -408,16 +392,6 @@ public final class PipelineSettings {
             }
         }
         return false;
-    }
-
-    /** A shader pack attribute as a whole number, or {@code fallback} when it is missing or not a number. */
-    public static int getShaderPackInt(String attributeName, int fallback) {
-        String value = getShaderPackValue(attributeName);
-        try {
-            return value == null ? fallback : (int) Float.parseFloat(value.trim());
-        } catch (NumberFormatException notANumber) {
-            return fallback;
-        }
     }
 
     /** False when the active shader pack does not offer the attribute at all. */

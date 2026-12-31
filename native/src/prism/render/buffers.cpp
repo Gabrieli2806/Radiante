@@ -32,7 +32,7 @@ namespace {
 // The light meter holds 256 samples of a vec4 (the cube root of the incident light per channel, and the sample's
 // weight); one more with how much of a day it is (1 by day, 0 at night); one with the experimental Bedrock profile's
 // meter state (exposure.comp); then that profile's history of each sample: 256 of the light accumulated and 256 of
-// the surface it lies on (world.rgen).
+// the surface it lies on.
 constexpr size_t LIGHT_METER_BYTES = (256 + 1 + 1 + 256 + 256) * 4 * sizeof(float);
 
 // HostVisibleBuffer::uploadToBuffer only reads from its source.
@@ -380,11 +380,6 @@ bool Buffers::heldLightHistoryReset() {
     std::scoped_lock lock(mutex_);
     // The time being set is a changed source too: the sun's light of the hour before is not this frame's.
     return uniforms_[frame].heldLightHistoryReset || framesSinceTimeSet_ == 0;
-}
-
-uint32_t Buffers::framesSinceTimeSet() {
-    std::scoped_lock lock(mutex_);
-    return framesSinceTimeSet_;
 }
 
 std::shared_ptr<gpu::HostVisibleBuffer> Buffers::skyUniformBuffer() {

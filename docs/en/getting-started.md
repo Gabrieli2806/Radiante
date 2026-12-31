@@ -17,15 +17,15 @@ The same jar works on both systems, and on some [Android phones](#android-experi
 
 ### GPU
 
-Ray tracing in Vulkan is required (`VK_KHR_ray_tracing_pipeline` and `VK_KHR_acceleration_structure`). There is no
+Ray tracing in Vulkan is required (`VK_KHR_ray_query` and `VK_KHR_acceleration_structure`). There is no
 software fallback.
 
 | | NVIDIA | AMD | Intel |
 |---|---|---|---|
 | Cards | RTX 20 or newer | RX 6000 or newer | Arc |
 | FSR (upscaling, frame generation) | Built in | Built in | Built in |
-| DLSS (upscaling, Ray Reconstruction, frame generation) | In newer NVIDIA drivers, or downloaded in game | — | — |
-| XeSS (Windows only) | If the driver passes XeSS's check | Same | Recommended |
+| DLSS (upscaling, Ray Reconstruction, frame generation) | In recent NVIDIA drivers | — | — |
+| XeSS (Windows only) | With [a file you add](upscalers.md#adding-xess), if the driver passes XeSS's check | Same | Same, recommended |
 | NVIDIA Reflex | With a recent driver | — | — |
 
 NVIDIA is the main target: DLSS Ray Reconstruction gives the cleanest picture. AMD and Intel work, but are tested
@@ -83,9 +83,8 @@ Radiante is client-only: servers do not need it. Download it from [Modrinth](htt
    it. This only repeats after an update.
 2. **Shaders compile in the background.** A popup at the top right shows the progress, a few seconds after the title
    screen. It only happens again after an update or a new graphics driver. You can use the menus meanwhile.
-3. **DLSS or XeSS is offered.** FSR is built in. On NVIDIA a window offers DLSS (~115 MB); on Intel (Windows), XeSS
-   (~73 MB). Download it, leave it for later, or never be asked again. See [Upscalers](upscalers.md).
-4. **Enter a world.** Radiante turns on with the Bedrock RTX look.
+3. **Enter a world.** Radiante turns on with the Bedrock RTX look, and with DLSS where your NVIDIA driver brings it or FSR
+   elsewhere. Nothing is downloaded. See [Upscalers](upscalers.md).
 
 If something else shows up instead:
 

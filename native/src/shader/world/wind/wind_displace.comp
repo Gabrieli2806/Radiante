@@ -5,7 +5,7 @@
 
 // Moves the foliage of the sections near the camera to where the wind puts it this frame (Chunks::recordWind in
 // render/chunks.cpp). One row of work groups per section geometry: each vertex is read at rest, moved by
-// util/wind.glsl and written where the structure refit and the hit shaders read it. Vertices without a wind code are
+// util/wind.glsl and written where the structure refit and the ray tracing passes read it. Vertices without a wind code are
 // never written; they keep the rest position they were uploaded with.
 
 #include "wind.glsl"

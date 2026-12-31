@@ -16,7 +16,7 @@ concurrency:
 env:
   VULKAN_SDK_VERSION: 1.4.341.1
   # NVIDIA's DLSS SDK, for the NGX libraries the renderer links against (native/extern/DLSS ignores lib/). Its
-  # runtimes are not shipped: players download DLSS (and XeSS) in game, see UpscalerDownloads.
+  # runtimes are not shipped: the graphics driver brings them, or the player does (docs/en/upscalers.md).
   DLSS_SDK_TAG: v310.9.16
 
 jobs:
@@ -79,7 +79,7 @@ jobs:
       # here: this job's artifact carries the shaders folder for both systems.
       - name: Configure
         shell: bash
-        run: cmake -S native -B native/build/ci -A x64 -DPRISM_ENABLE_NRD=ON -DUSE_AMD=ON -DPRISM_SPIRV_BUNDLE=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+        run: cmake -S native -B native/build/ci -A x64 -DUSE_AMD=ON -DPRISM_SPIRV_BUNDLE=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5
       - name: Build
         shell: bash
         run: cmake --build native/build/ci --config Release --target INSTALL -- -m
@@ -132,11 +132,9 @@ jobs:
       - name: Build
         run: native/build-linux.sh -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
       - name: Shaders under every setting
-        # The path tracer is compiled in game with the player's settings: this compiles it under each of them.
+        # The ray tracer is compiled in game with the player's settings: this compiles it under each of them, holds each
+        # pass within what the smallest GPUs take, and names a setting no shader reads.
         run: python3 native/src/tools/check_shaders.py
-      - name: Shaders of Radiante Flux
-        # Flux's passes, within what the smallest GPUs take, and that the settings screen leaves out what they do not read.
-        run: python3 native/src/tools/check_shaders.py --ray-query
       - name: Player documentation
         # g2806.net shows docs/en and docs/es as they are: links, pictures, both languages, and the generated page.
         run: python3 dev/docs.py --check
@@ -146,8 +144,8 @@ jobs:
           cmake --build native/build/linux-release --target native_tests
           ctest --test-dir native/build/linux-release --output-on-failure
       - name: Example shader packs
-        # Each pack in examples/shaderpacks staged on Radiante PT as the loader does, then compiled: a hook whose
-        # signature changed breaks them without breaking Radiante PT, and one of them ships in the mod.
+        # Each pack in examples/shaderpacks staged on radiante-pt as the loader does, then compiled: a hook whose
+        # signature changed breaks them without breaking radiante-pt, and one of them ships in the mod.
         run: python3 native/src/tools/check_example_packs.py --stage native/build/linux-release/src/tools/shader_pack_stage
       - name: Check glibc requirement
         run: |

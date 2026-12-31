@@ -4,7 +4,7 @@
 // Hook point (shader packs that extend radiante-pt replace this file). Part of the pack interface: the signature
 // stays as it is within radiante-pt@1.
 //
-// The footprints players and mobs leave, as radiante-pt is about to lay them (pt/pt_material.glsl, after
+// The footprints players and mobs leave, as radiante-pt is about to lay them (world/flux/flux_weather.glsl, after
 // hookWeatherSurface and the snow): the square of each leg pressed where a foot came down, settling back over a few
 // minutes. Called for every surface but water and glass; radiante-pt's prints are only on upward faces, so the
 // amounts arrive as 0 elsewhere, and a pack that raises them there puts prints there. Each is 0 none to 1 fresh:

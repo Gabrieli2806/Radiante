@@ -1,4 +1,3 @@
-#include "prism/render/tracer.hpp"
 #include "prism/render/modules/world/ray_tracing/submodules/world_prepare.hpp"
 #include "prism/gpu/device.hpp"
 #include "prism/render/gpu_profiler.hpp"
@@ -29,13 +28,11 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
-// Hit group names of the slots that are not a geometry's own: every instance's shadow slot, and geometries without
-// a name. Compared by address.
-const std::string kShadowGroup = "shadow";
+// The hit group of a geometry without a name.
 const std::string kDefaultGroup = "default";
 
 // The hit groups as Radiante Flux's shaders number them (FLUX_GROUP_, world/flux/), which pick a geometry's group
-// themselves. A name it does not know is shaded as the default group, as the hit records do.
+// themselves. A name it does not know is shaded as the default group.
 constexpr std::string_view kRayQueryGroups[] = {"default",    "clouds",           "end_gateway", "end_portal",
                                                 "water_mask", "world_no_reflect", "text",        "transparent_only"};
 
@@ -47,7 +44,7 @@ uint32_t rayQueryGroup(std::string_view name) {
 // Development timings (RADIANTE_DEV_PROFILE): where preparing the scene spends its time, averaged over 300 frames.
 struct PrepareProfile {
     bool enabled = std::getenv("RADIANTE_DEV_PROFILE") != nullptr;
-    double schedule = 0, entities = 0, chunks = 0, tlas = 0, upload = 0, sbt = 0;
+    double schedule = 0, entities = 0, chunks = 0, tlas = 0, upload = 0;
     int frames = 0, instances = 0, rebuilds = 0;
 };
 PrepareProfile g_profile;
@@ -164,8 +161,6 @@ void WorldPrepare::init(std::shared_ptr<Framework> framework) {
 void WorldPrepare::build() {
     auto framework = framework_.lock();
     const uint32_t frameCount = framework->swapchain()->imageCount();
-    // The ray tracing passes are made again after this: tables keyed by the old passes' addresses must go.
-    hitGroupTables_.clear();
     contexts_.clear();
     contexts_.reserve(frameCount);
     for (uint32_t i = 0; i < frameCount; i++) {
@@ -184,7 +179,6 @@ const WorldPrepare::ChunkCache &WorldPrepare::refreshChunkCache(Chunks &chunks) 
     if (cache.contentVersion == version && cache.slotCount == slots.size()) return cache;
 
     cache.instances.clear();
-    cache.hitGroupNames.clear();
     cache.blasOffsets.clear();
     cache.indexAddresses.clear();
     cache.positionAddresses.clear();
@@ -198,7 +192,6 @@ const WorldPrepare::ChunkCache &WorldPrepare::refreshChunkCache(Chunks &chunks) 
     const size_t gridCount = static_cast<size_t>(grid.x) * grid.y * grid.z;
 
     uint32_t geometryBase = 0;
-    uint32_t sbtOffset = 0;
     cache.lodStart = ~size_t(0);
     for (size_t i = 0; i < slots.size(); i++) {
         if (useOccupied && occupied[i] == 0) continue;
@@ -206,21 +199,18 @@ const WorldPrepare::ChunkCache &WorldPrepare::refreshChunkCache(Chunks &chunks) 
         if (chunk == nullptr || chunk->blas == nullptr) continue;
 
         if (i >= gridCount && cache.lodStart == ~size_t(0)) cache.lodStart = cache.instances.size();
-        cache.instances.push_back({chunk->blas, chunk->x, chunk->y, chunk->z, sbtOffset, chunk->minX, chunk->maxX,
-                                   chunk->minZ, chunk->maxZ});
+        cache.instances.push_back({chunk->blas, chunk->x, chunk->y, chunk->z, chunk->minX, chunk->maxX, chunk->minZ,
+                                   chunk->maxZ});
         cache.blasOffsets.push_back(geometryBase);
-        cache.hitGroupNames.push_back(&kShadowGroup);
         const auto *groupNames = chunk->geometryGroupNames.get();
         for (uint32_t j = 0; j < chunk->geometryCount; j++) {
-            cache.hitGroupNames.push_back(groupNames != nullptr && j < groupNames->size() ? &(*groupNames)[j]
-                                                                                        : &kDefaultGroup);
-            cache.rayQueryGroups.push_back(rayQueryGroup(*cache.hitGroupNames.back()));
+            cache.rayQueryGroups.push_back(
+                rayQueryGroup(groupNames != nullptr && j < groupNames->size() ? (*groupNames)[j] : kDefaultGroup));
             cache.indexAddresses.push_back((*chunk->indexBufferAddresses)[j]);
             cache.positionAddresses.push_back((*chunk->positionBufferAddresses)[j]);
             cache.materialAddresses.push_back((*chunk->materialBufferAddresses)[j]);
         }
         geometryBase += chunk->geometryCount;
-        sbtOffset += chunk->geometryCount + 1;
     }
     if (cache.lodStart == ~size_t(0)) cache.lodStart = cache.instances.size();
 
@@ -282,18 +272,6 @@ bool WorldPrepare::LodWindow::covers(int32_t blockMinX, int32_t blockMaxX, int32
         }
     }
     return true;
-}
-
-WorldPrepare::HitGroupTable &WorldPrepare::hitGroupTable(const std::unordered_map<std::string, uint32_t> &groups,
-                                                         uint32_t fallback,
-                                                         uint32_t shadow) {
-    for (auto &table : hitGroupTables_) {
-        if (table.groups == &groups && table.groupCount == groups.size() && table.fallback == fallback &&
-            table.shadow == shadow) {
-            return table;
-        }
-    }
-    return hitGroupTables_.emplace_back(HitGroupTable{&groups, groups.size(), fallback, shadow});
 }
 
 void WorldPrepare::beginEntityFrame() {
@@ -427,7 +405,6 @@ void WorldPrepareContext::render() {
     tlasBuilder_->reserve(instanceCount);
     SceneStats::tlasInstances.store(static_cast<uint32_t>(instanceCount), std::memory_order_relaxed);
     SceneStats::tlasChunks.store(static_cast<uint32_t>(chunkInstances), std::memory_order_relaxed);
-    entityHitGroupNames_.clear();
     entityBlasOffsets_.clear();
     entityIndexAddresses_.clear();
     entityPositionAddresses_.clear();
@@ -482,7 +459,7 @@ void WorldPrepareContext::render() {
             std::cout << "[prepare profile] schedule=" << g_profile.schedule / 300
                       << "ms entities=" << g_profile.entities / 300 << "ms chunks=" << g_profile.chunks / 300
                       << "ms tlas=" << g_profile.tlas / 300 << "ms upload=" << g_profile.upload / 300
-                      << "ms sbt=" << g_profile.sbt / 300 << "ms instances=" << g_profile.instances / 300
+                      << "ms instances=" << g_profile.instances / 300
                       << " rebuilds=" << g_profile.rebuilds
                       << " MB pos/mat/idx/blas=" << Chunks::devBytes[0] / 1048576 << "/"
                       << Chunks::devBytes[1] / 1048576 << "/" << Chunks::devBytes[2] / 1048576 << "/"
@@ -521,9 +498,9 @@ void WorldPrepareContext::addChunkInstances(const WorldPrepare::ChunkCache &cach
         const float tz = static_cast<float>(static_cast<double>(instance.z) - cameraPos.z);
 
         // Distant Horizons terrain is hidden per ray in the columns the near terrain covers (lod_coverage.glsl),
-        // which needs its any-hit shader: far terrain that may reach into the covered window is made non-opaque.
+        // which the shader does: far terrain that may reach into the covered window is made non-opaque.
         // A section the near terrain covers whole is left out of every ray (mask 0): rays crossing it, under the
-        // ground the player stands on, made the any-hit run on every one of its faces, 2.4 ms of radiante-pt's trace
+        // ground the player stands on, asked the shader about every one of its faces, 2.4 ms of the trace
         // in a forest at an 8 chunk render distance. It keeps its instance, so the shaders' instance numbers stay as
         // they are.
         VkGeometryInstanceFlagsKHR flags = 0;
@@ -538,8 +515,7 @@ void WorldPrepareContext::addChunkInstances(const WorldPrepare::ChunkCache &cach
                 flags = VK_GEOMETRY_INSTANCE_FORCE_NO_OPAQUE_BIT_KHR;
             }
         }
-        tlasBuilder_->add(translation(tx, ty, tz), static_cast<uint32_t>(i), mask, instance.sbtOffset, flags,
-                          instance.blas->address());
+        tlasBuilder_->add(translation(tx, ty, tz), static_cast<uint32_t>(i), mask, flags, instance.blas->address());
 
         // Chunks do not move: last frame's transform is this frame's.
         glm::mat4 objectToWorld(1.0f);
@@ -560,12 +536,11 @@ void WorldPrepareContext::addEntityInstances(WorldPrepare &prepare,
     glm::vec4 handBounds(2.0f, 2.0f, -2.0f, -2.0f);
     uint32_t instanceIndex = static_cast<uint32_t>(cache.instances.size());
     uint32_t geometryBase = static_cast<uint32_t>(cache.indexAddresses.size());
-    uint32_t sbtOffset = static_cast<uint32_t>(cache.hitGroupNames.size());
     for (const auto &entity : batch.entities) {
         if (entity->prebuiltBLAS >= 0) throw std::runtime_error("prebuilt blas not implemented yet!");
 
         const VkTransformMatrixKHR transform = entityTransform(*entity, cameraPos, ubo);
-        tlasBuilder_->add(transform, instanceIndex, static_cast<uint8_t>(entity->rayTracingFlag), sbtOffset,
+        tlasBuilder_->add(transform, instanceIndex, static_cast<uint8_t>(entity->rayTracingFlag),
                           VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR, entity->blas->address());
 
         if ((entity->rayTracingFlag & hand_primary::mask) != 0) {
@@ -579,12 +554,10 @@ void WorldPrepareContext::addEntityInstances(WorldPrepare &prepare,
 
         const uint32_t geometryCount = entity->geometryCount;
         const auto *groupNames = entity->geometryGroupNames.get();
-        if (tracer::flux()) entityTransforms_.push_back(toMatrix(transform));
-        entityHitGroupNames_.push_back(&kShadowGroup);
+        entityTransforms_.push_back(toMatrix(transform));
         for (uint32_t j = 0; j < geometryCount; j++) {
-            entityHitGroupNames_.push_back(groupNames != nullptr && j < groupNames->size() ? &(*groupNames)[j]
-                                                                                         : &kDefaultGroup);
-            if (tracer::flux()) entityRayQueryGroups_.push_back(rayQueryGroup(*entityHitGroupNames_.back()));
+            entityRayQueryGroups_.push_back(
+                rayQueryGroup(groupNames != nullptr && j < groupNames->size() ? (*groupNames)[j] : kDefaultGroup));
             entityIndexAddresses_.push_back((*entity->indexBufferAddresses)[j]);
             entityPositionAddresses_.push_back((*entity->positionBufferAddresses)[j]);
             entityMaterialAddresses_.push_back((*entity->materialBufferAddresses)[j]);
@@ -605,7 +578,6 @@ void WorldPrepareContext::addEntityInstances(WorldPrepare &prepare,
 
         entityBlasOffsets_.push_back(geometryBase);
         geometryBase += geometryCount;
-        sbtOffset += geometryCount + 1;
         instanceIndex++;
     }
     static const bool profileHandBounds = std::getenv("RADIANTE_HAND_BOUNDS_PROFILE") != nullptr;
@@ -641,14 +613,12 @@ void WorldPrepareContext::stageTables(const WorldPrepare::ChunkCache &cache,
     stage(Table::MaterialAddresses, cache.materialAddresses.data(), chunkGeometries, entityMaterialAddresses_);
     stage(Table::LastIndexAddresses, noData, chunkGeometries, entityLastIndexAddresses_);
     stage(Table::LastPositionAddresses, noData, chunkGeometries, entityLastPositionAddresses_);
-    if (tracer::flux()) {
-        stage(Table::RayQueryGroups, cache.rayQueryGroups.data(), chunkGeometries, entityRayQueryGroups_);
-        // A hit's record says which instance it is of, not how that one is turned. Sections never are.
-        glm::mat4 first(0.0f);
-        const auto firstEntity = static_cast<uint32_t>(cache.instances.size());
-        std::memcpy(&first, &firstEntity, sizeof(firstEntity));
-        stage(Table::EntityObjectToWorld, &first, 1, entityTransforms_);
-    }
+    stage(Table::RayQueryGroups, cache.rayQueryGroups.data(), chunkGeometries, entityRayQueryGroups_);
+    // A hit's record says which instance it is of, not how that one is turned. Sections never are.
+    glm::mat4 first(0.0f);
+    const auto firstEntity = static_cast<uint32_t>(cache.instances.size());
+    std::memcpy(&first, &firstEntity, sizeof(firstEntity));
+    stage(Table::EntityObjectToWorld, &first, 1, entityTransforms_);
     frameTable(Table::LastObjectToWorld).flush();
 }
 
@@ -673,54 +643,9 @@ void WorldPrepareContext::recordUploads(const std::shared_ptr<gpu::CommandBuffer
 
     for (auto &barrier : uploadBarriers_) {
         barrier.srcAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
-        barrier.dstStageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT |
-                               VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR |
-                               gpu::Device::tracingStages();
+        barrier.dstStageMask =
+            gpu::Device::tracingStages() | VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR;
         barrier.dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
     }
     commandBuffer->barriersBufferImage(uploadBarriers_, {});
-}
-
-void WorldPrepareContext::setupHitGroupSbt(const std::unordered_map<std::string, uint32_t> &hitGroupNameToIndex,
-                                           uint32_t fallbackHitGroupIndex,
-                                           uint32_t shadowHitGroupIndex,
-                                           const std::shared_ptr<gpu::CommandBuffer> &commandBuffer,
-                                           const std::shared_ptr<gpu::SBT> &updateSbt,
-                                           const std::shared_ptr<gpu::SBT> &querySbt) {
-    const auto start = Clock::now();
-    auto prepare = worldPrepare_.lock();
-    if (prepare == nullptr) return;
-
-    // A handful of names repeat over every geometry: the ones met before are matched by address (or by value, for
-    // equal names in different lists) before the table is asked.
-    resolvedNames_.clear();
-    auto resolve = [&](const std::string *name) -> uint32_t {
-        if (name == &kShadowGroup) return shadowHitGroupIndex;
-        for (const auto &[known, index] : resolvedNames_) {
-            if (known == name || *known == *name) return index;
-        }
-        auto it = hitGroupNameToIndex.find(*name);
-        const uint32_t index = it == hitGroupNameToIndex.end() ? fallbackHitGroupIndex : it->second;
-        resolvedNames_.emplace_back(name, index);
-        return index;
-    };
-
-    // The chunks' part is resolved once per chunk change and table; the entities' part every time.
-    const WorldPrepare::ChunkCache &cache = prepare->chunkCache_;
-    WorldPrepare::HitGroupTable &table =
-        prepare->hitGroupTable(hitGroupNameToIndex, fallbackHitGroupIndex, shadowHitGroupIndex);
-    const size_t chunkSlots = cache.hitGroupNames.size();
-    if (table.generation != cache.generation) {
-        table.indices.resize(chunkSlots);
-        for (size_t i = 0; i < chunkSlots; i++) table.indices[i] = resolve(cache.hitGroupNames[i]);
-        table.generation = cache.generation;
-    }
-    table.indices.resize(chunkSlots);
-    for (const std::string *name : entityHitGroupNames_) table.indices.push_back(resolve(name));
-    // A hit table has a record even where there is nothing to hit.
-    if (table.indices.empty()) table.indices.push_back(fallbackHitGroupIndex);
-
-    if (updateSbt != nullptr) updateSbt->setupHitSBT(table.indices, commandBuffer);
-    if (querySbt != nullptr) querySbt->setupHitSBT(table.indices, commandBuffer);
-    if (g_profile.enabled) g_profile.sbt += millisecondsSince(start);
 }

@@ -143,7 +143,6 @@ class Framework : public SharedObject<Framework> {
     std::shared_ptr<gpu::VMA> vma();
     std::shared_ptr<gpu::Swapchain> swapchain();
     std::shared_ptr<gpu::CommandPool> mainCommandPool();
-    std::shared_ptr<gpu::CommandPool> asyncCommandPool();
 
     std::vector<std::shared_ptr<FrameworkContext>> &contexts();
     // The slot being recorded; opens the next one when none is.
@@ -172,7 +171,6 @@ class Framework : public SharedObject<Framework> {
     bool recordedSinceIdle_ = false;
     std::shared_ptr<gpu::Swapchain> swapchain_;
     std::shared_ptr<gpu::CommandPool> mainCommandPool_;
-    std::shared_ptr<gpu::CommandPool> asyncCommandPool_;
 
     std::shared_ptr<Pipeline> pipeline_;
 

@@ -5,14 +5,15 @@
 #include "prism/render/pipeline.hpp"
 #include "prism/render/render_framework.hpp"
 #include "prism/render/renderer.hpp"
-#include "prism/render/tracer.hpp"
 #include "prism/util/logging.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <iterator>
 #include <span>
+#include <stdexcept>
 #include <system_error>
 
 #ifdef _WIN32
@@ -26,8 +27,8 @@
 std::shared_ptr<NgxContext> DLSSModule::ngxContext_ = nullptr;
 std::mutex DLSSModule::ngxStartMutex_;
 std::future<void> DLSSModule::ngxStart_;
-bool DLSSModule::rayReconstructionAvailable_ = false;
-bool DLSSModule::superResolutionAvailable_ = false;
+std::atomic<bool> DLSSModule::rayReconstructionAvailable_ = false;
+std::atomic<bool> DLSSModule::superResolutionAvailable_ = false;
 
 namespace {
 
@@ -129,10 +130,11 @@ bool DLSSModule::initNGXContext() {
     const auto kept = ngx_answers::get(kNgxQuestion);
     if (kept == kNothing) return false;
     if (!kept.has_value()) {
-        if (startNgx()) return true;
-        // A driver without DLSS has none until it is another driver. With files of the player's own it is asked every time:
-        // whatever was wrong may not be at the next start.
-        if (!ngx_answers::librariesPresent()) ngx_answers::put(kNgxQuestion, kNothing);
+        bool lasting = false;
+        if (startNgx(lasting)) return true;
+        // A GPU or a driver without DLSS has none until it is another one. Whatever else went wrong may not at the next
+        // start, nor may files of the player's own: there it is asked again.
+        if (lasting && !ngx_answers::librariesPresent()) ngx_answers::put(kNgxQuestion, kNothing);
         return false;
     }
 
@@ -141,9 +143,10 @@ bool DLSSModule::initNGXContext() {
     rayReconstructionAvailable_ = *kept == kRayReconstruction || *kept == kBoth;
     superResolutionAvailable_ = *kept == kSuperResolution || *kept == kBoth;
     ngxStart_ = std::async(std::launch::async, [expected = *kept] {
-        const bool started = startNgx();
+        bool lasting = false;
+        const bool started = startNgx(lasting);
         if (started && ngx_answers::get(kNgxQuestion) == expected) return;
-        radiante::err() << "[DLSS] NGX does not offer what it did at the last start; restart the game if DLSS is missing"
+        radiante::err() << "[DLSS] NGX does not offer what it did at the last start"
                         << std::endl;
         ngx_answers::forget();
     });
@@ -187,7 +190,7 @@ std::string DLSSModule::driverVersion() {
 #endif
 }
 
-bool DLSSModule::startNgx() {
+bool DLSSModule::startNgx(bool &lasting) {
     bool rayReconstruction = false;
     bool superResolution = false;
     // DLSS is the graphics driver's. A player may put other versions of NVIDIA's libraries in the custom folder (docs/en/
@@ -195,16 +198,16 @@ bool DLSSModule::startNgx() {
     // empty one.
     bool started = false;
     if (ngx_answers::librariesPresent()) {
-        started = startNgx(ngx_answers::customFolder(), rayReconstruction, superResolution);
+        started = startNgx(ngx_answers::customFolder(), rayReconstruction, superResolution, lasting);
         if (started) {
-            radiante::out() << "[DLSS] using the libraries in " << ngx_answers::customFolder().string() << std::endl;
+            radiante::out() << "[DLSS] using the libraries in " << "radiante/dlss-custom" << std::endl;
         } else {
-            radiante::err() << "[DLSS] the libraries in " << ngx_answers::customFolder().string()
+            radiante::err() << "[DLSS] the libraries in " << "radiante/dlss-custom"
                             << " do not work here; the graphics driver's are used" << std::endl;
         }
     }
     if (!started) {
-        started = startNgx(Renderer::folderPath / "cache" / "ngx", rayReconstruction, superResolution);
+        started = startNgx(Renderer::folderPath / "cache" / "ngx", rayReconstruction, superResolution, lasting);
         if (started) {
             const std::string version = driverVersion();
             radiante::out() << "[DLSS] using the graphics driver's" << (version.empty() ? "" : " (" + version + ")") << std::endl;
@@ -223,7 +226,11 @@ void DLSSModule::closeNgx() {
     ngxContext_ = nullptr;
 }
 
-bool DLSSModule::startNgx(const std::filesystem::path &dlssPath, bool &rayReconstruction, bool &superResolution) {
+bool DLSSModule::startNgx(const std::filesystem::path &dlssPath,
+                          bool &rayReconstruction,
+                          bool &superResolution,
+                          bool &lasting) {
+    lasting = false;
     std::error_code ec;
     std::filesystem::create_directories(dlssPath, ec);
     if (ec) {
@@ -241,7 +248,9 @@ bool DLSSModule::startNgx(const std::filesystem::path &dlssPath, bool &rayRecons
     initInfo.physicalDevice = framework->physicalDevice();
     initInfo.device = framework->device();
     initInfo.applicationPath = dlssPath;
-    if (ngxContext_->init(initInfo) != NVSDK_NGX_Result_Success) {
+    const NVSDK_NGX_Result result = ngxContext_->init(initInfo);
+    if (result != NVSDK_NGX_Result_Success) {
+        lasting = result == NVSDK_NGX_Result_FAIL_FeatureNotSupported || result == NVSDK_NGX_Result_FAIL_OutOfDate;
         ngxContext_ = nullptr;
         return false;
     }
@@ -250,6 +259,7 @@ bool DLSSModule::startNgx(const std::filesystem::path &dlssPath, bool &rayRecons
     rayReconstruction = ngxContext_->queryDlssRRAvailable() == NVSDK_NGX_Result_Success;
     superResolution = ngxContext_->queryDlssSRAvailable() == NVSDK_NGX_Result_Success;
     if (!rayReconstruction && !superResolution) {
+        lasting = true;
         closeNgx();
         return false;
     }
@@ -292,8 +302,8 @@ bool DLSSModule::setOrCreateInputImages(std::vector<std::shared_ptr<gpu::DeviceL
     Frame &frame = frames_[frameIndex];
     for (uint32_t i = 0; i < inputImageNum; i++) {
         if (images[i] == nullptr) {
-            // Guides only Ray Reconstruction reads, which Flux does not connect to super resolution.
-            const bool unread = !rayReconstruction_ && tracer::flux() &&
+            // Guides only Ray Reconstruction reads, which nothing connects to super resolution.
+            const bool unread = !rayReconstruction_ &&
                                 (i == DiffuseAlbedo || i == SpecularAlbedo || i == SpecularHitDepth);
             images[i] = gpu::DeviceLocalImage::create(framework->device(), framework->vma(), false,
                                                       unread ? 1 : inputWidth_, unread ? 1 : inputHeight_, 1, formats[i],
@@ -412,7 +422,6 @@ void DLSSModule::build() {
                     << " at " << inputWidth_ << "x" << inputHeight_ << " -> " << outputWidth_ << "x" << outputHeight_
                     << std::endl;
 
-    // A failed creation is logged by the wrapper; the frames then skip the evaluation.
     const VkExtent2D inputSize{inputWidth_, inputHeight_};
     const VkExtent2D outputSize{outputWidth_, outputHeight_};
     if (rayReconstruction_) {
@@ -421,6 +430,16 @@ void DLSSModule::build() {
     } else {
         ngxContext_->initDlssSR({.inputSize = inputSize, .outputSize = outputSize, .quality = effectiveMode_},
                                 framework->mainCommandPool(), dlssSR_);
+    }
+
+    if (std::getenv("RADIANTE_DLSS_FAILS") != nullptr || !(rayReconstruction_ ? dlss_->ready() : dlssSR_->ready())) {
+        // NGX offered it and cannot make it (no memory left, a driver half updated). A frame would have no picture at all,
+        // so the build fails, and as DLSS is no longer offered the game goes on with another upscaler
+        // (PipelineBuild.leaveMissingUpscaler). The next start asks NGX anew.
+        rayReconstructionAvailable_ = false;
+        superResolutionAvailable_ = false;
+        ngx_answers::forget();
+        throw std::runtime_error("DLSS could not be started");
     }
 
     std::array<std::shared_ptr<gpu::Shader>, kUpscaleShaders.size()> shaders;
@@ -611,7 +630,7 @@ void DLSSModuleContext::render() {
                 dlss.denoise(cmd, renderSize, ubo->cameraJitter, ubo->cameraEffectedViewMat, ubo->cameraProjMat, reset);
             }
         } else {
-            // Plain upscaling: the colour was already denoised by NRD, and the G-buffer is none of its inputs.
+            // Plain upscaling: the colour was already cleaned by Flux, and the G-buffer is none of its inputs.
             DlssSR &dlss = *module->dlssSR_;
             if (dlss.ready()) {
                 dlss.setResource(DlssSR::RESOURCE_COLOR_IN, hdrImage);

@@ -18,10 +18,10 @@ JAVA = ROOT / "common/src/main/java/com/g2806/radiante/client"
 RT = "render_pipeline.module.ray_tracing.attribute."
 
 # As AdvancedOptions.place: the section and group of an attribute without a row of its own.
-MODULES = [("tone_mapping", "exposure"), ("post_render", "stars"), ("nrd", "denoiser"), ("fsr_upscaler", "upscaler"),
+MODULES = [("tone_mapping", "exposure"), ("post_render", "stars"), ("fsr_upscaler", "upscaler"),
            ("xess_sr", "upscaler")]
 GROUPS = [("quality", ["upscaler"]), ("image", ["exposure", "camera"]), ("lighting", ["light"]),
-          ("sky", ["clouds", "atmosphere", "water", "fog", "stars"]), ("performance", ["denoiser", "renderer"]),
+          ("sky", ["clouds", "atmosphere", "water", "fog", "stars"]), ("performance", ["renderer"]),
           ("other", ["unsorted"])]
 
 TEXTS = {
@@ -31,9 +31,8 @@ TEXTS = {
         "title": "Advanced settings reference",
         "intro": "Every fine-tuning setting that shows with **Advanced** on and has no place on the page of its section, with "
                  "its range and default. The defaults are the look of Bedrock RTX; you do not need any of these to play. A "
-                 "setting only shows when what it belongs to is in use: Upscaler with that upscaler, Denoiser with NRD.",
+                 "setting only shows when what it belongs to is in use: Upscaler with that upscaler.",
         "head": "| Control | Range / Values | Default | What it does |", "on": "On", "off": "Off",
-        "pt": "Radiante PT only.",
         "sections": {"quality": "Quality", "image": "Image", "lighting": "Lighting", "sky": "Sky & Water",
                      "performance": "Performance", "other": "Other"},
     },
@@ -44,9 +43,8 @@ TEXTS = {
         "intro": "Todos los ajustes finos que aparecen con **Avanzado** activado y no tienen sitio en la página de su sección, "
                  "con su rango y su valor por defecto. Los valores por defecto son el aspecto de Bedrock RTX; no necesitas "
                  "ninguno para jugar. Un ajuste solo aparece cuando se usa aquello a lo que pertenece: los del escalador con ese "
-                 "escalador, los del denoiser con NRD.",
+                 "escalador.",
         "head": "| Control | Rango / Valores | Por defecto | Qué hace |", "on": "Activado", "off": "Desactivado",
-        "pt": "Solo con Radiante PT.",
         "sections": {"quality": "Calidad", "image": "Imagen", "lighting": "Iluminación", "sky": "Cielo y Agua",
                      "performance": "Rendimiento", "other": "Otros"},
     },
@@ -87,7 +85,7 @@ def group(module, name):
         return "camera"
     if any(word in name for word in ("light", "radiance", "emission")):
         return "light"
-    if any(word in name for word in ("sharc", "jitter", "pbr", "transparent", "bounce", "sample")):
+    if any(word in name for word in ("jitter", "pbr", "transparent", "bounce", "sample")):
         return "renderer"
     return "unsorted"
 
@@ -97,9 +95,6 @@ def reference(language):
     lang = json.loads((RESOURCES / f"assets/radiante/lang/{texts['lang']}.json").read_text("utf-8"))
     written = " ".join(p.read_text("utf-8") for p in (DOCS / language).rglob("*.md") if not str(p).replace("\\", "/")
                        .endswith(texts["file"])).lower()
-    flux = (JAVA / "pipeline/FluxSettings.java").read_text("utf-8")
-    only_pt = {name for inside in re.findall(r"(?:NOT_THERE|OF_THE_MODULE) = Set\.of\((.*?)\);", flux, re.S)
-               for name in re.findall(r'"([a-z_]+)"', inside)}
     covered, groups = rows_elsewhere(), {}
 
     def value(raw):
@@ -121,8 +116,6 @@ def reference(language):
         else:
             continue
         does = lang.get(name + ".tooltip", "").replace("\n", " ").replace("|", "\\|").strip()
-        if module == "ray_tracing" and short in only_pt:
-            does = f"{does} {texts['pt']}".strip()
         groups.setdefault(where, []).append(f"| **{lang[name]}** | {span} | {value(default)} | {does} |")
 
     out = [texts["back"], "", f"# {texts['title']}", "",

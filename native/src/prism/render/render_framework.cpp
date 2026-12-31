@@ -258,7 +258,6 @@ void Framework::init(const SharedDeviceHandles &handles) {
     vma_ = gpu::VMA::create(instance_, physicalDevice_, device_);
     swapchain_ = gpu::Swapchain::create(handles.width, handles.height);
     mainCommandPool_ = gpu::CommandPool::create(physicalDevice_, device_);
-    asyncCommandPool_ = gpu::CommandPool::create(physicalDevice_, device_, physicalDevice_->secondaryQueueIndex());
     frameResourceRetainer_ = FrameResourceRetainer::create();
 
     createContexts();
@@ -612,10 +611,6 @@ std::shared_ptr<gpu::Swapchain> Framework::swapchain() {
 
 std::shared_ptr<gpu::CommandPool> Framework::mainCommandPool() {
     return mainCommandPool_;
-}
-
-std::shared_ptr<gpu::CommandPool> Framework::asyncCommandPool() {
-    return asyncCommandPool_;
 }
 
 std::vector<std::shared_ptr<FrameworkContext>> &Framework::contexts() {

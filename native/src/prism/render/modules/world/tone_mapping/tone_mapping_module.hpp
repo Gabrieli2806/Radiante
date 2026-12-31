@@ -185,23 +185,6 @@ class ToneMappingModule : public WorldModule, public SharedObject<ToneMappingMod
 
     void preClose() override;
 
-    // What the HDR display output (HdrOutput) needs to tone map the same radiance the same way, brighter.
-    std::shared_ptr<gpu::DeviceLocalBuffer> exposureBuffer() const {
-        return exposure_;
-    }
-    float exposureBias() const {
-        return settings_.exposureBias;
-    }
-    float saturation() const {
-        return settings_.saturation;
-    }
-    float manualExposure() const {
-        return settings_.manualExposure;
-    }
-    bool isAutoExposureEnabled() const {
-        return settings_.autoExposure;
-    }
-
     // The bloom pyramid's result for a frame slot (half the picture's size, the exposed HDR picture blurred), for a
     // shader pack's post passes; null when the pyramid does not run. It runs with the Bloom setting on, or for a pack
     // that sets the execution_post global RADIANTE_POST_BLOOM (kPackBloomVariable) to true; only the setting adds it

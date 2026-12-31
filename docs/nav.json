@@ -48,12 +48,6 @@
       },
       "pages": [
         {
-          "id": "ray-tracers",
-          "en": "ray-tracers.md",
-          "es": "trazadores.md",
-          "icon": "rays"
-        },
-        {
           "id": "quality-and-performance",
           "en": "quality-and-performance.md",
           "es": "calidad-y-rendimiento.md",

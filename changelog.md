@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+- Radiante Flux is now the only ray tracer. Radiante PT, the old one, is gone, and with it the Ray Tracer row, the NRD denoiser and the settings that only did something there. If you had chosen it, Radiante opens with Flux and keeps the rest of your settings. The renderer's file is 40 % smaller.
+- Shader packs keep working where they use hooks, settings, textures and passes of their own. A pack that changed files of Radiante PT is drawn without those changes, and Shader Packs says so. A pack with a ray tracing pipeline of its own, or that needs `denoiser_signals`, cannot be used any more ([what to change](docs/en/shader-packs.md)).
+- Photo Mode no longer has Denoiser, whose Off took a picture of Radiante PT's paths with nothing cleaned.
+- Radiante downloads nothing. DLSS is always the one that comes with your NVIDIA driver, so the DLSS Version row and the downloads are gone. If you had downloaded DLSS and it no longer shows, update your graphics driver.
+- When DLSS is there but does not start, the game goes on with another upscaler and says so, and when nothing can be built the world is drawn by Minecraft. It stayed black.
+- To use a newer DLSS than your driver's, put NVIDIA's files in `radiante/dlss-custom` ([how](docs/en/upscalers.md)). Without them, DLSS needs a driver that brings Ray Reconstruction, and frame generation goes up to 2x.
+- XeSS shows once you put Intel's `libxess.dll` in the `radiante` folder yourself ([how](docs/en/upscalers.md)).
+- `/radiante showcase clear` puts back the ground the gallery was built on, block by block, chests included. It left a pit. It also takes away the gallery of `/radiante showcase blocks`, which had no way to be removed. A gallery built with an older version is not known to it.
+- `/radiante showcase` no longer drops items or leaves pieces out: every block has what it holds on to, the rooms past your render distance are built too, and the waterfall stays in its pool. In `showcase blocks` each block stands on what it needs (flowers on grass, wall torches on a wall, doors with both halves), so leaves no longer wither and ice no longer melts over its neighbours.
+- `/radiante showcase next` and `back` walk you through the rooms, the command completes its words, and Light Blocks has nine more lights.
+- The jar no longer has the tools Radiante is tested with by scripts.
+- On Android, Radiante's shaders work out addresses in memory in a way the driver of the Galaxy S23 Ultra (Adreno 740) draws right.
+
 ## [1.5.0] - 2026-12-30
 
 - A quality level looks the same on a phone as on a computer: fog, clouds, reflections, textures and light are set alike. Medium kept the Volumetric Fog on Android and turned it off on a computer. Only the render distance and the size the picture is drawn at stay lower on a phone. To get it, choose your level again.

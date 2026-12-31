@@ -1,6 +1,6 @@
 #version 460
 
-// What DLSS Ray Reconstruction is told about its history, at the render size, from the marks the path tracer leaves in
+// What DLSS Ray Reconstruction is told about its history, at the render size, from the marks the ray tracer leaves in
 // the specular albedo guide's alpha, which nothing else reads (rayHistoryMark in util/ray.glsl):
 // - favour this frame (lava, rain, translucent particles, what a pack marks with hookChangesEveryFrame): NGX's bias
 //   mask, which it takes as one channel of its own.

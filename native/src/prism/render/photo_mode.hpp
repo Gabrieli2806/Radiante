@@ -20,7 +20,7 @@ class Framework;
 
 // Photo Mode's progressive Monte Carlo accumulator and PNG / OpenEXR exporter.
 //
-// While active, WorldPipeline runs RayTracingModule at full window resolution (nrd_signals off, post DoF and motion
+// While active, WorldPipeline runs RayTracingModule at full window resolution (post DoF and motion
 // blur off), feeds its raw linear HDR radiance through PhotoMode::recordAccumulate into an FP32 accumulation image,
 // and hands the running mean to ToneMappingModule and PostRenderModule. Moving the camera, changing the physical
 // thin-lens parameters, or modifying the world (terrain, entities, sky or shader pack parameters) resets the sample
@@ -43,15 +43,6 @@ class PhotoMode {
     // The frame a saved photo is cut to (Photo Mode's Frame: 2.39:1, 1:1...), width over height; 0 for the screen's.
     void setCaptureAspect(float aspect) {
         captureAspect_.store(aspect > 0.0f ? aspect : 0.0f, std::memory_order_relaxed);
-    }
-    // Denoiser: the pipeline's own denoiser and upscaler run and their output is averaged (on by default), or the raw
-    // paths are averaged for a reference picture. Takes effect with the pipeline rebuild it asks for.
-    void setDenoise(bool denoise);
-    bool denoise() const {
-        return denoise_.load(std::memory_order_relaxed);
-    }
-    uint32_t targetSamples() const {
-        return targetSamples_.load(std::memory_order_relaxed);
     }
     uint32_t sampleCount() const {
         return sampleCount_.load(std::memory_order_relaxed);
@@ -141,7 +132,6 @@ class PhotoMode {
     std::atomic<bool> active_{false};
     std::atomic<uint32_t> targetSamples_{256};
     std::atomic<uint32_t> sampleCount_{0};
-    std::atomic<bool> denoise_{true};
     std::atomic<float> captureAspect_{0.0f};
     // The camera held still, and everything else unchanged, for so many frames: what says how a frame goes into the
     // picture (recordAccumulate).

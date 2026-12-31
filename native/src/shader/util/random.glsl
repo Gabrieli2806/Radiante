@@ -1,7 +1,7 @@
 #ifndef RANDOM_GLSL
 #define RANDOM_GLSL
 
-// Hashing and pseudo-random numbers for the path tracer.
+// Hashing and pseudo-random numbers for the ray tracing passes.
 //
 // Two building blocks: xxhash32 turns a few integers (pixel, frame) into a well mixed 32-bit seed once per pixel,
 // and pcg/rand then step that seed along to draw as many uniform numbers as a path needs. Every call site relies on

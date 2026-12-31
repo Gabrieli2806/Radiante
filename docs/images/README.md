@@ -6,7 +6,7 @@ Screenshots used by the docs (`docs/en`, `docs/es`), the READMEs and the Radiant
 
 | Folder | Content | Format |
 |---|---|---|
-| `ui/` | Settings screens and the upscaler download flow | PNG |
+| `ui/` | Settings screens | PNG |
 | `scenes/` | `hero` (README and site header) and `distant-horizons` | WebP, quality 90 |
 | `compare/` | Comparisons, one file per variant: `<id>-<variant>.webp` | WebP, quality 90 |
 

@@ -2,7 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 
 // The rain and the snowflakes in front of what the view first met, with a ray that sees nothing else: the two nearest on
-// the way (pt/pt_weather_view.glsl). They go to a layer of their own, which the tone mapping lays over the finished picture:
+// the way. They go to a layer of their own, which the tone mapping lays over the finished picture:
 // in it, the upscaler would leave trails behind them. In dry weather the layer is only wiped.
 #include "world/flux/flux_pass.glsl"
 #include "world/flux/flux_trace.glsl"

@@ -4,7 +4,7 @@ Idiomas: **ES** · [EN](../en/README.md)
 
 ![Radiante con DLAA: una cueva frondosa abierta al amanecer, con rayos de sol en la niebla sobre un estanque](../images/scenes/hero.webp)
 
-Radiante es un mod de path tracing para Minecraft Java. Estas páginas describen la versión para 26.4.1; las de 26.2 y
+Radiante es un mod de trazado de rayos para Minecraft Java. Estas páginas describen la versión para 26.4.1; las de 26.2 y
 26.3 funcionan igual.
 
 ## Para jugar
@@ -12,12 +12,11 @@ Radiante es un mod de path tracing para Minecraft Java. Estas páginas describen
 | Página | Qué cubre |
 |---|---|
 | [Primeros pasos](primeros-pasos.md) | Requisitos, instalación, la primera vez, teclas |
-| [Radiante Flux y Radiante PT](trazadores.md) | Los dos trazadores, comparados, y cuál usar |
 | [Ajustes](opciones.md) | La pantalla de ajustes, presets y paquetes de shaders, con una página por sección |
 | [Calidad y rendimiento](calidad-y-rendimiento.md) | Niveles de calidad, lo que más FPS cuesta, tirones y VRAM |
 | [Escaladores, generación de fotogramas y Reflex](escaladores.md) | FSR, DLSS y XeSS, cómo instalarlos, generación de fotogramas, Reflex |
 | [HDR](hdr.md) | Activar y calibrar HDR |
-| [Modo foto](modo-foto.md) | Trazado de referencia progresivo, bokeh con lente física y exportación PNG / OpenEXR HDR |
+| [Modo foto](modo-foto.md) | Imagen que se limpia mientras se acumula, bokeh con lente física y exportación PNG / OpenEXR HDR |
 | [Galería](galeria.md) | Dieciocho escenas con Radiante apagado y encendido |
 | [Un cielo propio](atmosfera.md) | Pintar el cielo como una imagen, sin paquete de shaders |
 | [Bedrock RTX](bedrock-rtx.md) | Packs `.mcpack` de Bedrock y el aspecto de Bedrock RTX |
@@ -39,7 +38,7 @@ Radiante es un mod de path tracing para Minecraft Java. Estas páginas describen
 |---|---|
 | [Para servidores y paquetes de recursos](servidores.md) | Luces en modelos, textos y menús, luz sin lámpara: lo que un servidor puede hacer para Radiante con lo que Minecraft ya tiene |
 | [Hacer mods para Radiante](api.md) | La API pública, con un ejemplo completo: estado del trazado, el sol, tu propia geometría, tus opciones en los ajustes |
-| [Crear un paquete de shaders](paquetes-de-shaders.md) | Tu propio aspecto con path tracing sobre Radiante PT |
+| [Crear un paquete de shaders](paquetes-de-shaders.md) | Tu propio aspecto sobre Radiante |
 | [Contribuir](../../CONTRIBUTING.es.md) | Compilar Radiante, probar un cambio, abrir un pull request |
 
 ## Limitaciones conocidas

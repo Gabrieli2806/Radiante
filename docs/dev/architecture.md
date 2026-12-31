@@ -123,11 +123,13 @@ Before it starts it:
    with an acceleration structure that was never built;
 3. waits for the queue, then rebuilds; the driver's pipeline cache is saved when the rebuild ends.
 
-A failed rebuild sets `lastRebuildFailed()`; frames then draw no world until a later rebuild succeeds.
+A failed rebuild sets `lastRebuildFailed()`; the renderer then has no world to draw until a later rebuild succeeds, and
+Minecraft draws it meanwhile (`PipelineCompile.handsWorldToVanilla`). When the upscaler turned out not to be there, the best
+pipeline without it takes its place (`PipelineBuild.leaveMissingUpscaler`), for this session.
 
-A rebuild never runs inside a frame on the render thread. Cold, the driver's compile of the two SHaRC ray tracing
-pipelines takes minutes (about 230 s on an RTX 5070 with an empty driver cache) and the render thread would answer
-no window messages meanwhile, so Windows would mark the game "not responding". `PipelineCompile` (Java) does
+A rebuild never runs inside a frame on the render thread. Cold, compiling every
+pass can take from seconds to a minute or more, and the render thread would answer no window messages meanwhile, so
+Windows would mark the game "not responding". `PipelineCompile` (Java) does
 instead:
 
 - before every world frame (`RadianteRenderer.record`) it asks `RendererProxy.rebuildPendingFor(w, h)` whether
@@ -181,7 +183,7 @@ commandBuffer->sync({
 
 `sync` emits one barrier for all of them, each waiting only on what that image was last used for. Reads after reads
 in the same layout get no barrier at all. `discard` lets the transition drop contents about to be overwritten.
-`ImageUsage::General` is for images handed to code that is not ours (NRD, DLSS, FSR, XeSS). Code that transitions
+`ImageUsage::General` is for images handed to code that is not ours (DLSS, FSR, XeSS). Code that transitions
 an image itself writes the new layout through `Image::imageLayout()`, which also marks the state as "all earlier
 work", so the next tracked use waits on everything. Buffers and acceleration structures use
 `CommandBuffer::memoryBarrier`.
@@ -235,8 +237,7 @@ allocates nothing; the returned structure is the same object until it has to gro
 
 **Update vs rebuild:** the TLAS is rebuilt every frame (no refit). A changed section or entity gets a new BLAS; the
 one exception is wind (below). What is cached is the work around the TLAS: `WorldPrepare` keeps the section
-instance list (`chunkCache_`) and only rebuilds it when the grid's content version changes, and the hit SBT is
-refreshed only when that list does.
+instance list (`chunkCache_`) and only rebuilds it when the grid's content version changes.
 
 ### Wind: refit foliage
 
@@ -247,35 +248,18 @@ component, read by the shaders as `PositionVertex::pad0`) and a copy of them at 
 with `ALLOW_UPDATE` and left uncompacted. Every frame `Chunks::recordWind`, ahead of the TLAS build, takes the
 sections within 48 blocks of the camera, moves their foliage from rest with `world/wind/wind_displace.comp` and refits
 their structures in place (`gpu::recordBlasUpdates`); sections that leave that reach go back to rest once. The field
-itself is `shader/util/wind.glsl`, which the path tracer also evaluates, at this frame's and the last frame's wind
+itself is `shader/util/wind.glsl`, which the ray tracing passes also evaluate, at this frame's and the last frame's wind
 time (`WorldUBO.windTime`, `windStrength`, `windWeather`), for the motion vectors of what it moved. With Wind off no
 section carries a code, and nothing is moved or refit. F3 shows the pass as `wind`.
 
-## Ray tracing pipelines
+## Pipelines
 
-### Creation
+Everything is a compute or graphics pipeline: rays are traced with ray queries inside compute shaders, so there are no ray
+tracing pipelines and no shader binding tables. All of them go through the device's `VkPipelineCache`
+(`Device::pipelineCache`), saved to a file at the end of a rebuild and when the device goes.
 
-`gpu/pipeline.cpp` builds ray tracing pipelines as **deferred host operations**
-(`VK_KHR_deferred_host_operations`): the calling thread and as many helper threads as
-`vkGetDeferredOperationMaxConcurrencyKHR` says are useful join the operation until it completes. A pipeline compiled
-on one thread alone took most of a minute for a new set of settings. Background compiles (prewarm) use a smaller
-thread limit. The log line reports the time and the number of threads. Set `RADIANTE_NO_DEFERRED_COMPILE` to
-compile on the calling thread only.
-
-All pipelines go through the device's `VkPipelineCache` (`Device::pipelineCache`), saved to a file at the end of a
-rebuild and when the device goes.
-
-### Recursion depth
-
-`maxPipelineRayRecursionDepth` is **2** (`ray_tracing_module.cpp`): the ray generation shader traces, and the hit
-shaders trace only shadow and edge queries that the shadow group answers without tracing further. Two levels mean
-no invocation reserves stack for a third.
-
-### Shader groups and the SBT
-
-Group 0 is the ray generation shader, then the miss groups, then one hit group per hit group name in the pack's
-`configs.json` (closest hit, any hit and intersection stages as configured). Each section instance gets its own
-range of hit records (`sbtOffset`), one per geometry.
+What a ray hits is told by tables instead of hit shaders: `WorldPrepare` uploads, per geometry, its hit group's number
+(`RayQueryGroups`), and the passes shade by it (`FLUX_GROUP_` in `world/flux/`).
 
 ### Shader compilation and prewarm
 
@@ -283,142 +267,64 @@ Pack shaders are GLSL compiled at runtime (`shader_pack/shader_compile.cpp`). Ev
 it gets (sources and defines) and stored in a SPIR-V cache under `cache/shaders` in the mod's folder.
 
 `ShaderPrewarm` (`render/shader_prewarm.*`) compiles, on a background thread while the game keeps drawing with its
-current pipeline, the shaders and ray tracing pipelines that a pipeline with new settings will need. Nothing it
-makes is used: it only fills the SPIR-V and driver caches, so the rebuild that follows takes a fraction of a second.
+current pipeline, the shaders that a pipeline with new settings will need. Nothing it
+makes is used: it only fills the SPIR-V cache, so the rebuild that follows takes a fraction of a second.
 One job runs at a time; starting another cancels the running one. Java drives it with `Pipeline.prewarmNative` and
-polls `Pipeline.prewarmStatus` (state, shaders done/total, pipelines done/total).
+polls `Pipeline.prewarmStatus` (state, shaders done/total).
 
-## The path tracer
+## The ray tracer: Radiante Flux
 
 The built-in pack is `radiante-pt`, in
 `native/src/shader/world/ray_tracing/internal/radiante-pt/`. It is installed as a zip next to the library and
-loaded as a shader pack, like any external one.
+loaded as a shader pack, like any external one. Its id is from Radiante PT, the path tracer it held up to 1.5.0; packs
+extend it by that name, so it stays.
 
-### Hit shaders shade
+The frame is a chain of small compute passes in `world/flux/`, each with one ray query at most, that leave what they
+found in images for the next ones. `configs.json` lists them (`"passes"`) and the order they run in (`"execution"`). The
+design and why there are so many are in [Radiante Flux](flux.md); the table of passes is in [Android](android.md#the-frame).
 
-Each surface kind has its own closest hit shader in `world/` (`default.rchit`, `clouds.rchit`,
-`end_portal.rchit`, `end_gateway.rchit`, `water_mask.rchit`, `world_no_reflect.rchit`, `transparent_only.rchit`) and
-shades the surface where it is hit: material, direct light, the next bounce's direction. The ray generation shader
-(`world/world.rgen`, its `main()` in one file a stage under `world/main/`: the camera's rays, the paths, fog, the
-denoiser's guides, the light meter, the final compose) only drives the path: it sets up the camera ray, traces, reads back what the hit shader left in
-the payload, and decides whether to go on. Misses (`world.rmiss`, `world_no_volumetric.rmiss`, `hand.rmiss`) draw the
-sky. Any-hit shaders (`*.rahit`) do alpha testing; shadow rays use `shadow.rahit` / `shadow.rmiss`.
-
-```
- world.rgen ── traceRayEXT ──▶ TLAS ──▶ default.rchit / clouds.rchit / ...  (shade, write MainRay)
-     ▲                                  world.rmiss / hand.rmiss          (sky)
-     └──────── reads radiance, throughput, next direction ◀───────────────┘
-```
-
-The default shading does not trace its shadow rays (sun or moon, block light, held lights) where it samples the
-lights: it leaves them in `pt_deferred_shadow.glsl` and traces them as its closest hit ends, when almost nothing else is
-live. A ray traced from the middle of the shading made the hit shader keep everything it still needed across the call,
-which cost more than the rays themselves: 15 ms against 8 for the world pass of a torch-lit room at 1280x720 on an
-RTX 5070, a fifth to a quarter of it in daylight.
-
-Where the device has ray queries (`VK_KHR_ray_query`, `VPT_RAY_QUERY_SUPPORTED`), those deferred rays are traced
-inline (`ptShadowRayQuery` in `pt_direct.glsl`): a ray that meets only opaque surfaces (cut-out terrain counts,
-through its opacity micromaps) is answered without a call, and `common/shadow_miss.glsl`, which the shadow miss shader
-calls too, gives it its light. As soon as a surface would need `shadow.rahit` (glass, water, clouds) the query stops
-and the ray is traced through the shadow hit group as before, so the answer is the same. Inline, the world pass of
-the torch-lit room took 26.1 ms against 36.9 at 1920x1080 on an RTX 5070.
-
-With Cache Deep Bounces, a bounce past the first asks the hit shader for its surface only (`rayCacheProbeBit`) and
-takes the radiance cache's light there before anything is shaded, as the cache is meant to be read: it holds all the
-light leaving a surface, its direct light included. Only where the cache has nothing is the surface traced again and
-shaded in full. The hit shader answers such a probe before it reads any texture when the hit's flags say what the
-surface is (not water, glass, rain or a see-through sheet) and a read of its material maps a few mips down says it is
-no polished metal (`ptCacheProbeAnswersEarly`); a pack that replaces `hooks/surface.glsl` keeps the answer after the
-surface is sampled. The probes, the paths that fill the cache and the bounces that read it after shading all file a
-surface under its triangle's normal turned to the ray (`ptCacheNormal`), not the shading normal: a probe knows only
-the triangle, and with a pack's normal maps it missed the cache and traced the surface twice. (With ReSTIR GI the
-bounces keep the shading normal, which it reads.) In the torch-lit room about 93% of the probes are answered
-from the cache; answering them before the textures took the world pass from about 22 to 20.5 ms.
-
-This keeps every shader small. A design where the hit shaders only record the hit and the raygen shades it was tried
-and measured: with the whole shading inlined into one raygen and all of a pixel's traces funnelled through one loop,
-the world pass took about 2.5x as long on an RTX 5070 (13 ms against 5 ms per frame at 1280x720 with DLSS), so it was
-dropped.
-
-### Payload
-
-The main-path payload (location 0) is `MainRay` in `util/ray_payloads.glsl`: origin and direction, the radiance and
-throughput carried so far, the ray cone (texture LOD), the previous scene position (motion vectors), the normal, the
-direct light, the random seed and a word of state bits (bounce, inside a boat, camera path, in glass, ignore water).
-Shadow and visibility rays use `ShadowRay` at location 1.
-
-### Where the shading lives (`pt/*.glsl`)
-
-| File | Role |
+| Folder | What is in it |
 | --- | --- |
-| `pt_bindings.glsl` | every descriptor and payload the shaders declare |
-| `pt_primary.glsl` / `pt_bounce.glsl` | camera ray set-up and trace; bounces, reflection/refraction split |
-| `pt_hit_context.glsl` | the hit (position, normal, UVs) rebuilt from the triangle |
-| `pt_material.glsl` | textures, LabPBR, Bedrock MER and height maps, glint, rain |
-| `pt_shade_default.glsl` | the default shading the closest hit shaders include |
-| `pt_direct.glsl` | sun/moon shadow ray, block lights, sky, motion vectors |
-| `pt_deferred_shadow.glsl` | the shadow rays of the default shading, traced as its closest hit ends |
-| `pt_glass.glsl`, `pt_media.glsl`, `pt_parallax.glsl` | glass, water medium, height-map parallax |
-| `pt_fog.glsl`, `pt_volumetric.glsl`, `pt_froxel.glsl` | fog settings, per-pixel volumetric march, froxel fog |
-| `pt_sharc.glsl`, `pt_sharc_update.glsl` | SHaRC query and update paths |
-| `pt_outputs.glsl`, `pt_side_channels.glsl` | glow outlines; what shading hands back besides the path state |
+| `world/flux/` | the passes, and what they share (`flux_*.glsl`) |
+| `common/` | how things look: atmosphere, water, block light, clouds, rain, glow, LOD coverage |
+| `pt/` | pieces from the path tracer the passes still use: descriptors, fog and exposure, what a pack's hooks see of a surface |
+| `hooks/` | the hook points shader packs replace |
+| `light_grid/`, `sky_cube/`, `trans_lut/`, `post_render/` | the lamps' light grid, the sky, and the passes after the upscaler |
 
-Shared code (atmosphere, water, block light, clouds, LOD coverage) is in `radiante-pt/common/`, and generic helpers
-(BRDF, LabPBR, sampling, ray cones) in `native/src/shader/util/`.
-
-### SHaRC radiance cache
-
-SHaRC is a world-space hash grid of cached radiance (`use_sharc`, on by default). It has three parts:
-
-- **update**: a sparse `SHARC_UPDATE` variant of the raygen traces paths that fill the cache
-  (`pt_sharc_update.glsl`; `configs.json` names the pass as `"update_pass": "world"`): one per
-  `sharc_update_downsample_factor` squared pixels, the factor scaled up above a 1280x720 render size so the cache gets
-  the same number of paths a frame at any larger size (its cells are in the world and do not shrink with the render);
-- **resolve**: `sharc_resolve.comp` folds the frame's accumulated radiance into the resolved cache and evicts stale
-  entries;
-- **query**: deep bounces may take the cached light instead of tracing on (`pt_sharc.glsl`).
-
-The native side (`ray_tracing_module.cpp`, descriptor set 4) owns the hash, accumulation and resolved buffers and
-reads `sharc_scene_scale`, `sharc_accumulation_frame_num`, `sharc_stale_frame_num_max`,
-`sharc_update_downsample_factor` and `sharc_debug_mode`.
+Generic helpers (LabPBR, sampling, ray cones) are in `native/src/shader/util/`.
 
 ### Measuring
 
 F3 shows the GPU time of the world pipeline, averaged over 60 frames, with its larger stages
-(`Radiante GPU: 5.10 ms · PT (world 3.10, sharc_paths 0.32, sharc_resolve 0.30, DLSS 0.56, ...)`; the SHaRC update is shown as its paths and its resolve), from timestamp queries (`render/gpu_profiler.*`).
+(`Radiante GPU: 3.98 ms · Flux (prepare 0.26, lamps 0.51, DLSS 1.74, ...)`), from timestamp queries (`render/gpu_profiler.*`).
 With the environment variable `RADIANTE_GPU_PROFILE` set, every stage is also logged every 300 frames
 (`[gpu profile]`).
-## Denoising, upscaling and post
+
+## Upscaling and post
 
 The world pipeline is a chain of **modules** (`render/modules/world/`), each a `WorldModule` with a per-slot
-context. Java assembles one of a few presets (`PresetAssembly.assemble*Internal`):
+context. Java assembles one of a few presets (`PresetAssembly.assemble`):
 
 ```
- DLSS RR:   ray_tracing ─▶ dlss (ray reconstruction)             ─▶ tone_mapping ─▶ post_render
- NRD+FSR:   ray_tracing ─▶ nrd ─▶ fsr_upscaler                   ─▶ tone_mapping ─▶ post_render
- NRD+XeSS:  ray_tracing ─▶ nrd ─▶ xess_sr                        ─▶ tone_mapping ─▶ post_render
- NRD only:  ray_tracing ─▶ nrd ─▶ temporal_accumulation          ─▶ tone_mapping ─▶ post_render
+ DLSS:    ray_tracing ─▶ dlss          ─▶ tone_mapping ─▶ post_render
+ FSR:     ray_tracing ─▶ fsr_upscaler  ─▶ tone_mapping ─▶ post_render
+ XeSS:    ray_tracing ─▶ xess_sr       ─▶ tone_mapping ─▶ post_render
+ Native:  ray_tracing                  ─▶ tone_mapping ─▶ post_render
 ```
 
 The ray tracing module writes the guide buffers the later stages need (`modules/ray_tracing.yaml`): radiance,
-diffuse and specular albedo, normal/roughness, motion vectors, linear and first-hit depth, specular hit depth,
-first-hit direct and indirect diffuse, specular, emission, refraction, and fog image and transmission.
+diffuse and specular albedo, normal/roughness, motion vectors, linear and first-hit depth, specular hit depth. One nobody reads is made one texel
+large. The preset names in the code still say NRD, the denoiser of the old tracer: players' files and settings codes hold
+them.
 
-- **NRD** (`nrd/`): RELAX diffuse+specular. `nrd/prepare.comp` and `nrd/compose.comp` pack the inputs and put the
-  denoised signals back together. Left out of a build with `-DPRISM_ENABLE_NRD=OFF`. Java sets the pack attribute `nrd_signals`
-  (`VPT_NRD_SIGNALS`) on every build whose pipeline has NRD: the path tracer then writes its signals for NRD (the
-  glow of the surface seen kept out of them, the direct light always diffuse, the bounce's length as the diffuse hit
-  distance).
-- **DLSS** (`dlss/`): DLSS Super Resolution and Ray Reconstruction through NGX; RR replaces NRD when available.
-  `Pipeline.isRayReconstructionAvailable` says whether NGX offers RR; without it the default falls back to NRD +
-  DLSS super resolution, then (XeSS first on Intel) NRD + FSR, NRD + XeSS, NRD alone.
-- **Downloaded upscalers** (`UpscalerDownloads`, `Pipeline::enableUpscaler`): used in the running game. The device is
-  made with what NGX asks for whether DLSS is there or not, and NGX is started anew once its libraries are, as it looks
-  for them only then. XeSS cannot be asked before its library is there, so the device gets what it wanted on the GPUs
-  tried (`device.cpp`) and `Device::adoptXess` compares the real answer with what was enabled; anything missing is
-  logged by name and means a restart. `RADIANTE_DOWNLOAD_MIRROR` fetches the files from another address, for tests.
+- **DLSS** (`dlss/`): DLSS Super Resolution and Ray Reconstruction through NGX. With Ray Reconstruction Flux hands its light
+  over as traced (`flux_raw_light`, set by `PipelineBuild.valueForBuild`), and DLSS cleans it; without, Flux cleans its own.
+  The libraries are the NVIDIA driver's, or the player's in `radiante/dlss-custom` (`ngx_answers::customFolder`). A driver
+  brings Ray Reconstruction alone, so `Pipeline.isDlssSuperResolutionAvailable` is asked apart. What NGX answered is kept
+  in `cache/ngx.txt` for the next start.
 - **FSR** (`fsr_upscaler/`): FidelityFX upscaler (`PRISM_ENABLE_FFX_UPSCALER`).
-- **XeSS** (`xess_upscaler/`): Intel XeSS SR (`PRISM_ENABLE_XESS`, needs `extern/xess`).
+- **XeSS** (`xess_upscaler/`): Intel XeSS SR (`PRISM_ENABLE_XESS`, needs `extern/xess`). `prismrt.dll` is linked to
+  `libxess.dll` delay-loaded: the player adds that file to the `radiante` folder, and without it the module is not there.
 - The `shader/world/upscaler/*.comp` passes bring motion vectors, depth and normals to the output size for the
   upscalers.
 - **Tone mapping** (`tone_mapping/`): histogram exposure (`hist.comp`, `exposure.comp`), bloom down/up, the tone
@@ -432,11 +338,7 @@ first-hit direct and indirect diffuse, specular, emission, refraction, and fog i
   headroom through to `HdrOutput::compose`. Text, name tags, particles and rain are traced
   in the world, not drawn afterwards.
 
-Fog and clouds are mostly in the path tracer: volumetric fog per pixel (`pt_volumetric.glsl`) or through
-two grids of light fixed to the world around the camera (`common/froxel_fog.glsl`; moved with the camera by
-`froxel/shift.comp`, relit by the world pass in `pt_froxel.glsl`, and marched per pixel by `froxel/march.comp`), and volumetric clouds resolved over time
-(`volumetric_cloud/temporal.comp`) and composited by `volumetric_cloud/apply.comp`, which also hands the cloud
-transmittance to the star pass.
+Nothing is downloaded, by the stores' rules: a file Radiante needs is in the jar, is the driver's, or is added by the player.
 
 Frame generation (DLSS or FSR) and Reflex live in `render/framegen/`, after the world pipeline.
 
@@ -461,7 +363,7 @@ When the player changes a setting, Java (`Pipeline.pushRuntimeChanges`) first tr
 ```
  setRuntimeAttribute(name, value)            under recreateMtx
    ├─ module other than ray_tracing?  → WorldModule::setRuntimeAttribute
-   │      (nrd, tone_mapping, post_render implement it)
+   │      (tone_mapping, post_render implement it)
    ├─ else shader pack attribute marked "runtime": true?
    │      → ShaderPack::setRuntimeAttribute → slot + packed vec4
    │      → Buffers::setPackParam(slot, value)   (outside the lock)
@@ -479,7 +381,6 @@ ints, floats and vec3 fit; anything else must be compiled in.
 What needs a rebuild:
 
 - any pack attribute without `"runtime": true` (it changes a define, so shaders recompile);
-- ray tracing module attributes such as SHaRC on/off;
 - `tone_mapping`'s `bloom_enable` (it decides which images and pipelines exist);
 - the preset, upscaler, shader pack or any module change;
 - a pipeline whose last rebuild failed.
@@ -495,11 +396,10 @@ The native build is CMake (`native/CMakeLists.txt`). The scripts are the usual e
 - **Linux:** `native/build-linux.sh` (cmake, ninja or make, g++ 13+, Vulkan SDK with `VULKAN_SDK` set). Builds into
   `native/build/linux-release` by default and installs `linux-x64/libprismrt.so`. Extra arguments go to CMake.
 
-Both pass `-DPRISM_ENABLE_NRD=ON -DUSE_AMD=ON`. Options:
+Both pass `-DUSE_AMD=ON`. Options:
 
 | Option | Default | Effect |
 | --- | --- | --- |
-| `PRISM_ENABLE_NRD` | ON | NRD denoiser, built as a static library from `extern/nrd` |
 | `PRISM_ENABLE_FFX_UPSCALER` | ON | FidelityFX upscaler |
 | `PRISM_ENABLE_XESS` | ON | XeSS; turned off with a warning when `extern/xess` is missing |
 | `USE_AMD` | ON | AMD specific optimisations and features |
@@ -517,7 +417,7 @@ step and CI are in [Building and releasing](building.md).
 | Path | Responsibility |
 | --- | --- |
 | `native/src/prism/middleware/` | JNI entry points, one file per Java class; `jni_support` |
-| `native/src/prism/gpu/` | Vulkan layer: device, VMA, buffers, images, command buffers and `sync`, descriptors, pipelines, SBT, acceleration structures, `retire`, queue lock, diagnostics |
+| `native/src/prism/gpu/` | Vulkan layer: device, VMA, buffers, images, command buffers and `sync`, descriptors, pipelines, acceleration structures, `retire`, queue lock, diagnostics |
 | `native/src/prism/render/render_framework.*` | frame slots, `renderFrame`, `markSubmitted`, `recreate` |
 | `native/src/prism/render/renderer.*` | the `Renderer` singleton that holds the subsystems |
 | `native/src/prism/render/pipeline.*` | blueprint, `WorldPipeline`, module registry, prewarm entry |
@@ -528,14 +428,14 @@ step and CI are in [Building and releasing](building.md).
 | `native/src/prism/render/output_upscaler.*` | FSR 1 upscale of a lower output resolution to the window |
 | `native/src/prism/render/framegen/` | frame generation (DLSS, FSR), present thread, Reflex |
 | `native/src/prism/render/modules/world/` | the world pipeline modules |
-| `…/ray_tracing/` | the ray tracing module, SHaRC buffers, `submodules/world_prepare` (TLAS, SBT) |
+| `…/ray_tracing/` | the ray tracing module, `submodules/world_prepare` (TLAS and its tables) |
 | `…/shader_pack/` | pack loading, attributes and defines, runtime values, execution scripts, shader compile |
-| `…/nrd/`, `dlss/`, `fsr_upscaler/`, `xess_upscaler/`, `temporal_accumulation/` | denoiser, upscalers, accumulation |
+| `…/dlss/`, `fsr_upscaler/`, `xess_upscaler/` | the upscalers |
 | `…/tone_mapping/`, `post_render/` | exposure, bloom, tone curve; post passes |
 | `native/src/prism/util/` | logging, background threads, parallel helpers |
 | `native/src/common/` | structs shared by C++ and GLSL (`shared.hpp`: `WorldUBO`, `packParams`), singletons |
-| `native/src/shader/` | fixed shaders: display, tone mapping, NRD prepare/compose, upscaler helpers, `util/` |
-| `native/src/shader/world/ray_tracing/internal/radiante-pt/` | the built-in path tracer pack: `configs.json`, `world/`, `pt/`, `common/`, post passes, clouds, froxels |
+| `native/src/shader/` | fixed shaders: display, tone mapping, upscaler helpers, `util/` |
+| `native/src/shader/world/ray_tracing/internal/radiante-pt/` | the built-in pack: `configs.json`, `world/flux/`, `common/`, `pt/`, `hooks/`, post passes |
 | `common/src/main/java/com/g2806/radiante/client/proxy/` | Java side of the JNI calls |
 | `common/src/main/java/com/g2806/radiante/client/pipeline/` | presets, `pipeline.yaml`, live values, prewarm |
 | `common/src/main/resources/modules/` | module image and attribute declarations |
@@ -553,7 +453,8 @@ step and CI are in [Building and releasing](building.md).
     the faulting address and access, and the shaders that were running. Decode it with the SDK's
     `GFSDK_Aftermath_GpuCrashDump_GenerateJSON` or open it in Nsight Graphics. The driver tracks more while it is on, so
     frame times measured with it are not comparable.
-  - `RADIANTE_NO_DEFERRED_COMPILE`: compile ray tracing pipelines on one thread.
+  - `RADIANTE_AS_PHONE`: a PC takes what a phone gets ([Android](android.md#trying-it-on-a-pc)).
+  - `RADIANTE_DLSS_FAILS`: DLSS is offered and cannot be started, to see the game go on with another upscaler.
   - `RADIANTE_NO_DLSS_FG`: do not ask NGX for DLSS frame generation's device extensions (it is only asked of NVIDIA
     GPUs from Ada on anyway).
   - `RADIANTE_FRAME_GENERATION`, `RADIANTE_FG_DUMP`, `RADIANTE_FG_SHOW_GENERATED`: frame generation debugging.
@@ -562,7 +463,6 @@ step and CI are in [Building and releasing](building.md).
 - **Validation:** build the mod with `-PvulkanValidation` for the validation layers and debug labels.
 - **Settings that should be live but rebuild:** turn on debug logging in the options; Java logs
   `[settings] <name> not applied live; rebuilding` for each one.
-- **SHaRC:** `sharc_debug_mode` (`hash_grid`, `occupancy`, `heatmap`) visualises the cache. Compare images with SHaRC on, since it is on by default.
 - **Stale native build:** if a shader or C++ change seems to do nothing, check the time of `prismrt.dll` and build
   again (clean first if the clock moved backwards).
 - **Image barriers:** if a pass reads garbage, check that every image it touches goes through

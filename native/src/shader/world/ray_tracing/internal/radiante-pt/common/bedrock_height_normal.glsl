@@ -2,7 +2,7 @@
 #define VPT_BEDROCK_HEIGHT_NORMAL_GLSL
 
 // The normal of a Bedrock pack's height map, for both tracers. Needs textures[], util/height_map.glsl,
-// pt/pt_reflection_normal.glsl and two values of the hit: g_frontNormal and g_textureLodUnclamped (pt/pt_material.glsl).
+// pt/pt_reflection_normal.glsl and two values of the hit: g_frontNormal and g_textureLodUnclamped.
 
 // Bedrock RTX's shading of a texture set's height map. Every texel of it stays
 // flat; only across each edge between two texels, a band reaching heightMapPixelEdgeWidth of a texel into both,

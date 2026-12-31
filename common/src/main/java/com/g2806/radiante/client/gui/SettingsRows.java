@@ -6,7 +6,6 @@ import com.g2806.radiante.client.render.RadianteRenderer;
 import com.g2806.radiante.client.RadianteClient;
 import com.g2806.radiante.client.option.Options;
 import com.g2806.radiante.client.render.FrameGeneration;
-import com.g2806.radiante.client.render.OutputResolution;
 import com.g2806.radiante.client.pipeline.Pipeline;
 import com.g2806.radiante.client.pipeline.PipelineSettings;
 import com.g2806.radiante.client.pipeline.RtAttributes;
@@ -14,7 +13,6 @@ import com.g2806.radiante.client.pipeline.Presets;
 import com.mojang.serialization.Codec;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.network.chat.Component;
 import com.g2806.radiante.client.gui.RadianteOptionsScreen.Category;
@@ -156,10 +154,6 @@ abstract class SettingsRows extends SettingsUpscalerRows {
         if (PipelineSettings.supportsVolumetricFog() && this.pendingVolumetricFog == null) {
             this.pendingVolumetricFog = PipelineSettings.isVolumetricFog();
         }
-        if (this.pendingBounces == null && PipelineSettings.getShaderPackValue(RtAttributes.RAY_BOUNCES_ATTRIBUTE) != null) {
-            this.pendingBounces = Math.max(1, Math.min(128,
-                PipelineSettings.getShaderPackInt(RtAttributes.RAY_BOUNCES_ATTRIBUTE, 4)));
-        }
         if (this.pendingParallax == null && PipelineSettings.supportsShaderPackToggle(RtAttributes.PARALLAX_ATTRIBUTE)) {
             this.pendingParallax = PipelineSettings.isShaderPackToggleOn(RtAttributes.PARALLAX_ATTRIBUTE);
         }
@@ -167,12 +161,6 @@ abstract class SettingsRows extends SettingsUpscalerRows {
             && PipelineSettings.supportsShaderPackToggle(RtAttributes.BEDROCK_ATMOSPHERE_ATTRIBUTE)) {
             this.pendingBedrockAtmosphere = PipelineSettings.isShaderPackToggleOn(RtAttributes.BEDROCK_ATMOSPHERE_ATTRIBUTE);
         }
-        if (this.pendingFogSamples == null
-            && PipelineSettings.getShaderPackValue(RtAttributes.VOLUMETRIC_SAMPLES_ATTRIBUTE) != null) {
-            this.pendingFogSamples = Math.max(4, Math.min(32,
-                PipelineSettings.getShaderPackInt(RtAttributes.VOLUMETRIC_SAMPLES_ATTRIBUTE, 16)));
-        }
-
         readTunables();
 
         List<QualityPreset> levels = List.of(QualityPreset.values());
@@ -343,12 +331,9 @@ abstract class SettingsRows extends SettingsUpscalerRows {
                 });
         }
         group("tracing");
-        addRows(tracerOption());
-        if (flux()) {
-            addAdvanced(fluxToggle(RtAttributes.FLUX_FULL_LIGHT_ATTRIBUTE, "options.radiante.flux_full_light"),
-                tunable(Tunable.FLUX_GATHER_RAYS, true), tunable(Tunable.FLUX_CACHE_UPDATES, true),
-                fluxToggle(RtAttributes.FLUX_SHARP_REFLECTIONS_ATTRIBUTE, "options.radiante.flux_sharp_reflections"));
-        }
+        addAdvanced(fluxToggle(RtAttributes.FLUX_FULL_LIGHT_ATTRIBUTE, "options.radiante.flux_full_light"),
+            tunable(Tunable.FLUX_GATHER_RAYS, true), tunable(Tunable.FLUX_CACHE_UPDATES, true),
+            fluxToggle(RtAttributes.FLUX_SHARP_REFLECTIONS_ATTRIBUTE, "options.radiante.flux_sharp_reflections"));
         group("upscaling");
         addRows(preset, dlssMode, upscalerModeOption(),
             renderScaleOption());
@@ -453,7 +438,6 @@ abstract class SettingsRows extends SettingsUpscalerRows {
                     refreshQualityLater();
                 }),
             packToggle(RtAttributes.ADAPTIVE_LIGHT_GRID_ATTRIBUTE, "options.radiante.adaptive_light_grid"),
-            restirOption(), restirGiOption(),
             OptionInstance.createBoolean("options.radiante.glowing_pixel_light",
                 tooltip("options.radiante.glowing_pixel_light"),
                 staged("glowingPixelLight", Options.glowingPixelLight), value -> stage("glowingPixelLight", value)),
@@ -488,7 +472,6 @@ abstract class SettingsRows extends SettingsUpscalerRows {
             staged("cloudThickness", Options.cloudThickness), value -> stage("cloudThickness", value));
         OptionInstance<Boolean> volumetricFog = null;
         OptionInstance<Integer> volumetricStrength = null;
-        OptionInstance<Boolean> fogStyle = null;
         if (PipelineSettings.supportsVolumetricFog()) {
             volumetricFog = OptionInstance.createBoolean("options.radiante.volumetric_fog",
                 OptionInstance.cachedConstantTooltip(Component.translatable("options.radiante.volumetric_fog.tooltip")),
@@ -496,16 +479,6 @@ abstract class SettingsRows extends SettingsUpscalerRows {
                     this.pendingVolumetricFog = value;
                     refreshQualityLater();
                 });
-            // Bedrock's fog is always its froxel volume: the style is only a choice with Bedrock's fog off.
-            if (PipelineSettings.supportsShaderPackToggle(RtAttributes.FROXEL_FOG_ATTRIBUTE) && !bedrockFog()) {
-                if (this.pendingFroxelFog == null) {
-                    this.pendingFroxelFog = PipelineSettings.isShaderPackToggleOn(RtAttributes.FROXEL_FOG_ATTRIBUTE);
-                }
-                fogStyle = OptionInstance.createBoolean("options.radiante.fog_style", tooltip("options.radiante.fog_style"),
-                    (caption, value) -> Component.translatable(value ? "options.radiante.fog_style.froxel"
-                        : "options.radiante.fog_style.march"),
-                    this.pendingFroxelFog, value -> this.pendingFroxelFog = value);
-            }
             volumetricStrength = brightnessSlider("options.radiante.volumetric_fog_strength",
                 staged("volumetricFogStrength", Options.volumetricFogStrength), value -> stage("volumetricFogStrength", value));
         }
@@ -535,7 +508,7 @@ abstract class SettingsRows extends SettingsUpscalerRows {
             tunable(Tunable.CLOUD_QUALITY, false));
         group("fog");
         addRows(volumetricFog, volumetricStrength);
-        addAdvanced(fogStyle, tunable(Tunable.FOG_DISTANCE, false),
+        addAdvanced(tunable(Tunable.FOG_DISTANCE, false),
             tunable(Tunable.LIGHT_SHAFTS, false), tunable(Tunable.FOG_VEIL_DIMMING, false),
             tunable(Tunable.AERIAL_PERSPECTIVE, false), tunable(Tunable.AERIAL_PERSPECTIVE_START, false));
     }
@@ -754,22 +727,12 @@ abstract class SettingsRows extends SettingsUpscalerRows {
     }
 
     private void addPerformanceOptions() {
-        OptionInstance<Integer> bounces = this.pendingBounces == null ? null
-            : slider("options.radiante.ray_bounces", 1, 128, this.pendingBounces, value -> {
-                this.pendingBounces = value;
-                refreshQualityLater();
-            });
         OptionInstance<Boolean> parallax = this.pendingParallax == null ? null
             : OptionInstance.createBoolean("options.radiante.parallax", tooltip("options.radiante.parallax"),
                 this.pendingParallax, value -> {
                     this.pendingParallax = value;
                     refreshQualityLater();
                 });
-        OptionInstance<Integer> fogSamples = this.pendingFogSamples == null || !PipelineSettings.supportsVolumetricFog() ? null
-            : slider("options.radiante.volumetric_fog_samples", 4, 32, this.pendingFogSamples, value -> {
-                this.pendingFogSamples = value;
-                refreshQualityLater();
-            });
         OptionInstance<Integer> backgroundFrameRate = new OptionInstance<Integer>("options.radiante.background_frame_rate",
             SettingsRows.<Integer>tooltip("options.radiante.background_frame_rate"),
             (caption, value) -> value == 0 ? Component.translatable("options.generic_value", caption,
@@ -788,10 +751,7 @@ abstract class SettingsRows extends SettingsUpscalerRows {
                 value -> stage("parallaxTransparentEdges", value)));
         addAdvanced(packToggle(RtAttributes.BEDROCK_MATERIALS_ATTRIBUTE, "options.radiante.bedrock_materials"));
         group("tracing");
-        addAdvanced(bounces, tunable(Tunable.MIRROR_BOUNCES, false), tunable(Tunable.MIRROR_SMOOTHNESS, false),
-            packToggle(RtAttributes.CACHE_DEEP_BOUNCES_ATTRIBUTE, "options.radiante.cache_deep_bounces"),
-            packToggle(RtAttributes.TRANSPARENT_CHECKERBOARD_ATTRIBUTE, "options.radiante.transparent_checkerboard"),
-            fogSamples);
+        addAdvanced(tunable(Tunable.MIRROR_SMOOTHNESS, false));
         group("world");
         addAdvanced(
             OptionInstance.createBoolean("options.radiante.chunk_building_auto",

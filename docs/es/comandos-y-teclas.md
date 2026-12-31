@@ -25,12 +25,13 @@ Se ejecutan en tu juego, así que funcionan en cualquier servidor, menos la gale
 | `/radiante debug view` | Enumera las [vistas de depuración](opciones/otros-y-depuracion.md#vistas-de-depuración) y dice cuál está puesta. |
 | `/radiante debug view <vista>` | Muestra una de ellas en lugar de la imagen. Con `off` se vuelve. |
 | `/radiante showcase` | Construye al este una galería de catorce salas, cada una con algo que mirar: cristal, luces, agua, plantas, entidades, texto... |
-| `/radiante showcase <1-14>` | Te lleva a una sala de la galería. |
+| `/radiante showcase <1-14>` | Te lleva a una sala de la galería. `next` y `back` van a la siguiente y a la anterior. |
 | `/radiante showcase blocks` | Coloca al este todos los bloques del juego, por categorías. |
-| `/radiante showcase clear` | Quita la galería más cercana. |
+| `/radiante showcase clear` | Quita la galería más cercana, de salas o de bloques, y devuelve el terreno donde se construyó. |
 | `/radiante biome` | Te lleva al siguiente bioma de esta dimensión. Con `back`, al anterior. |
 | `/radiante biome <nombre>` | Te lleva a ese bioma. Con `list` se ven todos los nombres. |
 
 > [!WARNING]
-> `showcase` y `biome` cambian el mundo y te mueven: la galería limpia el terreno donde se construye. Solo funcionan en un
+> `showcase` y `biome` cambian el mundo y te mueven: la galería ocupa el terreno donde se construye hasta que la
+> quitas, y los cuadros y marcos que hubiera ahí se pierden. Solo funcionan en un
 > mundo de un jugador con los comandos permitidos. Usa un mundo hecho para probar.

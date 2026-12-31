@@ -1,6 +1,6 @@
 #version 460
 
-// Prepares the upscaler's depth and motion inputs. The path tracer writes linear view depth; upscalers want a
+// Prepares the upscaler's depth and motion inputs. The ray tracer writes linear view depth; upscalers want a
 // standard [0, 1] device depth (infinite-far style: 1 at or beyond the far plane). Motion vectors are copied over
 // with NaN or infinite values zeroed, since a single bad vector can smear across the upscaler's history.
 

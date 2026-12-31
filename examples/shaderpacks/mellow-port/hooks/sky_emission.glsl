@@ -142,7 +142,7 @@ vec3 mellowAuroraRealistic(MellowTime t, vec3 dir, vec3 sunDir) {
 
 // The same aurora as the light it casts, for the rays that bounce off the world. They reach the sky in every
 // direction, many per pixel, so the curtains, their rays and the per-frame dither would only be noise the denoiser
-// and SHaRC have to smear out; the light on the ground is the curtains' average anyway. One sample of the
+// has to smear out; the light on the ground is the curtains' average anyway. One sample of the
 // domain warp's slow noise in the middle of the shell says how much curtain hangs over that part of the sky; the
 // average of the raymarch above (curtain about 1/13, profile 0.29, rays 0.57, shimmer 0.85, times 6) is 0.065, and
 // amount averages one half, hence 0.13. Mostly green, with some of the red above.

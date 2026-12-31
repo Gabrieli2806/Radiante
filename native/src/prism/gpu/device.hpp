@@ -8,7 +8,6 @@
 namespace gpu {
 class Instance;
 class PhysicalDevice;
-enum class TracingSupport : int;
 
 // The VkDevice Minecraft's Vulkan backend creates and destroys, with the two queues the renderer submits to. Minecraft
 // creates it through createMerged(), which adds what ray tracing, the upscalers, frame generation and Reflex need to
@@ -32,8 +31,6 @@ class Device : public SharedObject<Device> {
     bool isFsrFrameGenerationDeviceExtensionsCompatible() const;
     // VK_EXT_opacity_micromap with its micromap feature, and the deepest subdivision level it takes in both formats.
     bool isOpacityMicromapEnabled() const;
-    // VK_KHR_ray_query with its feature: shaders may trace rays inline.
-    bool isRayQueryEnabled() const;
     uint32_t opacityMicromapMaxSubdivisionLevel() const;
     // VK_EXT_memory_budget: the allocator reports the driver's budget (Pipeline.sceneStats).
     bool isMemoryBudgetEnabled() const;
@@ -54,19 +51,12 @@ class Device : public SharedObject<Device> {
     // Whether createMerged made this device with what the renderer needs. It makes one as Minecraft asked for it,
     // without the renderer's additions, where a phone cannot give them: the game has no other renderer to go on with.
     static bool servesRenderer(VkDevice device);
-    // How the device createMerged made can trace.
-    static TracingSupport tracing();
-    // Whether the device is a phone's: ray queries only. It has little memory and heats up, so more is held down on it.
+    // Whether the device createMerged made is a phone's: it has little memory and heats up, so more is held down on it.
     static bool mobile();
-    // Whether it can run a frame of compute passes that trace with ray queries (render/tracer.hpp).
-    static bool fluxCapable();
-    // The shader stages rays are traced from, for barriers: ray tracing's, and compute's, where Flux traces. A device without ray tracing pipelines may not be told of
-    // theirs, and would not wait for the compute shaders that trace instead.
-    static VkPipelineStageFlags2 tracingStages();
-    // `stages` for what is read where rays are traced: with ray tracing's the compute shaders that trace too (Flux's; what
-    // they were not told of was unreadable to them, and hung the GPU), and without ray tracing's where the device has none.
-    static VkPipelineStageFlags2 stagesHere(VkPipelineStageFlags2 stages);
-    static VkShaderStageFlags shaderStagesHere(VkShaderStageFlags stages);
+    // The shader stages rays are traced from, for barriers.
+    static constexpr VkPipelineStageFlags2 tracingStages() {
+        return VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+    }
 
   private:
     std::shared_ptr<Instance> instance_;

@@ -1,6 +1,6 @@
 package com.g2806.radiante.client.gui;
 
-import com.g2806.radiante.client.pipeline.FluxSettings;
+import com.g2806.radiante.client.pipeline.PhoneDefaults;
 import com.g2806.radiante.client.pipeline.Pipeline;
 import com.g2806.radiante.client.pipeline.PipelineBuild;
 import com.g2806.radiante.client.pipeline.PipelineSettings;
@@ -60,9 +60,6 @@ enum Tunable {
         Format.NUMBER),
     FOG_DISTANCE(null, "render_pipeline.module.ray_tracing.attribute.volumetric_light_max_distance", 1.0, 48, 192,
         128, Format.BLOCKS),
-    // Reflections inside reflections allowed on top of the light bounces.
-    MIRROR_BOUNCES(null, "render_pipeline.module.ray_tracing.attribute.mirror_extra_bounces", 1.0, 0, 64, 8,
-        Format.NUMBER),
     // How far the textures' stored colours are converted to linear light: 100% is the full conversion (2.2).
     TEXTURE_CONTRAST(null, "render_pipeline.module.ray_tracing.attribute.albedo_gamma", 0.022, 46, 109, 100,
         Format.PERCENT),
@@ -125,7 +122,7 @@ enum Tunable {
         1024, 128, Format.BLOCKS),
     WATER_WAVES(null, "render_pipeline.module.ray_tracing.attribute.water_wave_strength", 0.0035, 0, 400, 100,
         Format.PERCENT),
-    // Off in Radiante PT (its water stays as Minecraft's); Aether turns the ripples on.
+    // Off in radiante-pt (its water stays as Minecraft's); Aether turns the ripples on.
     WATER_RIPPLES(null, "render_pipeline.module.ray_tracing.attribute.water_ripples", 0.01, 0, 200, 0,
         Format.PERCENT),
     WATER_DENSITY(null, "render_pipeline.module.ray_tracing.attribute.water_density", 0.01, 0, 400, 15,
@@ -178,7 +175,7 @@ enum Tunable {
 
     /** The default in slider steps: {@link #defaultSteps}, or a phone's own where it starts otherwise there. */
     int standardSteps() {
-        String onAPhone = FluxSettings.phoneDefault(this.attribute);
+        String onAPhone = PhoneDefaults.of(this.attribute);
         return onAPhone == null ? this.defaultSteps : clamp((int) Math.round(Double.parseDouble(onAPhone) / this.unit));
     }
 

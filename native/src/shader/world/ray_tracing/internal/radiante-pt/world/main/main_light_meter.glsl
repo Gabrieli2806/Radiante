@@ -1,4 +1,4 @@
-// Part of main() in world/world.rgen: included there, in the middle of the function, and nowhere else. It is not a
+// Part of main() in world/flux/meter.comp: included there, in the middle of the function, and nowhere else. It is not a
 // file of functions and has no include guard: it runs inside main() and shares its local variables with the parts
 // before and after it.
 //
@@ -100,7 +100,7 @@
             // The picture a little under what the meter brings it to, by day and by night (settings); w: how far the
             // eye may open by day at most, so a sealed room stays dark instead of being opened up to its faint
             // leftover light.
-            // By day a little under Bedrock's: with the sun's light cut (shadow.rmiss) the meter alone opened the eye
+            // By day a little under Bedrock's: with the sun's light cut the meter alone opened the eye
             // back up and the picture came out as bright as before, only flatter; held under, daylight is softer.
             darkness *= mix(1.0, BEDROCK_DAY_EXPOSURE_SCALE, day);
             // The weather's own mood, which the meter would otherwise even out (it brings any light to the same

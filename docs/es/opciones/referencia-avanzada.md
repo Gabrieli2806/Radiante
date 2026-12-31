@@ -4,7 +4,7 @@
 
 <!-- Written by dev/docs.py from the mod's texts and defaults: change those, not this page. -->
 
-Todos los ajustes finos que aparecen con **Avanzado** activado y no tienen sitio en la página de su sección, con su rango y su valor por defecto. Los valores por defecto son el aspecto de Bedrock RTX; no necesitas ninguno para jugar. Un ajuste solo aparece cuando se usa aquello a lo que pertenece: los del escalador con ese escalador, los del denoiser con NRD.
+Todos los ajustes finos que aparecen con **Avanzado** activado y no tienen sitio en la página de su sección, con su rango y su valor por defecto. Los valores por defecto son el aspecto de Bedrock RTX; no necesitas ninguno para jugar. Un ajuste solo aparece cuando se usa aquello a lo que pertenece: los del escalador con ese escalador.
 
 ## Calidad
 
@@ -113,22 +113,12 @@ Todos los ajustes finos que aparecen con **Avanzado** activado y no tienen sitio
 
 ## Rendimiento
 
-### Denoiser
-
-| Control | Rango / Valores | Por defecto | Qué hace |
-|---|---|---|---|
-| **Fotogramas de Historial** | 8 – 60 | 30 | Cuántos fotogramas se promedia la luz. Más es más estable quieto y deja más estela cuando la luz cambia. Cambia sin recompilar. |
-| **Pasadas Espaciales** | 2 – 6 | 5 | Cuántas pasadas del filtro espacial, cada una llega el doble de lejos. Menos es más nítido y con más ruido. Cambia sin recompilar. |
-| **Anti Destellos** | Activado / Desactivado | Activado | Quita puntos sueltos muy brillantes, como un rebote que encontró una llama por azar. |
-
 ### Renderer
 
 | Control | Rango / Valores | Por defecto | Qué hace |
 |---|---|---|---|
 | **Modo de Muestreo PBR** | Más Cercano · Bilineal | Más Cercano | Cómo se leen los mapas de normales y de altura del pack. Más Cercano mantiene el aspecto pixelado; Bilineal suaviza entre píxeles. |
-| **Modo de División Transparente** | Determinista · Estocástico | Determinista | Cómo reparten el agua y el cristal el reflejo y la refracción. Determinista: ambos se trazan cada fotograma, más nítido. Estocástico: uno al azar por fotograma, más barato pero con más ruido. Solo con Radiante PT. |
 | **Usar Jitter** | Activado / Desactivado | Activado | Desplaza la vista una fracción de píxel cada fotograma para que el escalador y el reductor de ruido recuperen el detalle fino. Desactivado tiene más dientes de sierra. |
-| **Usar SHaRC** | Activado / Desactivado | Activado | Guarda en caché la luz rebotada en el mundo para que los rebotes extra sean baratos y con menos ruido. Desactivado es más lento y la luz rebotada se ve más oscura. Solo con Radiante PT. |
 
 ## Otros
 

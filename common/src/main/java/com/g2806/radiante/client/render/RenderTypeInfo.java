@@ -225,7 +225,7 @@ public final class RenderTypeInfo {
             if (this.texture != null && !this.texture.getPath().contains("beacon_beam")) {
                 return Glow.MOB_EYES;
             }
-            // Negative: seen, not cast (transparent_only.rchit). Lit by every bounce that found it, the beam's
+            // Negative: seen, not cast. Lit by every bounce that found it, the beam's
             // column lit the ground tens of blocks around however dim its glow was made.
             return -Glow.BEACON_BEAM;
         }
@@ -339,7 +339,7 @@ public final class RenderTypeInfo {
         // The patch over a boat's inside that keeps water out of it. Vanilla draws it into depth only; traced as
         // an ordinary surface it was a black sheet, which showed through boats with see-through bottoms
         // (glass-bottom boat packs). As its own geometry type a ray passing it is marked as inside the boat, and
-        // the water below is skipped, as the shaders already expect (world/water_mask.rchit).
+        // the water below is skipped, as the shaders already expect.
         if (isWaterMask()) {
             return NativeGeometry.GEOMETRY_TYPE_BOAT_WATER_MASK;
         }

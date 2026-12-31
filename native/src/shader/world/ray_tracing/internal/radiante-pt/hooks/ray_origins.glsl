@@ -24,20 +24,15 @@
 // hookSurface, which runs first, can work them out and keep them in globals this file declares.
 //
 // With an offset, radiante-pt:
-// - starts every shadow ray of the hit (the sun or moon, the block light, the held lights: pt_deferred_shadow.glsl)
+// - starts every shadow ray of the hit (the sun or moon, the block light, the held lights)
 //   that far away, still aimed at the same point of a block or held light (the sun and moon keep their direction).
 //   Only the visibility moves: the light, its angle and its falloff stay the shaded point's. The sun's and moon's
 //   ray is also turned towards the body's centre by 1 - hookShadowSoftness(), which narrows their penumbra.
 // - starts the reflection the shading picks (the specular lobe, water's reflection, a mirror looked into) from the
 //   moved point, turned by as much as the view of the moved point reflects differently from the view of the hit, so
 //   every pixel that gets the same offset reflects the same way.
-// - for the surface the camera sees, hands the moved point to the ray generation in a fourth layer of the
-//   material_state image (the pack gives it "depth": 4 in its configs.json), which traces the reflection of water
-//   and glass from there, seen from there. Refraction and diffuse bounces keep the shaded point.
-// Included before the shading (pt/pt_deferred_shadow.glsl) and the ray generation (pt/pt_primary.glsl), so a
-// pack's file must not need more than the world uniform and its own globals.
-//
-// Radiante PT and Radiante Flux both ask this file.
+// Included before the light is worked out (world/flux/flux_hooks.glsl), so a pack's file must not need more than the world
+// uniform and its own globals.
 #define RADIANTE_HOOK_RAY_ORIGINS_DEFAULT
 
 #endif

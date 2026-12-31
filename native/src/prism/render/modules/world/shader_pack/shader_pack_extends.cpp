@@ -50,6 +50,18 @@ std::string entryName(const json &entry, const std::string &context) {
     return name->get<std::string>();
 }
 
+// What radiante-pt had for Radiante PT, the ray tracer before Radiante Flux, by the last part of its name. A pack that
+// only sets one of these ("depth": 4 for material_state, another default for num_ray_bounces) has nothing to set now.
+bool wentWithPathTracer(const std::string &name) {
+    static const std::unordered_set<std::string> gone = {
+        "material_state", "restir_reservoir", "restir_gi_reservoir", "volumetric_cloud_temporal",
+        "volumetric_cloud_history", "fog_sun_near", "fog_block_near", "fog_sun_far", "fog_block_far", "fog_march_record",
+        "num_ray_bounces", "mirror_extra_bounces", "cache_deep_bounces", "hand_samples", "restir", "restir_gi",
+        "transparent_checkerboard", "transparent_split_mode", "nrd_signals", "froxel_fog", "volumetric_light_samples"};
+    const size_t dot = name.rfind('.');
+    return gone.contains(dot == std::string::npos ? name : name.substr(dot + 1));
+}
+
 // The base's entry of the same name merged field by field (the pack's fields win), or the pack's entry appended.
 // Returns the names of the entries the pack added, in its order.
 std::vector<std::string> mergeNamedList(json &merged, const json &derived, const std::string &key) {
@@ -73,7 +85,7 @@ std::vector<std::string> mergeNamedList(json &merged, const json &derived, const
         });
         if (existing != target.end()) {
             for (auto field = entry.begin(); field != entry.end(); ++field) (*existing)[field.key()] = field.value();
-        } else {
+        } else if (entry.contains("type") || !wentWithPathTracer(name)) {
             target.push_back(entry);
             added.push_back(name);
         }
@@ -268,7 +280,17 @@ void placePasses(json &merged, const json &derived, const std::vector<std::strin
             if (*anchor == name) fail(context + " cannot be placed next to itself");
             auto anchorIt = std::find_if(passes.begin(), passes.end(),
                                          [&](const json &pass) { return pass.value("name", std::string()) == *anchor; });
-            if (anchorIt == passes.end()) fail(context + ": no pass named " + *anchor + " to place " + name + " by");
+            if (anchorIt == passes.end()) {
+                // The passes of Radiante PT, the ray tracer before Radiante Flux: a pack written for it names them.
+                constexpr std::string_view gone[] = {"world", "checkerboard_fill", "fog_volume_shift", "fog_march",
+                                                     "volumetric_cloud_temporal", "volumetric_cloud_apply",
+                                                     "debug_view_capture"};
+                if (std::find(std::begin(gone), std::end(gone), *anchor) != std::end(gone)) {
+                    fail(context + ": " + name + " goes next to " + *anchor + ", a pass of Radiante PT, which Radiante no "
+                                                                            "longer has (Radiante Flux's start with flux_)");
+                }
+                fail(context + ": no pass named " + *anchor + " to place " + name + " by");
+            }
             if (passIsPostRender(*anchorIt) != postRender) {
                 fail(context + ": " + name + " and " + *anchor + " run in different stages");
             }
@@ -416,10 +438,6 @@ json mergeConfigs(const json &base, const json &derived) {
         const std::string &key = field.key();
         if (key == "attributes" || key == "textures" || key == "buffers" || key == "passes" || key == "execution" ||
             key == "execution_post" || key == "debug_views") {
-            continue;
-        }
-        if (key == "sharc" && field->is_object() && merged.contains("sharc") && merged["sharc"].is_object()) {
-            for (auto entry = field->begin(); entry != field->end(); ++entry) merged["sharc"][entry.key()] = *entry;
             continue;
         }
         merged[key] = *field;

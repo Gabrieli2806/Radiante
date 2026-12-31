@@ -4,10 +4,7 @@ import com.g2806.radiante.client.RadianteClient;
 import com.g2806.radiante.client.option.Options;
 import com.g2806.radiante.client.pipeline.Pipeline;
 import com.g2806.radiante.client.pipeline.PipelineSettings;
-import com.g2806.radiante.client.pipeline.PipelineShaderPack;
 import com.g2806.radiante.client.pipeline.Presets;
-import com.g2806.radiante.client.pipeline.RtAttributes;
-import com.g2806.radiante.client.pipeline.ShaderPackLibrary;
 import com.g2806.radiante.client.render.FrameGeneration;
 import com.g2806.radiante.client.render.OutputResolution;
 import com.g2806.radiante.client.render.RadianteRenderer;
@@ -19,7 +16,7 @@ import net.minecraft.client.OptionInstance;
 import net.minecraft.network.chat.Component;
 
 /**
- * Pipeline, upscaler, resolution, frame-generation and ReSTIR option builders for {@link SettingsRows}.
+ * Pipeline, upscaler, resolution, and frame-generation option builders for {@link SettingsRows}.
  */
 abstract class SettingsUpscalerRows extends SettingsChoices {
 
@@ -46,38 +43,7 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
         return OptionInstance.cachedConstantTooltip(Component.translatable(key + ".tooltip"));
     }
 
-    /** The ray tracers to choose from, where the GPU runs both. Radiante PT is deprecated: it says so in its name. */
-    enum Tracer {
-        FLUX, PT;
-
-        String key() {
-            return "options.radiante.tracer." + name().toLowerCase(java.util.Locale.ROOT);
-        }
-    }
-
-    /** Radiante PT or Radiante Flux; null where there is only one. */
-    OptionInstance<Tracer> tracerOption() {
-        if (!offersTracer()) {
-            return null;
-        }
-        return new OptionInstance<>("options.radiante.tracer", value -> net.minecraft.client.gui.components.Tooltip.create(
-            Component.translatable("options.radiante.tracer.tooltip").append("\n")
-                .append(Component.translatable(value.key() + ".about"))),
-            (caption, value) -> Component.translatable(value.key()),
-            new OptionInstance.Enum<>(List.of(Tracer.values()), Codec.STRING.xmap(Tracer::valueOf, Tracer::name)),
-            fluxPicked() ? Tracer.FLUX : Tracer.PT, value -> {
-                if ((value == Tracer.FLUX) == fluxPicked()) {
-                    return;
-                }
-                pickTracer(value == Tracer.FLUX);
-                // Its settings, and what the others below can be, change with it.
-                if (this.minecraft != null) {
-                    this.minecraft.execute(this::reopenWithSameChoices);
-                }
-            });
-    }
-
-    /** Ray Reconstruction as applied, or as the tracer chosen starts with it while another upscaler is in use. */
+    /** Ray Reconstruction as applied, or as it starts while another upscaler is in use. */
     private void readRayReconstruction() {
         if (this.pendingRayReconstruction == null) {
             Presets active = Presets.byKey(Pipeline.INSTANCE.getActivePresetName());
@@ -175,7 +141,7 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
 
         return new OptionInstance<>("options.radiante.cloud_mode", tooltip("options.radiante.cloud_mode"),
             (caption, value) -> Component.translatable(value),
-            new OptionInstance.Enum<>(PipelineSettings.offeredCloudModes(flux()), Codec.STRING), chosenClouds(),
+            new OptionInstance.Enum<>(PipelineSettings.CLOUD_MODES, Codec.STRING), chosenClouds(),
             value -> {
                 this.pendingCloudMode = value;
                 refreshQualityLater();
@@ -183,7 +149,7 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
     }
 
     /**
-     * Ray Reconstruction is DLSS's own denoiser; off, NRD (or Flux itself) denoises and DLSS only upscales. Offered only
+     * Ray Reconstruction is DLSS's own denoiser; off, the ray tracer cleans its own light and DLSS only upscales. Offered only
      * with DLSS, and only where the pipeline that replaces it can be built.
      */
     OptionInstance<Boolean> rayReconstructionOption() {
@@ -192,23 +158,12 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
             return null;
         }
         readRayReconstruction();
-        if (flux()) {
-            return OptionInstance.createBoolean("options.radiante.ray_reconstruction",
-                tooltip("options.radiante.ray_reconstruction.flux"), this.pendingRayReconstruction, value -> {
-                    this.pendingRayReconstruction = value;
-                    // Whether Full-Resolution Light is the player's to choose hangs on it, and so does the level.
-                    refreshQualityLater();
-                });
-        }
-        // A shader pack with a denoiser of its own is cleaned by it only with this off: said here, where that is chosen.
-        ShaderPackLibrary.Entry pack = ShaderPackLibrary.entry(PipelineShaderPack.shaderPackPath());
-        OptionInstance.TooltipSupplier<Boolean> tooltip = pack == null || !pack.ownDenoiser()
-            ? tooltip("options.radiante.ray_reconstruction")
-            : OptionInstance.cachedConstantTooltip(
-                Component.translatable("options.radiante.ray_reconstruction.tooltip").append("\n\n")
-                    .append(Component.translatable("options.radiante.ray_reconstruction.own_denoiser")));
-        return OptionInstance.createBoolean("options.radiante.ray_reconstruction", tooltip, this.pendingRayReconstruction,
-            value -> this.pendingRayReconstruction = value);
+        return OptionInstance.createBoolean("options.radiante.ray_reconstruction",
+            tooltip("options.radiante.ray_reconstruction"), this.pendingRayReconstruction, value -> {
+                this.pendingRayReconstruction = value;
+                // Whether Full-Resolution Light is the player's to choose hangs on it, and so does the level.
+                refreshQualityLater();
+            });
     }
 
     OptionInstance<String> dlssModeOption() {
@@ -276,30 +231,6 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
                 this.pendingGeneratedFrames = value;
                 refreshQualityLater();
             });
-    }
-
-    /** ReSTIR for block lights, where the shader pack has it. */
-    OptionInstance<Boolean> restirOption() {
-        if (!PipelineSettings.supportsShaderPackToggle(RtAttributes.RESTIR_ATTRIBUTE)) {
-            return null;
-        }
-        if (this.pendingRestir == null) {
-            this.pendingRestir = PipelineSettings.isShaderPackToggleOn(RtAttributes.RESTIR_ATTRIBUTE);
-        }
-        return OptionInstance.createBoolean("options.radiante.restir", tooltip("options.radiante.restir"),
-            this.pendingRestir, value -> this.pendingRestir = value);
-    }
-
-    /** ReSTIR GI for the first bounce of light, where the shader pack has it. */
-    OptionInstance<Boolean> restirGiOption() {
-        if (!PipelineSettings.supportsShaderPackToggle(RtAttributes.RESTIR_GI_ATTRIBUTE)) {
-            return null;
-        }
-        if (this.pendingRestirGi == null) {
-            this.pendingRestirGi = PipelineSettings.isShaderPackToggleOn(RtAttributes.RESTIR_GI_ATTRIBUTE);
-        }
-        return OptionInstance.createBoolean("options.radiante.restir_gi", tooltip("options.radiante.restir_gi"),
-            this.pendingRestirGi, value -> this.pendingRestirGi = value);
     }
 
     /** DLSS or FSR frame generation, offered where the GPU runs both (FSR works next to any upscaler). */

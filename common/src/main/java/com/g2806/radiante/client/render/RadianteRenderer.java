@@ -107,9 +107,8 @@ public final class RadianteRenderer {
     private static boolean phone;
 
     /**
-     * Whether this is a phone: a GPU that traces with ray queries only, inside compute shaders, or a PC made to pass for
-     * one (RADIANTE_NO_RT_PIPELINE). About heat, memory and where the settings start; which tracer draws is
-     * Pipeline.usesFlux's to say, as other GPUs can run a phone's too.
+     * Whether this is a phone, or a PC made to pass for one (RADIANTE_AS_PHONE): about heat, memory, the upscaler and
+     * where the settings start.
      */
     public static boolean isPhone() {
         return phone;

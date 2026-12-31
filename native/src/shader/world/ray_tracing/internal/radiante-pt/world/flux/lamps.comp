@@ -25,7 +25,7 @@ void main() {
     FluxRequest request;
     vec3 light = vec3(0.0);
     // Lava is shown by its own glow, and so is a lamp of a model: their light hangs just over them, and lit by a sea of it
-    // lava came out one flat red (pt/pt_shade_default.glsl).
+    // lava came out one flat red.
     bool itself = radianteIsLava(s.flags) || vptIsModelGlow(s.vertexGlow);
     if (!itself && fluxBlockLight(s, normalize(fluxEye() - s.position), seed, request)) {
         uint mask = WORLD_MASK;

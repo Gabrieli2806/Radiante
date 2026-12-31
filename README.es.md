@@ -1,6 +1,6 @@
 # Radiante
 
-**Path tracing para Minecraft Java**, sobre el propio backend Vulkan de Minecraft. Para Minecraft 26.4.1 y 26.3 (Fabric,
+**Trazado de rayos para Minecraft Java**, sobre el propio backend Vulkan de Minecraft. Para Minecraft 26.4.1 y 26.3 (Fabric,
 NeoForge y Forge) y 26.2 (Fabric).
 
 [Modrinth](https://modrinth.com/project/radiante) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/radiante) ·
@@ -24,17 +24,16 @@ el resource pack Vanilla RTX.
 
 ## Características
 
-- **Path tracing** de todo el mundo: luz del sol, sombras, luz rebotada, reflejos y luces de bloque, en
+- **Trazado de rayos** de todo el mundo: luz del sol, sombras, luz rebotada, reflejos y luces de bloque, en
   Windows y Linux.
 - **El aspecto de Bedrock RTX** por defecto, y lectura directa de resource packs `.mcpack` de Bedrock RTX. También
   packs LabPBR.
 - **Cielo y clima:** cielo físico, niebla y nubes volumétricas, lluvia con suelo mojado y charcos, un ambiente propio
   para cada bioma.
-- **Escaladores:** FSR incluido; DLSS (con Reconstrucción de Rayos) de tu controlador NVIDIA o descargado en el juego, y
-  XeSS descargado en el juego. Generación de
-  fotogramas hasta 4x y NVIDIA Reflex.
+- **Escaladores:** FSR incluido, y DLSS con Reconstrucción de Rayos de tu controlador NVIDIA. Generación de fotogramas y
+  NVIDIA Reflex. No se descarga nada.
 - **Salida HDR**, desenfoque de movimiento y profundidad de campo.
-- **Paquetes de shaders** para crear tu propio aspecto con path tracing, y **presets** para guardar y compartir el
+- **Paquetes de shaders** para crear tu propio aspecto, y **presets** para guardar y compartir el
   tuyo.
 - **Distant Horizons:** su terreno lejano también se traza (experimental).
 - **Teléfonos Android** que trazan rayos por hardware ([experimental](#android-experimental)).

@@ -24,7 +24,7 @@ Fold 7.
 | Phone | Chip | Result |
 |---|---|---|
 | Galaxy Z Fold 7 | Snapdragon 8 Elite (Adreno 830) | Works, folded and open. Where the pictures come from |
-| Galaxy S23 Ultra | Snapdragon 8 Gen 2 (Adreno 740) | Not with 1.4.0: its driver refuses the shaders. 1.5.0 has a fix, which nobody has confirmed on this phone yet |
+| Galaxy S23 Ultra | Snapdragon 8 Gen 2 (Adreno 740) | Not with 1.4.0: its driver refuses the shaders. the version after 1.5.0 draws the world on it, still being tested |
 
 Did you try another one? Tell us on [Discord](https://discord.gg/DhBbAzugZ9), with your `latest.log`.
 
@@ -89,10 +89,10 @@ For more frames:
 
 ## How it differs from a computer
 
-- It is always drawn by [Radiante Flux](ray-tracers.md); Radiante PT does not run on phones.
+- The ray tracer is the same, Radiante Flux, with fewer rays to start with.
 - The picture is enlarged with **Snapdragon GSR 2**, whatever your phone's brand. DLSS, FSR 3, XeSS, frame generation and HDR are not
   there.
-- It starts light. Every setting Flux has can be chosen, and the ones that are heavy for a phone say so.
+- It starts light. Every setting can be chosen, and the ones that are heavy for a phone say so.
 - There is more noise than on a computer, most of all indoors and while you move.
 - Shader packs built on Radiante work. One with a pipeline of its own does not, unless its author made it for phones.
 

@@ -1,14 +1,14 @@
 # Example shader packs
 
-Packs built on Radiante PT, to show what a pack can change and to start your own from. Each one says
+Packs built on radiante-pt, to show what a pack can change and to start your own from. Each one says
 `"extends": "radiante-pt@1"` in its manifest and holds only its own files: settings, names, and the hook files it
-replaces. The renderer puts radiante-pt under it when it loads it, so the pack follows Radiante PT's updates
+replaces. The renderer puts radiante-pt under it when it loads it, so the pack follows radiante-pt's updates
 ([design §5](../../docs/dev/shader-packs.md#5-inheritance-and-hook-points)).
 
 Their settings are on a page of their own in Radiante's settings, named after the pack: each pack groups them
 (`group`), describes them (`description`), marks their cost (`performance_impact`), hides the ones that do nothing as
 things are set (`visible_when`) and offers a few presets (`presets`; not radiante-example)
-([guide](../../docs/en/shader-packs.md#your-settings-page)). Radiante PT's own settings keep its defaults (the Bedrock
+([guide](../../docs/en/shader-packs.md#your-settings-page)). radiante-pt's own settings keep its defaults (the Bedrock
 RTX look) unless a pack gives one a new default in its `configs.json`, as mellow-port does to turn Wind on.
 
 ## radiante-example
@@ -25,21 +25,21 @@ thicker Nether haze. Each change is a pack setting:
 | Water tint | `hooks/water.glsl` | Water absorption: deeper, bluer water |
 | Sky tint | `hooks/sky.glsl` | A cooler clear sky |
 | Underwater Ripple (0-1) | `hooks/underwater.glsl` | With the camera under water the picture ripples (read a few pixels aside from `hookPostGradeInput`) and its edges darken; 0 turns it off |
-| Nether Haze (0.5-3) | `hooks/dimension_sky.glsl` | How fast things fade into the Nether's fog (1 is Radiante PT's), warmer as it thickens |
+| Nether Haze (0.5-3) | `hooks/dimension_sky.glsl` | How fast things fade into the Nether's fog (1 is radiante-pt's), warmer as it thickens |
 
 It also has a debug view of its own, `/radiante debug view example_bloom`: the bloom alone (`debug_views` in
 `configs.json`, `EXAMPLE_DEBUG_BLOOM` in the hook).
 
 ## inkwell
 
-A path-traced comic book: sunlight in flat bands, colours snapped to a few inks, dark outlines round shapes and block
-edges, a flat cream-and-blue sky and a warm paper tone. Shadows, bounces and block lights stay path traced, so the
+A ray-traced comic book: sunlight in flat bands, colours snapped to a few inks, dark outlines round shapes and block
+edges, a flat cream-and-blue sky and a warm paper tone. Shadows, bounces and block lights stay ray traced, so the
 picture keeps its light, only drawn differently.
 
 | Setting | File | What it does |
 | --- | --- | --- |
 | Light Bands (2-8) | `hooks/direct_light.glsl` | How many flat steps the sunlight on a surface has; fewer is bolder |
-| Cel Shading (0-1) | `hooks/direct_light.glsl` | Blend from Radiante PT's own sun shading (0) to the bands (1), with a hard highlight on smooth surfaces. Changes live |
+| Cel Shading (0-1) | `hooks/direct_light.glsl` | Blend from radiante-pt's own sun shading (0) to the bands (1), with a hard highlight on smooth surfaces. Changes live |
 | Poster Colours (0-16) | `hooks/surface.glsl` | Brightness levels of the textures, each texel keeping its hue; 0 or 1 keeps them as they are. Glowing texels are left alone |
 | Ink Outlines (0-3) | `post_render/inkwell_ink.frag`, own passes | Outline width in pixels, from silhouettes (a depth jump of a fifth or more) and near right-angle creases, so leaf holes and texture bumps stay clean; fades out past about 100 blocks. 0 turns them off |
 | Flat Sky | `hooks/sky.glsl` | A two-tone sky at the sky's own brightness, so day, dusk and night still light the world as before |
@@ -65,38 +65,16 @@ keeps each pixel's own view. A retro palette with an ordered dither is there, of
 | --- | --- | --- |
 | Texels per Block (0-16) | `hooks/surface.glsl` | 16: the texture's own texels (`hookTexelCentre`); lower merges texels, 0 turns it off |
 | Pixelated Shadows | `hooks/ray_origins.glsl` | Shadow rays of the sun or moon, block lights and held lights start from the texel centre (`hookShadowOffset`), aimed at the same light. Changes live |
-| Shadow Softness (0-1) | `hooks/ray_origins.glsl` | Turns the sun's and moon's shadow ray towards the body's centre (`hookShadowSoftness`); 0.15 by default, so the shadow edge steps in texel squares instead of a penumbra over several texels. 1 is Radiante PT's softness. Changes live |
+| Shadow Softness (0-1) | `hooks/ray_origins.glsl` | Turns the sun's and moon's shadow ray towards the body's centre (`hookShadowSoftness`); 0.15 by default, so the shadow edge steps in texel squares instead of a penumbra over several texels. 1 is radiante-pt's softness. Changes live |
 | Pixelated Reflections | `hooks/ray_origins.glsl` | Reflection rays start from the texel centre, turned to its view (`hookReflectionOffset`): glossy and mirror reflections and the reflection of water and glass. Water's ripples are read at the texel centre, at half their tilt, so each texel of water is one flat facet. Changes live |
 | Retro Palette (0-32) | `hooks/post_grade.glsl` | Levels per colour channel; 0 (the default) or 1 keeps the colours. Changes live |
 | Dither (0-1) | `hooks/post_grade.glsl` | How much 4x4 ordered dither goes between palette levels. Changes live |
 
 `hookSurface` only works out the offset from the hit to the texel centre; the pack's `hooks/ray_origins.glsl`
 (without radiante-pt's `RADIANTE_HOOK_RAY_ORIGINS_DEFAULT`) hands it to radiante-pt, which moves the shadow and
-reflection rays. The reflection of water and glass the camera sees is traced by the ray generation, which gets the
-offset back in a fourth layer of `material_state`; `configs.json` asks for it
-(`"textures": [{"name": "material_state", "depth": 4}]`). The random numbers stay each pixel's own, so the
-denoiser cleans the noise as for Radiante PT.
+reflection rays. The random numbers stay each pixel's own, so the cleaning works as without the pack.
 
 It shows a pack changing where rays start without changing where light is computed.
-
-## own-denoiser
-
-Radiante PT as it is, cleaned by a denoiser of the pack's own in place of NRD, in the pipelines without DLSS Ray
-Reconstruction (with it the pack changes nothing). It is SVGF: the light averaged over the frames that saw the same
-place, then blurred over neighbours on the same plane, as far as the light's own variance asks for. In the manner of
-A-SVGF the average is given up where the light changes, told here by a quick average beside the long one rather than by
-tracing old paths again. Water's reflection and what lies under it are cleaned apart.
-
-| Setting | File | What it does |
-| --- | --- | --- |
-| Frames Averaged (4-64) | `svgf/temporal.comp` | More is calmer and slower to follow a change. Changes live |
-| Blur Rounds (1-6) | `svgf/filter.comp` | Each round reaches twice as far as the one before |
-| Blur Strength (0.5-8) | `svgf/filter.comp` | How different the light of two pixels may be, in standard deviations, to be blended. Changes live |
-
-`svgf/prepare.comp` reads the path tracer's outputs and `svgf/compose.comp` puts the picture together into
-`first_hit_clear`. It shows a pack with passes, textures and a script of its own, a pass repeated by `while`, images
-kept from frame to frame, and a feature it needs (`denoiser_signals`); how it fits together is in
-[the guide](../../docs/en/shader-packs.md#a-denoiser-of-your-own).
 
 ## mellow-port
 
@@ -134,7 +112,7 @@ It shows what a port by hand looks like: the effect's function is kept, what it 
 `worldTime`) is mapped to Radiante's, and its colours are scaled to Radiante's exposure. Mellow's exposure and ACES
 curve, its screen-space effects (SSR, SSAO, bloom, TAA) and its shadows are left to Radiante.
 
-The packs are GPL-3.0, as Radiante PT they build on.
+The packs are GPL-3.0, as radiante-pt they build on.
 
 ## Build and try
 
@@ -145,9 +123,9 @@ The packs are GPL-3.0, as Radiante PT they build on.
 writes `build/shaderpacks/<pack>.zip`. Copy it to `radiante/shaderpacks/` in the game folder (in a dev run:
 `run-shared/radiante/shaderpacks/`), then Radiante settings → **Shader Packs** → the pack → **Use**.
 
-A pack that extends radiante-pt is zipped as it is. A folder without `extends` is still staged on Radiante PT at
-build time, the way the native build stages it (`native/src/shader/CMakeLists.txt`: the Radiante PT folder, then
-`shader/util/` into `util/`, `src/common/` into `common/`, the SHaRC headers into `extern/sharc/include/`, and last
+A pack that extends radiante-pt is zipped as it is. A folder without `extends` is still staged on radiante-pt at
+build time, the way the native build stages it (`native/src/shader/CMakeLists.txt`: the radiante-pt folder, then
+`shader/util/` into `util/`, `src/common/` into `common/`, and last
 the pack's own files over them), for packs that replace whole files.
 
 ## Check a pack without the game

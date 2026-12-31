@@ -24,7 +24,7 @@ Galaxy Z Fold 7.
 | Teléfono | Chip | Resultado |
 |---|---|---|
 | Galaxy Z Fold 7 | Snapdragon 8 Elite (Adreno 830) | Funciona, cerrado y abierto. De ahí salen las imágenes |
-| Galaxy S23 Ultra | Snapdragon 8 Gen 2 (Adreno 740) | Con la 1.4.0 no: su driver rechaza los shaders. La 1.5.0 trae un arreglo, que nadie ha confirmado todavía en este teléfono |
+| Galaxy S23 Ultra | Snapdragon 8 Gen 2 (Adreno 740) | Con la 1.4.0 no: su driver rechaza los shaders. la versión siguiente a la 1.5.0 dibuja el mundo en él, todavía en pruebas |
 
 ¿Has probado otro? Cuéntanoslo en [Discord](https://discord.gg/DhBbAzugZ9), con tu `latest.log`.
 
@@ -89,10 +89,10 @@ Para ganar fotogramas:
 
 ## En qué se diferencia de un ordenador
 
-- Siempre lo dibuja [Radiante Flux](trazadores.md); Radiante PT no funciona en teléfonos.
+- El trazador de rayos es el mismo, Radiante Flux, con menos rayos para empezar.
 - La imagen se amplía con **Snapdragon GSR 2**, sea cual sea la marca del teléfono. No hay DLSS, FSR 3, XeSS, generación de
   fotogramas ni HDR.
-- Empieza ligero. Se puede elegir cualquier ajuste de Flux, y los que pesan demasiado para un teléfono lo dicen.
+- Empieza ligero. Se puede elegir cualquier ajuste, y los que pesan demasiado para un teléfono lo dicen.
 - Hay más grano que en un ordenador, sobre todo en interiores y mientras te mueves.
 - Los paquetes de shaders hechos sobre Radiante funcionan. Uno con un pipeline propio no, salvo que su autor lo haya hecho para
   teléfonos.

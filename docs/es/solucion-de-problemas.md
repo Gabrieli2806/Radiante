@@ -31,17 +31,17 @@ memoria de vídeo. Cierra las demás instancias y reinicia. Si se repite, el log
 ### Mi GPU no soporta trazado de rayos
 
 "Radiante: trazado de rayos no disponible" significa que la GPU o el driver no anuncian
-`VK_KHR_ray_tracing_pipeline`. Revisa los [requisitos](primeros-pasos.md#gpu) y actualiza el driver. En Linux también
+`VK_KHR_ray_query`. Revisa los [requisitos](primeros-pasos.md#gpu) y actualiza el driver. En Linux también
 pasa cuando el juego usa Vulkan por software (`llvmpipe`): ver [Linux](#linux). Puedes seguir jugando con el
 renderizador de Minecraft.
 
-Un teléfono necesita en cambio `VK_KHR_ray_query`: ver [Android](primeros-pasos.md#android-experimental).
+Un teléfono necesita lo mismo: ver [Android](primeros-pasos.md#android-experimental).
 
 ### "Radiante: modo seguro"
 
 Cuando la GPU falla (el driver se reinicia, el juego se cierra con el dispositivo perdido) en dos sesiones seguidas,
-la siguiente arranca en modo seguro: los ajustes de una instalación nueva (pipeline, Radiante PT de serie con sus
-valores por defecto) sin generación de fotogramas. Si no tocas nada, no se guarda nada y tus ajustes vuelven al
+la siguiente arranca en modo seguro: los ajustes de una instalación nueva (pipeline, paquete de shaders incluido con
+sus valores por defecto) sin generación de fotogramas. Si no tocas nada, no se guarda nada y tus ajustes vuelven al
 arrancar de nuevo. Para cambiar el ajuste que falla, cámbialo en esa sesión y pulsa **Aplicar** (o elige un paquete
 de shaders): el modo seguro termina y se guarda lo que aplicaste. Una sesión que cierra el juego con normalidad, o
 que juega unos diez minutos sin fallos, pone la cuenta a cero. Si los fallos vuelven, apaga lo último que cambiaste
@@ -57,11 +57,10 @@ su número de repeticiones. En Linux, ver [Linux](#linux).
 
 | Problema | Causa y solución |
 |---|---|
-| DLSS no está en la lista de Escalador | DLSS es solo de NVIDIA. Sin instalar, sale como `DLSS (Instalar)`. |
-| XeSS no aparece | XeSS es solo de Windows, y en GPUs que no son Intel el driver tiene que pasar la comprobación de XeSS. |
-| Sale `(Requiere reinicio)` | Está instalado, pero tu controlador solo lo inicia junto con el juego: reinicia. |
-| Instalé DLSS y sigo con FSR | Elegiste **Mantener el actual**. Elige **DLSS** en la lista de Escalador. |
-| La descarga falló | Casi siempre un firewall, un proxy o no hay conexión. FSR sigue funcionando; reintenta desde los ajustes. |
+| DLSS no está en la lista de Escalador | DLSS es solo de NVIDIA RTX y viene con el controlador gráfico: actualízalo. Si hay una carpeta `radiante/dlss-custom`, bórrala para volver a usar el DLSS del controlador. |
+| XeSS no aparece | Radiante no lo trae: [añade su archivo](escaladores.md#añadir-xess). Es solo de Windows, y en GPUs que no son Intel el driver tiene que pasar la comprobación de XeSS. |
+| No puedo apagar la Reconstrucción de Rayos, o la generación de fotogramas de DLSS se queda en 2x | Es todo lo que tiene el DLSS del controlador. [Usa un DLSS más nuevo](escaladores.md#avanzado-un-dlss-más-nuevo). |
+| Tenía DLSS descargado y ahora juego con FSR | Tu controlador no trae DLSS. Actualízalo, o cámbiale el nombre a la carpeta `radiante/dlss` por `dlss-custom`. |
 
 Más en [Escaladores](escaladores.md).
 
@@ -78,7 +77,7 @@ Más en [Escaladores](escaladores.md).
 ## Imagen y velocidad
 
 - **Va lento:** ver [Calidad y rendimiento](calidad-y-rendimiento.md). Empieza por el nivel de Calidad, luego el modo
-  del escalador y los Rebotes de Luz.
+  del escalador y la distancia de render.
 - **La imagen se ve mal tras cambiar ajustes:** mantén **Ctrl** y pulsa **Recompilar Shaders** (abajo a la izquierda
   en los ajustes) para aplicar y compilar los shaders de nuevo.
 - **Quiero los ajustes de una instalación nueva:** **Restablecer valores**, abajo a la izquierda en los ajustes.

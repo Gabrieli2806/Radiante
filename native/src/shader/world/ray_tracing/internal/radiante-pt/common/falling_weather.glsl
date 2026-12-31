@@ -2,8 +2,7 @@
 #define VPT_COMMON_FALLING_WEATHER_GLSL
 
 // How a rain streak or a snowflake looks where the view passes through it: the light it adds and what it lets
-// through of the view behind. Shared by the hit shader (pt/pt_glass.glsl, a view seen straight through water or
-// glass) and the ray generation shader (pt/pt_weather_view.glsl, the camera's own view). Needs skyUBO, skyFull,
+// through of the view behind. Used by world/flux/fall.comp. Needs skyUBO, skyFull,
 // common/celestial.glsl and hooks/falling_weather.glsl.
 
 // How bright a raindrop streak is: the share of the light around it that it sends to the eye at full coverage.

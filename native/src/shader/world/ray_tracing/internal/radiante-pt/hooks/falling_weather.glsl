@@ -7,8 +7,8 @@
 // The look of falling rain and snow. radiante-pt draws Minecraft's own sheets of them, and the view passes through a
 // streak or a flake (common/falling_weather.glsl), which adds a little light and hides a little of what lies behind
 // it. What the camera sees of them is laid over the finished picture after the denoiser and the upscaler
-// (common/weather_layer.glsl), so they never smear or leave trails; light and shadows pass them by. Called from the
-// ray generation shader (the camera's view) as well as from the hit shader (a view seen on through water or glass):
+// (common/weather_layer.glsl), so they never smear or leave trails; light and shadows pass them by. Called for
+// the camera's own view as well as for one seen on through water or glass:
 // read only the arguments, worldUBO and skyUBO.
 //   light     the light the streak or the flake adds, before what lies behind it. radiante-pt's: for rain the sky
 //             above, greyed by the storm, times the streak's coverage and the Rain Streak Brightness setting; for snow

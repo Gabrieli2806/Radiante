@@ -15,7 +15,6 @@ void main() {
     if (any(greaterThanEqual(pixel, size))) { return; }
     FluxView view = fluxLoadView(pixel);
     if ((view.flags & FLUX_PORTAL) != 0u) {
-        // As world/end_portal.rchit and world/end_gateway.rchit show it.
         uvec4 place = imageLoad(fluxStateImage, ivec3(pixel, FLUX_SURFACE));
         vec3 at = uintBitsToFloat(place.xyz) + vec3(mod(worldUBO.cameraPos.xyz, dvec3(1024.0)));
         vec3 colour = computeEndPortalColor(endPortalProjection(at, fluxUnpackNormal(place.w)), 15, worldUBO.endSkyTextureID,

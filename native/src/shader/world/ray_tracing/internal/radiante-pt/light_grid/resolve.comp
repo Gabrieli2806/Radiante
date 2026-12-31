@@ -2,7 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 #extension GL_EXT_buffer_reference2 : require
 
-// Folds the shadowed block-light observations gathered during the world pass into each two-block world cell's top
+// Folds the shadowed block-light observations gathered during the frame into each two-block world cell's top
 // seven lights, evicts lights whose chunk section was rebuilt or whose block was broken, and clears the feedback
 // buckets for the next frame.
 

@@ -33,10 +33,6 @@ bool vec4Differ(const glm::vec4 &a, const glm::vec4 &b, float eps = 1e-5f) {
            std::fabs(a.w - b.w) > eps;
 }
 
-bool vec3Differ(const glm::vec3 &a, const glm::vec3 &b, float eps = 1e-5f) {
-    return std::fabs(a.x - b.x) > eps || std::fabs(a.y - b.y) > eps || std::fabs(a.z - b.z) > eps;
-}
-
 uint8_t floatToByte(float value) {
     if (!std::isfinite(value)) return 0;
     const float clamped = std::clamp(value, 0.0f, 1.0f);
@@ -156,12 +152,6 @@ void PhotoMode::setTargetSamples(uint32_t targetSamples) {
         std::scoped_lock lock(mutex_);
         convergedSlotFrames_ = 0;
     }
-}
-
-void PhotoMode::setDenoise(bool denoise) {
-    if (denoise_.exchange(denoise, std::memory_order_relaxed) == denoise) return;
-    resetAccumulation();
-    if (active()) Renderer::options.needRecreate = true;
 }
 
 void PhotoMode::setFullDetail(bool fullDetail) {

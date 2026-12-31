@@ -22,7 +22,7 @@ void main() {
     uvec4 ray = imageLoad(fluxStateImage, ivec3(cell, FLUX_RAY));
     vec3 way = fluxUnpackNormal(ray.w);
     uvec4 record = imageLoad(fluxStateImage, ivec3(cell, FLUX_HIT));
-    // How much water the ray crossed to there: it takes its share and glows itself (pt/pt_media.glsl).
+    // How much water the ray crossed to there: it takes its share and glows itself.
     float wet = uintBitsToFloat(ray.z);
     vec3 clear = vec3(1.0);
     vec3 glow = vec3(0.0);

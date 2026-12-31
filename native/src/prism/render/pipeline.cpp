@@ -1,4 +1,3 @@
-#include "prism/render/tracer.hpp"
 #include "prism/render/pipeline.hpp"
 #include "prism/util/start_timer.hpp"
 
@@ -15,13 +14,9 @@
 #include "prism/render/modules/world/dlss/dlss_module.hpp"
 #include "prism/render/modules/world/dlss/ngx_answers.hpp"
 #include "prism/render/modules/world/fsr_upscaler/fsr_upscaler_module.hpp"
-#ifdef PRISM_ENABLE_NRD
-#include "prism/render/modules/world/nrd/nrd_module.hpp"
-#endif
 #include "prism/render/modules/world/post_render/post_render_module.hpp"
 #include "prism/render/modules/world/ray_tracing/ray_tracing_module.hpp"
 #include "prism/render/modules/world/shader_pack/shader_pack.hpp"
-#include "prism/render/modules/world/temporal_accumulation/temporal_accumulation_module.hpp"
 #include "prism/render/modules/world/tone_mapping/tone_mapping_module.hpp"
 #include "prism/render/modules/world/world_module.hpp"
 #include "prism/render/modules/world/xess_upscaler/xess_sr_module.hpp"
@@ -169,115 +164,50 @@ bool WorldPipelineBlueprint::makePhotoBlueprint(WorldPipelineBlueprint &out) con
     const auto *prAttrs = attributesOf(PostRenderModule::NAME);
     if (rtAttrs == nullptr || tmAttrs == nullptr || prAttrs == nullptr) return false;
 
-    if (PhotoMode::instance().denoise()) {
-        // The pipeline as it plays, denoiser and upscaler included, with the accumulation averaging their output
-        // ahead of the tone mapping: the denoised picture, held still and averaged over frames of a jittered camera,
-        // comes out clean in a few dozen frames where the raw paths needed thousands.
-        size_t toneMapping = modules_.size();
-        for (size_t i = 0; i < modules_.size(); i++) {
-            if (modules_[i].name == ToneMappingModule::NAME && !modules_[i].inputs.empty()) {
-                toneMapping = i;
-                break;
-            }
+    // The pipeline as it plays, denoiser and upscaler included, with the accumulation averaging their output
+    // ahead of the tone mapping: the denoised picture, held still and averaged over frames of a jittered camera,
+    // comes out clean in a few dozen frames where the raw paths needed thousands.
+    size_t toneMapping = modules_.size();
+    for (size_t i = 0; i < modules_.size(); i++) {
+        if (modules_[i].name == ToneMappingModule::NAME && !modules_[i].inputs.empty()) {
+            toneMapping = i;
+            break;
         }
-        if (toneMapping == modules_.size() || toneMapping == 0) return false;
-        out = *this;
-        const uint32_t radiance = out.modules_[toneMapping].inputs[0];
-        const uint32_t accumulated = static_cast<uint32_t>(out.imageFormats_.size());
-        out.imageFormats_.push_back(VK_FORMAT_R16G16B16A16_SFLOAT);
-        for (size_t i = toneMapping; i < out.modules_.size(); i++) {
-            for (uint32_t &input : out.modules_[i].inputs) {
-                if (input == radiance) input = accumulated;
-            }
-        }
-        out.photoAccumulateBefore_ = toneMapping;
-        out.photoAccumInput_ = radiance;
-        out.photoAccumOutput_ = accumulated;
-        out.setAttributeValue(RayTracingModule::NAME,
-                              "render_pipeline.module.ray_tracing.attribute.post_enable_dof", "render_pipeline.false");
-        out.setAttributeValue(RayTracingModule::NAME, "render_pipeline.module.ray_tracing.attribute.post_enable_motion_blur",
-                              "render_pipeline.false");
-        out.setAttributeValue(RayTracingModule::NAME, "render_pipeline.module.ray_tracing.attribute.use_jitter",
-                              "render_pipeline.true");
-        if (PhotoMode::instance().fullDetail()) {
-            // The upscaler as a denoiser and antialiasing alone, at the screen's own resolution.
-            const auto native = [&out](std::string_view module, const std::string &mode, const std::string &value) {
-                const std::string prefix = std::string(module.substr(0, module.rfind('.'))) + ".attribute.";
-                out.setAttributeValue(module, prefix + mode, prefix + mode + "." + value);
-                out.setAttributeValue(module, prefix + "render_scale", "0.0");
-            };
-            native("render_pipeline.module.dlss.name", "mode", "dlaa");
-            native("render_pipeline.module.fsr_upscaler.name", "quality_mode", "native");
-            native("render_pipeline.module.xess_sr.name", "quality_mode", "native");
-        }
-        float bias = 0.0f;
-        if (PhotoMode::instance().exposureOverride(bias)) {
-            out.setAttributeValue(ToneMappingModule::NAME,
-                                  "render_pipeline.module.tone_mapping.attribute.exposure_bias", std::to_string(bias));
-        }
-        return true;
     }
-
-    out = WorldPipelineBlueprint{};
-    out.photoAccumulateBefore_ = 1;
-    out.photoAccumInput_ = 1;
-    out.photoAccumOutput_ = 17;
-    out.imageFormats_ = {
-        VK_FORMAT_R16G16B16A16_SFLOAT, // 0: post_rendered output
-        VK_FORMAT_R16G16B16A16_SFLOAT, // 1: rt radiance
-        VK_FORMAT_R8G8B8A8_UNORM,      // 2: diffuse_albedo_metallic
-        VK_FORMAT_R8G8B8A8_UNORM,      // 3: specular_albedo
-        VK_FORMAT_R16G16B16A16_SFLOAT, // 4: normal_roughness
-        VK_FORMAT_R16G16_SFLOAT,       // 5: motion_vector
-        VK_FORMAT_R16_SFLOAT,          // 6: linear_depth
-        VK_FORMAT_R16_SFLOAT,          // 7: specular_hit_depth
-        VK_FORMAT_R16_SFLOAT,          // 8: first_hit_depth
-        VK_FORMAT_R16G16B16A16_SFLOAT, // 9: first_hit_diffuse_direct_light
-        VK_FORMAT_R16G16B16A16_SFLOAT, // 10: first_hit_diffuse_indirect_light
-        VK_FORMAT_R16G16B16A16_SFLOAT, // 11: first_hit_specular
-        VK_FORMAT_R16G16B16A16_SFLOAT, // 12: first_hit_clear
-        VK_FORMAT_R16G16B16A16_SFLOAT, // 13: first_hit_base_emission
-        VK_FORMAT_R16G16B16A16_SFLOAT, // 14: fog_image
-        VK_FORMAT_R16G16B16A16_SFLOAT, // 15: first_hit_refraction
-        VK_FORMAT_R16G16B16A16_SFLOAT, // 16: fog_transmission
-        VK_FORMAT_R16G16B16A16_SFLOAT, // 17: photo_accumulated
-        VK_FORMAT_R16G16B16A16_SFLOAT, // 18: mapped_output
-    };
-
-    out.modules_.push_back({
-        .name = std::string(RayTracingModule::NAME),
-        .inputs = {},
-        .outputs = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16},
-        .attributeKVs = *rtAttrs,
-    });
-    out.modules_.push_back({
-        .name = std::string(ToneMappingModule::NAME),
-        .inputs = {17},
-        .outputs = {18},
-        .attributeKVs = *tmAttrs,
-    });
-    out.modules_.push_back({
-        .name = std::string(PostRenderModule::NAME),
-        .inputs = {18, 8, 17, 5, 4},
-        .outputs = {0},
-        .attributeKVs = *prAttrs,
-    });
-
-    // The reference is the path tracer's, whatever draws the game.
-    out.setAttributeValue(RayTracingModule::NAME, "render_pipeline.module.ray_tracing.attribute.tracer", "pt");
-    // Reference Photo Mode bypasses NRD signal splitting, post screen-space DoF and post motion blur.
-    out.setAttributeValue(RayTracingModule::NAME, "render_pipeline.module.ray_tracing.attribute.nrd_signals",
-                          "render_pipeline.false");
-    out.setAttributeValue(RayTracingModule::NAME, "render_pipeline.module.ray_tracing.attribute.post_enable_dof",
-                          "render_pipeline.false");
+    if (toneMapping == modules_.size() || toneMapping == 0) return false;
+    out = *this;
+    const uint32_t radiance = out.modules_[toneMapping].inputs[0];
+    const uint32_t accumulated = static_cast<uint32_t>(out.imageFormats_.size());
+    out.imageFormats_.push_back(VK_FORMAT_R16G16B16A16_SFLOAT);
+    for (size_t i = toneMapping; i < out.modules_.size(); i++) {
+        for (uint32_t &input : out.modules_[i].inputs) {
+            if (input == radiance) input = accumulated;
+        }
+    }
+    out.photoAccumulateBefore_ = toneMapping;
+    out.photoAccumInput_ = radiance;
+    out.photoAccumOutput_ = accumulated;
+    out.setAttributeValue(RayTracingModule::NAME,
+                          "render_pipeline.module.ray_tracing.attribute.post_enable_dof", "render_pipeline.false");
     out.setAttributeValue(RayTracingModule::NAME, "render_pipeline.module.ray_tracing.attribute.post_enable_motion_blur",
                           "render_pipeline.false");
     out.setAttributeValue(RayTracingModule::NAME, "render_pipeline.module.ray_tracing.attribute.use_jitter",
                           "render_pipeline.true");
-    float exposureBias = 0.0f;
-    if (PhotoMode::instance().exposureOverride(exposureBias)) {
-        out.setAttributeValue(ToneMappingModule::NAME, "render_pipeline.module.tone_mapping.attribute.exposure_bias",
-                              std::to_string(exposureBias));
+    if (PhotoMode::instance().fullDetail()) {
+        // The upscaler as a denoiser and antialiasing alone, at the screen's own resolution.
+        const auto native = [&out](std::string_view module, const std::string &mode, const std::string &value) {
+            const std::string prefix = std::string(module.substr(0, module.rfind('.'))) + ".attribute.";
+            out.setAttributeValue(module, prefix + mode, prefix + mode + "." + value);
+            out.setAttributeValue(module, prefix + "render_scale", "0.0");
+        };
+        native("render_pipeline.module.dlss.name", "mode", "dlaa");
+        native("render_pipeline.module.fsr_upscaler.name", "quality_mode", "native");
+        native("render_pipeline.module.xess_sr.name", "quality_mode", "native");
+    }
+    float bias = 0.0f;
+    if (PhotoMode::instance().exposureOverride(bias)) {
+        out.setAttributeValue(ToneMappingModule::NAME,
+                              "render_pipeline.module.tone_mapping.attribute.exposure_bias", std::to_string(bias));
     }
     return true;
 }
@@ -374,7 +304,6 @@ bool WorldPipeline::loadShaderPack(const std::shared_ptr<Framework> &framework,
             throw std::runtime_error("failed to load shared shader pack: " + error);
         }
         shaderPack_ = std::move(shaderPack);
-        tracer::choose(shaderPack_->shaderPack().flux);
         return true;
     }
     return false;
@@ -624,10 +553,6 @@ void Pipeline::collectWorldModules() {
     auto device = framework != nullptr ? framework->device() : nullptr;
 
     registerWorldModule<RayTracingModule>();
-#ifdef PRISM_ENABLE_NRD
-    registerWorldModule<NrdModule>();
-#endif
-    registerWorldModule<TemporalAccumulationModule>();
     registerWorldModule<FSRUpscalerModule>();
 
     const prism::StartTimer timer("modules, all of them");

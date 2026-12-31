@@ -50,13 +50,13 @@ qué una fila en gris no hace nada ahora mismo, y qué otros ajustes reemplaza.
 |---|---|
 | [Calidad](opciones/calidad-y-escalado.md) | Trazado de rayos sí/no, nivel de calidad, ajuste automático, escalador, resolución, generación de fotogramas, Reflex |
 | [Imagen](opciones/imagen.md) | Estilo de imagen, mapeo de tonos, exposición, nitidez, HDR, desenfoque de movimiento, profundidad de campo |
-| [Iluminación](opciones/iluminacion.md) | Brillos, translucidez, muestreo de luces de bloque, ReSTIR, luz en la mano, alcance de luz de entidades |
+| [Iluminación](opciones/iluminacion.md) | Brillos, translucidez, muestreo de luces de bloque, luz en la mano, alcance de luz de entidades |
 | [Cielo y Agua](opciones/cielo-niebla-agua.md) | Atmósfera, trayectoria del sol, estrellas, nubes, niebla, agua |
 | [Extras](opciones/extras.md) | Lo que Radiante añade aparte del trazado de rayos: suelo mojado, charcos, nieve, viento, ambiente de bioma, espuma y ondas del agua, vidrio sin bordes, luz en la mano |
-| [Rendimiento](opciones/rendimiento.md) | Rebotes de luz, reflejos, caché, parallax, construcción de chunks |
+| [Rendimiento](opciones/rendimiento.md) | Espejos, parallax, detalle de texturas, construcción de chunks |
 | [Otros y Depuración](opciones/otros-y-depuracion.md) | Contorno de bloque, overlays de otros mods; vistas de depuración y logs (Avanzado) |
 | [Referencia avanzada](opciones/referencia-avanzada.md) | Los ajustes finos que solo aparecen con **Avanzado** activado, con rangos y valores por defecto |
-| *El nombre de un paquete de shaders* | Los ajustes propios de ese paquete, cuando se usa uno que no es Radiante PT |
+| *El nombre de un paquete de shaders* | Los ajustes propios de ese paquete, cuando se usa uno que no es Radiante Flux |
 | Complementos | Opciones de mods hechos sobre Radiante ([API](api.md#radianteaddons)) |
 
 Un ajuste solo aparece cuando el pipeline, la GPU o el paquete de shaders lo soportan: Modo DLSS solo con DLSS,
@@ -81,9 +81,9 @@ HDR se quedan como están. Dice con qué paquete de shaders se hizo cuando no es
 
 ![La pantalla Paquetes de shaders](../images/ui/shader-packs.png)
 
-**Paquetes de shaders**, junto a Presets, elige el trazador:
+**Paquetes de shaders**, junto a Presets, elige cómo se dibuja el mundo:
 
-- **Radiante PT** (por defecto): el aspecto de Bedrock RTX.
+- **Radiante Flux** (por defecto): el aspecto de Bedrock RTX.
 - **Pixelated Lighting** (incluido): sombras y reflejos en los píxeles de la textura.
 - Los que añadas: suelta el `.zip` en esta pantalla o ponlo en `radiante/shaderpacks/` (**Abrir carpeta**), como `.zip` o como carpeta. Es la carpeta
   propia de Radiante, no la carpeta `shaderpacks/` que usan Iris y OptiFine.
@@ -91,10 +91,13 @@ HDR se quedan como están. Dice con qué paquete de shaders se hizo cuando no es
 Radiante se queda apagado mientras Sodium esté instalado, y por tanto también con Iris, que lo necesita: mira las
 [preguntas](preguntas-frecuentes.md#puedo-usarlo-con-sodium-iris-u-optifine).
 
-Selecciona un paquete y pulsa **Usar**. Si no carga o no compila, Radiante vuelve a Radiante PT y muestra el error
+Selecciona un paquete y pulsa **Usar**. Si no carga o no compila, Radiante vuelve a Radiante Flux y muestra el error
 (**Copiar error** para el autor del paquete). Cada paquete guarda sus propios ajustes, y un paquete que no sea
-Radiante PT añade una sección con su nombre, con sus presets y ajustes. **Ajustes**, en el paquete en uso,
+Radiante Flux añade una sección con su nombre, con sus presets y ajustes. **Ajustes**, en el paquete en uso,
 la abre.
+
+Un paquete hecho para Radiante PT, el trazador que Radiante tuvo hasta la 1.5.0, lo dice en esta pantalla: si solo lo es una
+parte, el resto se sigue dibujando; si lo es entero, no se puede usar.
 
 ![La sección propia de un paquete de shaders en los ajustes: la de Aether](../images/ui/pack-settings.png)
 

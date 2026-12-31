@@ -1,12 +1,8 @@
-"""Which of Radiante PT's settings do nothing in Radiante Flux, read out of its shaders.
-
-Used by check_shaders.py --ray-query, which fails when the list the settings screen goes by (FluxSettings.java) is
-another. Flux runs passes of its own (docs/dev/flux.md); a setting none of them reads would be a row that does
-nothing.
+"""Which of radiante-pt's settings no shader reads, read out of the compiled shaders. Such a setting would be a row
+that does nothing. Used by check_shaders.py.
 """
 
 import hashlib
-import json
 import re
 import shutil
 import subprocess
@@ -14,10 +10,9 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
 PACK = TOOLS.parent / "shader" / "world" / "ray_tracing" / "internal" / "radiante-pt"
-JAVA = TOOLS.parents[2] / "common/src/main/java/com/g2806/radiante/client/pipeline/FluxSettings.java"
 # What the pack is staged with, beside its own files (check_shaders.stage).
 SHARED = (TOOLS.parent / "shader" / "util", TOOLS.parent / "common")
-SHADERS = (".glsl", ".hpp", ".rgen", ".rchit", ".rahit", ".rmiss", ".comp", ".frag", ".vert")
+SHADERS = (".glsl", ".hpp", ".comp", ".frag", ".vert")
 # The mod itself goes by these, whatever the shaders do: which clouds there are is up to what it sends to be traced. How many
 # passes run, and over how much, is up to the script, and no build is made of a number to see it.
 READ_BY_THE_MOD = {"cloud_mode", "flux_gather_rays", "flux_cache_updates"}
@@ -80,7 +75,7 @@ def unread(config, built, run):
     """built: a build's name to the folder with its SPIR-V. run: maps a function over a list, side by side."""
     sources = "\n".join(path.read_text(encoding="utf-8", errors="replace") for root in (PACK, *SHARED)
                         for path in root.rglob("*") if path.suffix in SHADERS)
-    # What nothing reads at all is the mod's own (wind, foam) and works on a phone too.
+    # What nothing reads at all is the mod's own (wind, foam) and works all the same.
     known = {short(a) for a in config["attributes"]
              if any(re.search(rf"\b{re.escape(define)}\b", sources) for define in defines_of(a))}
     shaders = [(name, spv) for name, folder in built.items() for spv in sorted(folder.glob("*.spv"))]
@@ -101,22 +96,6 @@ def unread(config, built, run):
     return sorted((found & known) - READ_BY_THE_MOD)
 
 
-def listed():
-    """The names FluxSettings.java goes by."""
-    text = JAVA.read_text(encoding="utf-8")
-    body = text[text.index("NOT_THERE = Set.of("):]
-    return sorted(re.findall(r'"(\w+)"', body[:body.index(");")]))
-
-
 def problem(config, built, run):
-    """None when the settings screen's list is the one the shaders give."""
-    here, there = unread(config, built, run), listed()
-    if here == there:
-        return None
-    return "\n".join([f"{JAVA.name}: NOT_THERE is not what Flux's shaders leave out."]
-                     + [f"  add {name}: no pass reads it" for name in here if name not in there]
-                     + [f"  take out {name}: a pass reads it" for name in there if name not in here])
-
-
-if __name__ == "__main__":
-    print(json.dumps(listed()))
+    """None when every setting does something."""
+    return "\n".join(f"configs.json: no shader reads {name}" for name in unread(config, built, run)) or None

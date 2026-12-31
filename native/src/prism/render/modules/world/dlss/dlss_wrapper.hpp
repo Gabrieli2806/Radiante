@@ -238,7 +238,6 @@ class DlssRR : public NgxFeature, public SharedObject<DlssRR> {
 
     // Binds an image to an input or the output; a null image unbinds it.
     void setResource(DlssResource resourceId, std::shared_ptr<gpu::DeviceLocalImage> image);
-    void resetResource(DlssResource resourceId);
 
     // Records the denoising into `cmdBuffer`. `renderSize` is the part of the inputs (from [0,0]) that was rendered,
     // `jitter` this frame's subpixel offset in [-0.5, 0.5], `modelView` and `projection` the camera. `reset` drops the
@@ -282,7 +281,6 @@ class DlssSR : public NgxFeature, public SharedObject<DlssSR> {
 
     // Binds an image to an input or the output; a null image unbinds it.
     void setResource(DlssResource resourceId, std::shared_ptr<gpu::DeviceLocalImage> image);
-    void resetResource(DlssResource resourceId);
 
     // Records the upscaling into `cmdBuffer`; the arguments mean what they mean for DlssRR::denoise.
     NVSDK_NGX_Result

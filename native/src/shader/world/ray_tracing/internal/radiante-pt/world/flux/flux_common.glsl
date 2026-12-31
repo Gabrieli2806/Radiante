@@ -22,7 +22,6 @@
 
 // The ray state the shared functions read (whether a ray is the camera's, its random numbers).
 MainRay mainRay;
-ShadowRay shadowRay;
 
 #include "pt/pt_bindings.glsl"
 
@@ -80,7 +79,7 @@ layout(std430, buffer_reference, buffer_reference_align = 4) readonly buffer Ind
 #include "hooks/water_waves.glsl"
 #include "common/bedrock_water.glsl"
 #include "common/fft_water.glsl"
-#include "common/shadow_miss.glsl"
+#include "common/celestial_light.glsl"
 #include "common/biome_haze.glsl"
 #include "common/lava_look.glsl"
 #include "common/seamless_glass.glsl"

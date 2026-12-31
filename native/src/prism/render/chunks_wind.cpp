@@ -164,7 +164,7 @@ void Chunks::recordWind(const std::shared_ptr<gpu::CommandBuffer> &commandBuffer
                        &constants);
     vkCmdDispatch(commands, (maxVertices + kWindGroupSize - 1) / kWindGroupSize, constants.jobCount, 1);
 
-    // The moved positions are what the refits read, and what the hit shaders rebuild their hits from.
+    // The moved positions are what the refits read, and what the shaders rebuild their hits from.
     commandBuffer->memoryBarrier(VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_WRITE_BIT,
                                  VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR |
                                      gpu::Device::tracingStages(),

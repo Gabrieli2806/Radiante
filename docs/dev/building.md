@@ -41,7 +41,7 @@ native/build-windows.bat
 
 `native/build-windows.bat` configures, builds and installs with CMake in `C:\rtb\radiante` (or in
 `RADIANTE_BUILD_DIR` when set). The install step copies `prismrt.dll`, the shaders (the built-in
-path tracer as `shaders/world/ray_tracing/radiante-pt.zip`) and the modules into
+pack as `shaders/world/ray_tracing/radiante-pt.zip`) and the modules into
 `common/src/main/resources/radiante-native/`, which is not in git. The jars land in
 `fabric/build/libs`, `neoforge/build/libs` and `forge/build/libs`.
 
@@ -59,7 +59,7 @@ mod configs stay per loader).
 
 ## Linux
 
-CMake 3.30 or newer (NRD asks for it), ninja (or make), g++ 13 or newer, git and the Vulkan SDK.
+CMake 3.23 or newer (the FidelityFX SDK asks for it), ninja (or make), g++ 13 or newer, git and the Vulkan SDK.
 
 ```sh
 native/build-linux.sh
@@ -95,32 +95,29 @@ When a Linux build fails at start, the log says which:
 | `UnsatisfiedLinkError: ... RendererProxy.<method>` | The Java side is newer than `libprismrt.so`: run `native/build-linux.sh` again. |
 | `FSR3: CreateContext failed`, `Failed to load shared shader pack` | A FidelityFX or minizip build without the fixes above. |
 
-## Hand-ray comparison
-
-For offline comparisons, set `VPT_HAND_PRIMARY_BOUNDS` in `world/world.rgen`: `0` traces the original full-screen
-hand rays, `1` enables geometry bounds (the default), `2` visualizes the envelope, and `3` traces every hand ray
-and marks actual hand hits green inside the envelope or red outside. Rebuild native and then Gradle after changing
-the shader mode. Diagnostic modes are for coverage checks, not image quality or performance comparisons.
-
 ## One jar for both systems
 
 A jar built on one system carries only its renderer. For one that works on both, put `prismrt.dll`
-and `linux-x64/libprismrt.so` in `radiante-native/` before `gradlew build`. The libraries are packed
-with xz next to `natives.sha256`; the mod unpacks and checks them on first start.
+and `linux-x64/libprismrt.so` in `radiante-native/` before `gradlew build`. The libraries go in as
+they are, next to `natives.sha256`, as the stores scan what is inside a jar and refuse what they cannot read; the mod
+puts them in its folder on first start and checks them against that file.
+
+`gradlew build` leaves the test tools (`DevAutomation` and `DevGamepad`) out of the jar, by
+the stores' rules. `gradlew build -PdevTools` keeps them, for a jar to test with; the dev clients always have them.
 
 Check a jar: `unzip -l <jar> | grep -E 'prismrt.dll|libprismrt.so'`.
 
 ## Shaders compiled at build time
 
-The game compiles Radiante PT's shaders to SPIR-V when it builds the pipeline and keeps them in
+The game compiles radiante-pt's shaders to SPIR-V when it builds the pipeline and keeps them in
 `radiante/cache/shaders`, named after everything the compile reads: the files' contents and their paths relative to
 the pack and to the public headers, the settings compiled in, the stage (`compiledHash`, `gpu/shader.cpp`). Nothing in
 the name depends on where the game is installed, so the SPIR-V of one computer is the SPIR-V of all.
 
 With `-DPRISM_SPIRV_BUNDLE=ON` the install step runs `spirv_bundle` (`native/src/tools/spirv_bundle.cpp`): it loads
-the renderer library just built and compiles Radiante PT with the renderer's own compile
+the renderer library just built and compiles radiante-pt with the renderer's own compile
 (`prismrtCompileSpirvBundle`, `middleware/spirv_bundle_export.cpp`) for each variant of
-`native/src/shader/spirv_bundle_variants.json` (the default pipelines, of Radiante Flux and of Radiante PT, each with and
+`native/src/shader/spirv_bundle_variants.json` (the default pipelines, with and
 without Ray Reconstruction and opacity micromaps), into `shaders/world/ray_tracing/radiante-pt-spirv.zip` (about 3 MB). A compile the cache
 lacks is looked up there first (`gpu::Shader::setBundle`), so a first start, and the first start after an update,
 compiles nothing at the default settings; the log says how many came from it
@@ -139,7 +136,7 @@ changed the bundle never matches). A variant whose settings differ from what the
 |---|---|
 | `version` | Reads `mod_version` and `minecraft_version` and decides whether this is a new version. |
 | `native-windows` | Builds `prismrt.dll` on Windows with the Vulkan SDK and the DLSS SDK, and the SPIR-V bundle. |
-| `native-linux` | Builds `libprismrt.so` on Ubuntu 22.04 with g++ 13 and checks the glibc version it needs. Compiles Radiante PT under every setting and every example shader pack, and runs the native tests. |
+| `native-linux` | Builds `libprismrt.so` on Ubuntu 22.04 with g++ 13 and checks the glibc version it needs. Compiles radiante-pt under every setting and every example shader pack, and runs the native tests. |
 | `jars` | Brings both renderers together, runs the Java tests, builds the jars and fails if any lacks either. |
 | `release` | Only for a new version: a GitHub release. |
 | `publish` | Only for a new version that is not a pre-release, when configured: Modrinth and CurseForge. |

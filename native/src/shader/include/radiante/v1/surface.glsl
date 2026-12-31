@@ -83,7 +83,7 @@ bool radianteIsGlassFrost(uint surfaceFlags) {
     return ((surfaceFlags >> 8u) & 0xFu) == 12u;
 }
 
-// A drop of a splash of water: the particles rain throws up where it lands, a fish's, a boat's. Radiante PT sees
+// A drop of a splash of water: the particles rain throws up where it lands, a fish's, a boat's. radiante-pt sees
 // through it, bent as through a small lens.
 bool radianteIsSplash(uint surfaceFlags) {
     return (surfaceFlags & (1u << 18u)) != 0u && (surfaceFlags & (1u << 27u)) != 0u;

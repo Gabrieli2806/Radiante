@@ -53,10 +53,6 @@ public final class SettingsControls {
         return screen instanceof RadianteOptionsScreen settings ? settings.controllerLayout() : null;
     }
 
-    public static boolean isSettingsScreen(Screen screen) {
-        return layout(screen) != null;
-    }
-
     /** The next section, or with -1 the previous one. */
     public static void section(Screen screen, int direction) {
         SettingsLayout layout = layout(screen);

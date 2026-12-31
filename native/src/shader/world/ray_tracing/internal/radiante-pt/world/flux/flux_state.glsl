@@ -171,7 +171,7 @@ const float FLUX_FAR = 2304.0;
 vec3 fluxEye() { return worldUBO.cameraEffectedViewMatInv[3].xyz; }
 
 // The camera's ray through a pixel, and how much wider the pixel gets with every block. The hand has a field of view of
-// its own (world/main/main_primary.glsl).
+// its own.
 vec3 fluxCameraRay(vec2 pixelCenter, vec2 resolution, bool hand) {
     vec4 near = worldUBO.cameraProjMatInv * vec4(pixelCenter / resolution * 2.0 - 1.0, 0.0, 1.0);
     vec3 at = near.xyz / near.w;

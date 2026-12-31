@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the pictures of Radiante PT's own atmosphere and water: sky.png, sky_light.png and water_ripples.png, in the shader
+"""Makes the pictures of radiante-pt's own atmosphere and water: sky.png, sky_light.png and water_ripples.png, in the shader
 pack's textures/ folder.
 
     python dev/atmosphere.py            writes them

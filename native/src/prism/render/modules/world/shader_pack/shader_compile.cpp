@@ -290,8 +290,7 @@ std::vector<std::shared_ptr<gpu::Shader>> compileBatch(const ShaderPack &pack,
                     << " ms (" << counts.cacheHits - counts.bundleHits << " from the cache, " << counts.bundleHits
                     << " from the bundle, " << counts.cacheMisses << " compiled)" << std::endl;
 
-    // One module for each distinct shader, shared by the requests that asked for it: a pipeline can then tell that two
-    // of its stages are the same (RayTracingModule::buildRayTracingPipeline).
+    // One module for each distinct shader, shared by the requests that asked for it.
     std::vector<std::shared_ptr<gpu::Shader>> modules(compiles.size());
     shader_pack::parallelEach(compiles.size(), [&](size_t i) {
         modules[i] = gpu::Shader::create(device, std::move(results[i]));

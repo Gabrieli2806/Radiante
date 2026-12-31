@@ -4,7 +4,7 @@
 
 <!-- Written by dev/docs.py from the mod's texts and defaults: change those, not this page. -->
 
-Every fine-tuning setting that shows with **Advanced** on and has no place on the page of its section, with its range and default. The defaults are the look of Bedrock RTX; you do not need any of these to play. A setting only shows when what it belongs to is in use: Upscaler with that upscaler, Denoiser with NRD.
+Every fine-tuning setting that shows with **Advanced** on and has no place on the page of its section, with its range and default. The defaults are the look of Bedrock RTX; you do not need any of these to play. A setting only shows when what it belongs to is in use: Upscaler with that upscaler.
 
 ## Quality
 
@@ -113,22 +113,12 @@ Every fine-tuning setting that shows with **Advanced** on and has no place on th
 
 ## Performance
 
-### Denoiser
-
-| Control | Range / Values | Default | What it does |
-|---|---|---|---|
-| **History Frames** | 8 – 60 | 30 | How many frames the light is averaged over. Higher is calmer when still and smears longer when the light changes. Changes without a rebuild. |
-| **Spatial Passes** | 2 – 6 | 5 | How many passes of the spatial filter, each reaching twice as far. Fewer is sharper and noisier. Changes without a rebuild. |
-| **Anti Firefly** | On / Off | On | Removes single very bright dots, such as a bounce that found a flame by chance. |
-
 ### Renderer
 
 | Control | Range / Values | Default | What it does |
 |---|---|---|---|
 | **PBR Sampling Mode** | Nearest · Bilinear | Nearest | How resource pack normal and height maps are read. Nearest keeps the crisp pixel look; Bilinear smooths between pixels. |
-| **Transparent Split Mode** | Deterministic · Stochastic | Deterministic | How water and glass share out reflection and refraction. Deterministic: both traced every frame, sharper. Stochastic: one picked at random per frame, cheaper but noisier. Radiante PT only. |
 | **Use Jitter** | On / Off | On | Shifts the view by a fraction of a pixel each frame, so the upscaler and denoiser recover fine detail. Off is more jagged. |
-| **Use SHaRC** | On / Off | On | Caches bounced light in the world, so extra bounces are cheap and less noisy. Off is slower, and bounced light looks darker. Radiante PT only. |
 
 ## Other
 

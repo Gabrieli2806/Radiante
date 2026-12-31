@@ -59,9 +59,8 @@ class WorldPipelineBlueprint : public SharedObject<WorldPipelineBlueprint> {
     void setAttributeValue(std::string_view moduleName, const std::string &key, const std::string &value);
     // The attributes of the first module named moduleName (name, value, name, value...); null without one.
     const std::vector<std::string> *attributesOf(std::string_view moduleName) const;
-    // Makes Photo Mode's blueprint, leaving the stored one untouched: unupscaled and with the denoiser bypassed
-    // (RayTracing -> PhotoAccumulate -> ToneMapping -> PostRender) for a reference picture, or with Photo Mode's
-    // Denoiser on, this blueprint's own modules with the accumulation put in ahead of its tone mapping.
+    // Makes Photo Mode's blueprint, leaving the stored one untouched: this blueprint's own modules with the accumulation
+    // put in ahead of its tone mapping.
     bool makePhotoBlueprint(WorldPipelineBlueprint &out) const;
 
   private:

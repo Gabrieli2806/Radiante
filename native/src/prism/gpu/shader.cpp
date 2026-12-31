@@ -490,7 +490,7 @@ std::string injectAfterVersion(std::string source, std::string_view injected) {
 // (sampleTexture(textures[nonuniformEXT(id)], ...)). glslang then passes a pointer to the element, and the load inside
 // the helper carries no NonUniform decoration: only the index does. Vulkan wants the decoration on what the image
 // instruction reads, and RADV goes by it. Without it, lanes of one wave that hit different textures all sampled the
-// first lane's: in an any-hit shader the alpha test read the wrong texture, kept see-through texels of entity skins,
+// first lane's: the alpha test read the wrong texture, kept see-through texels of entity skins,
 // and the pig's, cow's and villager's sides came out black. NVIDIA's drivers do not need the decoration.
 // A load of a uniform index costs RADV nothing more than a check.
 void decorateNonUniformResources(std::vector<uint32_t> &spirv) {
@@ -607,12 +607,12 @@ bool tracesWithRayQueries(const std::vector<uint32_t> &spirv) {
     return false;
 }
 
-// Declares the RayTracingOpacityMicromapEXT capability (and SPV_EXT_opacity_micromap) in a module whose shadow rays
+// Declares the RayTracingOpacityMicromapEXT capability (and SPV_EXT_opacity_micromap) in a module whose rays
 // trace with the ForceOpacityMicromap2StateEXT flag (util/ray.glsl, VPT_OMM_SUPPORTED).
 //
 // The shaders give the flag by its value instead of enabling GL_EXT_opacity_micromap: with that extension in the module,
 // the SPIR-V optimizer skips the passes that only run on modules whose extensions it knows (it does not know this one
-// yet), and the rest of its passes then took minutes and gigabytes on the closest-hit shader, which came out more than
+// yet), and the rest of its passes then took minutes and gigabytes on a large shader, which came out more than
 // twice its size. The capability is added after optimization instead, where it changes nothing else.
 void declareOpacityMicromaps(std::vector<uint32_t> &spirv) {
     constexpr uint32_t kHeaderWords = 5;
@@ -688,8 +688,7 @@ std::vector<uint32_t> compileSource(const std::string &sourcePath,
 
     const auto ommDefinition = definitions.find("VPT_OMM_SUPPORTED");
     const bool micromaps = ommDefinition != definitions.end() && ommDefinition->second == "1" &&
-                           (stage & (VK_SHADER_STAGE_RAYGEN_BIT_KHR | VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR |
-                                     VK_SHADER_STAGE_MISS_BIT_KHR | VK_SHADER_STAGE_COMPUTE_BIT)) != 0;
+                           stage == VK_SHADER_STAGE_COMPUTE_BIT;
 
     shaderc::CompileOptions options;
     for (const auto &[name, value] : definitions) { options.AddMacroDefinition(name, value); }
@@ -736,12 +735,6 @@ shaderc_shader_kind shaderKindFromStage(VkShaderStageFlagBits stage) {
         case VK_SHADER_STAGE_VERTEX_BIT: return shaderc_glsl_vertex_shader;
         case VK_SHADER_STAGE_FRAGMENT_BIT: return shaderc_glsl_fragment_shader;
         case VK_SHADER_STAGE_COMPUTE_BIT: return shaderc_glsl_compute_shader;
-        case VK_SHADER_STAGE_RAYGEN_BIT_KHR: return shaderc_glsl_raygen_shader;
-        case VK_SHADER_STAGE_MISS_BIT_KHR: return shaderc_glsl_miss_shader;
-        case VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR: return shaderc_glsl_closesthit_shader;
-        case VK_SHADER_STAGE_ANY_HIT_BIT_KHR: return shaderc_glsl_anyhit_shader;
-        case VK_SHADER_STAGE_INTERSECTION_BIT_KHR: return shaderc_glsl_intersection_shader;
-        case VK_SHADER_STAGE_CALLABLE_BIT_KHR: return shaderc_glsl_callable_shader;
         default: break;
     }
     shaderErr() << "unsupported shader stage " << stage << std::endl;

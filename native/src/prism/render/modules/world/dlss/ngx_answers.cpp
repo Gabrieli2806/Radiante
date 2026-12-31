@@ -32,8 +32,12 @@ std::string keyFor(VkPhysicalDevice physicalDevice) {
     key << ' ' << __DATE__ << ' ' << __TIME__;
     std::error_code error;
     std::vector<std::string> libraries;
-    for (const auto &entry : std::filesystem::directory_iterator(customFolder(), error)) {
-        const std::string name = entry.path().filename().string();
+    const std::filesystem::directory_iterator end;
+    for (std::filesystem::directory_iterator at(customFolder(), error); !error && at != end; at.increment(error)) {
+        const std::filesystem::directory_entry &entry = *at;
+        // As UTF-8: string() throws on Windows for a name the system's code page does not have.
+        const std::u8string utf8 = entry.path().filename().u8string();
+        const std::string name(utf8.begin(), utf8.end());
         if (!name.starts_with("nvngx") && !name.starts_with("libnvidia-ngx")) continue;
         std::error_code ignored;
         const auto written = entry.last_write_time(ignored).time_since_epoch().count();
@@ -49,7 +53,8 @@ std::string keyFor(VkPhysicalDevice physicalDevice) {
 void save() {
     std::error_code error;
     std::filesystem::create_directories(file().parent_path(), error);
-    const std::filesystem::path fresh = file().string() + ".tmp";
+    std::filesystem::path fresh = file();
+    fresh += ".tmp";
     {
         std::ofstream stream(fresh, std::ios::trunc);
         stream << g_key << '\n';

@@ -16,7 +16,7 @@ using Vertex = gpu::Vertex;
 
 // The deepest level baked. A vanilla block face is 16 texels a side and needs level 4; level 7 keeps 128-texel packs
 // describable (four kilobytes of states a distinct triangle), and larger packs' triangles, whose micro-triangles
-// straddle texels, keep the shader. At level 6 a 128-texel pack's leaves and grass all went to the any-hit shader,
+// straddle texels, keep the shader. At level 6 a 128-texel pack's leaves and grass all went to the shader,
 // which cost more than all the rest of the frame.
 constexpr uint32_t kMaxLevel = 7;
 // How far, in texels, a micro-triangle has to reach into a texel to count as covering it. Block faces put micro-
@@ -27,7 +27,7 @@ constexpr size_t kMaxCachedTriangles = 1u << 18;
 // Mip levels kept; the atlas has at most Minecraft's mipmap setting plus one.
 constexpr uint32_t kMaxMipLevels = 8;
 
-// Mirrors util/alpha_mode.glsl: the cut-out mode, and the surface flags whose any-hit behaviour is more than the alpha
+// Mirrors util/alpha_mode.glsl: the cut-out mode, and the surface flags whose test is more than the alpha
 // test (water, rain, held items, glass and panes, ice/slime/honey, lava, light markers).
 constexpr uint32_t kAlphaModeCutout = 1u;
 constexpr uint32_t kSpecialSurfaces = Vertex::alphaModeWaterFlag | Vertex::alphaModeRainFlag |
@@ -93,7 +93,7 @@ bool overlaps(const glm::dvec2 t[3], double x, double y, double side) {
     return true;
 }
 
-// A triangle whose any-hit test is the plain alpha test on the atlas, and whose vertex colour leaves it alone.
+// A triangle whose test is the plain alpha test on the atlas, and whose vertex colour leaves it alone.
 bool eligible(const PBRVertex &vertex, uint32_t textureId) {
     if ((vertex.alphaMode & 0xFu) != kAlphaModeCutout || (vertex.alphaMode & kSpecialSurfaces) != 0) return false;
     if (vertex.useTexture == 0 || (vertex.textureID & 0xFFFFu) != textureId) return false;
@@ -293,10 +293,10 @@ BakedTriangle CoverageAtlas::bakeUncached(const glm::vec2 uv[3], uint32_t maxLev
             baked.reason = fullSize.animated ? Stats::kAnimated : Stats::kStraddles;
             return baked;
         }
-        // Camera rays read the full size too (default.rahit), so the full-size answer holds for every ray. A gap is
+        // Camera rays read the full size too, so the full-size answer holds for every ray. A gap is
         // known; a solid texel is left "unknown opaque": every ray that trusts the micromap traces with
         // gl_RayFlagsForceOpacityMicromap2StateEXT and takes it as opaque without the shader, while a ray traced
-        // without that flag (light let through foliage) still has the any-hit shader asked there, and only there.
+        // without that flag (light let through foliage) still has the shader asked there, and only there.
         const bool opaque = fullSize.opaque;
         states[i] = opaque ? kUnknownOpaque : kTransparent;
         if (opaque) {
