@@ -86,6 +86,7 @@ layout(set = 2, binding = 3) readonly buffer LightMeterBuffer {
 lightMeter;
 
 #include "common/celestial.glsl"
+#include "common/pack_sky.glsl"
 
 layout(set = 5, binding = 0) uniform sampler2D transLUT;
 layout(set = 5, binding = 2) uniform samplerCube skyFull;

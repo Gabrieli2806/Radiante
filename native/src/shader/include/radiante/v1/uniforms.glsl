@@ -47,7 +47,7 @@ struct RadianteWorld {
     vec4 fogColor;
     // The fog's shape: always 0, a sphere around the camera.
     uint fogShape;
-    // The dimension's sky: 0 none (the Nether), 1 the overworld's, 2 the End's.
+    // The dimension's sky: 0 none (the Nether), 1 the overworld's, 2 the End's, 3 a resource pack's.
     uint skyType;
     // Not 0 while some entity glows, so the outline rays run only then.
     uint glowOutline;
@@ -127,7 +127,7 @@ struct RadianteWorld {
 struct RadianteSky {
     // ---- The vanilla sky (bytes 0 to 111)
     vec3 skyColor;
-    // As RadianteWorld.skyType: 0 none (the Nether), 1 the overworld's, 2 the End's.
+    // As RadianteWorld.skyType: 0 none (the Nether), 1 the overworld's, 2 the End's, 3 a resource pack's.
     uint skyType;
     // The sunrise and sunset glow on the horizon: rgb its colour, a how strong (0 outside dawn and dusk).
     vec4 sunsetColor;

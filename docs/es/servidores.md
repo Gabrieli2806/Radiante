@@ -15,3 +15,4 @@ paquete de recursos se lee de lo que Minecraft y el formato LabPBR ya tienen:
 | Personajes hechos con cabezas de jugador por el shader del paquete | Un archivo pequeño, ver [raised-parts.md](../dev/raised-parts.md) (en inglés) |
 | Un objeto en la mano animado por el shader del paquete | Un archivo pequeño, ver [baked-items.md](../dev/baked-items.md) (en inglés) |
 | Una cámara inclinada hacia un lado (conducir por una pared) | Un mensaje de plugin o un archivo pequeño en el paquete, ver [camera-roll.md](../dev/camera-roll.md) (en inglés) |
+| Un cielo propio | Nada: se muestra el cielo que dibujan los shaders de tu paquete, también en los reflejos y en la luz. Un archivo pequeño puede dar el sitio exacto de su sol, ver [pack-sky.md](../dev/pack-sky.md) |

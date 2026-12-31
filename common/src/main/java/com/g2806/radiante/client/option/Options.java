@@ -97,6 +97,8 @@ public class Options {
 
     /** Sun and moon sprites keep vanilla's fixed orientation instead of turning as they cross the sky. */
     public static volatile boolean vanillaCelestialOrientation = true;
+    /** Where a resource pack, most often a server's, draws a sky of its own, it takes the place of Radiante's (PackSky). */
+    public static volatile boolean packSkies = true;
     /**
      * Surfaces pick a nearby light block and trace one shadow ray to it, instead of waiting for a random bounce to
      * find it. Much less noise from torches, lava and lamps; needs Block Emission for the list of lights.
@@ -338,6 +340,7 @@ public class Options {
         number("moonSpriteRotation", () -> moonSpriteRotation, v -> moonSpriteRotation = clamp(v, MAX_ROTATION)),
         bool("vanillaCelestialOrientation", () -> vanillaCelestialOrientation,
             v -> vanillaCelestialOrientation = v),
+        bool("packSkies", () -> packSkies, v -> packSkies = v),
         bool("blockLightSampling", () -> blockLightSampling, v -> blockLightSampling = v),
         bool("rayTracingEnabled", () -> rayTracingEnabled, v -> rayTracingEnabled = v),
         new Entry("cloudsBeforeDistantHorizons", () -> cloudsBeforeDistantHorizons,

@@ -534,7 +534,9 @@ abstract class SettingsRows extends SettingsUpscalerRows {
                 value -> this.pendingCloudShadows = value);
         }
         group("sky");
-        addRows(atmosphere, sunPathOption(), tunable(Tunable.STARS, false));
+        addRows(atmosphere, sunPathOption(), tunable(Tunable.STARS, false),
+            OptionInstance.createBoolean("options.radiante.pack_skies", tooltip("options.radiante.pack_skies"),
+                staged("packSkies", Options.packSkies), value -> stage("packSkies", value)));
         addAdvanced(brightnessSlider("options.radiante.star_altitude", staged("starAltitude", Options.starAltitude),
                 value -> stage("starAltitude", value)),
             tunable(Tunable.SUN_GLOW, false),

@@ -397,4 +397,29 @@ public final class VersionCompat {
     public static void sendChanges(net.minecraft.client.player.LocalPlayer player) {
         player.sendChanges();
     }
+
+    /** A resource's text; Resource has a method for it since 26.3. */
+    public static String text(net.minecraft.server.packs.resources.Resource resource) throws java.io.IOException {
+        return resource.readAllAsString();
+    }
+
+    /** How far this frame is from one tick to the next in the world, which the render state holds since 26.3. */
+    public static float worldPartialTicks(net.minecraft.client.renderer.state.level.LevelRenderState level) {
+        return level.worldPartialTicks;
+    }
+
+    /** The colour of the sky's light at the camera; a vector since 26.3, and one number before. */
+    public static Vector3fc skyLightColor(net.minecraft.client.Minecraft minecraft, float partialTicks) {
+        return minecraft.gameRenderer.mainCamera().attributeProbe().getValue(EnvironmentAttributes.SKY_LIGHT_COLOR, partialTicks);
+    }
+
+    /** The colour of the light there is without any, at the camera; as skyLightColor. */
+    public static Vector3fc ambientLightColor(net.minecraft.client.Minecraft minecraft, float partialTicks) {
+        return minecraft.gameRenderer.mainCamera().attributeProbe().getValue(EnvironmentAttributes.AMBIENT_LIGHT_COLOR, partialTicks);
+    }
+
+    /** Has the sky below the horizon drawn dark, as over the void; before 26.4 it is a disc and has no angles. */
+    public static void darkBelow(net.minecraft.client.renderer.state.level.LevelRenderState level) {
+        level.skyRenderState.shouldRenderDarkDisc = true;
+    }
 }

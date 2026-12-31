@@ -19,6 +19,16 @@ layout(set = 2, binding = 2) uniform SkyUniform {
     SkyUBO skyUBO;
 };
 
+// As pt/pt_shade_default.glsl declares it, for the exposure.
+layout(set = 2, binding = 3) readonly buffer LightMeterBuffer {
+    vec4 samples[256];
+    vec4 daylight;
+    vec4 bedrockMeter;
+    vec4 sampleHistory[256];
+    vec4 sampleSurface[256];
+}
+lightMeter;
+
 layout(location = 0) rayPayloadInEXT MainRay mainRay;
 #endif
 
@@ -26,6 +36,10 @@ layout(location = 0) rayPayloadInEXT MainRay mainRay;
 #include "common/biome_fog_light.glsl"
 #include "common/bedrock_atmosphere.glsl"
 #include "common/biome_haze.glsl"
+#ifndef PT_RAY_QUERY
+#    define VPT_PACK_SKY_SEEN 1
+#endif
+#include "common/pack_sky_drawn.glsl"
 
 bool missIntersectSphere(vec3 rayOrigin, vec3 rayDir, float radius, out float tNear, out float tFar) {
     float b = dot(rayOrigin, rayDir);
@@ -309,6 +323,16 @@ void main() {
     }
 
     switch (worldUBO.skyType) {
+        case SKY_TYPE_PACK: {
+            // Seen as it was drawn; to the world, the light it casts (common/pack_sky.glsl).
+            vec3 packDir = normalize(gl_WorldRayDirectionEXT);
+            mainRay.directLightRadiance.x = 0.0;
+            mainRay.radiance += waterMissRadiance(missIsSeen() ? packSkySeen(packDir) : texture(skyFull, packDir).rgb) *
+                                mainRay.throughput;
+            raySetStop(mainRay, true);
+            mainRay.hitT = INF_DISTANCE;
+            return;
+        }
         case 2:
             // The End: a deep violet void, its own fog colour at the horizon darkening overhead, with faint stars
             // where the camera looks. Rays bouncing off the islands gather it as a dim, cool ambient light, so the
