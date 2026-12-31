@@ -3,6 +3,7 @@
 
 #include "common/shared.hpp"
 #include "common/constants.glsl"
+#include "util/address.glsl"
 
 const uint USE_COLOR_LAYER_BIT = 1u << 0u;
 const uint USE_TEXTURE_BIT = 1u << 1u;
@@ -56,12 +57,12 @@ const uint GLOW_LIGHT_SURFACE_BIT = 1u << 31u;
 
 // The per-geometry vertex buffer address tables (set 1 bindings 4 and 5), visible to the hit stages only.
 layout(set = 1, binding = 4) readonly buffer PositionBufferAddr {
-    uint64_t addrs[];
+    GpuAddress addrs[];
 }
 positionBufferAddrs;
 
 layout(set = 1, binding = 5) readonly buffer MaterialBufferAddr {
-    uint64_t addrs[];
+    GpuAddress addrs[];
 }
 materialBufferAddrs;
 
@@ -81,14 +82,14 @@ layout(std430, buffer_reference, buffer_reference_align = 4) readonly buffer Com
     uint w[];
 };
 
-const uint64_t COMPACT_ADDRESS_TAG = 1ul;
+const uint COMPACT_ADDRESS_TAG = 1u;
 
-bool isCompactAddress(uint64_t address) {
-    return (address & COMPACT_ADDRESS_TAG) != 0ul;
+bool isCompactAddress(GpuAddress address) {
+    return (address.x & COMPACT_ADDRESS_TAG) != 0u;
 }
 
-uint64_t untagAddress(uint64_t address) {
-    return address & ~COMPACT_ADDRESS_TAG;
+GpuAddress untagAddress(GpuAddress address) {
+    return GpuAddress(address.x & ~COMPACT_ADDRESS_TAG, address.y);
 }
 
 vec2 materialSignNotZero(vec2 v) {
@@ -229,7 +230,7 @@ uint compactIndex16(CompactWords words, uint k) {
 }
 
 void loadTriangleIndices(uint geometryBufferIndex, uint primitiveID, out uint i0, out uint i1, out uint i2) {
-    uint64_t indexAddress = indexBufferAddrs.addrs[geometryBufferIndex];
+    GpuAddress indexAddress = indexBufferAddrs.addrs[geometryBufferIndex];
     uint indexBaseID = 3u * primitiveID;
     if (isCompactAddress(indexAddress)) {
         CompactWords words = CompactWords(untagAddress(indexAddress));
@@ -251,7 +252,7 @@ void loadTrianglePositions(uint geometryBufferIndex,
                            out PositionVertex p0,
                            out PositionVertex p1,
                            out PositionVertex p2) {
-    uint64_t positionAddress = positionBufferAddrs.addrs[geometryBufferIndex];
+    GpuAddress positionAddress = positionBufferAddrs.addrs[geometryBufferIndex];
     if (isCompactAddress(positionAddress)) {
         CompactWords words = CompactWords(untagAddress(positionAddress));
         p0.pos = vec3(unpackHalf2x16(words.w[i0 * 2u]), unpackHalf2x16(words.w[i0 * 2u + 1u]).x);
@@ -275,7 +276,7 @@ void loadTriangleMaterial(uint geometryBufferIndex,
                           out MaterialVertex m0,
                           out MaterialVertex m1,
                           out MaterialVertex m2) {
-    uint64_t materialAddress = materialBufferAddrs.addrs[geometryBufferIndex];
+    GpuAddress materialAddress = materialBufferAddrs.addrs[geometryBufferIndex];
     if (isCompactAddress(materialAddress)) {
         CompactWords words = CompactWords(untagAddress(materialAddress));
         PackedMaterialVertex perGeometry;

@@ -23,8 +23,8 @@
 namespace gpu {
 namespace {
 
-[[noreturn]] void throwBuildFailure(const char *what, VkResult result) {
-    throw std::runtime_error(std::string(what) + " could not be built (" + std::to_string(result) + ")");
+[[noreturn]] void throwBuildFailure(const std::string &what, VkResult result) {
+    throw std::runtime_error(what + " could not be built (" + std::to_string(result) + ")");
 }
 
 // Works on a deferred operation from this thread and as many helper threads as the driver can use, until it is
@@ -423,7 +423,19 @@ std::shared_ptr<ComputePipeline> ComputePipelineBuilder::build(std::shared_ptr<D
         if (again == VK_SUCCESS) Shader::setPointerForm(form);
         result = again;
     }
-    if (result != VK_SUCCESS) throwBuildFailure("compute pipeline", result);
+    // The same shader as it was written: a phone's driver may fail on what the optimizer made of it, without a reason.
+    if (result != VK_SUCCESS) {
+        if (const std::shared_ptr<Shader> plain = shader_->unoptimized()) {
+            info.stage = shaderStageInfo(plain->vkShaderModule(), VK_SHADER_STAGE_COMPUTE_BIT);
+            const VkResult again =
+                vkCreateComputePipelines(device->vkDevice(), device->pipelineCache(), 1, &info, nullptr, &pipeline);
+            radiante::out() << "[Build] " + shader_->label() + " failed (" + std::to_string(result) + "); unoptimized" +
+                                   (again == VK_SUCCESS ? " it compiles" : " as well (" + std::to_string(again) + ")")
+                            << std::endl;
+            result = again;
+        }
+    }
+    if (result != VK_SUCCESS) throwBuildFailure("compute pipeline " + shader_->label(), result);
     if (diagnostics::pipelineStatsEnabled()) diagnostics::logPipelineStats(device->vkDevice(), pipeline, shader_->label());
     return ComputePipeline::create(std::move(device), pipeline);
 }

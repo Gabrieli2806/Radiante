@@ -1,6 +1,8 @@
 #ifndef VPT_LOD_COVERAGE_GLSL
 #define VPT_LOD_COVERAGE_GLSL
 
+#include "util/address.glsl"
+
 // Distant Horizons terrain stays where it is while chunks load in and out; it is hidden per ray instead, in the chunk
 // columns whose own terrain is built (Chunks::updateLodCoverage).
 //   [0] origin x, [1] origin z, in chunks; [2] window size in chunks (0: none); [3, 4) instance range of far terrain;
@@ -12,7 +14,7 @@ layout(std430, buffer_reference, buffer_reference_align = 4) readonly buffer Vpt
 
 bool vptLodCovered(uint addressLo, uint addressHi, uint instance, vec3 cameraRelativePos, dvec3 cameraPos) {
     if ((addressLo | addressHi) == 0u) return false;
-    VptLodCoverage coverage = VptLodCoverage(packUint2x32(uvec2(addressLo, addressHi)));
+    VptLodCoverage coverage = VptLodCoverage(GpuAddress(addressLo, addressHi));
     if (instance < coverage.words[3] || instance >= coverage.words[4]) return false;
     int size = int(coverage.words[2]);
     if (size <= 0) return false;
@@ -26,7 +28,7 @@ bool vptLodCovered(uint addressLo, uint addressHi, uint instance, vec3 cameraRel
 
 bool vptLodInstance(uint addressLo, uint addressHi, uint instance) {
     if ((addressLo | addressHi) == 0u) return false;
-    VptLodCoverage coverage = VptLodCoverage(packUint2x32(uvec2(addressLo, addressHi)));
+    VptLodCoverage coverage = VptLodCoverage(GpuAddress(addressLo, addressHi));
     return instance >= coverage.words[3] && instance < coverage.words[4];
 }
 
@@ -40,7 +42,7 @@ struct VptLodWindow {
 VptLodWindow vptLodWindow(uint addressLo, uint addressHi, dvec3 cameraPos) {
     VptLodWindow window = VptLodWindow(uvec2(0u), 0, vec2(0.0));
     if ((addressLo | addressHi) == 0u) return window;
-    VptLodCoverage coverage = VptLodCoverage(packUint2x32(uvec2(addressLo, addressHi)));
+    VptLodCoverage coverage = VptLodCoverage(GpuAddress(addressLo, addressHi));
     window.instances = uvec2(coverage.words[3], coverage.words[4]);
     window.size = int(coverage.words[2]);
     // Some hundred blocks at the most, so a float holds it wherever in the world this is.
@@ -57,7 +59,7 @@ bool vptLodHidden(VptLodWindow window, uint addressLo, uint addressHi, vec2 came
     ivec2 column = ivec2(floor((cameraRelative + window.camera) / 16.0));
     if (any(lessThan(column, ivec2(0))) || any(greaterThanEqual(column, ivec2(window.size)))) return false;
     uint bit = uint(column.y * window.size + column.x);
-    VptLodCoverage coverage = VptLodCoverage(packUint2x32(uvec2(addressLo, addressHi)));
+    VptLodCoverage coverage = VptLodCoverage(GpuAddress(addressLo, addressHi));
     return (coverage.words[8u + (bit >> 5u)] & (1u << (bit & 31u))) != 0u;
 }
 

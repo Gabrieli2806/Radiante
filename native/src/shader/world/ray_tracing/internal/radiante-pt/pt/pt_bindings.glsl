@@ -102,7 +102,7 @@ layout(set = 4, binding = 0) readonly buffer SharcConfigBuffer {
     SharcConfig sharcConfig;
 };
 layout(set = 4, binding = 1) readonly buffer SharcHashEntriesBuffer {
-    uint64_t sharcHashEntriesRaw[];
+    uvec2 sharcHashEntriesRaw[];
 };
 layout(set = 4, binding = 2) readonly buffer SharcAccumulationBuffer {
     uvec4 sharcAccumulationRaw[];

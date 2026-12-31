@@ -99,7 +99,7 @@ FluxCorners fluxCorners(uint geometry, uvec3 corners, vec3 bary) {
     all_.glow = 0.0;
     all_.emissionTint = vec3(0.0);
     all_.light = all_.glintUV = vec2(0.0);
-    uint64_t address = materialBufferAddrs.addrs[geometry];
+    GpuAddress address = materialBufferAddrs.addrs[geometry];
     bool compact = isCompactAddress(address);
     [[dont_unroll]] for (int k = 2; k >= 0; k--) {
         PackedMaterialVertex p;
@@ -458,9 +458,9 @@ FluxSurface fluxLoadSurface(ivec2 pixel) {
 
 // Where the point of a hit was last frame, relative to this frame's camera's place then; false for what never moved.
 bool fluxPrevious(FluxHit hit, out vec3 position) {
-    uint64_t positions = lastPositionBufferAddrs.addrs[hit.geometry];
-    uint64_t indices = lastIndexBufferAddrs.addrs[hit.geometry];
-    if (positions == 0ul || indices == 0ul) { return false; }
+    GpuAddress positions = lastPositionBufferAddrs.addrs[hit.geometry];
+    GpuAddress indices = lastIndexBufferAddrs.addrs[hit.geometry];
+    if (isNoAddress(positions) || isNoAddress(indices)) { return false; }
     IndexBuffer index = IndexBuffer(indices);
     PositionBuffer vertices = PositionBuffer(positions);
     uint first = 3u * hit.primitive;

@@ -273,9 +273,9 @@ vec3 ptTraceDeferredShadowRays() {
 }
 
 bool loadPreviousScenePos(uint geometryBufferIndex, uint primitiveID, vec3 baryCoords, out vec3 prevScenePos) {
-    uint64_t lastPositionAddr = lastPositionBufferAddrs.addrs[geometryBufferIndex];
-    uint64_t lastIndexAddr = lastIndexBufferAddrs.addrs[geometryBufferIndex];
-    if (lastPositionAddr == 0 || lastIndexAddr == 0) { return false; }
+    GpuAddress lastPositionAddr = lastPositionBufferAddrs.addrs[geometryBufferIndex];
+    GpuAddress lastIndexAddr = lastIndexBufferAddrs.addrs[geometryBufferIndex];
+    if (isNoAddress(lastPositionAddr) || isNoAddress(lastIndexAddr)) { return false; }
 
     IndexBuffer lastIndexBuffer = IndexBuffer(lastIndexAddr);
     uint indexBaseID = 3u * primitiveID;

@@ -5,6 +5,7 @@
 #extension GL_EXT_buffer_reference2 : require
 #extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
 
+#include "util/address.glsl"
 #include "util/ray_cone.glsl"
 #include "util/ray.glsl"
 #include "util/color_space.glsl"
@@ -22,12 +23,12 @@ layout(set = 1, binding = 1) readonly buffer BLASOffsets {
 blasOffsets;
 
 layout(set = 1, binding = 2) readonly buffer IndexBufferAddr {
-    uint64_t addrs[];
+    GpuAddress addrs[];
 }
 indexBufferAddrs;
 
 layout(set = 1, binding = 3) readonly buffer LastIndexBufferAddr {
-    uint64_t addrs[];
+    GpuAddress addrs[];
 }
 lastIndexBufferAddrs;
 
@@ -41,7 +42,7 @@ layout(set = 1, binding = 7) readonly buffer TextureMappingBuffer {
 };
 
 layout(set = 1, binding = 6) readonly buffer LastPositionBufferAddr {
-    uint64_t addrs[];
+    GpuAddress addrs[];
 }
 lastPositionBufferAddrs;
 
@@ -57,9 +58,9 @@ layout(location = 0) rayPayloadInEXT MainRay mainRay;
 hitAttributeEXT vec2 attribs;
 
 bool loadPreviousScenePos(uint geometryBufferIndex, uint primitiveID, vec3 baryCoords, out vec3 prevScenePos) {
-    uint64_t lastPositionAddr = lastPositionBufferAddrs.addrs[geometryBufferIndex];
-    uint64_t lastIndexAddr = lastIndexBufferAddrs.addrs[geometryBufferIndex];
-    if (lastPositionAddr == 0 || lastIndexAddr == 0) { return false; }
+    GpuAddress lastPositionAddr = lastPositionBufferAddrs.addrs[geometryBufferIndex];
+    GpuAddress lastIndexAddr = lastIndexBufferAddrs.addrs[geometryBufferIndex];
+    if (isNoAddress(lastPositionAddr) || isNoAddress(lastIndexAddr)) { return false; }
 
     IndexBuffer lastIndexBuffer = IndexBuffer(lastIndexAddr);
     uint indexBaseID = 3u * primitiveID;

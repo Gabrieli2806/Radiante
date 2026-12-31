@@ -22,6 +22,7 @@
 #    define VPT_PARALLAX_DEPTH 1.0
 #endif
 
+#include "util/address.glsl"
 #include "common/shared.hpp"
 #include "util/disney.glsl"
 #include "common/bedrock_solar_brdf.glsl"
@@ -44,12 +45,12 @@ layout(set = 1, binding = 1) readonly buffer BLASOffsets {
 blasOffsets;
 
 layout(set = 1, binding = 2) readonly buffer IndexBufferAddr {
-    uint64_t addrs[];
+    GpuAddress addrs[];
 }
 indexBufferAddrs;
 
 layout(set = 1, binding = 3) readonly buffer LastIndexBufferAddr {
-    uint64_t addrs[];
+    GpuAddress addrs[];
 }
 lastIndexBufferAddrs;
 
@@ -63,7 +64,7 @@ layout(set = 1, binding = 7) readonly buffer TextureMappingBuffer {
 };
 
 layout(set = 1, binding = 6) readonly buffer LastPositionBufferAddr {
-    uint64_t addrs[];
+    GpuAddress addrs[];
 }
 lastPositionBufferAddrs;
 

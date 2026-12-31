@@ -672,7 +672,8 @@ std::vector<uint32_t> compileSource(const std::string &sourcePath,
                                     VkShaderStageFlagBits stage,
                                     const std::unordered_map<std::string, std::string> &definitions,
                                     const std::vector<std::string> &includeDirectories,
-                                    std::string_view injectedSource) {
+                                    std::string_view injectedSource,
+                                    bool optimized = true) {
     std::ifstream file(sourcePath, std::ios::binary);
     if (!file) {
         if (!quietErrors) shaderErr() << "Cannot open source file: " << sourcePath << std::endl;
@@ -701,7 +702,8 @@ std::vector<uint32_t> compileSource(const std::string &sourcePath,
 #endif
     options.SetSourceLanguage(shaderc_source_language_glsl);
     // Modules with the micromap flag are optimized below instead (optimizeUnvalidated), as shaderc validates first.
-    options.SetOptimizationLevel(micromaps ? shaderc_optimization_level_zero : shaderc_optimization_level_performance);
+    options.SetOptimizationLevel(micromaps || !optimized ? shaderc_optimization_level_zero :
+                                                            shaderc_optimization_level_performance);
     options.SetIncluder(std::make_unique<ShaderIncluder>(std::move(searchPath)));
 
     const shaderc::Compiler compiler;
@@ -852,7 +854,8 @@ Shader::Shader(std::shared_ptr<Device> device,
              compileGlslToSpv(std::move(sourcePath), stage, std::move(definitions), std::move(includeDirectories),
                               std::move(injectedSource))) {}
 
-Shader::Shader(std::shared_ptr<Device> device, CompileResult compileResult) : device_(std::move(device)) {
+Shader::Shader(std::shared_ptr<Device> device, CompileResult compileResult)
+    : device_(std::move(device)), compileUnoptimized_(std::move(compileResult.compileUnoptimized)) {
     createModule(compileResult.spirv, compileResult.sourcePath);
 #ifdef DEBUG
     shaderOut() << "created runtime shader module for " << compileResult.sourcePath << std::endl;
@@ -888,6 +891,11 @@ Shader::CompileResult Shader::compileGlslToSpv(std::string sourcePath,
                                                const std::filesystem::path &cacheDir) {
     CompileResult result;
     result.stage = stage;
+#ifdef __ANDROID__
+    result.compileUnoptimized = [=] {
+        return compileSource(sourcePath, stage, definitions, includeDirectories, injectedSource, false);
+    };
+#endif
 
     // The cache file is named after everything the compile reads; without a cache there is nothing to name.
     fs::path cacheFile;
@@ -981,6 +989,19 @@ std::shared_ptr<Shader> Shader::withPointers(PointerForm form) const {
     changed.sourcePath = name_;
     changed.spirv = withPointerForm(pointerSpirv_, form);
     return changed.spirv.empty() ? nullptr : Shader::create(device_, std::move(changed));
+}
+
+std::shared_ptr<Shader> Shader::unoptimized() const {
+    if (!compileUnoptimized_) { return nullptr; }
+    try {
+        CompileResult plain;
+        plain.sourcePath = label_.substr(0, label_.find(" ("));
+        plain.spirv = compileUnoptimized_();
+        return Shader::create(device_, std::move(plain));
+    } catch (const std::exception &error) {
+        shaderErr() << label_ << " could not be compiled again unoptimized: " << error.what() << std::endl;
+        return nullptr;
+    }
 }
 
 void Shader::createModule(std::span<const uint32_t> spirv, const std::string &name) {

@@ -49,7 +49,7 @@ void fluxCoverage(uint geometry, uint primitive, vec3 bary, out uint flags, out 
                    out vec4 colour) {
     uint i0, i1, i2;
     loadTriangleIndices(geometry, primitive, i0, i1, i2);
-    uint64_t address = materialBufferAddrs.addrs[geometry];
+    GpuAddress address = materialBufferAddrs.addrs[geometry];
     uvec3 colours;
     vec2 uv0, uv1, uv2;
     if (isCompactAddress(address)) {
@@ -120,7 +120,7 @@ bool fluxTowards(uint geometry, uint primitive, vec3 along) {
 float fluxFrostRank(uint geometry, uint primitive) {
     uint i0, i1, i2;
     loadTriangleIndices(geometry, primitive, i0, i1, i2);
-    uint64_t address = materialBufferAddrs.addrs[geometry];
+    GpuAddress address = materialBufferAddrs.addrs[geometry];
     return isCompactAddress(address) ? uintBitsToFloat(CompactWords(untagAddress(address)).w[3]) :
                                        MaterialBuffer(address).vertices[i0].albedoEmission;
 }
@@ -220,7 +220,7 @@ bool fluxStops(uint kind, uint geometry, uint primitive, vec3 bary, float t, vec
 uint fluxFlags(uint geometry, uint primitive) {
     uint i0, i1, i2;
     loadTriangleIndices(geometry, primitive, i0, i1, i2);
-    uint64_t address = materialBufferAddrs.addrs[geometry];
+    GpuAddress address = materialBufferAddrs.addrs[geometry];
     return isCompactAddress(address) ? CompactWords(untagAddress(address)).w[4] :
                                        MaterialBuffer(address).vertices[i0].packedData;
 }

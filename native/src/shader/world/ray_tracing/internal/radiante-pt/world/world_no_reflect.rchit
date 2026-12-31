@@ -5,6 +5,7 @@
 #extension GL_EXT_buffer_reference2 : require
 #extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
 
+#include "util/address.glsl"
 #include "util/disney.glsl"
 #include "util/alpha_mode.glsl"
 #include "util/random.glsl"
@@ -24,12 +25,12 @@ layout(set = 1, binding = 1) readonly buffer BLASOffsets {
 blasOffsets;
 
 layout(set = 1, binding = 2) readonly buffer IndexBufferAddr {
-    uint64_t addrs[];
+    GpuAddress addrs[];
 }
 indexBufferAddrs;
 
 layout(set = 1, binding = 3) readonly buffer LastIndexBufferAddr {
-    uint64_t addrs[];
+    GpuAddress addrs[];
 }
 lastIndexBufferAddrs;
 

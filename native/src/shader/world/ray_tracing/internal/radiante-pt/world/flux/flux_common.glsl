@@ -5,6 +5,7 @@
 // functions the PC's shaders use (sun, block lights, glow, water, sky, fog).
 
 #include "common/shared.hpp"
+#include "util/address.glsl"
 #include "util/disney.glsl"
 #include "util/alpha_mode.glsl"
 #include "util/text_mode.glsl"
@@ -28,17 +29,17 @@ ShadowRay shadowRay;
 layout(set = 0, binding = 0) uniform sampler2D textures[];
 
 layout(set = 1, binding = 2) readonly buffer IndexBufferAddr {
-    uint64_t addrs[];
+    GpuAddress addrs[];
 }
 indexBufferAddrs;
 
 layout(set = 1, binding = 3) readonly buffer LastIndexBufferAddr {
-    uint64_t addrs[];
+    GpuAddress addrs[];
 }
 lastIndexBufferAddrs;
 
 layout(set = 1, binding = 6) readonly buffer LastPositionBufferAddr {
-    uint64_t addrs[];
+    GpuAddress addrs[];
 }
 lastPositionBufferAddrs;
 

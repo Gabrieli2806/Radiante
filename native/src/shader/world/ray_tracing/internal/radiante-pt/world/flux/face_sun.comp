@@ -34,6 +34,10 @@ void main() {
             sun = passed * fluxThroughWater(direction.y, 0u, true);
         }
     }
-    fluxWork.work[turn] = FluxWork(uvec4(index, 0u, 0u, 0u), vec4(position + normal * 0.006, lit ? 1.0 : 0.0), vec4(normal, 0.0),
-                                   vec4(sun, 0.0), uvec4(0u));
+    // A member at a time: the driver of an Adreno 740 does not compile the whole of it written at once.
+    fluxWork.work[turn].face = uvec4(index, 0u, 0u, 0u);
+    fluxWork.work[turn].position = vec4(position + normal * 0.006, lit ? 1.0 : 0.0);
+    fluxWork.work[turn].normal = vec4(normal, 0.0);
+    fluxWork.work[turn].light = vec4(sun, 0.0);
+    fluxWork.work[turn].record = uvec4(0u);
 }

@@ -304,8 +304,8 @@ bool vptRestirLight(int slot, uint index, vec2 xi, uint id, vec3 worldPos, out v
     pointFalloff = -1.0;
     if (!vptValidLightSlot(slot)) { return false; }
     if (slot == VPT_ENTITY_LIGHT_SLOT && !vptHasEntityLights()) { return false; }
-    uint64_t address = vptSlotLightAddress(slot);
-    if (address == 0ul || index >= vptSlotLightCount(slot)) { return false; }
+    GpuAddress address = vptSlotLightAddress(slot);
+    if (isNoAddress(address) || index >= vptSlotLightCount(slot)) { return false; }
     VptPackedLight light = VptPackedLightBuffer(address).lights[index];
     if (light.p0Area.w <= 1e-8 || floatBitsToUint(light.sourceIDData.x) != id) { return false; }
     if (vptIsPointLight(light)) {

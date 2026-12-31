@@ -121,8 +121,8 @@ uint vptLightGridTag(int slot, uint index, uint id) {
 bool vptLightGridValidEntry(int slot, uint index, uint id) {
     if (!vptValidLightSlot(slot)) { return false; }
     if (slot == VPT_ENTITY_LIGHT_SLOT && !vptHasEntityLights()) { return false; }
-    uint64_t address = vptSlotLightAddress(slot);
-    if (address == 0ul || index >= vptSlotLightCount(slot)) { return false; }
+    GpuAddress address = vptSlotLightAddress(slot);
+    if (isNoAddress(address) || index >= vptSlotLightCount(slot)) { return false; }
     VptPackedLight light = VptPackedLightBuffer(address).lights[index];
     return light.p0Area.w > 1e-8 && floatBitsToUint(light.sourceIDData.x) == id;
 }

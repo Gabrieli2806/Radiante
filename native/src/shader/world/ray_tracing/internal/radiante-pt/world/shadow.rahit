@@ -10,6 +10,7 @@
 // filter for glass, absorption plus a caustic pattern for the top of a water body. Glow-outline queries just record
 // the colour of the first surface they meet.
 
+#include "util/address.glsl"
 #include "util/alpha_mode.glsl"
 #include "common/fft_water.glsl"
 
@@ -32,7 +33,7 @@ layout(set = 1, binding = 1) readonly buffer BLASOffsets {
 blasOffsets;
 
 layout(set = 1, binding = 2) readonly buffer IndexBufferAddr {
-    uint64_t addrs[];
+    GpuAddress addrs[];
 }
 indexBufferAddrs;
 

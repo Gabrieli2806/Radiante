@@ -1,6 +1,8 @@
 #ifndef VPT_BLOCK_LIGHT_DATA_GLSL
 #define VPT_BLOCK_LIGHT_DATA_GLSL
 
+#include "util/address.glsl"
+
 // The block light list (see block_light.glsl): one entry per emissive triangle, grouped by chunk section. Shared with
 // the froxel fog, which lights the air with the same lights.
 
@@ -13,7 +15,7 @@ struct VptChunkLightData {
     // Which of the 27 sections around this one hold lights (bit (dz + 1) * 9 + (dy + 1) * 3 + (dx + 1)), and
     // VPT_LIGHT_NEIGHBOURS_KNOWN once the renderer has worked that out (Chunks::updateLightNeighbours).
     uint lightNeighbours;
-    uint64_t lightBufferAddress;
+    GpuAddress lightBufferAddress;
 };
 const uint VPT_LIGHT_NEIGHBOURS_KNOWN = 1u << 31;
 
@@ -283,7 +285,7 @@ int vptSectionLightSlot(ivec3 section) {
     VptChunkLightData data = vptChunkLights[slot];
     // A slot is reused as the grid scrolls; one still holding another section is no use here.
     if (data.x != section.x * 16 || data.y != section.y * 16 || data.z != section.z * 16) { return -1; }
-    if (data.lightCount == 0u || data.lightBufferAddress == 0ul) { return -1; }
+    if (data.lightCount == 0u || isNoAddress(data.lightBufferAddress)) { return -1; }
     return slot;
 }
 
@@ -304,9 +306,9 @@ uint vptSlotLightCount(int slot) {
     return slot == VPT_ENTITY_LIGHT_SLOT ? worldUBO.entityLightCount : vptChunkLights[slot].lightCount;
 }
 
-uint64_t vptSlotLightAddress(int slot) {
+GpuAddress vptSlotLightAddress(int slot) {
     return slot == VPT_ENTITY_LIGHT_SLOT ?
-               packUint2x32(uvec2(worldUBO.entityLightAddressLo, worldUBO.entityLightAddressHi)) :
+               uvec2(worldUBO.entityLightAddressLo, worldUBO.entityLightAddressHi) :
                vptChunkLights[slot].lightBufferAddress;
 }
 
