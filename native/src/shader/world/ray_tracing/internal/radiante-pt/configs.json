@@ -725,6 +725,12 @@
             "define": "VPT_ATMOSPHERE_MIN_VIEW_COS"
         },
         {
+            "name": "render_pipeline.module.ray_tracing.attribute.post_heat_haze",
+            "type": "bool",
+            "default_value": "render_pipeline.false",
+            "define": "VPT_POST_HEAT_HAZE"
+        },
+        {
             "name": "render_pipeline.module.ray_tracing.attribute.post_enable_motion_blur",
             "type": "bool",
             "default_value": "render_pipeline.false",
@@ -1523,6 +1529,19 @@
         "commands": [
             {
                 "pass": "post_render_star"
+            },
+            {
+                "if_else": {
+                    "condition": "VPT_POST_HEAT_HAZE != 0",
+                    "then": [
+                        {
+                            "pass": "post_copy_ldr_to_post_motion"
+                        },
+                        {
+                            "pass": "post_heat_haze"
+                        }
+                    ]
+                }
             },
             {
                 "if_else": {
@@ -2932,6 +2951,19 @@
                 ]
             },
             "target": "post_motion"
+        },
+        {
+            "type": "full_screen",
+            "stage": "post_render",
+            "name": "post_heat_haze",
+            "fragment": "post_render/post_heat_haze.frag",
+            "inputs": {
+                "images": [
+                    "post_motion",
+                    "out:first_hit_depth"
+                ]
+            },
+            "target": "out:ldr"
         },
         {
             "type": "full_screen",

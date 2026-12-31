@@ -486,6 +486,10 @@ struct SkyUBO {
     // rgb: the light there is even in the shade, linear; w: how far away the world loaded ends, negative for a sky drawn in
     // pixels and not smooth.
     T_VEC4 packSkyShade;
+
+    // ---- Hot air over lava and fire (3536..3551), HotAir on the Java side, for Heat Haze (post_heat_haze.frag). x: the id of
+    // its map of columns, 0 for none; yzw: where the camera is in it, x and z wrapped round its 128 blocks.
+    T_VEC4 hotAir;
 };
 
 // Per-texture lookup from an atlas texture to its PBR companions. specular, normal and rawMer are texture ids,

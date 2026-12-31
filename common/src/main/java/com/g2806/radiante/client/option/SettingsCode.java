@@ -46,7 +46,7 @@ public final class SettingsCode {
     static {
         for (String key : new String[] {"biomeAmbiance", "firstPersonShadow", "heldItemLight", "rainWetness",
             "snowAccumulation", "snowOnPaths",
-            Options.OLD_SUN_PATH_KEY, "moonFollowsSun", "vanillaCelestialOrientation", "packSkies", "blockLightSampling", "glowingPixelLight", "unlitBlockLight"}) {
+            Options.OLD_SUN_PATH_KEY, "moonFollowsSun", "vanillaCelestialOrientation", "packSkies", "fireflies", "blockLightSampling", "glowingPixelLight", "unlitBlockLight"}) {
             OPTIONS.put(key, null);
         }
         for (String key : new String[] {"sunPathTilt", "moonPathTilt"}) {

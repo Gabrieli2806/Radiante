@@ -122,7 +122,7 @@
   "options.radiante.cloud_mode.tooltip": "How clouds are drawn.\nVolumetric: real 3D clouds with shadows, the slowest.\nVanilla: cheaper.\nOff: fastest.",
   "options.radiante.dlss_mode.tooltip": "The resolution DLSS renders at before upscaling.\nDLAA: full resolution, sharpest and slowest.\nQuality to Ultra Performance: faster and softer at each step.\nCustom: set it yourself with Render Resolution.",
   "options.radiante.ray_reconstruction.tooltip": "DLSS's AI denoiser for NVIDIA RTX, in place of Radiante's own cleaning. Finer reflections, fewer FPS. It always uses Full-Resolution Light.",
-  "options.radiante.frame_generation.tooltip": "Generates extra frames with %s for smoother motion on high refresh monitors, at the cost of a little input latency. Not available with HDR output.",
+  "options.radiante.frame_generation.tooltip": "Generates extra frames with %s for smoother motion on high refresh monitors, at the cost of a little input latency.",
   "options.radiante.chunk_building_threads": "Chunk Threads",
   "options.radiante.chunk_building_batch_size": "Chunk Batch Size",
   "options.radiante.chunk_building_total_batches": "Chunk Batches",
@@ -1025,5 +1025,9 @@
   "toast.radiante.pack_check.shaders": "%s shaders",
   "toast.radiante.pack_check.card": "Its card: %s",
   "toast.radiante.pack_check.failed": "%s does not work",
-  "toast.radiante.pack_check.errors": "%s errors: see the Shader Packs screen or the log"
+  "toast.radiante.pack_check.errors": "%s errors: see the Shader Packs screen or the log",
+  "options.radiante.heat_haze": "Heat Haze",
+  "options.radiante.heat_haze.tooltip": "The air over lava, fire and campfires shimmers and bends what is behind it. Changing it rebuilds the shaders.",
+  "options.radiante.fireflies": "Fireflies",
+  "options.radiante.fireflies.tooltip": "At night, groups of fireflies over the grass and water of forests and swamps, and round firefly bushes. Each lights what is near it."
 }

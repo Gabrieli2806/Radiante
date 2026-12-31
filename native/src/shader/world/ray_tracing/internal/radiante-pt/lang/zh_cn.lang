@@ -82,6 +82,7 @@ render_pipeline.module.ray_tracing.attribute.rayleigh_scattering_coefficient=瑞
 render_pipeline.module.ray_tracing.attribute.mie_anisotropy=米氏各向异性
 render_pipeline.module.ray_tracing.attribute.mie_scattering_coefficient=米氏散射系数
 render_pipeline.module.ray_tracing.attribute.minimum_view_cosine=天体尺寸
+render_pipeline.module.ray_tracing.attribute.post_heat_haze=热浪
 render_pipeline.module.ray_tracing.attribute.post_enable_motion_blur=启用运动模糊
 render_pipeline.module.ray_tracing.attribute.post_motion_blur_strength=运动模糊强度
 render_pipeline.module.ray_tracing.attribute.post_motion_blur_samples=运动模糊采样数

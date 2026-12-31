@@ -16,6 +16,8 @@ All notable changes to this project are documented in this file.
 - Radiante downloads nothing. DLSS is always the one that comes with your NVIDIA driver, so the DLSS Version row and the downloads are gone. If you had downloaded DLSS and it no longer shows, update your graphics driver.
 - When DLSS is there but does not start, the game goes on with another upscaler and says so, and when nothing can be built the world is drawn by Minecraft. It stayed black.
 - To use a newer DLSS than your driver's, put NVIDIA's files in `radiante/dlss-custom` ([how](docs/en/upscalers.md)). Without them, DLSS needs a driver that brings Ray Reconstruction.
+- Heat Haze, in Extras: the air over lava, fire and campfires shimmers and bends what is behind it. Off by default (#109).
+- Fireflies, in Extras: at night, small groups over the grass and water of forests and swamps, and round firefly bushes, each lighting what is near it. Off by default (#108).
 - Frame generation works with HDR Output, in scRGB and in HDR10. Turning one on turned the other off (#27).
 - The DLSS frame generation in NVIDIA's driver (310.2.1 in 621.47) is too old to be used, so FSR's takes its place, at the same 2x. For DLSS's, put NVIDIA's files in `radiante/dlss-custom`. A frame generation that fails several times in a row gives way to the other by itself.
 - XeSS shows once you put Intel's `libxess.dll` in the `radiante` folder yourself ([how](docs/en/upscalers.md)).

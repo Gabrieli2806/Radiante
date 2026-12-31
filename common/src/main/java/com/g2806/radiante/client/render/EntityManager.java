@@ -284,6 +284,7 @@ public final class EntityManager {
 
         collectBlockBreaking(minecraft, levelRenderState);
         collectParticles(levelRenderState, cameraState);
+        Fireflies.collect(minecraft, levelRenderState.worldPartialTicks);
         collectExternal(levelRenderState, cameraState);
         collectModSubmits();
         collectWeather(levelRenderState, cameraState);

@@ -503,6 +503,7 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         stage("heldItemLight", true);
         stage("rainWetness", true);
         stage("snowAccumulation", true);
+        stage("fireflies", false);
         stage("blockOutline", false);
         stage("phoneStaysCool", true);
         stage("touchMenu", com.g2806.radiante.client.AndroidSupport.isAndroid());
@@ -561,6 +562,9 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
             if (PipelineSettings.supportsShaderPackToggle(attribute)) {
                 this.pendingPackToggles.put(attribute, Boolean.TRUE);
             }
+        }
+        if (PipelineSettings.supportsShaderPackToggle(RtAttributes.HEAT_HAZE_ATTRIBUTE)) {
+            this.pendingPackToggles.put(RtAttributes.HEAT_HAZE_ATTRIBUTE, Boolean.FALSE);
         }
         if (PipelineSettings.supportsShaderPackToggle(RtAttributes.WIND_ATTRIBUTE)) {
             this.pendingPackToggles.put(RtAttributes.WIND_ATTRIBUTE, Boolean.FALSE);

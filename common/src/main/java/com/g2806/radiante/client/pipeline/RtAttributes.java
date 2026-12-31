@@ -64,6 +64,9 @@ public final class RtAttributes {
      * Leaves, grass, flowers, vines and water plants sway in the wind (util/wind.glsl). Switching it remeshes the
      * world: sections carry their wind codes only while it is on, so with it off nothing is moved and nothing is refit.
      */
+    /** Heat Haze: the air over lava and fire bends what is seen through it (HotAir). */
+    public static final String HEAT_HAZE_ATTRIBUTE =
+        "render_pipeline.module.ray_tracing.attribute.post_heat_haze";
     public static final String WIND_ATTRIBUTE = "render_pipeline.module.ray_tracing.attribute.wind";
     /** Pixel Rain: puddles, rain rings, wetness and splashes in pixels of a sixteenth of a block. */
     /** How far the wind moves foliage, 1 as designed; live, without remeshing. */

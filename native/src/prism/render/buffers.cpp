@@ -25,7 +25,7 @@ static_assert(offsetof(gpu::Data::WorldUBO, cameraPosFloat) == 736 + 16 * PRISM_
 static_assert(sizeof(gpu::Data::WorldUBO) == 736 + 16 * PRISM_PACK_PARAM_COUNT + 48 + 64);
 static_assert(offsetof(gpu::Data::SkyUBO, waterRippleControl) == 384);
 static_assert(offsetof(gpu::Data::SkyUBO, snowPrintControl) == 912);
-static_assert(sizeof(gpu::Data::SkyUBO) == 3536);
+static_assert(sizeof(gpu::Data::SkyUBO) == 3552);
 
 namespace {
 

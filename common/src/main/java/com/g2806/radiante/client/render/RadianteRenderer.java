@@ -697,11 +697,15 @@ public final class RadianteRenderer {
         float[] ripplesAndPrints = java.util.Arrays.copyOf(waterRipples, waterRipples.length + snowPrints.length);
         System.arraycopy(snowPrints, 0, ripplesAndPrints, waterRipples.length, snowPrints.length);
         waterRipples = ripplesAndPrints;
-        // The sky a pack draws ends the sky uniform.
+        // The sky a pack draws and the hot air end the sky uniform.
+        int ripples = waterRipples.length;
+        waterRipples = java.util.Arrays.copyOf(waterRipples, ripples + PackSky.VALUES + 4);
         if (packSky != null) {
-            int ripples = waterRipples.length;
-            waterRipples = java.util.Arrays.copyOf(waterRipples, ripples + packSky.values().length);
-            System.arraycopy(packSky.values(), 0, waterRipples, ripples, packSky.values().length);
+            System.arraycopy(packSky.values(), 0, waterRipples, ripples, PackSky.VALUES);
+        }
+        Vector4f hotAir = HotAir.update(minecraft, cameraState.pos);
+        for (int i = 0; i < 4; i++) {
+            waterRipples[ripples + PackSky.VALUES + i] = hotAir.get(i);
         }
         // The ripples' control vec4 carries the camera's vanilla water colour in yzw (water_medium.glsl).
         Vector3f waterTint = BiomeAmbiance.waterTint();

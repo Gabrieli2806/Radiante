@@ -122,7 +122,7 @@
   "options.radiante.cloud_mode.tooltip": "Cómo se dibujan las nubes.\nVolumétrico: nubes 3D con sombras, las más lentas.\nVanilla: más baratas.\nApagado: lo más rápido.",
   "options.radiante.dlss_mode.tooltip": "Resolución a la que renderiza DLSS antes de escalar.\nDLAA: resolución completa, lo más nítido y lento.\nDe Calidad a Rendimiento Ultra: cada paso es más rápido y más borroso.\nPersonalizado: la defines tú con Resolución de Render.",
   "options.radiante.ray_reconstruction.tooltip": "El reductor de ruido con IA de DLSS para NVIDIA RTX, en lugar de la limpieza propia de Radiante. Reflejos más finos, menos FPS. Siempre usa Luz a Resolución Completa.",
-  "options.radiante.frame_generation.tooltip": "Genera fotogramas extra con %s para un movimiento más suave en monitores de alta tasa de refresco, a costa de algo de latencia. No disponible con salida HDR.",
+  "options.radiante.frame_generation.tooltip": "Genera fotogramas extra con %s para un movimiento más suave en monitores de alta tasa de refresco, a costa de algo de latencia.",
   "options.radiante.chunk_building_threads": "Hilos de Chunks",
   "options.radiante.chunk_building_batch_size": "Tamaño de Lote de Chunks",
   "options.radiante.chunk_building_total_batches": "Lotes de Chunks",
@@ -1025,5 +1025,9 @@
   "toast.radiante.pack_check.shaders": "%s shaders",
   "toast.radiante.pack_check.card": "Su ficha: %s",
   "toast.radiante.pack_check.failed": "%s no funciona",
-  "toast.radiante.pack_check.errors": "%s errores: están en Paquetes de Shaders y en el registro"
+  "toast.radiante.pack_check.errors": "%s errores: están en Paquetes de Shaders y en el registro",
+  "options.radiante.heat_haze": "Aire Caliente",
+  "options.radiante.heat_haze.tooltip": "El aire sobre la lava, el fuego y las fogatas tiembla y deforma lo que hay detrás. Cambiarlo recompila los shaders.",
+  "options.radiante.fireflies": "Luciérnagas",
+  "options.radiante.fireflies.tooltip": "De noche, grupos de luciérnagas sobre la hierba y el agua de bosques y pantanos, y junto a los arbustos de luciérnagas. Cada una ilumina lo que tiene cerca."
 }

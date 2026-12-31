@@ -122,7 +122,7 @@
   "options.radiante.cloud_mode.tooltip": "云的绘制方式。\n体积云：带阴影的真 3D 云，最耗性能。\n原版：更省。\n关闭：最快。",
   "options.radiante.dlss_mode.tooltip": "DLSS 放大前的渲染分辨率。\nDLAA：全分辨率，最清晰也最慢。\n从质量模式到超级性能：每档更快但更模糊。\n自定义：用渲染分辨率自行设置。",
   "options.radiante.ray_reconstruction.tooltip": "适用于 NVIDIA RTX 的 DLSS AI 降噪，代替 Radiante 自身的降噪。反射更细腻，帧数更低。始终使用全分辨率光照。",
-  "options.radiante.frame_generation.tooltip": "使用 %s 生成额外帧，在高刷新率显示器上更流畅，但会略微增加输入延迟。HDR 输出下不可用。",
+  "options.radiante.frame_generation.tooltip": "使用 %s 生成额外帧，在高刷新率显示器上更流畅，但会略微增加输入延迟。",
   "options.radiante.chunk_building_threads": "区块线程",
   "options.radiante.chunk_building_batch_size": "区块批次大小",
   "options.radiante.chunk_building_total_batches": "区块批次数",
@@ -1025,5 +1025,9 @@
   "toast.radiante.pack_check.shaders": "%s 个着色器",
   "toast.radiante.pack_check.card": "其信息卡：%s",
   "toast.radiante.pack_check.failed": "%s 无法使用",
-  "toast.radiante.pack_check.errors": "%s 个错误：见光影包界面或日志"
+  "toast.radiante.pack_check.errors": "%s 个错误：见光影包界面或日志",
+  "options.radiante.heat_haze": "热浪",
+  "options.radiante.heat_haze.tooltip": "熔岩、火焰和营火上方的空气会晃动，使后面的景物扭曲。更改会重新编译着色器。",
+  "options.radiante.fireflies": "萤火虫",
+  "options.radiante.fireflies.tooltip": "夜间，成群的萤火虫出现在森林和沼泽的草地与水面上，以及萤火虫灌木丛周围。每只都会照亮附近的景物。"
 }

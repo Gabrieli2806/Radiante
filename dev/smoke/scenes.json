@@ -422,6 +422,42 @@
       ],
       "settle_ticks": 260,
       "min_difference": 0.05
+    },
+    {
+      "name": "heat_haze",
+      "what": "The wall behind the lava and the fire waves; what is in front of them stands still.",
+      "view": [
+        "showcase=3"
+      ],
+      "off": [
+        "pipe=attr:render_pipeline.module.ray_tracing.attribute.post_heat_haze:render_pipeline.false"
+      ],
+      "on": [
+        "pipe=attr:render_pipeline.module.ray_tracing.attribute.post_heat_haze:render_pipeline.true"
+      ]
+    },
+    {
+      "name": "fireflies",
+      "what": "At night on open ground, green specks round the bushes, each with a small pool of light. The white ones are the bushes' own, in both.",
+      "view": [
+        "cmd=/time set 18000",
+        "showcase=5",
+        "cmd=/fill ~-14 ~ ~50 ~14 ~12 ~84 air",
+        "cmd=/fill ~-14 ~-1 ~50 ~14 ~-1 ~84 grass_block",
+        "cmd=/tp @s ~ ~ ~60 0 15",
+        "cmd=/setblock ~-3 ~ ~7 firefly_bush",
+        "cmd=/setblock ~2 ~ ~9 firefly_bush",
+        "cmd=/setblock ~6 ~ ~13 firefly_bush",
+        "cmd=/setblock ~-6 ~ ~14 firefly_bush"
+      ],
+      "off": [
+        "opt=fireflies=false"
+      ],
+      "on": [
+        "opt=fireflies=true"
+      ],
+      "settle_ticks": 400,
+      "min_difference": 0.3
     }
   ]
 }

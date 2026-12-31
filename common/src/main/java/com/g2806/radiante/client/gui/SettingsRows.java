@@ -545,6 +545,9 @@ abstract class SettingsRows extends SettingsUpscalerRows {
                 this.pendingBiomeAmbiance, value -> this.pendingBiomeAmbiance = value),
             realisticLookOption(),
             packToggle(RtAttributes.WATER_FOAM_ATTRIBUTE, "options.radiante.water_foam"),
+            packToggle(RtAttributes.HEAT_HAZE_ATTRIBUTE, "options.radiante.heat_haze"),
+            OptionInstance.createBoolean("options.radiante.fireflies", tooltip("options.radiante.fireflies"),
+                staged("fireflies", Options.fireflies), value -> stage("fireflies", value)),
             tunable(Tunable.WATER_RIPPLES, false), seamlessGlassOption());
         addAdvanced(
             new OptionInstance<>("options.radiante.biome_ambiance_strength",

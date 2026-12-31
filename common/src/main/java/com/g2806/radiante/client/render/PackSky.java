@@ -223,6 +223,9 @@ public final class PackSky {
         }
     }
 
+    /** How many numbers a {@link Frame} puts in the sky uniform (SkyUBO.packSky to packSkyShade). */
+    static final int VALUES = 12;
+
     /** What the frame's uniforms take from the sky (SkyUBO.packSky and the two after it), and where its light is. */
     record Frame(float[] values, Vector3f direction) {
     }

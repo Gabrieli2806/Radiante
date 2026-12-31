@@ -135,6 +135,8 @@ public class Options {
      * mods draw into the world shows: schematics, selection boxes, waypoint beams, guides.
      */
     public static volatile boolean modOverlays = true;
+    /** Fireflies at night in forests and swamps, each with a light of its own (Fireflies). */
+    public static volatile boolean fireflies = false;
     /** The translucent plate behind text displays (leaderboards, holograms), as Minecraft draws it. */
     public static volatile boolean textBackgrounds = true;
     /** The Pipeline.SETTINGS_DEFAULTS_VERSION the stored pipeline settings were written under; 0 for none. */
@@ -316,6 +318,7 @@ public class Options {
         bool("snowOnPaths", () -> snowOnPaths, v -> snowOnPaths = v),
         number("cloudThickness", () -> cloudThickness,
             v -> cloudThickness = Math.max(MIN_CLOUD_THICKNESS, Math.min(MAX_CLOUD_THICKNESS, v))),
+        bool("fireflies", () -> fireflies, v -> fireflies = v),
         bool("blockOutline", () -> blockOutline, v -> blockOutline = v),
         number("backgroundFrameRate", () -> backgroundFrameRate,
             v -> backgroundFrameRate = Math.max(0, Math.min(MAX_BACKGROUND_FRAME_RATE, v))),

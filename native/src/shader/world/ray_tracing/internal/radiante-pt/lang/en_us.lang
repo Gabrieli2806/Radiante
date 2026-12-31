@@ -82,6 +82,7 @@ render_pipeline.module.ray_tracing.attribute.rayleigh_scattering_coefficient=Ray
 render_pipeline.module.ray_tracing.attribute.mie_anisotropy=Mie Anisotropy
 render_pipeline.module.ray_tracing.attribute.mie_scattering_coefficient=Mie Scattering Coeff
 render_pipeline.module.ray_tracing.attribute.minimum_view_cosine=Celestial Size
+render_pipeline.module.ray_tracing.attribute.post_heat_haze=Heat Haze
 render_pipeline.module.ray_tracing.attribute.post_enable_motion_blur=Enable Motion Blur
 render_pipeline.module.ray_tracing.attribute.post_motion_blur_strength=Motion Blur Strength
 render_pipeline.module.ray_tracing.attribute.post_motion_blur_samples=Motion Blur Samples
