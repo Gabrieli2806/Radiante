@@ -253,12 +253,35 @@ std::atomic<int> g_notedFrames{0};
 
 } // namespace
 
+namespace {
+std::filesystem::path g_compilingMark;
+std::mutex g_compilingMutex;
+int g_compiling = 0;
+} // namespace
+
+void setCompilingMark(std::filesystem::path file) {
+    g_compilingMark = std::move(file);
+}
+
 BuildNote::BuildNote(std::string what) : what_(std::move(what)), start_(std::chrono::steady_clock::now()) {
-    if (notes()) radiante::err() << "[Build] compiling " << what_ << memoryNow() << std::endl;
+    if (!notes()) return;
+    radiante::err() << "[Build] compiling " << what_ << memoryNow() << std::endl;
+    if (g_compilingMark.empty()) return;
+    const std::scoped_lock lock(g_compilingMutex);
+    g_compiling++;
+    std::ofstream(g_compilingMark, std::ios::trunc) << what_ << std::endl;
+    if (const char *crash = std::getenv("RADIANTE_COMPILE_CRASH"); crash != nullptr && what_.find(crash) != std::string::npos) {
+        std::_Exit(3);
+    }
 }
 
 BuildNote::~BuildNote() {
     if (!notes()) return;
+    if (!g_compilingMark.empty()) {
+        const std::scoped_lock lock(g_compilingMutex);
+        std::error_code ignored;
+        if (--g_compiling == 0) std::filesystem::remove(g_compilingMark, ignored);
+    }
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start_).count();
     radiante::err() << "[Build] compiled " << what_ << " in " << ms << " ms" << memoryNow() << std::endl;
 }

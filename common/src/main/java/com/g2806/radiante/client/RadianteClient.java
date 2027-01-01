@@ -327,7 +327,7 @@ public final class RadianteClient {
         Pipeline.reloadAllModuleEntries();
         // Only now: a failure above leaves the renderer out entirely rather than half set up.
         nativeLoaded = true;
-        LOGGER.info("Radiante native renderer loaded from {}", radianceDir);
+        LOGGER.info("Radiante native renderer loaded from {} (build {})", radianceDir, nativeBuild());
     }
 
     /** Ray tracing on or off, as the key binding and the settings screen switch it. */
@@ -476,6 +476,11 @@ public final class RadianteClient {
     }
 
     /** "sha256 size path" per line, for the files unpacked into the game folder. */
+    /** Another for each build of the renderer; the same where there is no list of them (a development run). */
+    public static String nativeBuild() {
+        return Integer.toHexString(new TreeMap<>(nativeHashes()).hashCode());
+    }
+
     private static void loadInstalledNatives() {
         installedNatives.clear();
         unpackedNatives = 0;

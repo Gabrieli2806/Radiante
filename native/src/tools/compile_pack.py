@@ -311,6 +311,12 @@ FLUX_LACKS = {"Float64", "RayTracingKHR", "RayTracingOpacityMicromapEXT", "Stora
 FLUX_MAX_EXPANDED = 12_000
 
 
+# How many arrays of constants looked up by a number only known as it runs each pass has, as tried on an Adreno 830 (Galaxy Z
+# Fold 7). Its driver cannot compile some long passes that have one ("relative address offset overflow"): two in surface.comp closed
+# the game at the start. So no other pass gets one, and these no more, before a phone has compiled it; comparisons do the same.
+TABLES_TRIED = {"air": 4, "over": 1, "sun": 4, "through": 4}
+
+
 def expanded_size(text):
     """Instructions a disassembled module comes to with every call in place."""
     own, calls, current, entry = {}, {}, None, None
@@ -338,7 +344,7 @@ def expanded_size(text):
     return size(entry)
 
 
-def flux_problem(spv, limit=FLUX_MAX_EXPANDED):
+def flux_problem(spv, limit=FLUX_MAX_EXPANDED, name=None, any_tables=False):
     """What keeps a compiled shader from a phone: not valid for Vulkan 1.3, or asking for something it lacks."""
     validate, disassemble = shutil.which("spirv-val"), shutil.which("spirv-dis")
     if validate:
@@ -351,6 +357,12 @@ def flux_problem(spv, limit=FLUX_MAX_EXPANDED):
         lacks = FLUX_LACKS & set(re.findall(r"OpCapability (\w+)", text))
         if lacks:
             return "asks the GPU for " + ", ".join(sorted(lacks))
+        pass_name = re.search(r"([a-z_]+)\.comp", name or Path(spv).name)
+        if pass_name and not any_tables:
+            tables = len(re.findall(r'OpName %\S+ "indexable', text))
+            tried = TABLES_TRIED.get(pass_name.group(1).removeprefix("world_flux_"), 0)
+            if tables > tried:
+                return f"{tables} arrays of constants looked up as it runs, {tried} tried on a phone (TABLES_TRIED)"
     optimizer = shutil.which("spirv-opt")
     if optimizer and disassemble:
         # Without what never runs.
@@ -376,6 +388,8 @@ def main():
     parser.add_argument("--set", action="append", default=[], metavar="ATTRIBUTE=VALUE")
     parser.add_argument("--max-size", type=int, default=FLUX_MAX_EXPANDED, metavar="INSTRUCTIONS",
                         help="how large a shader may be, for a phone")
+    parser.add_argument("--any-tables", action="store_true",
+                        help="let a pass have arrays of constants no phone has compiled (TABLES_TRIED), as a pack of its own may")
     parser.add_argument("--quiet", action="store_true", help="print only what fails and the count")
     args = parser.parse_args()
 
@@ -436,7 +450,7 @@ def main():
             failures += 1
             print(f"FAIL {label}")
             print((result.stdout + result.stderr).replace(temp, str(path)).strip())
-        elif problem := flux_problem(spv, args.max_size):
+        elif problem := flux_problem(spv, args.max_size, path.name, args.any_tables):
             failures += 1
             print(f"FAIL {label}\n{problem}")
         else:
