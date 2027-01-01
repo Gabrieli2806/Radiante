@@ -9,7 +9,7 @@ ordenador, con luz, sombras y reflejos trazados de verdad. **Todas las imágenes
 Galaxy Z Fold 7.
 
 > [!WARNING]
-> Es experimental. Solo se ha jugado a fondo en un teléfono, lo calienta bastante, y puede que no arranque en el tuyo.
+> Es experimental. Solo se ha jugado en dos teléfonos, los calienta bastante, y puede que no arranque en el tuyo.
 
 ## Qué necesitas
 
@@ -24,7 +24,7 @@ Galaxy Z Fold 7.
 | Teléfono | Chip | Resultado |
 |---|---|---|
 | Galaxy Z Fold 7 | Snapdragon 8 Elite (Adreno 830) | Funciona, cerrado y abierto. De ahí salen las imágenes |
-| Galaxy S23 Ultra | Snapdragon 8 Gen 2 (Adreno 740) | Con la 1.4.0 no: su driver rechaza los shaders. la versión siguiente a la 1.5.0 dibuja el mundo en él, todavía en pruebas |
+| Galaxy S23 Ultra | Snapdragon 8 Gen 2 (Adreno 740) | Funciona desde la versión siguiente a la 1.5.0, a unos 30 FPS, según un jugador. Su driver rechaza los shaders de la 1.4.0 |
 
 ¿Has probado otro? Cuéntanoslo en [Discord](https://discord.gg/DhBbAzugZ9), con tu `latest.log`.
 
@@ -104,6 +104,7 @@ Para ganar fotogramas:
 | `renderer not loaded` | El launcher guarda el juego en el almacenamiento compartido (mira arriba). Actualiza a la 1.5.0 o usa un launcher que lo guarde en su propia carpeta |
 | `the pipeline could not be built` | El driver del teléfono rechazó los shaders. Envía tu `latest.log`: dice cuál y por qué |
 | Los gráficos normales de Minecraft | El teléfono o el driver del launcher no tiene ray queries. Las líneas con `[Support]` del log dicen qué falta |
+| `trazado de rayos apagado en este dispositivo` | El driver del teléfono cerró el juego dos veces mientras preparaba los shaders, así que Radiante deja el trazado apagado. Mándanos el texto de esa pantalla |
 | El juego se cierra solo | Suele ser la memoria: cierra otras apps y baja la distancia de renderizado |
 
 El log es `logs/latest.log`, en la carpeta de la instancia. Cómo está hecho el renderizador del teléfono se explica en la

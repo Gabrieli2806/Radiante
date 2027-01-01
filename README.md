@@ -48,11 +48,12 @@ Exact versions: [Getting started](docs/en/getting-started.md).
 ## Android (experimental)
 
 The same jar runs on phones whose GPU traces rays, through a launcher that plays this Minecraft on the phone's own Vulkan
-driver. **So far it has been tried on one phone**, a Galaxy Z Fold 7 (Snapdragon 8 Elite); any other may work or not.
+driver. **So far it has been seen working on two phones**, a Galaxy Z Fold 7 (Snapdragon 8 Elite) and a Galaxy S23 Ultra
+(Snapdragon 8 Gen 2, from the version after 1.5.0 on); any other may work or not.
 
-- Phones have a ray tracer of their own, made for their GPUs. Computers do not use it, and phones do not use theirs.
+- The ray tracer is the computer's, Radiante Flux, with fewer rays to start with.
 - It aims at 30 FPS or more and the look of the computer's, with fewer rays: expect more noise and a softer picture.
-- Not there: parallax, volumetric clouds, footprints, frost on glass and light patterns under water. Shader packs work in part.
+- It starts light, and every setting of the ray tracer can be chosen. DLSS, FSR 3, XeSS, frame generation and HDR are not there.
 
 What it needs, and what to expect: [Android](docs/en/getting-started.md#android-experimental).
 

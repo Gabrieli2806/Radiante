@@ -8,7 +8,8 @@ ray queries give seven or more). Without them it gets Minecraft's own rendering.
 pipelines, it is taken for a phone (`TracingSupport::Phone`): the traced size is held down, settings start lower
 (`PhoneDefaults`) and heat is watched (`PhoneHeat`).
 
-Seen working on one phone, a Galaxy Z Fold 7 (Snapdragon 8 Elite, Adreno 830). Any other is untried.
+Seen working on two phones, a Galaxy Z Fold 7 (Snapdragon 8 Elite, Adreno 830) and a player's Galaxy S23 Ultra (Snapdragon 8 Gen 2,
+Adreno 740), both at about 30 frames a second. Any other is untried.
 
 ## The frame
 

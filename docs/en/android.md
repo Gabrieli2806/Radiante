@@ -9,7 +9,7 @@ computer, with real ray traced light, shadows and reflections. **Every picture o
 Fold 7.
 
 > [!WARNING]
-> It is experimental. It has only been played at length on one phone, it makes the phone hot, and it may not start on yours.
+> It is experimental. It has only been played on two phones, it makes the phone hot, and it may not start on yours.
 
 ## What you need
 
@@ -24,7 +24,7 @@ Fold 7.
 | Phone | Chip | Result |
 |---|---|---|
 | Galaxy Z Fold 7 | Snapdragon 8 Elite (Adreno 830) | Works, folded and open. Where the pictures come from |
-| Galaxy S23 Ultra | Snapdragon 8 Gen 2 (Adreno 740) | Not with 1.4.0: its driver refuses the shaders. the version after 1.5.0 draws the world on it, still being tested |
+| Galaxy S23 Ultra | Snapdragon 8 Gen 2 (Adreno 740) | Works from the version after 1.5.0 on, at about 30 FPS, as a player tells. Its driver refuses the shaders of 1.4.0 |
 
 Did you try another one? Tell us on [Discord](https://discord.gg/DhBbAzugZ9), with your `latest.log`.
 
@@ -103,6 +103,7 @@ For more frames:
 | `renderer not loaded` | The launcher keeps the game in shared storage (see above). Update to 1.5.0, or use a launcher that keeps it in its own folder |
 | `the pipeline could not be built` | The phone's driver refused the shaders. Send your `latest.log`: it says which one and why |
 | Minecraft's normal graphics | The phone or the launcher's driver has no ray queries. The lines with `[Support]` in the log say what is missing |
+| `ray tracing is off on this device` | The phone's driver closed the game twice while it prepared the shaders, so Radiante leaves ray tracing off. Send us the text on that screen |
 | The game closes by itself | Usually memory: close other apps and lower the render distance |
 
 The log is `logs/latest.log`, in the instance's folder. How the phone's renderer is made is in the [developer

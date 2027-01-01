@@ -50,13 +50,12 @@ Versiones exactas: [Primeros pasos](docs/es/primeros-pasos.md).
 ## Android (experimental)
 
 El mismo jar funciona en teléfonos cuya GPU traza rayos, con un launcher que ejecute este Minecraft sobre el driver de Vulkan
-del propio teléfono. **Por ahora solo se ha probado en un teléfono**, un Galaxy Z Fold 7 (Snapdragon 8 Elite); en otro puede
-ir o no.
+del propio teléfono. **Por ahora se ha visto funcionar en dos teléfonos**, un Galaxy Z Fold 7 (Snapdragon 8 Elite) y un
+Galaxy S23 Ultra (Snapdragon 8 Gen 2, desde la versión siguiente a la 1.5.0); en otro puede ir o no.
 
-- Los teléfonos tienen un trazador propio, hecho para sus GPUs. Los ordenadores no lo usan, ni los teléfonos el de ellos.
+- El trazador es el mismo del ordenador, Radiante Flux, con menos rayos al empezar.
 - Busca 30 FPS o más y el aspecto del ordenador con menos rayos: habrá más ruido y una imagen más suave.
-- No tiene parallax, nubes volumétricas, huellas, escarcha en el cristal ni dibujos de luz bajo el agua. Los paquetes de
-  shaders funcionan en parte.
+- Empieza ligero, y se puede elegir cualquier ajuste del trazador. No tiene DLSS, FSR 3, XeSS, generación de fotogramas ni HDR.
 
 Qué hace falta y qué esperar: [Android](docs/es/primeros-pasos.md#android-experimental).
 
