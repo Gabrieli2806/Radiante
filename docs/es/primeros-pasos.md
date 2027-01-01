@@ -33,7 +33,7 @@ pero están menos probados.
 
 ### Android (experimental)
 
-![Minecraft con Radiante en un teléfono: unas colinas por la mañana](../images/android/hills-morning.webp)
+![Minecraft con Radiante en un teléfono: cerezos sobre un barranco](../images/android/cherry-valley.webp)
 
 Radiante también funciona en teléfonos que trazan rayos por hardware (un Samsung Galaxy S23 o posterior, o uno con
 un chip equivalente), con un launcher que ejecute este Minecraft sobre el driver de Vulkan del propio teléfono. Qué necesitas, qué

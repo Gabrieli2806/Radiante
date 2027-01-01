@@ -33,7 +33,7 @@ less.
 
 ### Android (experimental)
 
-![Minecraft with Radiante on a phone: hills in the morning](../images/android/hills-morning.webp)
+![Minecraft with Radiante on a phone: cherry trees over a ravine](../images/android/cherry-valley.webp)
 
 Radiante also runs on phones that trace rays in hardware (a Samsung Galaxy S23 or newer, or one with an equivalent chip), through a launcher that plays this Minecraft on the phone's own Vulkan driver. What you need, which phones have been
 tried, how fast it is and what to do when it fails are in [Radiante on Android](android.md).

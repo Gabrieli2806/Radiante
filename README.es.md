@@ -49,6 +49,8 @@ Versiones exactas: [Primeros pasos](docs/es/primeros-pasos.md).
 
 ## Android (experimental)
 
+![Minecraft en un teléfono, con trazado de rayos: un río al atardecer](docs/images/android/river-sunset.webp)
+
 El mismo jar funciona en teléfonos cuya GPU traza rayos, con un launcher que ejecute este Minecraft sobre el driver de Vulkan
 del propio teléfono. **Es para un Samsung Galaxy S23 o posterior, o un teléfono con un chip equivalente**: un Snapdragon 8 Gen 2,
 Dimensity 9200 o Exynos 2200, o posterior. Está probado en dos, un Galaxy Z Fold 7 (Snapdragon 8 Elite) y un Galaxy S23 Ultra

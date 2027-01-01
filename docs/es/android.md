@@ -2,7 +2,7 @@
 
 # Radiante en Android (experimental)
 
-![Minecraft en un teléfono, con trazado de rayos: una montaña y un lago al atardecer, con el cielo reflejado en el agua](../images/android/coast-sunset.webp)
+![Minecraft en un teléfono, con trazado de rayos: un río entre abedules al atardecer, con el cielo reflejado en el agua](../images/android/river-sunset.webp)
 
 Radiante también funciona en teléfonos Android que trazan rayos por hardware. Es el mismo Minecraft Java y el mismo mod que en un
 ordenador, con luz, sombras y reflejos trazados de verdad. **Todas las imágenes de esta página se tomaron en un teléfono**, un
@@ -46,15 +46,29 @@ Estos dos. Los demás con un chip así deberían funcionar, pero nadie los ha pr
 
 La luz es la misma que en un ordenador: el sol y sus sombras, las lámparas, los reflejos en el agua, la lluvia, la lava y la niebla.
 
-![Una ladera verde por la mañana, con sombras largas y el humo de una fogata](../images/android/hills-morning.webp)
+Así es el juego mientras juegas, con los ajustes con los que empieza un teléfono:
 
-![El sol sobre el mar, reflejado en el agua](../images/android/sea-noon.webp)
+![El río al atardecer mientras se juega, con los primeros ajustes de un teléfono](../images/android/playing.webp)
 
-![Una antorcha que ilumina la hierba de noche](../images/android/torch-night.webp)
+Las demás se hicieron con el [Modo Foto](modo-foto.md), con la luz y los reflejos de Ultra. Todas menos el manglar y la lluvia tienen
+trazados todos los píxeles de la pantalla, que al teléfono le lleva alrededor de un minuto por imagen. Jugando traza una imagen más
+pequeña y la amplía, con menos detalle y algo de ruido.
 
-![Lluvia sobre un valle](../images/android/rain.webp)
+![Un lago en una taiga por la mañana, con el fondo visible a través del agua](../images/android/forest-lake.webp)
 
-![El Nether, iluminado por la lava y la piedra luminosa](../images/android/nether.webp)
+![Cerezos sobre un barranco, con una montaña nevada detrás](../images/android/cherry-valley.webp)
+
+![Icebergs al atardecer, con el sol reflejado en el mar](../images/android/icebergs.webp)
+
+![Un páramo al atardecer, con sombras largas sobre la arena](../images/android/badlands.webp)
+
+![Una rana sobre un nenúfar en un manglar, con el sol entre la bruma](../images/android/mangrove-frog.webp)
+
+![Una hoguera que ilumina un claro de noche](../images/android/campfire.webp)
+
+![Faroles bajo la lluvia, reflejados en el suelo mojado](../images/android/rain.webp)
+
+![El Nether, iluminado por la lava](../images/android/nether.webp)
 
 En un teléfono que se abre, se adapta a la pantalla y dibuja el mismo número de píxeles, así que va más o menos igual de rápido:
 
@@ -68,7 +82,7 @@ pulsado** un ajuste para leer qué hace sin cambiarlo. Si usas ratón o mando, d
 
 ![Ajustes de Radiante en un teléfono: la sección Calidad, con GSR 2 como escalador](../images/android/menu-quality.webp)
 
-![Ajustes de Radiante en un teléfono: la sección Otros, con el menú táctil activado](../images/android/menu-other.webp)
+![Ajustes de Radiante en un teléfono: la sección Extras, con los ajustes del tiempo](../images/android/menu-extras.webp)
 
 ## Velocidad y calor
 

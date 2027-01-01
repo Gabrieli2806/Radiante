@@ -47,6 +47,8 @@ Exact versions: [Getting started](docs/en/getting-started.md).
 
 ## Android (experimental)
 
+![Minecraft on a phone, ray traced: a river at sunset](docs/images/android/river-sunset.webp)
+
 The same jar runs on phones whose GPU traces rays, through a launcher that plays this Minecraft on the phone's own Vulkan
 driver. **It is for a Samsung Galaxy S23 or newer, or a phone with an equivalent chip**: a Snapdragon 8 Gen 2, Dimensity 9200 or
 Exynos 2200, or newer. It has been tested on two, a Galaxy Z Fold 7 (Snapdragon 8 Elite) and a Galaxy S23 Ultra (Snapdragon 8

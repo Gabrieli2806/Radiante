@@ -2,7 +2,7 @@
 
 # Radiante on Android (experimental)
 
-![Minecraft on a phone, ray traced: a mountain and a lake at sunset, with the sky mirrored in the water](../images/android/coast-sunset.webp)
+![Minecraft on a phone, ray traced: a river between birches at sunset, with the sky mirrored in the water](../images/android/river-sunset.webp)
 
 Radiante also runs on Android phones that trace rays in hardware. It is the same Minecraft Java and the same mod as on a
 computer, with real ray traced light, shadows and reflections. **Every picture on this page was taken on a phone**, a Galaxy Z
@@ -46,15 +46,29 @@ Did you try another one? Tell us on [Discord](https://discord.gg/DhBbAzugZ9), wi
 
 The light is the same as on a computer: the sun and its shadows, lamps, reflections in the water, rain, lava and fog.
 
-![A green hillside in the morning, with long shadows and smoke from a campfire](../images/android/hills-morning.webp)
+This is the game while you play, with the settings a phone starts with:
 
-![The sun over the sea, reflected in the water](../images/android/sea-noon.webp)
+![The river at sunset while playing, with a phone's first settings](../images/android/playing.webp)
 
-![A torch lighting the grass at night](../images/android/torch-night.webp)
+The rest were taken in [Photo Mode](photo-mode.md) at the light and reflections of Ultra. All but the mangrove and the rain have every
+pixel of the screen traced, which takes the phone about a minute a picture. Playing, it traces a smaller picture and enlarges it, with
+softer detail and some noise.
 
-![Rain over a valley](../images/android/rain.webp)
+![A lake in a taiga in the morning, with the bottom seen through the water](../images/android/forest-lake.webp)
 
-![The Nether, lit by lava and glowstone](../images/android/nether.webp)
+![Cherry trees over a ravine, with a snowy mountain behind](../images/android/cherry-valley.webp)
+
+![Icebergs at sunset, with the sun mirrored in the sea](../images/android/icebergs.webp)
+
+![Badlands at sunset, with long shadows on the sand](../images/android/badlands.webp)
+
+![A frog on a lily pad in a mangrove swamp, with the sun through the haze](../images/android/mangrove-frog.webp)
+
+![A campfire lighting a clearing at night](../images/android/campfire.webp)
+
+![Lanterns in the rain, mirrored in the wet ground](../images/android/rain.webp)
+
+![The Nether, lit by lava](../images/android/nether.webp)
 
 On a phone that opens, it adapts to the screen and draws the same number of pixels, so it runs about as fast:
 
@@ -68,7 +82,7 @@ what it does without changing it. If you use a mouse or a controller, turn off *
 
 ![Radiante's settings on a phone: the Quality section, with GSR 2 as the upscaler](../images/android/menu-quality.webp)
 
-![Radiante's settings on a phone: the Other section, with Touch-Friendly Menu on](../images/android/menu-other.webp)
+![Radiante's settings on a phone: the Extras section, with the weather's settings](../images/android/menu-extras.webp)
 
 ## Speed and heat
 
