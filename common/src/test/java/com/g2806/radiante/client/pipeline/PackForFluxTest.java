@@ -1,61 +1,48 @@
 package com.g2806.radiante.client.pipeline;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.HashSet;
-import java.util.Set;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Which packs Radiante Flux can draw, and which debug views it has. */
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/** Packs made for Radiante PT, the ray tracer before Radiante Flux: what of them is still drawn. */
 class PackForFluxTest {
 
-    private static void put(Path pack, String file) throws IOException {
-        Files.createDirectories(pack.resolve(file).getParent());
-        Files.writeString(pack.resolve(file), "");
+    /** They are read by nothing now, and the shader pack screen says so. */
+    @Test
+    void theFilesOfTheOldTracerAreToldApart() {
+        for (String file : List.of("pt/pt_bounce.glsl", "world/main/main_guides.glsl", "world/world.rgen")) {
+            assertTrue(ShaderPackLibrary.pathTracerFile(file), file);
+        }
+        for (String file : List.of("hooks/ray_origins.glsl", "common/block_light.glsl", "world/flux/finish.comp",
+            "mine/pt/noise.glsl", "pt/")) {
+            assertFalse(ShaderPackLibrary.pathTracerFile(file), file);
+        }
     }
 
     @Test
-    void aPackThatReplacesFilesOfThePathTracerIsNotForFlux(@TempDir Path folder) throws IOException {
-        put(folder, "hooks/ray_origins.glsl");
-        put(folder, "common/block_light.glsl");
-        put(folder, "world/flux/finish.comp");
-        put(folder, "mine/pt/noise.glsl");
-        assertFalse(ShaderPackLibrary.replacesPathTracer(folder));
-        put(folder, "pt/pt_bounce.glsl");
-        assertTrue(ShaderPackLibrary.replacesPathTracer(folder));
-        assertTrue(ShaderPackLibrary.pathTracerFile("world/main/main_guides.glsl"));
-        assertFalse(ShaderPackLibrary.pathTracerFile("pt/"));
+    void aPackWithATracerOfItsOwnNeedsTheOldOne() {
+        assertTrue(ShaderPackLibrary.needsPathTracer(json("{\"passes\": [{\"name\": \"world\", \"type\": \"ray_tracing\"}]}")));
+        assertFalse(ShaderPackLibrary.needsPathTracer(json("{\"passes\": [{\"name\": \"world\", \"type\": \"compute\"}]}")));
+        assertFalse(ShaderPackLibrary.needsPathTracer(json(
+            "{\"passes\": [{\"name\": \"world\", \"type\": \"ray_tracing\"}], \"ray_query\": {}}")));
+        assertEquals(ShaderPackManifest.MADE_FOR_PATH_TRACER, ShaderPackManifest.check(json(
+            "{\"extends\": \"radiante-pt@1\", \"requires\": {\"features\": [\"denoiser_signals\"]}}"), "1.6.0").key());
     }
 
     @Test
-    void aPackMaySayItIsWrittenForBoth() {
+    void aPackMaySayItIsWrittenForFlux() {
         assertTrue(ShaderPackManifest.writtenForFlux(JsonParser.parseString(
             "{\"requires\": {\"features\": [\"noise\", \"flux?\"]}}").getAsJsonObject()));
         assertFalse(ShaderPackManifest.writtenForFlux(JsonParser.parseString("{}").getAsJsonObject()));
         assertFalse(ShaderPackManifest.writtenForFlux(null));
     }
 
-    /** A view that is renamed or taken away in configs.json must not stay in the list of those Flux lacks. */
-    @Test
-    void theViewsFluxLacksAreViewsOfThePack() throws IOException {
-        Path config = Path.of("../native/src/shader/world/ray_tracing/internal/radiante-pt/configs.json");
-        JsonArray views = JsonParser.parseString(Files.readString(config)).getAsJsonObject().getAsJsonArray("debug_views");
-        Set<String> names = new HashSet<>();
-        for (JsonElement view : views) {
-            names.add(view.getAsJsonObject().get("name").getAsString());
-        }
-        Set<String> gone = new HashSet<>(FluxSettings.NO_DEBUG_VIEWS);
-        gone.removeAll(names);
-        assertEquals(Set.of(), gone);
+    private static JsonObject json(String text) {
+        return JsonParser.parseString(text).getAsJsonObject();
     }
 }

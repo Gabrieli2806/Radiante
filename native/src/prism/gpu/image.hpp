@@ -263,9 +263,6 @@ class DeviceLocalImage : public Image, public SharedObject<DeviceLocalImage> {
     VkFormat &vkFormat() override {
         return desc_.format;
     }
-    VkBuffer &vkStagingBuffer() {
-        return stagingBuffer_;
-    }
     VkImage &vkImage() override {
         return image_;
     }
@@ -317,14 +314,10 @@ class Sampler : public SharedObject<Sampler> {
     VkFilter vkSamplingMode() {
         return filter_;
     }
-    VkSamplerMipmapMode vkMipmapMode() {
-        return mipmapMode_;
-    }
 
   private:
     std::shared_ptr<Device> device_;
     VkFilter filter_;
-    VkSamplerMipmapMode mipmapMode_;
     VkSamplerAddressMode addressMode_;
     VkSampler sampler_ = VK_NULL_HANDLE;
 };

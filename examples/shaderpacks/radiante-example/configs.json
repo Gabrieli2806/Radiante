@@ -1,7 +1,7 @@
 {
     "radiante": {
         "display_name": "Radiante Example Pack",
-        "version": "2.1.0",
+        "version": "2.2.0",
         "author": "G2806",
         "links": {
             "homepage": "https://modrinth.com/project/radiante",
@@ -107,6 +107,20 @@
             "type": "float_range:0.5-3.0",
             "default_value": "1.5",
             "define": "EXAMPLE_NETHER_HAZE"
+        },
+        {
+            "name": "render_pipeline.module.ray_tracing.attribute.example_cloud_streets",
+            "type": "bool",
+            "default_value": "render_pipeline.true",
+            "define": "EXAMPLE_CLOUD_STREETS",
+            "description": "example.desc.cloud_streets"
+        },
+        {
+            "name": "render_pipeline.module.ray_tracing.attribute.example_waving_grass",
+            "type": "bool",
+            "default_value": "render_pipeline.true",
+            "define": "EXAMPLE_WAVING_GRASS",
+            "description": "example.desc.waving_grass"
         }
     ],
     "execution_post": {

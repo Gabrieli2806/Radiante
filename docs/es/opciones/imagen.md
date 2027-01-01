@@ -59,6 +59,7 @@ Algunas filas salen en gris con los valores por defecto, y el panel de la derech
 | **Bedrock** (por defecto) | Bedrock RTX | 100% | La curva propia de Bedrock RTX |
 | **Vívido** | ACES | 130% | Más contraste y color |
 
+<!-- compare -->
 | Natural | Bedrock | Vívido |
 |---|---|---|
 | ![Natural](../../images/compare/styles-natural.webp) | ![Bedrock](../../images/compare/styles-bedrock.webp) | ![Vívido](../../images/compare/styles-vivid.webp) |

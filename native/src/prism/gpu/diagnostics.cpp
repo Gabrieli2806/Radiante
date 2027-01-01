@@ -208,10 +208,6 @@ bool enableAftermath() {
 #endif
 }
 
-bool aftermathEnabled() {
-    return aftermath::g_on;
-}
-
 namespace {
 
 bool notes() {

@@ -1,3 +1,4 @@
+#include "prism/render/traced_size.hpp"
 #include "prism/render/gpu_profiler.hpp"
 #include "prism/render/modules/world/fsr_upscaler/fsr_upscaler_module.hpp"
 
@@ -299,6 +300,8 @@ void FSRUpscalerModule::resolveRenderResolution() {
     } else {
         getRenderResolution(displayWidth_, displayHeight_, qualityMode_, &renderWidth_, &renderHeight_);
     }
+    // FSR takes anything down to a third of the output. Snapdragon GSR's images are made for one size.
+    if (!usesSnapdragonGsr()) traced_size::allow({(displayWidth_ + 2) / 3, (displayHeight_ + 2) / 3});
 }
 
 bool FSRUpscalerModule::cameraCut(const glm::vec3 &position, const glm::vec3 &direction) {
@@ -363,7 +366,7 @@ void FSRUpscalerModuleContext::recordBlit(gpu::CommandBuffer &commandBuffer) {
         {color, gpu::ImageUsage::TransferSrc},
         {output, gpu::ImageUsage::TransferDst, 0, true},
     });
-    upscaler::blitScaled(commandBuffer, *color, *output);
+    upscaler::blitScaled(commandBuffer, *color, *output, traced_size::now());
 
     // Handed on in GENERAL, as FSR leaves it.
     commandBuffer.sync({{output, gpu::ImageUsage::General}});
@@ -382,10 +385,10 @@ void FSRUpscalerModuleContext::recordDepthConversion(FSRUpscalerModule &module,
     });
 
     const DepthConversionPushConstants constants{
-        kCameraNear, kCameraFar, module.renderWidth_, module.renderHeight_, jitter.x, jitter.y,
+        kCameraNear, kCameraFar, traced_size::now().width, traced_size::now().height, jitter.x, jitter.y,
     };
     upscaler::recordPass(commandBuffer, frame_.depthTable, module.depthConversionPipeline_, constants,
-                         module.renderWidth_, module.renderHeight_);
+                         traced_size::now().width, traced_size::now().height);
 }
 
 void FSRUpscalerModuleContext::recordFsr(FSRUpscalerModule &module,
@@ -406,8 +409,10 @@ void FSRUpscalerModuleContext::recordFsr(FSRUpscalerModule &module,
     upscale.depth = {frame_.deviceDepth->vkImage(), frame_.deviceDepth->vkFormat()};
     upscale.motionVectors = {frame_.fsrMotionVectors->vkImage(), frame_.fsrMotionVectors->vkFormat()};
     upscale.output = {output->vkImage(), output->vkFormat()};
-    upscale.renderWidth = module.renderWidth_;
-    upscale.renderHeight = module.renderHeight_;
+    upscale.inputWidth = module.renderWidth_;
+    upscale.inputHeight = module.renderHeight_;
+    upscale.renderWidth = traced_size::now().width;
+    upscale.renderHeight = traced_size::now().height;
     upscale.displayWidth = module.displayWidth_;
     upscale.displayHeight = module.displayHeight_;
     // FSR takes the camera's offset, the opposite of the jitter the rays are traced with.
@@ -471,7 +476,7 @@ void FSRUpscalerModuleContext::recordAuxiliaryUpscales(FSRUpscalerModule &module
 
     upscaler::recordGuideUpscales(commandBuffer, frame_.descriptorTable, module.firstHitDepthUpscalePipeline_,
                                   module.motionUpscalePipeline_, module.normalRoughnessUpscalePipeline_,
-                                  module.renderWidth_, module.renderHeight_, module.displayWidth_,
+                                  traced_size::now().width, traced_size::now().height, module.displayWidth_,
                                   module.displayHeight_);
 }
 

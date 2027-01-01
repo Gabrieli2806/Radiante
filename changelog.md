@@ -2,6 +2,37 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+- Radiante Flux is now the only ray tracer. Radiante PT, the old one, is gone, and with it the Ray Tracer row, the NRD denoiser and the settings that only did something there. If you had chosen it, Radiante opens with Flux and keeps the rest of your settings. The renderer's file is 40 % smaller.
+- Shader packs keep working where they use hooks, settings, textures and passes of their own. A pack that changed files of Radiante PT is drawn without those changes, and Shader Packs says so. A pack with a ray tracing pipeline of its own, or that needs `denoiser_signals`, cannot be used any more ([what to change](docs/en/shader-packs.md)).
+- See-through Parallax Edges is gone from Performance: only Radiante PT drew it, and with Radiante Flux it did nothing.
+- Photo Mode no longer has Denoiser, whose Off took a picture of Radiante PT's paths with nothing cleaned.
+- Mirrors reflect each other: in a room of iron or gold, or between two mirrors, a reflection goes on through three more of them, and up to eight with Mirror Reflections, in Quality. They were painted in one flat colour (#106).
+- The light of a lamp walled in with solid blocks no longer shows as a faint glow at the foot of the wall beside it (#105).
+- Lamp Glow, in Lighting: how bright glowing blocks look in the dark, up to four times as now, with their halo. The light they cast, and the look by day, stay (#96).
+- With a LabPBR resource pack, armour trims reflect like what they are made of: gold, iron, copper and netherite as metal, diamond, emerald, amethyst and quartz as polished gems. A pack can bring its own maps, `_s` and `_n` next to the pattern (`textures/trims/entity/humanoid/silence_s.png`) (#100).
+- HDR Output also works where the system offers HDR10 and not scRGB, as GNOME on Linux does. The F3 screen says which of the two is in use (#102).
+- Radiante downloads nothing. DLSS is always the one that comes with your NVIDIA driver, so the DLSS Version row and the downloads are gone. If you had downloaded DLSS and it no longer shows, update your graphics driver.
+- Black sky and entities, flickering, and a world in bright green and blue rubbish on NVIDIA cards whose driver is older than DLSS asks for are gone (#94). DLSS was refused by the driver and Radiante showed a picture nobody had drawn. The game now goes on with another upscaler, says that the driver has to be updated, and does not try again until it is; DLSS is back with your settings after the update. The same goes for DLSS that stops drawing while you play, and when nothing can be built the world is drawn by Minecraft.
+- To use a newer DLSS than your driver's, put NVIDIA's files in `radiante/dlss-custom` ([how](docs/en/upscalers.md)). Without them, DLSS needs a driver that brings Ray Reconstruction.
+- Automatic Resolution, in Quality: pick a frame rate, and the render resolution goes down where the GPU does not reach it and back up where it does, without the pause a change of mode has. Off by default (#22).
+- Snow settles on animals, monsters and players that stand in the snowfall, on their heads and backs, and is shaken off by a run or a blow. Snow on Creatures, in Extras (#73).
+- Snow lies on chests and the other blocks Minecraft draws as entities, as on any block (#73).
+- Dust in Sunlight, in Extras: fine dust drifts in the shafts of sun in caves and dark rooms. Off by default (#110).
+- For shader pack authors: a hook for the shape of the volumetric clouds (`hooks/cloud_shape.glsl`), one for how the wind moves each kind of plant (`hooks/wind.glsl`), and `radiante/v1/material.glsl`, LabPBR and Bedrock RTX materials in one struct (#107).
+- Find Packs, in Shader Packs, opens the list of packs for Radiante (#107).
+- Heat Haze, in Extras: the air over lava, fire and campfires shimmers and bends what is behind it. Off by default (#109).
+- Fireflies, in Extras: at night, small groups over the grass and water of forests and swamps, and round firefly bushes, each lighting what is near it. Off by default (#108).
+- Frame generation works with HDR Output, in scRGB and in HDR10. Turning one on turned the other off (#27).
+- The DLSS frame generation in NVIDIA's driver (310.2.1 in 621.47) is too old to be used, so FSR's takes its place, at the same 2x. For DLSS's, put NVIDIA's files in `radiante/dlss-custom`. A frame generation that fails several times in a row gives way to the other by itself.
+- XeSS shows once you put Intel's `libxess.dll` in the `radiante` folder yourself ([how](docs/en/upscalers.md)).
+- The `/radiante` chat commands are gone. What they did is in Radiante's settings, in Debug, which shows while Advanced is on: the debug views, checking and reloading the shader pack in use, the showcase, the gallery of every block and the biome tour.
+- The showcase, the block gallery and the biome tour open from the title screen, each in a creative world of its own that Radiante makes the first time. They no longer build in, or move you through, a world of yours. Inside, Debug takes you to a room or a biome, and Build It Again puts the gallery back as it was.
+- The showcase no longer drops items or leaves pieces out: every block has what it holds on to, all rooms are built however short the render distance, and the waterfall stays in its pool. In the gallery of every block each one stands on what it needs (flowers on grass, wall torches on a wall, doors with both halves), so leaves no longer wither and ice no longer melts over its neighbours. Light Blocks has nine more lights.
+- The jar no longer has the tools Radiante is tested with by scripts.
+- On Android, Radiante's shaders work out addresses in memory in a way the driver of the Galaxy S23 Ultra (Adreno 740) draws right.
+
 ## [1.5.0] - 2026-12-30
 
 - A quality level looks the same on a phone as on a computer: fog, clouds, reflections, textures and light are set alike. Medium kept the Volumetric Fog on Android and turned it off on a computer. Only the render distance and the size the picture is drawn at stay lower on a phone. To get it, choose your level again.

@@ -57,7 +57,6 @@ class Textures : public SharedObject<Textures> {
 
     // Null for an id that is not allocated or has no image yet.
     std::shared_ptr<gpu::DeviceLocalImage> texture(uint32_t id);
-    std::shared_ptr<gpu::Sampler> sampler(uint32_t id);
 
     // Where the emissive texels of each texture are, for the light lists of chunk and entity builds; null while chunk
     // emission is not collected.

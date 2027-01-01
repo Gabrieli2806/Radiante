@@ -19,10 +19,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 /**
- * The page of the shader pack in use, when it is not Radiante PT: the settings the pack declares itself (the ones
- * Radiante PT does not have), under the pack's name and icon in the sidebar. Its presets come first, then the
+ * The page of the shader pack in use, when it is not radiante-pt: the settings the pack declares itself (the ones
+ * radiante-pt does not have), under the pack's name and icon in the sidebar. Its presets come first, then the
  * settings without a group, then a heading per group; advanced settings show only with Advanced on, settings whose
- * {@code visible_when} does not hold are left out, and the description and cost are the pack's. Radiante PT's own
+ * {@code visible_when} does not hold are left out, and the description and cost are the pack's. radiante-pt's own
  * settings stay on Radiante's pages. What the keys mean is {@link ShaderPackSettings}'s; rows are staged with the
  * advanced options ({@link AdvancedOptions#key}), so Apply builds or pushes them live like any other setting.
  */
@@ -41,7 +41,7 @@ final class PackSettingsPage {
     }
 
     /**
-     * The page, or null when the pack in use is Radiante PT or declares nothing of its own. {@code staged} holds the
+     * The page, or null when the pack in use is radiante-pt or declares nothing of its own. {@code staged} holds the
      * values changed and not applied yet, by {@link AdvancedOptions#key}; {@code relayout} lays the screen out again
      * (once the mouse is let go) after a change that shows or hides rows or picks a preset.
      */
@@ -52,7 +52,7 @@ final class PackSettingsPage {
         }
         ShaderPackSettings settings = PipelineShaderPack.shaderPackSettings();
         Map<String, String> values = PipelineSettings.moduleValues(MODULE);
-        // Rows only for what the renderer actually loaded: a pack that failed to load leaves Radiante PT's values.
+        // Rows only for what the renderer actually loaded: a pack that failed to load leaves radiante-pt's values.
         List<ShaderPackSettings.Attribute> loaded = new ArrayList<>();
         for (ShaderPackSettings.Attribute attribute : settings.attributes()) {
             if (values.containsKey(attribute.name())) {

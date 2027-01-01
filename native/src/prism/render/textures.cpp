@@ -24,7 +24,7 @@ constexpr size_t STAGING_BLOCK_SIZE = 1024 * 1024;
 // Staging blocks kept for reuse once their flush has finished; beyond this they are released.
 constexpr size_t SPARE_STAGING_LIMIT = 32ull * 1024 * 1024;
 
-// Everything that may read a texture after a flush: the hit shaders while tracing, the other modules' raster and
+// Everything that may read a texture after a flush: the ray tracing passes, the other modules' raster and
 // compute passes, and the next flush's copies.
 VkPipelineStageFlags2 textureReaders() {
     return VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT |
@@ -279,12 +279,6 @@ std::shared_ptr<gpu::DeviceLocalImage> Textures::texture(uint32_t id) {
     auto framework = this->framework();
     std::scoped_lock lock(mutex_, framework->recreateMtx());
     return id < entries_.size() ? entries_[id].image : nullptr;
-}
-
-std::shared_ptr<gpu::Sampler> Textures::sampler(uint32_t id) {
-    auto framework = this->framework();
-    std::scoped_lock lock(mutex_, framework->recreateMtx());
-    return id < entries_.size() ? entries_[id].sampler : nullptr;
 }
 
 // Only this object's lock: chunk builds ask for the emission while holding the chunks' lock, which a frame takes

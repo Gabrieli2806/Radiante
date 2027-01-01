@@ -43,7 +43,7 @@ float fluxWaterCounts(float distance) {
 }
 
 // The water round the camera where neither a pack nor the biome says what it takes and scatters (waterMediumActive): the view
-// fades into a colour over a distance, which a pack may change (hooks/underwater_fog.glsl). As world/main/main_fog.glsl.
+// fades into a colour over a distance, which a pack may change (hooks/underwater_fog.glsl).
 void fluxWaterFog(inout FluxView view, float distance, float open, inout vec3 shown) {
     bool biome = skyUBO.waterFog.a > 0.5;
     float visibility = biome ? skyUBO.waterFog.a : UNDERWATER_VISIBILITY;

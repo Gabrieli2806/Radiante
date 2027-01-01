@@ -1,7 +1,6 @@
 package com.g2806.radiante.client.render;
 
 import com.g2806.radiante.client.RadianteClient;
-import com.g2806.radiante.client.hdr.HdrDisplay;
 import com.g2806.radiante.client.option.Options;
 import com.g2806.radiante.client.proxy.vulkan.FrameGenerationProxy;
 import com.g2806.radiante.client.proxy.vulkan.RendererProxy;
@@ -32,15 +31,21 @@ public final class FrameGeneration {
     }
 
     /**
-     * True while frames are being generated. Off with HDR output, which presents its own way, and while ray tracing
-     * is off: the game's own picture has none of the motion and depth frame generation works from, and turning ray
+     * True while frames are being generated. Off while ray tracing is off: the game's own picture has none of the motion and depth frame generation works from, and turning ray
      * tracing back on with frame generation still running lost the device (Before / After's Radiante Off / On, the
      * toggle key).
      */
     public static boolean isActive() {
-        return active && !HdrDisplay.isActive() && !com.g2806.radiante.client.photo.PhotoMode.isActive()
+        return active && !com.g2806.radiante.client.photo.PhotoMode.isActive()
             && RadianteRenderer.isRayTracingEnabled();
     }
+
+    /** Whether DLSS generates the frames: in HDR it takes them in HDR10 only, and the window has to be in it. */
+    public static boolean usesDlss() {
+        return active && dlss;
+    }
+
+    private static boolean dlss;
 
     /** How many frames this GPU can generate per rendered one; 0 when it cannot. */
     public static int maxGeneratedFrames() {
@@ -107,24 +112,14 @@ public final class FrameGeneration {
     public static void setGeneratedFrames(int generatedFrames) {
         applyBackend();
         int frames = Options.frameGeneration ? Math.max(0, Math.min(generatedFrames, maxGeneratedFrames())) : 0;
-        requestedFrames = frames;
-        pushGeneratedFrames();
-        active = frames > 0;
-    }
-
-    /**
-     * Hands the renderer the frames to generate: none while HDR output runs, which presents its own way, so it does
-     * not keep the world frame's images for a generation that never comes. Called again when HDR starts or stops.
-     */
-    public static void pushGeneratedFrames() {
         try {
-            RendererProxy.setGeneratedFrames(HdrDisplay.isActive() ? 0 : requestedFrames);
+            RendererProxy.setGeneratedFrames(frames);
         } catch (UnsatisfiedLinkError e) {
             // No renderer: nothing to tell.
         }
+        active = frames > 0;
+        dlss = active && "DLSS".equals(backendName());
     }
-
-    private static volatile int requestedFrames;
 
     /** Called when the swapchain is (re)built. */
     public static void noteSwapchainConfigured() {

@@ -8,7 +8,7 @@ const uint ALPHA_MODE_OPAQUE = 0u;
 const uint ALPHA_MODE_CUTOUT = 1u;
 const uint ALPHA_MODE_TRANSPARENT = 2u;
 // Thin see-through geometry that has to stay visible, such as smoke or a server's half-clear item textures. What the
-// camera sees of it is laid over what is behind by its alpha (a veil, below). For other rays the any-hit shader keeps a
+// camera sees of it is laid over what is behind by its alpha (a veil, below). For other rays the shader keeps a
 // hit with a probability equal to alpha, and a kept hit is then shaded like an opaque surface; treated as ordinary
 // transparency it would be shaded as clear glass and disappear.
 const uint ALPHA_MODE_STOCHASTIC = 9u;
@@ -18,12 +18,12 @@ const uint ALPHA_MODE_STOCHASTIC = 9u;
 const uint ALPHA_MODE_DECAL = 10u;
 
 // Additive layers (vanilla's glowing eyes on endermen, spiders and phantoms). Added on top of what is behind, so
-// black texels have no effect. The any-hit shader keeps only texels that carry some colour; a kept hit is shaded
+// black texels have no effect. The shader keeps only texels that carry some colour; a kept hit is shaded
 // opaque and casts no shadow.
 const uint ALPHA_MODE_ADDITIVE = 11u;
 
 // Frost on glass (GlassFrost on the Java side): a pixel of it is there once the snow has grown the frost as far as its
-// rank, which the vertex's glow holds (the frost does not glow). The any-hit shaders decide; it is shaded as cut-out.
+// rank, which the vertex's glow holds (the frost does not glow). The test of a hit decides; it is shaded as cut-out.
 const uint ALPHA_MODE_GLASS_FROST = 12u;
 
 // How much of the frost on glass has grown, 0 to 1, from the snow's wetness (RainExposure): it follows the snow in as
@@ -39,16 +39,6 @@ float glassFrostGrowth(float snowWetness) {
 // VEIL_SOLID up there is next to nothing to see through it, and it is taken for solid.
 const float VEIL_CLEAR = 0.05;
 const float VEIL_SOLID = 0.9;
-// Each veil costs the view a ray more, of the few it has (VPT_PRIMARY_TRACE_STEP_LIMIT): after this many steps the ones
-// further on are kept at random. Of particles (thin) only the nearest: a cloud of smoke is many of them deep, each with
-// its lights' shadow rays, and little is left to see behind the first.
-uint veilMaxSteps(bool thin) { return thin ? 1u : 5u; }
-// What a surface without a material of its own reflects seen straight on.
-const float VEIL_F0 = 0.04;
-
-bool alphaModeIsVeil(uint alphaMode) {
-    return alphaMode == ALPHA_MODE_STOCHASTIC || alphaMode == ALPHA_MODE_DECAL;
-}
 
 // The share of a crack's texel that shows: vanilla's dst * src * 2 leaves the block as it is at mid grey.
 float decalAlpha(float alpha, vec3 texel) {
@@ -57,24 +47,5 @@ float decalAlpha(float alpha, vec3 texel) {
 
 // Cutout surfaces (leaves, grass) are solid where alpha reaches this and absent elsewhere.
 const float CUTOUT_ALPHA_THRESHOLD = 0.5;
-
-// The coverage a surface is shaded with. Opaque is always fully covered; the hit-or-miss modes (stochastic, decal,
-// additive) were already decided in the any-hit shader, so anything barely visible that got through is treated as
-// a full hit; cutout snaps at the threshold; plain transparency keeps its alpha.
-float resolveSurfaceAlpha(float alpha, uint alphaMode) {
-    alpha = clamp(alpha, 0.0, 1.0);
-
-    if (alphaMode == ALPHA_MODE_OPAQUE) { return 1.0; }
-
-    if (alphaMode == ALPHA_MODE_STOCHASTIC || alphaMode == ALPHA_MODE_DECAL || alphaMode == ALPHA_MODE_ADDITIVE) {
-        return alpha >= 0.05 ? 1.0 : 0.0;
-    }
-
-    if (alphaMode == ALPHA_MODE_CUTOUT) {
-        return alpha >= CUTOUT_ALPHA_THRESHOLD ? 1.0 : 0.0;
-    }
-
-    return alpha;
-}
 
 #endif

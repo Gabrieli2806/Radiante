@@ -26,14 +26,15 @@ JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_proxy_vulkan_HdrProxy_
                                                                                         jfloat paperWhiteNits,
                                                                                         jfloat peakNits,
                                                                                         jboolean flipY,
-                                                                                        jboolean debugView) {
+                                                                                        jboolean debugView,
+                                                                                        jboolean generate) {
     return jni::boolean(jni::guard("[HDR] compose", false, [&] {
         return HdrOutput::instance().compose(
             jni::as<VkCommandBuffer>(commandBuffer), jni::as<VkImage>(minecraftImage),
             static_cast<VkImageLayout>(minecraftLayout), static_cast<VkFormat>(minecraftFormat),
             static_cast<uint32_t>(width), static_cast<uint32_t>(height), jni::as<VkImage>(swapchainImage),
             static_cast<uint32_t>(swapchainWidth), static_cast<uint32_t>(swapchainHeight), paperWhiteNits, peakNits,
-            jni::isTrue(flipY), jni::isTrue(debugView));
+            jni::isTrue(flipY), jni::isTrue(debugView), jni::isTrue(generate));
     }));
 }
 
@@ -49,6 +50,10 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_HdrProxy_setT
     jni::guard("[HDR] setTarget", [&] {
         HdrOutput::instance().setTarget(jni::isTrue(active), paperWhiteNits, peakNits);
     });
+}
+
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_HdrProxy_setHdr10(JNIEnv *, jclass, jboolean hdr10) {
+    jni::guard("[HDR] setHdr10", [=] { HdrOutput::instance().setHdr10(jni::isTrue(hdr10)); });
 }
 
 JNIEXPORT void JNICALL Java_com_g2806_radiante_client_proxy_vulkan_HdrProxy_setWorldDimmed(JNIEnv *,

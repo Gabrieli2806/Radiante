@@ -1,6 +1,5 @@
 #include "prism/render/modules/world/dlss/ngx_answers.hpp"
 
-#include "prism/render/modules/world/dlss/dlss_module.hpp"
 #include "prism/render/renderer.hpp"
 
 #include <volk.h>
@@ -31,12 +30,14 @@ std::string keyFor(VkPhysicalDevice physicalDevice) {
     key << "1 " << std::hex << properties.vendorID << ' ' << properties.deviceID << ' ' << properties.driverVersion;
     // The renderer itself: another build may ask for other features.
     key << ' ' << __DATE__ << ' ' << __TIME__;
-    // Which DLSS NGX was asked with: the driver's and the downloaded one do not offer the same.
-    key << (DLSSModule::usesDriver() ? " driver" : " downloaded");
     std::error_code error;
     std::vector<std::string> libraries;
-    for (const auto &entry : std::filesystem::directory_iterator(Renderer::folderPath / "dlss", error)) {
-        const std::string name = entry.path().filename().string();
+    const std::filesystem::directory_iterator end;
+    for (std::filesystem::directory_iterator at(customFolder(), error); !error && at != end; at.increment(error)) {
+        const std::filesystem::directory_entry &entry = *at;
+        // As UTF-8: string() throws on Windows for a name the system's code page does not have.
+        const std::u8string utf8 = entry.path().filename().u8string();
+        const std::string name(utf8.begin(), utf8.end());
         if (!name.starts_with("nvngx") && !name.starts_with("libnvidia-ngx")) continue;
         std::error_code ignored;
         const auto written = entry.last_write_time(ignored).time_since_epoch().count();
@@ -52,7 +53,8 @@ std::string keyFor(VkPhysicalDevice physicalDevice) {
 void save() {
     std::error_code error;
     std::filesystem::create_directories(file().parent_path(), error);
-    const std::filesystem::path fresh = file().string() + ".tmp";
+    std::filesystem::path fresh = file();
+    fresh += ".tmp";
     {
         std::ofstream stream(fresh, std::ios::trunc);
         stream << g_key << '\n';
@@ -63,6 +65,10 @@ void save() {
 }
 
 } // namespace
+
+std::filesystem::path customFolder() {
+    return Renderer::folderPath / "dlss-custom";
+}
 
 void open(VkPhysicalDevice physicalDevice) {
     std::scoped_lock lock(g_mutex);

@@ -19,13 +19,13 @@ import java.util.regex.Pattern;
 
 /**
  * What a shader pack says about its settings page, read from its own {@code configs.json} (not the one merged with
- * Radiante PT's): the extra keys of its attributes ({@code group}, {@code order}, {@code advanced},
+ * radiante-pt's): the extra keys of its attributes ({@code group}, {@code order}, {@code advanced},
  * {@code description}, {@code performance_impact}, {@code step}, {@code visible_when}) and its {@code presets}.
  * Every key is optional and the renderer ignores them all; a key with a value of the wrong kind
  * is dropped with a warning, never the pack. No game classes here, so the rules are unit tested
  * ({@code ShaderPackSettingsTest}).
  *
- * <p>The pack's own attributes are the ones it declares that Radiante PT does not have: those get the pack's page.
+ * <p>The pack's own attributes are the ones it declares that radiante-pt does not have: those get the pack's page.
  * An entry that only changes one of Radiante PT's attributes (a new default) leaves it where Radiante's settings show
  * it.
  */
@@ -133,7 +133,7 @@ public final class ShaderPackSettings {
     }
 
     /**
-     * Reads the settings keys of a pack's {@code configs.json}. {@code baseNames} are Radiante PT's attribute names,
+     * Reads the settings keys of a pack's {@code configs.json}. {@code baseNames} are radiante-pt's attribute names,
      * which are not the pack's own.
      */
     public static ShaderPackSettings parse(JsonObject root, Set<String> baseNames) {
@@ -301,7 +301,7 @@ public final class ShaderPackSettings {
                 continue;
             }
             String name = fullName(entry.getKey());
-            // Only the pack's own settings: Radiante PT's have rows of their own on Radiante's pages.
+            // Only the pack's own settings: radiante-pt's have rows of their own on Radiante's pages.
             if (!ownNames.contains(name)) {
                 warnings.add(where + entry.getKey() + " is not one of the pack's own settings");
                 continue;

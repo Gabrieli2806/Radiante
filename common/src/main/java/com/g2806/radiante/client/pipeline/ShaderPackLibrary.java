@@ -22,7 +22,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * The shader packs a player can choose: the built-in Radiante PT, the other packs that come with Radiante
+ * The shader packs a player can choose: the built-in radiante-pt, the other packs that come with Radiante
  * ({@link #BUILT_IN_EXTRAS}), and every pack in {@code radiante/shaderpacks/}, a
  * zip or a folder with {@code configs.json} at its top. Radiante's own folder rather than the game's
  * {@code shaderpacks/}: Iris and OptiFine read that one, and their packs are a different format that would only show
@@ -43,17 +43,18 @@ public final class ShaderPackLibrary {
     private static final String CONFIG = "configs.json";
     /** Icons larger than this are not read: a pack's icon is drawn at 32 pixels. */
     private static final long LARGEST_ICON = 1024 * 1024;
-    /** A pack's configs.json and lang files larger than this are not read; Radiante PT's own is under 100 KB. */
+    /** A pack's configs.json and lang files larger than this are not read; radiante-pt's own is under 100 KB. */
     private static final long LARGEST_CONFIG = 8 * 1024 * 1024;
 
     /**
      * One pack. {@code path} is what the pipeline stores ({@code shaderpacks/<name>}); {@code problem} is the
      * translation key of why the pack cannot be used as it is, with {@code problemDetail} as its argument (null when
-     * nothing is wrong that can be seen without loading it).
+     * nothing is wrong that can be seen without loading it). {@code partlyDrawn}: some of its files are for the ray
+     * tracer Radiante had before Flux, and do nothing.
      */
     public record Entry(String path, String fileName, String displayName, String version, String author,
                         String description, String license, String apiVersion, byte[] icon, String problem,
-                        String problemDetail, boolean builtIn, boolean ownDenoiser, ShaderPackInfo info) {
+                        String problemDetail, boolean builtIn, boolean partlyDrawn, ShaderPackInfo info) {
     }
 
     /** The page a pack may bring about itself, and how large it and a picture on it may be. */
@@ -62,7 +63,7 @@ public final class ShaderPackLibrary {
     private static final long LARGEST_PICTURE = 4 * 1024 * 1024;
 
     /**
-     * The packs besides Radiante PT that come with Radiante, as the pipeline stores them: the native build zips them
+     * The packs besides radiante-pt that come with Radiante, as the pipeline stores them: the native build zips them
      * from {@code examples/shaderpacks/} next to radiante-pt.zip (PRISM_BUILT_IN_EXTENDING_PACKS), and the mod
      * copies them out with it at every start, so they cannot be deleted or left stale. They extend radiante-pt and
      * are otherwise ordinary packs: their own settings page, presets and settings file.
@@ -151,7 +152,7 @@ public final class ShaderPackLibrary {
     }
 
     /**
-     * The built-in packs first (Radiante PT, then the others that come with Radiante), then the folder's packs by
+     * The built-in packs first (radiante-pt, then the others that come with Radiante), then the folder's packs by
      * name. Reads every pack's manifest: call it sparingly.
      */
     public static List<Entry> scan() {
@@ -193,9 +194,9 @@ public final class ShaderPackLibrary {
             Entry read = read(zip, stored, true);
             return new Entry(read.path(), read.fileName(), read.displayName(), read.version(), "Radiante",
                 read.description(), read.license() != null ? read.license() : "GPL-3.0", read.apiVersion(),
-                read.icon(), read.problem(), read.problemDetail(), true, read.ownDenoiser(), read.info());
+                read.icon(), read.problem(), read.problemDetail(), true, read.partlyDrawn(), read.info());
         }
-        return new Entry(stored, "radiante-pt.zip", "Radiante PT", null, "Radiante", null, "GPL-3.0", null, null,
+        return new Entry(stored, "radiante-pt.zip", "Radiante Flux", null, "Radiante", null, "GPL-3.0", null, null,
             null, null, true, false, ShaderPackInfo.NONE);
     }
 
@@ -205,7 +206,7 @@ public final class ShaderPackLibrary {
         return zip != null && Files.isRegularFile(zip) ? read(zip, stored, true) : null;
     }
 
-    /** Whether a stored path names a pack that comes with Radiante: Radiante PT or one of {@link #BUILT_IN_EXTRAS}. */
+    /** Whether a stored path names a pack that comes with Radiante: radiante-pt or one of {@link #BUILT_IN_EXTRAS}. */
     public static boolean isBuiltIn(String stored) {
         if (samePack(stored, PipelineShaderPack.builtInShaderPackPath())) {
             return true;
@@ -234,7 +235,7 @@ public final class ShaderPackLibrary {
 
     /**
      * What the pack at a stored path says about its settings page ({@link ShaderPackSettings}); {@code NONE} for the
-     * built-in pack and for a pack that cannot be read. Read again only when the pack or Radiante PT changes on disk:
+     * built-in pack and for a pack that cannot be read. Read again only when the pack or radiante-pt changes on disk:
      * the settings screen asks several times a frame.
      */
     public static synchronized ShaderPackSettings settings(String stored) {
@@ -342,33 +343,12 @@ public final class ShaderPackLibrary {
     }
 
     /**
-     * Whether the pack at a stored path has a frame for Radiante Flux: one of its own ({@code ray_query}), or Radiante
-     * PT's, which a pack that extends it gets. Not where such a pack replaces files that only the path tracer reads: in
-     * Flux it would do nothing, without a word, so Radiante PT draws it unless it says it is written for both. True for a
-     * pack that cannot be read, as the renderer then uses its own.
+     * Whether a pack brings files of Radiante PT, the ray tracer before Radiante Flux, without saying it is written for
+     * Flux: nothing reads them now. The rest of the pack is drawn, and the shader pack screen says that part of it is not.
      */
-    static boolean hasFluxFrame(String stored) {
-        if (isBuiltIn(stored) || RadianteClient.radianceDir == null) {
-            return true;
-        }
-        try {
-            Path pack = resolve(stored);
-            JsonObject root = readConfig(pack);
-            JsonObject manifest = object(root, object(root, "radiante") != null ? "radiante" : "radiance");
-            if (root == null || root.has("ray_query") || ShaderPackManifest.writtenForFlux(manifest)) {
-                return true;
-            }
-            return manifest != null && manifest.has("extends") && !replacesPathTracer(pack);
-        } catch (IOException | RuntimeException e) {
-            return true;
-        }
-    }
-
-    /** Whether a pack brings files of the path tracer proper, which Flux does not read. */
-    static boolean replacesPathTracer(Path pack) throws IOException {
-        try (PackFiles files = PackFiles.open(pack)) {
-            return files.any(4, ShaderPackLibrary::pathTracerFile);
-        }
+    private static boolean bringsPathTracer(JsonObject root, JsonObject manifest, PackFiles files) throws IOException {
+        return !root.has("ray_query") && !ShaderPackManifest.writtenForFlux(manifest)
+            && files.any(4, ShaderPackLibrary::pathTracerFile);
     }
 
     /** By the folders they are in: the hooks are both tracers', and a pack's own passes and folders run with either. */
@@ -376,6 +356,20 @@ public final class ShaderPackLibrary {
         String file = name.toLowerCase(Locale.ROOT);
         return !file.endsWith("/") && (file.startsWith("pt/")
             || file.startsWith("world/") && !file.startsWith("world/flux/") && !file.startsWith("world/upscaler/"));
+    }
+
+    /** Whether a pack traces with a ray tracing pipeline of its own, which only Radiante PT could run. */
+    static boolean needsPathTracer(JsonObject root) {
+        JsonElement passes = root.get("passes");
+        if (root.has("ray_query") || passes == null || !passes.isJsonArray()) {
+            return false;
+        }
+        for (JsonElement pass : passes.getAsJsonArray()) {
+            if (pass.isJsonObject() && "ray_tracing".equals(text(pass.getAsJsonObject(), "type"))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The names of the attributes a {@code configs.json} declares. */
@@ -444,10 +438,13 @@ public final class ShaderPackLibrary {
                 problem = manifestProblem.key();
                 problemDetail = manifestProblem.detail();
             }
+            if (problem == null && !builtIn && needsPathTracer(root)) {
+                problem = ShaderPackManifest.MADE_FOR_PATH_TRACER;
+            }
             return new Entry(stored, fileName, displayName != null && !displayName.isBlank() ? displayName : fallbackName,
                 text(manifest, "version"), info.authorNames(), text(manifest, "description"), text(manifest, "license"),
                 text(manifest, "api_version"), icon, problem, problemDetail, builtIn,
-                ShaderPackManifest.ownDenoiser(manifest), info);
+                !builtIn && bringsPathTracer(root, manifest, files), info);
         } catch (IOException | RuntimeException e) {
             return new Entry(stored, fileName, fallbackName, null, null, null, null, null, null,
                 "screen.radiante.shader_packs.problem.unreadable", e.getMessage(), builtIn, false, ShaderPackInfo.NONE);

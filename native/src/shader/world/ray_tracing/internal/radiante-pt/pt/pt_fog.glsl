@@ -2,7 +2,7 @@
 #define VPT_PT_FOG_GLSL
 
 // Fog settings, the state of the glass the camera looked through (which tints the fog behind it), and the small
-// helpers the fog and the outputs share (finite checks, the half float clamp). Moved verbatim out of world.rgen.
+// helpers the fog and the outputs share (finite checks, the half float clamp).
 
 // Under water: the distance (blocks) over which the view fades to about a third, and how bright the water fog is
 // against the sky's light.
@@ -63,7 +63,7 @@
 #ifndef LAVA_GLOW
 #    define LAVA_GLOW vec3(0.5, 0.064, 0.0)
 #endif
-// How far the eye is held below what the lava's glow meters (world.rgen meters the glow itself while the camera is in
+// How far the eye is held below what the lava's glow meters (the glow itself is metered while the camera is in
 // lava), so it shows vanilla's dark red instead of a mid tone.
 #ifndef LAVA_EXPOSURE_SCALE
 #    define LAVA_EXPOSURE_SCALE 0.3
@@ -99,8 +99,7 @@
 #endif
 
 // The Nether's counterpart: how far the eye is held below what the meter would bring it to, so a cavern lit by lava
-// stays a dim cavern with a dark red haze. Lava is kept orange by holding down what it shows (NETHER_GLOW_SCALE,
-// pt_material.glsl), not by the eye: held as low as lava asked (0.15), torchlit rock was near black. At 0.25 the
+// stays a dim cavern with a dark red haze. Lava is kept orange by holding down what it shows (NETHER_GLOW_SCALE), not by the eye: held as low as lava asked (0.15), torchlit rock was near black. At 0.25 the
 // rock beside a sea of lava was still a few dark reds against one bright sheet; lava shows by its own rule
 // whatever the eye does (ptShapeLava), so the eye was opened to 0.35 for the rock alone. With Local Tone Mapping
 // lifting the dark rock on its own, 0.35 left the Nether one flat, bright red from the lava to the far walls: at 0.28,
@@ -109,7 +108,7 @@
 #    define NETHER_EXPOSURE_SCALE 0.28
 #endif
 
-// Radiante PT's picture by day, against what the meter would bring it to.
+// The picture by day, against what the meter would bring it to.
 #ifndef BEDROCK_DAY_EXPOSURE_SCALE
 #    define BEDROCK_DAY_EXPOSURE_SCALE 0.85
 #endif
@@ -130,84 +129,6 @@
 #ifndef END_EXPOSURE_SCALE
 #    define END_EXPOSURE_SCALE 0.4
 #endif
-
-// The colour of the glass (and sheets of water) the camera's ray passed straight through before what it shows; the
-// fog laid over the pixel afterwards lies mostly beyond that glass, so it is tinted by it as well.
-vec3 g_passThroughTint = vec3(1.0);
-// What that glass added on the way (its faint reflection of the sky, the streaks of a sheet of water).
-vec3 g_passThroughRadiance = vec3(0.0);
-// The veils the camera's ray went through (util/alpha_mode.glsl): their colour by how much of each is seen, how much
-// they leave of what is behind, and where the one that hides most of the pixel was last frame (w 1 where there is
-// one). The denoiser's albedo and motion are of the pixel as it is seen, not of what lies behind.
-vec3 g_veilColour = vec3(0.0);
-float g_veilThrough = 1.0;
-vec4 g_veilPrevious = vec4(0.0);
-// How deep in the view the nearest one is, 0 without any: the depth DLSS Ray Reconstruction is handed. Given what lies
-// behind a board, its letters stood alone before the sky, thin as they are, and with every jitter one seemed to have
-// gone and had its history dropped (bias_mask.comp): they flickered and lost strokes.
-float g_veilDepth = 0.0;
-// The light they added to the pixel, for NRD (main_primary.glsl).
-vec3 g_veilRadiance = vec3(0.0);
-// The light other surfaces send the veils is gathered by one ray, from the one seen the most (main_primary.glsl): the
-// colour of all that take light, and that one's share of the pixel, place and side.
-vec3 g_veilLit = vec3(0.0);
-float g_veilLitShare = 0.0;
-vec3 g_veilOrigin = vec3(0.0);
-vec3 g_veilNormal = vec3(0.0);
-
-void clearVeils() {
-    g_veilColour = vec3(0.0);
-    g_veilThrough = 1.0;
-    g_veilLit = vec3(0.0);
-    g_veilLitShare = 0.0;
-    g_veilPrevious = vec4(0.0);
-    g_veilRadiance = vec3(0.0);
-    g_veilDepth = 0.0;
-}
-// How far along the camera's ray that glass is. Only the fog beyond it is seen through it: the fog between the camera
-// and a far window is not, and tinting all of it left distant stained and clear glass standing out of the haze,
-// dark and coloured, instead of fading into it like the blocks around.
-float g_passThroughDistance = 0.0;
-
-// The tint of the glass the camera looked through, for fog that reaches fogDistance along the ray: the share of the
-// fog in front of the glass is left untinted.
-vec3 fogGlassTint(float fogDistance) {
-    vec3 tint = clamp(g_passThroughTint, vec3(0.0), vec3(1.0));
-    if (g_passThroughDistance <= 0.0 || fogDistance >= INF_DISTANCE * 0.5) { return tint; }
-    float inFront = clamp(g_passThroughDistance / max(fogDistance, 1e-3), 0.0, 1.0);
-    return mix(tint, vec3(1.0), inFront);
-}
-// The first glass the camera's ray passed through asks for its reflection of the world (Bedrock Fresnel): where it
-// starts, which way it goes, and how much of it is seen. Traced after the view behind (glassReflection).
-bool g_glassReflection = false;
-vec3 g_glassReflectionOrigin = vec3(0.0);
-vec3 g_glassReflectionDirection = vec3(0.0);
-vec3 g_glassReflectionWeight = vec3(0.0);
-uint g_glassReflectionMedium = 0u;
-
-void applyFog(vec3 radiance,
-              float t,
-              float fogStart,
-              float dBase,
-              float dFog,
-              vec3 fogRadiance,
-              out vec3 foggedRadiance,
-              out float transmittance,
-              out vec3 additiveRadiance) {
-    float opticalDepth = 0.0;
-
-    if (t <= fogStart) {
-        opticalDepth = t * dBase;
-    } else {
-        float distOutside = fogStart;
-        float distInside = t - fogStart;
-        opticalDepth = (distOutside * dBase) + (distInside * dFog);
-    }
-
-    transmittance = exp(-opticalDepth);
-    additiveRadiance = fogRadiance * (1.0 - transmittance) * fogGlassTint(t);
-    foggedRadiance = radiance * transmittance + additiveRadiance;
-}
 
 // How much of the day it is for the light under water: 1 with the sun up in the overworld, 0 at night and elsewhere.
 float underwaterDaylight() {

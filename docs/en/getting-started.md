@@ -17,15 +17,15 @@ The same jar works on both systems, and on some [Android phones](#android-experi
 
 ### GPU
 
-Ray tracing in Vulkan is required (`VK_KHR_ray_tracing_pipeline` and `VK_KHR_acceleration_structure`). There is no
+Ray tracing in Vulkan is required (`VK_KHR_ray_query` and `VK_KHR_acceleration_structure`). There is no
 software fallback.
 
 | | NVIDIA | AMD | Intel |
 |---|---|---|---|
 | Cards | RTX 20 or newer | RX 6000 or newer | Arc |
 | FSR (upscaling, frame generation) | Built in | Built in | Built in |
-| DLSS (upscaling, Ray Reconstruction, frame generation) | In newer NVIDIA drivers, or downloaded in game | — | — |
-| XeSS (Windows only) | If the driver passes XeSS's check | Same | Recommended |
+| DLSS (upscaling, Ray Reconstruction, frame generation) | In recent NVIDIA drivers | — | — |
+| XeSS (Windows only) | With [a file you add](upscalers.md#adding-xess), if the driver passes XeSS's check | Same | Same, recommended |
 | NVIDIA Reflex | With a recent driver | — | — |
 
 NVIDIA is the main target: DLSS Ray Reconstruction gives the cleanest picture. AMD and Intel work, but are tested
@@ -33,23 +33,11 @@ less.
 
 ### Android (experimental)
 
-Radiante also runs on phones that trace rays in hardware, with a frame made for them. It has been tried on one phone, a
-Galaxy Z Fold 7 (Snapdragon 8 Elite); any other may work or not. You need:
+![Minecraft with Radiante on a phone: hills in the morning](../images/android/hills-morning.webp)
 
-- A phone whose Vulkan driver has ray queries (`VK_KHR_ray_query`): in general a Snapdragon 8 Gen 2, Dimensity 9200 or
-  Exynos 2200, or newer.
-- A launcher that runs this Minecraft version with Java 25 on the phone's own Vulkan driver. One that goes through OpenGL
-  does not do.
-
-Phones draw with [Radiante Flux](settings/quality-and-upscaling.md#the-ray-tracers) and upscale with Snapdragon GSR 2. They
-start light: a small traced size, fewer pixels than the screen ([Output Resolution](settings/quality-and-upscaling.md)), 6
-chunks. Every setting Flux has on a computer can be chosen on a phone too; one that is heavy for it says so. Once the phone gets hot the game runs at 30 frames a
-second instead of 60, and then with a smaller picture, so that it can go on
-([Keep the Phone Cool](settings/performance.md)). It heats up sooner while it charges.
-
-On the Fold 7, with these settings and on battery, that held 30 frames a second, folded and open, while the phone was cool or
-warm. After long play, hot to the touch, it fell to between 14 and 29. The light is one ray a pixel, so there is more noise than on a computer, most of all in motion and indoors. A shader pack built on Radiante PT changes what a
-phone's frame has too; one with a pipeline of its own does not load unless its author made it for phones.
+Radiante also runs on phones that trace rays in hardware (in general a Snapdragon 8 Gen 2, Dimensity 9200 or Exynos 2200, or
+newer), through a launcher that plays this Minecraft on the phone's own Vulkan driver. What you need, which phones have been
+tried, how fast it is and what to do when it fails are in [Radiante on Android](android.md).
 
 ### Minecraft and loader
 
@@ -95,9 +83,8 @@ Radiante is client-only: servers do not need it. Download it from [Modrinth](htt
    it. This only repeats after an update.
 2. **Shaders compile in the background.** A popup at the top right shows the progress, a few seconds after the title
    screen. It only happens again after an update or a new graphics driver. You can use the menus meanwhile.
-3. **DLSS or XeSS is offered.** FSR is built in. On NVIDIA a window offers DLSS (~115 MB); on Intel (Windows), XeSS
-   (~73 MB). Download it, leave it for later, or never be asked again. See [Upscalers](upscalers.md).
-4. **Enter a world.** Radiante turns on with the Bedrock RTX look.
+3. **Enter a world.** Radiante turns on with the Bedrock RTX look, and with DLSS where your NVIDIA driver brings it or FSR
+   elsewhere. Nothing is downloaded. See [Upscalers](upscalers.md).
 
 If something else shows up instead:
 
@@ -106,7 +93,7 @@ If something else shows up instead:
 | "Radiante: Vulkan needed" | The game is on OpenGL. Press **Switch to Vulkan** and restart. |
 | "Radiante: ray tracing unavailable" | The GPU or driver has no ray tracing, or the game is on software Vulkan. See [Troubleshooting](troubleshooting.md#my-gpu-does-not-support-ray-tracing). |
 
-<!-- Screenshot pending: the full "Radiante: ray tracing unavailable" screen -->
+![The "Radiante: ray tracing unavailable" screen, with buttons to go on without ray tracing or switch to OpenGL](../images/ui/unsupported.png)
 
 ## Keys
 
@@ -116,6 +103,8 @@ If something else shows up instead:
 | Unbound | Opens [Photo Mode](photo-mode.md) while in a world; bind it in Controls, under Radiante. |
 | Toggle Ray Tracing (unbound) | Turns ray tracing on or off at once. Give it a key in Minecraft's controls. |
 | Toggle Held Item Light (unbound) | Turns the light of a torch or lantern in your hand on or off. |
+
+The rest of the keys are in [Keys](commands-and-keys.md).
 
 ## Next
 

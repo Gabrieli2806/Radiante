@@ -13,6 +13,6 @@ if not exist %CM% (
 )
 if "%RADIANTE_BUILD_DIR%"=="" set RADIANTE_BUILD_DIR=C:\rtb\radiante
 set SRC=%~dp0
-%CM% -S "%SRC%." -B "%RADIANTE_BUILD_DIR%" -G "Visual Studio 18 2026" -A x64 -DPRISM_ENABLE_NRD=ON -DUSE_AMD=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5 || exit /b 1
+%CM% -S "%SRC%." -B "%RADIANTE_BUILD_DIR%" -G "Visual Studio 18 2026" -A x64 -DUSE_AMD=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5 || exit /b 1
 %CM% --build "%RADIANTE_BUILD_DIR%" --config Release -j 16 || exit /b 1
 %CM% --install "%RADIANTE_BUILD_DIR%" --config Release || exit /b 1

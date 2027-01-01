@@ -7,7 +7,7 @@
 #    define VPT_TRANSLUCENCY 1.0
 #endif
 
-// How the surface being shaded lets the sun or moon through (set by the hit shader for each surface it lights, see
+// How the surface being shaded lets the sun or moon through (set for each surface that is lit, see
 // ptSetTranslucency): none, foliage (leaves, small plants) or frost (ice, packed ice, snow).
 const uint PT_TRANSLUCENCY_NONE = 0u;
 const uint PT_TRANSLUCENCY_FOLIAGE = 1u;

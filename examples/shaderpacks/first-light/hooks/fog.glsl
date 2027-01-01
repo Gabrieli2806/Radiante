@@ -7,7 +7,7 @@
 // and sunset (FL_DUSK_FOG), when the low sun crosses the most air, and a little in rain. Neutral in colour: the
 // sunlight and the sky tint it, as they did in the showcases.
 //
-// This hook is only called for Radiante's own air (pt/pt_volumetric.glsl, and the froxel fog without Bedrock's fog
+// This hook is only called for Radiante's own air (the volumetric fog without Bedrock's fog
 // volume: shadeBedrockFogCell does not call it), so the pack turns Bedrock Volumetric Fog off by default in
 // configs.json and raises Light Shafts. The player can turn it back on; the haze is then Bedrock's, not this one.
 #ifndef FL_GOD_RAYS

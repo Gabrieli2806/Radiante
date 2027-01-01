@@ -38,12 +38,6 @@ dependencies {
 			prefer rootProject.snakeyaml_version
 		}
 	}
-	jarJar(implementation("org.tukaani:xz")) {
-		version {
-			strictly "[${rootProject.xz_version},2)"
-			prefer rootProject.xz_version
-		}
-	}
 }
 
 processResources {

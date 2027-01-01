@@ -54,8 +54,7 @@ void ShaderPrewarm::start(Work work) {
         const char *outcome = result == State::Done ? "done" : result == State::Cancelled ? "cancelled" : "failed";
         const Progress &progress = running->progress;
         radiante::out() << "[Prewarm] " << outcome << " after " << milliseconds << " ms ("
-                        << progress.shadersDone.load() << "/" << progress.shadersTotal.load() << " shaders, "
-                        << progress.pipelinesDone.load() << "/" << progress.pipelinesTotal.load() << " pipelines)"
+                        << progress.shadersDone.load() << "/" << progress.shadersTotal.load() << " shaders)"
                         << std::endl;
         running->state.store(result);
     });
@@ -87,8 +86,6 @@ ShaderPrewarm::Status ShaderPrewarm::status() {
         .state = current_->state.load(),
         .shadersDone = progress.shadersDone.load(),
         .shadersTotal = progress.shadersTotal.load(),
-        .pipelinesDone = progress.pipelinesDone.load(),
-        .pipelinesTotal = progress.pipelinesTotal.load(),
     };
 }
 

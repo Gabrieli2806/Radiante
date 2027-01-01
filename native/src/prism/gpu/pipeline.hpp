@@ -38,11 +38,6 @@ class GraphicsPipeline : public PipelineObject, public SharedObject<GraphicsPipe
     using PipelineObject::PipelineObject;
 };
 
-class RayTracingPipeline : public PipelineObject, public SharedObject<RayTracingPipeline> {
-  public:
-    using PipelineObject::PipelineObject;
-};
-
 class ComputePipeline : public PipelineObject, public SharedObject<ComputePipeline> {
   public:
     using PipelineObject::PipelineObject;
@@ -219,68 +214,6 @@ GraphicsPipelineBuilder &GraphicsPipelineBuilder::defineVertexInputState() {
 
 template <>
 GraphicsPipelineBuilder &GraphicsPipelineBuilder::defineVertexInputState<void>();
-
-// A ray tracing pipeline: shader stages, then the groups that name them by index (the ray generation group first,
-// then the miss groups, then the hit groups, as the shader binding table expects them).
-class RayTracingPipelineBuilder {
-  public:
-    class ShaderStageBuilder {
-      public:
-        explicit ShaderStageBuilder(RayTracingPipelineBuilder &parent);
-
-        // Keeps the shader alive until the builder goes.
-        ShaderStageBuilder &defineShaderStage(std::shared_ptr<Shader> shader, VkShaderStageFlagBits shaderStage);
-        RayTracingPipelineBuilder &endShaderStage();
-
-      private:
-        RayTracingPipelineBuilder &parent_;
-    };
-
-    class ShaderGroupBuilder {
-      public:
-        explicit ShaderGroupBuilder(RayTracingPipelineBuilder &parent);
-
-        // Stage indices, or VK_SHADER_UNUSED_KHR.
-        ShaderGroupBuilder &defineShaderGroup(VkRayTracingShaderGroupTypeKHR type,
-                                              uint32_t generalShader,
-                                              uint32_t closestHitShader,
-                                              uint32_t anyHitShader,
-                                              uint32_t intersectionShader);
-        RayTracingPipelineBuilder &endShaderGroup();
-
-      private:
-        RayTracingPipelineBuilder &parent_;
-    };
-
-    RayTracingPipelineBuilder() = default;
-    RayTracingPipelineBuilder(const RayTracingPipelineBuilder &) = delete;
-    RayTracingPipelineBuilder &operator=(const RayTracingPipelineBuilder &) = delete;
-
-    ShaderStageBuilder &beginShaderStage();
-    ShaderGroupBuilder &beginShaderGroup();
-    // Keeps the table alive until the builder goes.
-    RayTracingPipelineBuilder &definePipelineLayout(std::shared_ptr<DescriptorTable> descriptorTable);
-    // How deep traces nest: 1 when only ray generation traces, 2 when hit or miss shaders trace rays whose own hit and
-    // miss shaders trace nothing. The driver sizes every invocation's stack for this depth, so it should be no deeper
-    // than the shaders need. 3 unless defined.
-    RayTracingPipelineBuilder &defineMaxRecursion(uint32_t depth);
-    // Compiles as a deferred operation that every core the driver can use helps with (RADIANTE_NO_DEFERRED_COMPILE
-    // keeps it on the calling thread), through the device's pipeline cache, and logs how long it took. Throws when
-    // the driver cannot build the pipeline.
-    std::shared_ptr<RayTracingPipeline> build(std::shared_ptr<Device> device) const;
-
-  private:
-    ShaderStageBuilder shaderStageBuilder_{*this};
-    ShaderGroupBuilder shaderGroupBuilder_{*this};
-
-    std::vector<VkPipelineShaderStageCreateInfo> shaderStages_;
-    std::vector<VkRayTracingShaderGroupCreateInfoKHR> shaderGroups_;
-    VkPipelineLayout pipelineLayout_ = VK_NULL_HANDLE;
-    uint32_t maxRecursion_ = 3;
-
-    // What the create info names by handle (shaders, layout), kept alive until the builder goes.
-    std::vector<std::shared_ptr<void>> referenced_;
-};
 
 class ComputePipelineBuilder {
   public:

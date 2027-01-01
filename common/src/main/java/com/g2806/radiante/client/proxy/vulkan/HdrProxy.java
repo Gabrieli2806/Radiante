@@ -12,16 +12,21 @@ public final class HdrProxy {
      * not, and the caller blits as usual. {@code flipY}: Minecraft's own blit turns the image upside down (its
      * render targets are stored bottom row first), and the composition has to present it the same way.
      * {@code debugView} tints blue everything shown as SDR, leaving what is shown in HDR as it is.
+     * {@code generate} has frame generation show the picture, with its frames between, as
+     * {@link FrameGenerationProxy#evaluateAndBlit} does in SDR.
      */
     public static native boolean compose(long commandBuffer, long minecraftImage, int minecraftLayout,
         int minecraftFormat, int width, int height, long swapchainImage, int swapchainWidth, int swapchainHeight,
-        float paperWhiteNits, float peakNits, boolean flipY, boolean debugView);
+        float paperWhiteNits, float peakNits, boolean flipY, boolean debugView, boolean generate);
 
     /**
      * Tells the tone mapper whether the window presents in HDR and at what peak/paper-white brightness, so the world
      * pipeline extends highlights above paper white only while HDR output is active.
      */
     public static native void setTarget(boolean active, float paperWhiteNits, float peakNits);
+
+    /** Whether the window takes HDR10 (Rec. 2020 through the PQ curve) in place of scRGB. */
+    public static native void setHdr10(boolean hdr10);
 
     /**
      * Whether a menu darkens or blurs the world in the frame composed next: all of it is then shown as Minecraft drew it.

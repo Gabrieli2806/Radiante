@@ -37,13 +37,13 @@ class AutoTuneTest {
     }
 
     @Test
-    void rayReconstructionIsRecommendedWithFluxToo() {
+    void rayReconstructionIsRecommendedWhereverItRuns() {
         for (boolean superResolution : new boolean[] {true, false}) {
-            AutoTune.Result flux = AutoTune.recommend(new AutoTune.Probe(
+            AutoTune.Result result = AutoTune.recommend(new AutoTune.Probe(
                 "NVIDIA GeForce RTX 4070", true, false, true, superResolution, false, true, true,
-                1920, 1080, 1800, 11200, 12288, 6.2f, 1.0, false, true));
-            assertEquals(Presets.RT_DLSSRR, flux.preset());
-            assertTrue(flux.rayReconstruction());
+                1920, 1080, 1800, 11200, 12288, 6.2f, 1.0, false));
+            assertEquals(Presets.RT_DLSSRR, result.preset());
+            assertTrue(result.rayReconstruction());
         }
     }
 
@@ -86,7 +86,7 @@ class AutoTuneTest {
         for (float ms : new float[] {0.0f, 10.0f, 22.0f, 31.0f}) {
             AutoTune.Result phone = AutoTune.recommend(new AutoTune.Probe(
                 "Adreno (TM) 830", false, false, false, false, false, false, false,
-                2520, 1080, 900, 7000, 11000, ms, 1.0, true, true));
+                2520, 1080, 900, 7000, 11000, ms, 1.0, true));
             assertEquals(Presets.RT_GSR, phone.preset());
             assertFalse(phone.rayReconstruction());
             assertEquals(ms == 10.0f ? 8 : ms == 31.0f ? 4 : 6, phone.renderDistance());

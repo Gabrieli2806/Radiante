@@ -1,20 +1,20 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
 #extension GL_EXT_buffer_reference : require
-#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+#extension GL_EXT_buffer_reference_uvec2 : require
 
 // Moves the foliage of the sections near the camera to where the wind puts it this frame (Chunks::recordWind in
 // render/chunks.cpp). One row of work groups per section geometry: each vertex is read at rest, moved by
-// util/wind.glsl and written where the structure refit and the hit shaders read it. Vertices without a wind code are
+// util/wind.glsl and written where the structure refit and the ray tracing passes read it. Vertices without a wind code are
 // never written; they keep the rest position they were uploaded with.
 
-#include "wind.glsl"
+#include "util/wind.glsl"
 
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
 struct WindJob {
-    uint64_t positions;
-    uint64_t rest;
+    uvec2 positions;
+    uvec2 rest;
     uint vertexCount;
     // 1 to move by the wind, 0 to go back to rest.
     float scale;
@@ -37,7 +37,7 @@ layout(std430, buffer_reference, buffer_reference_align = 4) buffer WindPosition
 };
 
 layout(push_constant) uniform WindParams {
-    uint64_t jobs;
+    uvec2 jobs;
     uint jobCount;
     float time;
     float strength;

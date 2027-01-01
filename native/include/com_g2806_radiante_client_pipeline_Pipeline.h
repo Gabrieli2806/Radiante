@@ -7,8 +7,6 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-#undef com_g2806_radiante_client_pipeline_Pipeline_PREWARM_IDLE
-#define com_g2806_radiante_client_pipeline_Pipeline_PREWARM_IDLE 0L
 #undef com_g2806_radiante_client_pipeline_Pipeline_PREWARM_RUNNING
 #define com_g2806_radiante_client_pipeline_Pipeline_PREWARM_RUNNING 1L
 #undef com_g2806_radiante_client_pipeline_Pipeline_PREWARM_DONE
@@ -19,14 +17,6 @@ extern "C" {
 #define com_g2806_radiante_client_pipeline_Pipeline_PREWARM_CANCELLED 4L
 #undef com_g2806_radiante_client_pipeline_Pipeline_SETTINGS_DEFAULTS_VERSION
 #define com_g2806_radiante_client_pipeline_Pipeline_SETTINGS_DEFAULTS_VERSION 3L
-/*
- * Class:     com_g2806_radiante_client_pipeline_Pipeline
- * Method:    isFluxAvailable
- * Signature: ()Z
- */
-JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isFluxAvailable
-  (JNIEnv *, jclass);
-
 /*
  * Class:     com_g2806_radiante_client_pipeline_Pipeline
  * Method:    isRayReconstructionAvailable
@@ -45,18 +35,10 @@ JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isDl
 
 /*
  * Class:     com_g2806_radiante_client_pipeline_Pipeline
- * Method:    useDriverDlss
- * Signature: (Z)V
+ * Method:    isDlssDriverTooOld
+ * Signature: ()Z
  */
-JNIEXPORT void JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_useDriverDlss
-  (JNIEnv *, jclass, jboolean);
-
-/*
- * Class:     com_g2806_radiante_client_pipeline_Pipeline
- * Method:    driverDlssVersion
- * Signature: ()Ljava/lang/String;
- */
-JNIEXPORT jstring JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_driverDlssVersion
+JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isDlssDriverTooOld
   (JNIEnv *, jclass);
 
 /*
@@ -81,14 +63,6 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_collectN
  * Signature: (Ljava/lang/String;)Z
  */
 JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isNativeModuleAvailable
-  (JNIEnv *, jclass, jstring);
-
-/*
- * Class:     com_g2806_radiante_client_pipeline_Pipeline
- * Method:    enableUpscalerNative
- * Signature: (Ljava/lang/String;)Z
- */
-JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_enableUpscalerNative
   (JNIEnv *, jclass, jstring);
 
 /*

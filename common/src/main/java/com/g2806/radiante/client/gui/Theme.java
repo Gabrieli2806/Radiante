@@ -30,7 +30,6 @@ final class Theme {
     static final int HEADER = 22;
     static final int GAP = 6;
     static final int PAD = 8;
-    /** A sidebar entry and a small button. */
-    static final int ENTRY = 18;
+    /** A small button. */
     static final int BUTTON = 16;
 }

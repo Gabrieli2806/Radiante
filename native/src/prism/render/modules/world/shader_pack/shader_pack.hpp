@@ -111,19 +111,6 @@ class ShaderPackLoader {
         std::vector<std::string> buffers;
     };
 
-    struct HitGroupConfig {
-        std::string name;
-        std::optional<fs::path> anyHit;
-        std::optional<fs::path> closestHit;
-        std::optional<fs::path> intersection;
-        VkRayTracingShaderGroupTypeKHR type = VK_RAY_TRACING_SHADER_GROUP_TYPE_TRIANGLES_HIT_GROUP_KHR;
-    };
-
-    struct MissShaderConfig {
-        std::string name;
-        fs::path shaderPath;
-    };
-
     struct FullScreenPassConfig {
         std::string name;
         fs::path fragmentShaderPath;
@@ -155,21 +142,6 @@ class ShaderPackLoader {
         std::unordered_map<std::string, std::string> definitions;
     };
 
-    struct RayTracingPassConfig {
-        std::string name;
-        bool querySharc = false;
-        fs::path rayGenShaderPath;
-        std::string defaultHitGroupName;
-        ResourceList inputs;
-        ResourceList outputs;
-        std::string width = "RENDER_WIDTH";
-        std::string height = "RENDER_HEIGHT";
-        std::string depth = "1";
-        std::vector<HitGroupConfig> hitGroups;
-        std::vector<MissShaderConfig> missShaders;
-        std::unordered_map<std::string, std::string> definitions;
-    };
-
     struct ComputePassConfig {
         std::string name;
         fs::path computeShaderPath;
@@ -185,15 +157,13 @@ class ShaderPackLoader {
         enum class Type {
             FullScreen,
             Render,
-            RayTracing,
             Compute,
         };
 
-        Type type = Type::RayTracing;
+        Type type = Type::Compute;
         Stage stage = Stage::RayTracing;
         FullScreenPassConfig fullScreen;
         RenderPassConfig render;
-        RayTracingPassConfig rayTracing;
         ComputePassConfig compute;
     };
 
@@ -228,14 +198,9 @@ class ShaderPackLoader {
         std::vector<ExecutionCommand> commands;
     };
 
-    struct SharcConfig {
-        std::string updatePassName;
-        fs::path resolveCompShaderPath;
-    };
-
     // "debug_views": a view the player can ask for (/radiante debug view <name>). Every view's define is in the
     // shaders' defines, as 0, and the chosen view's as its value (1 unless the pack says otherwise), so a pack's code
-    // can test it with #if. Radiante PT's views share RADIANTE_DEBUG_VIEW, one value each.
+    // can test it with #if. radiante-pt's views share RADIANTE_DEBUG_VIEW, one value each.
     struct DebugViewConfig {
         std::string name;
         std::string define;
@@ -245,15 +210,15 @@ class ShaderPackLoader {
     struct ShaderPack {
         fs::path rootPath;
         bool requiresEmission = false;
-        // Read as Radiante Flux's frame (LoadOptions::flux).
-        bool flux = false;
+        // A compute shader or hook of the pack's own, not radiante-pt's, takes the size of the frame from an image
+        // (imageSize). Such a pack is always given whole ones (traced_size.hpp).
+        bool asksForImageSizes = false;
         std::vector<std::string> includeDirectories;
         std::vector<AttributeConfig> attributes;
         std::unordered_map<std::string, std::string> translations;
         std::vector<TextureConfig> textures;
         std::vector<BufferConfig> buffers;
         std::vector<PassConfig> passes;
-        std::optional<SharcConfig> sharc;
         ExecutionConfig rayTracingExecution;
         ExecutionConfig postRenderExecution;
         std::vector<DebugViewConfig> debugViews;
@@ -305,19 +270,7 @@ class ShaderPackLoader {
     static constexpr char KEY_GX[] = "gx";
     static constexpr char KEY_GY[] = "gy";
     static constexpr char KEY_GZ[] = "gz";
-    static constexpr char KEY_SHARC[] = "sharc";
-    static constexpr char KEY_UPDATE_PASS[] = "update_pass";
-    static constexpr char KEY_RESOLVE_COMP[] = "resolve_comp";
-    static constexpr char KEY_QUERY_SHARC[] = "query_sharc";
-    static constexpr char KEY_RGEN[] = "rgen";
     static constexpr char KEY_RAY_QUERY[] = "ray_query";
-    static constexpr char KEY_DEFAULT_HIT_GROUP[] = "default_hit_group";
-    static constexpr char KEY_HIT_GROUPS[] = "hit_groups";
-    static constexpr char KEY_SHADERS[] = "shaders";
-    static constexpr char KEY_RCHIT[] = "rchit";
-    static constexpr char KEY_RAHIT[] = "rahit";
-    static constexpr char KEY_RINT[] = "rint";
-    static constexpr char KEY_MISS[] = "miss";
     static constexpr char KEY_SHADER[] = "shader";
     static constexpr char KEY_LANG[] = "lang";
     static constexpr char KEY_EXECUTION[] = "execution";
@@ -351,8 +304,6 @@ class ShaderPackLoader {
     static constexpr char VALUE_2D_ARRAY[] = "2d_array";
     static constexpr char VALUE_3D[] = "3d";
     static constexpr char VALUE_CUBE[] = "cube";
-    static constexpr char VALUE_TRIANGLE[] = "triangle";
-    static constexpr char VALUE_AABB[] = "aabb";
     static constexpr uint32_t EXECUTION_BINDING = 0;
 
     struct LoadOptions {
@@ -361,8 +312,6 @@ class ShaderPackLoader {
         // Under temp/shaders/world/ray_tracing/, where zips are extracted and packs that extend another are staged.
         // A check (shader_pack_check.cpp) uses a folder of its own, so it never rewrites files a build is reading.
         std::string tempFolder;
-        // Which of the pack's two frames to read: the one ray tracing pipelines draw, or Flux's (render/tracer.hpp).
-        bool flux = false;
     };
 
     // Loads the pack at `path` (a relative path is under Renderer::folderPath), or the built-in one when the path is
@@ -384,7 +333,7 @@ class ShaderPackLoader {
     static void addResourceDefinitions(const ShaderPack &pack,
                                        std::unordered_map<std::string, std::string> &definitions);
 
-    // The binding numbers a pack's own textures and buffers go on; Radiante PT keeps the others. A texture that
+    // The binding numbers a pack's own textures and buffers go on; radiante-pt keeps the others. A texture that
     // gives neither binding is put on the first free one of these.
     static constexpr uint32_t PACK_BINDING_FIRST = 64;
     static constexpr uint32_t PACK_BINDING_LAST = 119;
@@ -402,20 +351,6 @@ class ShaderPackLoader {
 };
 
 class Framework;
-
-struct HitShaderGroup {
-    std::string name;
-    std::shared_ptr<gpu::Shader> closestHitShader;
-    std::shared_ptr<gpu::Shader> anyHitShader;
-    std::shared_ptr<gpu::Shader> intersectionShader;
-    VkRayTracingShaderGroupTypeKHR type = VK_RAY_TRACING_SHADER_GROUP_TYPE_TRIANGLES_HIT_GROUP_KHR;
-};
-
-struct MissShader {
-    std::string name;
-    uint32_t index = 0;
-    std::shared_ptr<gpu::Shader> shader;
-};
 
 struct FullScreenPass {
     ShaderPackLoader::FullScreenPassConfig config;
@@ -438,29 +373,6 @@ struct RenderPass {
     std::shared_ptr<gpu::DeviceLocalBuffer> executionBuffer;
 };
 
-struct RayTracingPass {
-    ShaderPackLoader::RayTracingPassConfig config;
-    bool querySharcEnabled = false;
-    bool isSharcUpdatePass = false;
-    std::vector<MissShader> missShaders;
-    std::vector<HitShaderGroup> hitShaderGroups;
-    std::unordered_map<std::string, uint32_t> hitGroupNameToIndex;
-    uint32_t shadowHitGroupIndex = 0;
-    uint32_t fallbackHitGroupIndex = 0;
-    uint32_t missGroupCount = 0;
-    uint32_t hitGroupCount = 0;
-    std::shared_ptr<gpu::Shader> rayGenUpdateShader;
-    std::shared_ptr<gpu::Shader> rayGenQueryShader;
-    // Holds both ray generation shaders, the query's and SHaRC's update's; the tables say which one runs.
-    std::shared_ptr<gpu::RayTracingPipeline> pipeline;
-    std::vector<std::shared_ptr<gpu::SBT>> updateSbts;
-    std::vector<std::shared_ptr<gpu::SBT>> querySbts;
-    std::shared_ptr<gpu::Shader> sharcResolveCompShader;
-    std::shared_ptr<gpu::ComputePipeline> sharcResolvePipeline;
-    std::shared_ptr<gpu::DeviceLocalBuffer> executionBuffer;
-
-};
-
 struct ComputePass {
     ShaderPackLoader::ComputePassConfig config;
     std::shared_ptr<gpu::Shader> computeShader;
@@ -474,9 +386,6 @@ class ShaderPack {
   public:
     struct BuildConfig {
         std::string shaderPackPath;
-        bool shouldUseSharc = true;
-        // Radiante Flux draws the world, not the path tracer.
-        bool flux = false;
         std::unordered_map<std::string, std::string> staticAttributes;
         std::string language = "en_us";
         // The debug view asked for (render_pipeline.module.ray_tracing.attribute.debug_view); empty for none.
@@ -531,7 +440,7 @@ class ShaderPack {
     explicit ShaderPack(std::shared_ptr<Framework> framework);
 
     static std::filesystem::path builtInShaderPackPath();
-    // The ray tracing module's attribute key/value pairs: the pack, whether SHaRC may be used, and the settings.
+    // The ray tracing module's attribute key/value pairs: the pack, the debug view and the settings.
     static BuildConfig buildConfigFromRayTracingAttributes(const std::vector<std::string> &attributeKVs);
     // The execution buffer of a stage (one float per execution variable, filled by uploadExecutionBuffer); null for
     // size 0. One for all of the stage's passes: they read it through one binding of one descriptor set, which holds
@@ -657,12 +566,10 @@ class ShaderPack {
                          uint32_t loopLimit,
                          const ExecutePassCallback &executePass) const;
 
-    bool hasSharcRuntime() const;
     bool runtimeResourcesReady() const;
 
     // The runtime attributes' values by WorldUBO.packParams slot, as this pack was built with them or last set.
     const std::array<glm::vec4, PRISM_PACK_PARAM_COUNT> &runtimeValues() const;
-    std::optional<uint32_t> runtimeSlot(const std::string &name) const;
     // Changes a runtime attribute without a rebuild. The value is kept for the execution script and the dispatch
     // sizes (read next frame); slot and packed are what WorldUBO.packParams needs. False when the pack has no such
     // attribute, compiles it in, or cannot read the value.
@@ -737,5 +644,4 @@ class ShaderPack {
     VkExtent2D displaySize_{};
     VkExtent2D builtDisplaySize_{};
     bool runtimeResourcesReady_ = false;
-    bool hasSharcRuntime_ = false;
 };

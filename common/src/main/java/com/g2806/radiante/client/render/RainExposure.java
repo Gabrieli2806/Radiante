@@ -208,7 +208,7 @@ public final class RainExposure {
             float rain = world.getRainLevel(1.0f);
             // Soaks over the Wet-Up Time of steady rain (95 % by then, 150 s by default): the ground darkens within
             // seconds (the shaders follow the square root) while water gathers into one sheet, drops then puddles as
-            // the snow settles in Radiante PT, smooth patches that merge with Aether's Pixel Weather off (vptPuddle).
+            // the snow settles in radiante-pt, smooth patches that merge with Aether's Pixel Weather off (vptPuddle).
             // Falls over FALL_SECONDS once it stops.
             float seconds = rain > wetness ? WET_UP.seconds() / 3.0f : FALL_SECONDS;
             wetness += (rain - wetness) * (1.0f - (float) Math.exp(-dt / Math.max(seconds, 0.5f)));

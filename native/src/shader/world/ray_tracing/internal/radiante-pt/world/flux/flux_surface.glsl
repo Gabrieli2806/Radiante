@@ -80,6 +80,13 @@ mat4 fluxTransform(uint instance) {
     return instance < first ? lastObjToWorldMats.mat[instance] : entityTransforms.objectToWorld[instance - first];
 }
 
+// How much snow lies on what this instance is, 0 to 1 (EntitySnow on the Java side); below 0 what stands in the world as a
+// block and takes the snow of one: a chest, a bed, a sign.
+float fluxSnowOf(uint instance) {
+    uint first = entityTransforms.firstEntity.x;
+    return instance < first ? 0.0 : entityTransforms.objectToWorld[instance - first][0][3];
+}
+
 // What a triangle's corners say, blended where it is met; what is the same all over it, from the first. As loadTriangleMaterial
 // reads them (util/vertex.glsl), without the three written out.
 struct FluxCorners {
@@ -99,7 +106,7 @@ FluxCorners fluxCorners(uint geometry, uvec3 corners, vec3 bary) {
     all_.glow = 0.0;
     all_.emissionTint = vec3(0.0);
     all_.light = all_.glintUV = vec2(0.0);
-    uint64_t address = materialBufferAddrs.addrs[geometry];
+    GpuAddress address = materialBufferAddrs.addrs[geometry];
     bool compact = isCompactAddress(address);
     [[dont_unroll]] for (int k = 2; k >= 0; k--) {
         PackedMaterialVertex p;
@@ -153,6 +160,8 @@ FluxSurface fluxPlaceSurface(FluxHit hit, vec3 direction, float coneRadius) {
     // here not to meet the surface they start on.
     s.position = (stands * vec4(hit.bary.x * p0.pos + hit.bary.y * p1.pos + hit.bary.z * p2.pos, 1.0)).xyz;
     s.flags = corners.flags;
+    float lying = fluxSnowOf(hit.instance);
+    if (lying < 0.0) { s.flags &= ~USE_OVERLAY_BIT; }
     s.mode = getAlphaMode(s.flags);
     s.group = hitGroups.groups[hit.geometry];
     s.vertexGlow = corners.glow;
@@ -215,7 +224,7 @@ FluxSurface fluxPlaceSurface(FluxHit hit, vec3 direction, float coneRadius) {
         float lod = lodWithCone(textures[nonuniformEXT(textureID)], uv, coneRadius, dPdu, dPdv);
         TextureMapEntry maps = mapping.entries[textureID];
         if (maps.specular >= 0) {
-            // At full detail, its glow above all: see sampleSurfaceState (pt/pt_material.glsl).
+            // At full detail, its glow above all: see sampleSurfaceState.
             specular = textureLod(textures[nonuniformEXT(maps.specular)], uv, 0.0);
             if (specular.a > 0.5 / 255.0 && specular.a < 254.5 / 255.0) { lod = 0.0; }
         }
@@ -314,6 +323,7 @@ FluxSurface fluxPlaceSurface(FluxHit hit, vec3 direction, float coneRadius) {
         }
     }
     fluxLayWeather(s, direction, coneRadius);
+    if (lying > 0.0) { fluxSnowOnBody(s, lying); }
 #endif
     if (fluxIsPortal(s.group)) {
         // Nothing lights it: it shows what is behind it (common/end_portal.glsl).
@@ -321,7 +331,7 @@ FluxSurface fluxPlaceSurface(FluxHit hit, vec3 direction, float coneRadius) {
         s.mat.emission = s.mat.metallic = 0.0;
         s.vertexGlow = 2.0 * VPT_OWN_COLOURS_MARK;
     }
-    // Small plants are lit as if they faced half way up (pt/pt_shade_default.glsl).
+    // Small plants are lit as if they faced half way up.
     if (radianteIsPlant(s.flags)) {
         float lift = direction.y > 0.0 ? min(0.75, max(dot(s.face, -direction) - 0.1, 0.0) / direction.y) : 0.75;
         s.normal = normalize(s.face + vec3(0.0, lift, 0.0));
@@ -458,9 +468,9 @@ FluxSurface fluxLoadSurface(ivec2 pixel) {
 
 // Where the point of a hit was last frame, relative to this frame's camera's place then; false for what never moved.
 bool fluxPrevious(FluxHit hit, out vec3 position) {
-    uint64_t positions = lastPositionBufferAddrs.addrs[hit.geometry];
-    uint64_t indices = lastIndexBufferAddrs.addrs[hit.geometry];
-    if (positions == 0ul || indices == 0ul) { return false; }
+    GpuAddress positions = lastPositionBufferAddrs.addrs[hit.geometry];
+    GpuAddress indices = lastIndexBufferAddrs.addrs[hit.geometry];
+    if (isNoAddress(positions) || isNoAddress(indices)) { return false; }
     IndexBuffer index = IndexBuffer(indices);
     PositionBuffer vertices = PositionBuffer(positions);
     uint first = 3u * hit.primitive;

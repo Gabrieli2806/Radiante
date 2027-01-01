@@ -86,10 +86,6 @@ public final class EmfEtfCompat {
             emfInstalled, etfInstalled, wrapperFactory != null);
     }
 
-    public static boolean isEmfInstalled() {
-        return emfInstalled;
-    }
-
     public static boolean isEtfInstalled() {
         return etfInstalled;
     }

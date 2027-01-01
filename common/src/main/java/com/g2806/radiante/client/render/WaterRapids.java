@@ -1,6 +1,5 @@
 package com.g2806.radiante.client.render;
 
-import com.g2806.radiante.client.option.Options;
 import com.g2806.radiante.compat.VersionCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;

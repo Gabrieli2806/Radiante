@@ -74,13 +74,12 @@ public final class Glow {
 
     /**
      * Not a glow to speak of: marks a face whose texture is animated. Where such a face glows (fire), DLSS is to forget
-     * the last pictures of it (default.rchit); a lamp's still texture keeps them, or its edges are never smoothed.
+     * the last pictures of it; a lamp's still texture keeps them, or its edges are never smoothed.
      */
     public static final float ANIMATED = 1.0e-5f;
 
     /**
-     * Not a glow: marks what is shown in its own colours, neither lit nor lighting anything (vptOwnColours,
-     * default.rchit). Written as it is, past every setting that scales a glow.
+     * Not a glow: marks what is shown in its own colours, neither lit nor lighting anything (vptOwnColours). Written as it is, past every setting that scales a glow.
      */
     public static final float OWN_COLOURS = -1000.0f;
 

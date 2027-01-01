@@ -45,7 +45,7 @@ midnight in the right.
 
 ## In a shader pack
 
-A pack that extends Radiante PT brings its sky as `textures/sky.png` and `textures/sky_light.png`: they take the place of
+A pack that extends radiante-pt brings its sky as `textures/sky.png` and `textures/sky_light.png`: they take the place of
 Radiante's, with no code. A player's own in `radiante/atmosphere/` still comes first; for a pack that must have its sky, add this
 to the textures of its `configs.json`:
 

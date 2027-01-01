@@ -13,7 +13,7 @@
 //   pass in its stage's script; a new pass with neither is appended, and run at the end of its stage's script unless
 //   the pack's script already runs it. "execution" and "execution_post": "global_variables" merged by name, the
 //   pack's "commands" (when it gives any) replace the base's, and a {"base": true} command in them stands for the
-//   base's commands. "sharc" merged field by field. The manifest ("radiante", "radiance") is the pack's own. Any
+//   base's commands. The manifest ("radiante", "radiance") is the pack's own. Any
 //   other key: the pack's value replaces the base's.
 // - lang/*.lang: the base's lines then the pack's, by file name (case and '-' or '_' do not matter); the last line
 //   for a key wins, so the pack's names win.

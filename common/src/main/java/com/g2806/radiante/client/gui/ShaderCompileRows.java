@@ -10,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * shaders rather than read live ("runtime": false in the pack's configs.json, AttributeConfig.runtime), so the change
  * waits for the shaders it touches to compile. The screen marks them with a small icon and says so under the
  * description (SettingsLayoutDraw). Read from the pack each time, so a setting a pack makes live loses its mark, and
- * a pack's own compiled settings on its page carry it as Radiante PT's do.
+ * a pack's own compiled settings on its page carry it as radiante-pt's do.
  */
 final class ShaderCompileRows {
 
@@ -18,18 +18,12 @@ final class ShaderCompileRows {
 
     /** Rows whose key is not their attribute's name: the option's key to the attribute it sets. */
     private static final Map<String, String> BY_KEY = new ConcurrentHashMap<>(Map.ofEntries(
-        Map.entry("options.radiante.tracer", RtAttributes.TRACER_ATTRIBUTE),
-        Map.entry("options.radiante.ray_bounces", RtAttributes.RAY_BOUNCES_ATTRIBUTE),
         Map.entry("options.radiante.parallax", RtAttributes.PARALLAX_ATTRIBUTE),
         Map.entry("options.radiante.atmosphere_style", RtAttributes.BEDROCK_ATMOSPHERE_ATTRIBUTE),
-        Map.entry("options.radiante.volumetric_fog_samples", RtAttributes.VOLUMETRIC_SAMPLES_ATTRIBUTE),
         Map.entry("options.radiante.motion_blur", RtAttributes.MOTION_BLUR_ATTRIBUTE),
         Map.entry("options.radiante.depth_of_field", RtAttributes.DEPTH_OF_FIELD_ATTRIBUTE),
-        Map.entry("options.radiante.fog_style", RtAttributes.FROXEL_FOG_ATTRIBUTE),
         Map.entry("options.radiante.cloud_shadows", RtAttributes.CLOUD_SHADOWS_ATTRIBUTE),
-        Map.entry("options.radiante.seamless_glass", RtAttributes.SEAMLESS_GLASS_ATTRIBUTE),
-        Map.entry("options.radiante.restir", RtAttributes.RESTIR_ATTRIBUTE),
-        Map.entry("options.radiante.restir_gi", RtAttributes.RESTIR_GI_ATTRIBUTE)));
+        Map.entry("options.radiante.seamless_glass", RtAttributes.SEAMLESS_GLASS_ATTRIBUTE)));
 
     private ShaderCompileRows() {
     }

@@ -3,62 +3,68 @@
 # Escaladores, generación de fotogramas y Reflex
 
 Radiante traza el mundo por debajo de la resolución de pantalla y un escalador lo lleva al tamaño final. FSR viene
-incluido. Los controladores NVIDIA recientes traen DLSS; si no, DLSS y XeSS se descargan en el juego solo si los
-quieres, así el jar sigue siendo pequeño.
+incluido, y DLSS viene con el controlador gráfico de NVIDIA. Radiante no descarga nada.
 
 | | FSR | DLSS | XeSS |
 |---|---|---|---|
-| Incluido | Sí | En los controladores NVIDIA recientes; si no, se descarga, ~115 MB | Se descarga, ~73 MB |
-| GPU | Cualquiera | NVIDIA | Intel Arc recomendado; otras si el driver pasa la comprobación de XeSS |
-| Sistema | Windows, Linux | Windows, Linux | Windows |
+| De dónde sale | Incluido | Tu controlador NVIDIA | Un archivo que añades tú ([cómo](#añadir-xess)) |
+| GPU | Cualquiera | NVIDIA RTX | Intel Arc recomendado; otras si el driver pasa la comprobación de XeSS |
+| Sistema | Windows, Linux | Windows; en Linux si el driver lo trae, o [con los archivos de NVIDIA](#avanzado-un-dlss-más-nuevo) | Windows |
 | Ajuste Escalador | FSR | DLSS | XeSS |
-| Generación de fotogramas | 2x | Hasta 4x en RTX 50 | — |
+| Generación de fotogramas | 2x | Con [los archivos de NVIDIA](#avanzado-un-dlss-más-nuevo): 2x en RTX 40, más en RTX 50 | — |
 
-Las opciones (y Nativo, sin escalador) se describen en la
+La lista **Escalador** solo muestra lo que funciona en tu equipo. Las opciones (y Nativo, sin escalador) se describen en la
 [sección Calidad](opciones/calidad-y-escalado.md#los-escaladores).
 
-## Instalar DLSS o XeSS
+## DLSS del controlador
 
-**Con un controlador NVIDIA reciente no hay nada que instalar:** DLSS con Reconstrucción de Rayos funciona desde el primer
-inicio con los archivos del propio controlador. **Versión de DLSS**, debajo de Escalador, elige de dónde sale:
+No hay nada que instalar ni elegir: con un controlador NVIDIA reciente, DLSS con Reconstrucción de Rayos funciona desde el
+primer inicio. Si DLSS no sale en la lista con una tarjeta RTX, actualiza antes el controlador.
 
-| Versión de DLSS | | |
-|---|---|---|
-| **Controlador** (por defecto) | Sin descargar nada | Reconstrucción de Rayos, y la generación de fotogramas que admita la del controlador (2x con el 621.47) |
-| **Más nueva** | Se descarga una vez, ~115 MB | La última de NVIDIA: más generación de fotogramas en RTX 50, y DLSS sin Reconstrucción de Rayos |
-
-El cambio se usa desde el próximo inicio, y volver a Controlador conserva lo descargado. Quien ya había descargado DLSS
-sigue con ese.
-
-**La primera vez**, a las GPUs NVIDIA cuyo controlador no lo trae se les ofrece DLSS y a las Intel XeSS: **Descargar**, **Ahora no** o **No volver
-a preguntar**. La ventana muestra cuánto ha llegado, a qué velocidad y cuánto falta; **Cancelar** la detiene y no deja
-nada. Al terminar, **Usarlo ahora** cambia a él sin reiniciar el juego.
-
-| Oferta | Descarga |
+| Lo que trae el controlador | |
 |---|---|
-| ![Oferta de descargar DLSS al arrancar](../images/ui/download-offer.png) | ![Descarga de DLSS con barra de progreso](../images/ui/download-progress.png) |
+| Reconstrucción de Rayos | Sí |
+| Generación de fotogramas | Todavía no: la que trae el 621.47 es demasiado antigua para usarse. La de FSR ocupa su lugar |
+| DLSS sin Reconstrucción de Rayos | No: entonces **Reconstrucción de Rayos** no sale en los ajustes |
 
-**Después, desde los ajustes:** la lista **Escalador** muestra lo que tu GPU puede usar aunque no esté instalado, como
-`DLSS (Instalar)`. Al elegir uno, justo debajo sale **Instalar** o **Actualizar**; **Borrar** está ahí con Avanzado
-activado, y cambia a otro escalador si estabas usando el que borras. Todo funciona también dentro de un mundo.
+## Avanzado: un DLSS más nuevo
 
-![Selector de escalador con (Instalar) y la fila para instalarlo](../images/ui/pipeline-install.png)
+Puedes hacer que Radiante use archivos de DLSS tuyos en lugar de los del controlador: una versión más nueva, más generación de
+fotogramas en RTX 50, o DLSS sin Reconstrucción de Rayos.
+
+1. Consigue los archivos en el [repositorio de DLSS de NVIDIA](https://github.com/NVIDIA/DLSS), carpeta
+   `lib/Windows_x86_64/rel` (Linux: `lib/Linux_x86_64/rel`).
+2. Cierra el juego y crea la carpeta `radiante/dlss-custom` dentro de la carpeta del juego.
+3. Copia ahí los archivos:
+
+   | Archivo (Windows) | Archivo (Linux) | Qué es |
+   |---|---|---|
+   | `nvngx_dlssd.dll` | `libnvidia-ngx-dlssd.so.*` | Reconstrucción de Rayos |
+   | `nvngx_dlss.dll` | `libnvidia-ngx-dlss.so.*` | DLSS sin Reconstrucción de Rayos |
+   | `nvngx_dlssg.dll` | `libnvidia-ngx-dlssg.so.*` | Generación de fotogramas |
+
+4. Abre el juego. El registro (`logs/latest.log`) dice qué DLSS se usa y su versión.
+
+Pon los tres: mientras la carpeta tenga archivos de NVIDIA, los del controlador no se usan. Para volver a los del controlador,
+borra la carpeta. Estos archivos son de NVIDIA y tienen su licencia; Radiante no los comprueba ni los actualiza, así que si
+DLSS deja de funcionar después de un cambio, borra primero la carpeta.
 
 > [!NOTE]
-> Algunos controladores gráficos solo inician XeSS junto con el juego. Entonces sale como `(Requiere reinicio)`, y el
-> siguiente inicio pregunta si quieres usarlo.
+> Radiante 1.5.0 y anteriores podían descargar DLSS en `radiante/dlss`. Esa carpeta ya no se usa: bórrala, o cámbiale el
+> nombre a `dlss-custom` para seguir usando esos archivos.
 
-Cuando una actualización de Radiante trae un DLSS o XeSS más nuevo, la misma ventana ofrece actualizar. El que tienes
-está cargado, así que el nuevo entra en el próximo inicio.
+## Añadir XeSS
 
-Los archivos se guardan en la carpeta `radiante/` del juego y se comprueban con su SHA-256 antes de usarlos. Si una
-descarga falla (casi siempre un firewall, un proxy o no hay conexión), FSR sigue funcionando: reintenta desde los
-ajustes.
+XeSS es de Intel, para Windows, y Radiante no lo trae. Para usarlo, coge `libxess.dll` del
+[SDK de XeSS de Intel](https://github.com/intel/xess/releases) (carpeta `bin`), ponlo en la carpeta `radiante` del juego y
+vuelve a abrir el juego. **XeSS** sale entonces en la lista Escalador, si tu controlador gráfico puede con él. El `libxess.dll`
+que descargó un Radiante anterior sigue funcionando.
 
 ## Comparación
 
 La misma vista con cada escalador: fíjate en las hojas, en las líneas del bloque de hierro y en sus reflejos.
 
+<!-- compare -->
 | DLSS Quality | DLSS Ultra Performance |
 |---|---|
 | ![DLSS Quality](../images/compare/upscalers-dlss-quality.webp) | ![DLSS Ultra Performance](../images/compare/upscalers-dlss-ultra-performance.webp) |
@@ -72,11 +78,11 @@ algo de latencia. Está en la sección Calidad y se aplica sin reiniciar.
 
 | Tipo | GPU | Hasta |
 |---|---|---|
-| **DLSS** | NVIDIA, con DLSS del controlador o instalado | 4x en RTX 50, menos en tarjetas anteriores |
+| **DLSS** | NVIDIA RTX 40 o posterior, con [los archivos de NVIDIA](#avanzado-un-dlss-más-nuevo) | 2x; 4x y más en RTX 50 |
 | **FSR** | Cualquiera, con cualquier escalador | 2x |
 | **Auto** (por defecto) | DLSS si la GPU lo soporta, si no FSR | |
 
-No fuerza V-Sync. No está disponible con **Salida HDR** activada.
+No fuerza V-Sync, y funciona también con **Salida HDR**.
 
 La pantalla F3 muestra los dos ritmos en su primera línea: la cuenta de Minecraft son los fotogramas renderizados,
 seguida de los fotogramas en pantalla y el multiplicador (`35 fps (71 on screen, frame generation 2x)`). Cada paso

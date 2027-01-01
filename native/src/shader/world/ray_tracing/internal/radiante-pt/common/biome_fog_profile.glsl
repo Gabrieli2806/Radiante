@@ -2,7 +2,7 @@
 #define VPT_BIOME_FOG_PROFILE_GLSL
 
 // The biome fog's height profile and colour, on their own for passes that do not take the whole haze
-// (froxel/march.comp). Moved out of biome_haze.glsl as they were. Needs skyUBO.
+//. Moved out of biome_haze.glsl as they were. Needs skyUBO.
 
 // How thick the haze is at a world height: full below biomeFogHeights.x, thinning to nothing at .y. Bedrock RTX fogs
 // settle in the valleys this way; Radiante's own haze puts both heights far above the world.

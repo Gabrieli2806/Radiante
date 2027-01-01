@@ -100,12 +100,6 @@
             }
         }
     ],
-    "textures": [
-        {
-            "name": "material_state",
-            "depth": 4
-        }
-    ],
     "presets": [
         {
             "name": "pixel_light.preset.pixelated",

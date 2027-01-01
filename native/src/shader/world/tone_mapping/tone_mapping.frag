@@ -307,7 +307,13 @@ void main() {
     // dot exactly where the picture is brightest. Not a number becomes black, too bright becomes white.
     hdr = vec3(isnan(hdr.r) ? 0.0 : min(hdr.r, 60000.0), isnan(hdr.g) ? 0.0 : min(hdr.g, 60000.0),
                isnan(hdr.b) ? 0.0 : min(hdr.b, 60000.0));
-    vec4 weather = texture(weatherLayer, texCoord - worldUBO.cameraJitter / vec2(textureSize(weatherLayer, 0)));
+    // The layer holds only as much as was traced this frame; where there is none it is a single clear pixel.
+    vec2 weatherUv = texCoord;
+    if (textureSize(weatherLayer, 0).x > 1) {
+        vec2 traced = worldUBO.tracedSize.xy;
+        weatherUv = clamp(texCoord - worldUBO.cameraJitter / traced, 0.5 / traced, 1.0 - 0.5 / traced) * worldUBO.tracedSize.zw;
+    }
+    vec4 weather = texture(weatherLayer, weatherUv);
     if (!any(isnan(weather))) {
         hdr = hdr * (1.0 - clamp(weather.a, 0.0, 1.0)) + clamp(weather.rgb, vec3(0.0), vec3(60000.0));
     }

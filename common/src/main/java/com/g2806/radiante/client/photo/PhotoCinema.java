@@ -243,15 +243,6 @@ public final class PhotoCinema {
         return scene < 0 ? null : Scene.values()[scene];
     }
 
-    /** Sets the next scene's time and weather (the one before, with -1). */
-    public static void cycleScene(Minecraft minecraft, int step) {
-        if (!ownsWorld(minecraft)) {
-            return;
-        }
-        int count = Scene.values().length;
-        setScene(minecraft, Scene.values()[scene < 0 ? (step > 0 ? 0 : count - 1) : Math.floorMod(scene + step, count)]);
-    }
-
     /** Sets a scene's time and weather. */
     public static void setScene(Minecraft minecraft, Scene next) {
         if (!ownsWorld(minecraft)) {
@@ -295,14 +286,6 @@ public final class PhotoCinema {
             }
         }
         return null;
-    }
-
-    /** Sets the next look (the one before, with -1). */
-    public static void cycleLook(int step) {
-        int count = Look.values().length;
-        Look now = look();
-        setLook(Minecraft.getInstance(),
-            Look.values()[now == null ? (step > 0 ? 0 : count - 1) : Math.floorMod(now.ordinal() + step, count)]);
     }
 
     /** Sets a look, in focus on what is in the middle of the view: a distance of its own was sharp nowhere. */

@@ -1,6 +1,6 @@
 package com.g2806.radiante.client.gui;
 
-import com.g2806.radiante.client.pipeline.FluxSettings;
+import com.g2806.radiante.client.pipeline.PhoneDefaults;
 import com.g2806.radiante.client.pipeline.Pipeline;
 import com.g2806.radiante.client.pipeline.PipelineBuild;
 import com.g2806.radiante.client.pipeline.PipelineSettings;
@@ -60,9 +60,6 @@ enum Tunable {
         Format.NUMBER),
     FOG_DISTANCE(null, "render_pipeline.module.ray_tracing.attribute.volumetric_light_max_distance", 1.0, 48, 192,
         128, Format.BLOCKS),
-    // Reflections inside reflections allowed on top of the light bounces.
-    MIRROR_BOUNCES(null, "render_pipeline.module.ray_tracing.attribute.mirror_extra_bounces", 1.0, 0, 64, 8,
-        Format.NUMBER),
     // How far the textures' stored colours are converted to linear light: 100% is the full conversion (2.2).
     TEXTURE_CONTRAST(null, "render_pipeline.module.ray_tracing.attribute.albedo_gamma", 0.022, 46, 109, 100,
         Format.PERCENT),
@@ -125,7 +122,7 @@ enum Tunable {
         1024, 128, Format.BLOCKS),
     WATER_WAVES(null, "render_pipeline.module.ray_tracing.attribute.water_wave_strength", 0.0035, 0, 400, 100,
         Format.PERCENT),
-    // Off in Radiante PT (its water stays as Minecraft's); Aether turns the ripples on.
+    // Off in radiante-pt (its water stays as Minecraft's); Aether turns the ripples on.
     WATER_RIPPLES(null, "render_pipeline.module.ray_tracing.attribute.water_ripples", 0.01, 0, 200, 0,
         Format.PERCENT),
     WATER_DENSITY(null, "render_pipeline.module.ray_tracing.attribute.water_density", 0.01, 0, 400, 15,
@@ -141,7 +138,12 @@ enum Tunable {
     // Radiante Flux: rays into the open for each piece of soft light.
     FLUX_GATHER_RAYS(null, RtAttributes.FLUX_GATHER_RAYS_ATTRIBUTE, 1.0, 1, 2, 1, Format.NUMBER),
     // Radiante Flux: how many thousand faces of the world have their light worked out again each frame.
-    FLUX_CACHE_UPDATES(null, RtAttributes.FLUX_CACHE_UPDATES_ATTRIBUTE, 1.0, 4, 128, 32, Format.NUMBER);
+    FLUX_CACHE_UPDATES(null, RtAttributes.FLUX_CACHE_UPDATES_ATTRIBUTE, 1.0, 4, 128, 32, Format.NUMBER),
+    // Radiante Flux: how many more mirrors a reflection goes on through, where one faces another (#106).
+    MIRROR_REFLECTIONS(null, "render_pipeline.module.ray_tracing.attribute.flux_mirror_bounces", 1.0, 0, 8, 3,
+        Format.NUMBER),
+    // How bright a lamp's own texels may be seen in the dark (#96). Its light on what is round it stays.
+    LAMP_GLOW(null, "render_pipeline.module.ray_tracing.attribute.seen_glow", 0.01, 100, 400, 100, Format.PERCENT);
 
     /** NUMBER is a whole number, written without a decimal point; BLOCKS is a distance in blocks. */
     enum Format { PERCENT, EV, NUMBER, BLOCKS, SECONDS }
@@ -178,7 +180,7 @@ enum Tunable {
 
     /** The default in slider steps: {@link #defaultSteps}, or a phone's own where it starts otherwise there. */
     int standardSteps() {
-        String onAPhone = FluxSettings.phoneDefault(this.attribute);
+        String onAPhone = PhoneDefaults.of(this.attribute);
         return onAPhone == null ? this.defaultSteps : clamp((int) Math.round(Double.parseDouble(onAPhone) / this.unit));
     }
 

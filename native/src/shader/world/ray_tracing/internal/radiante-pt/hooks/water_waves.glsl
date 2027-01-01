@@ -6,7 +6,7 @@
 //
 // Shapes radiante-pt's own water waves: the Realistic water surface (common/fft_water.glsl) and the Bedrock one
 // (common/bedrock_water.glsl), where the surface's normal is bent and, for Realistic water, where the caustics on the
-// bottom are worked out (world/shadow.rahit), so the light under the water follows the same waves. Vanilla water has
+// bottom are worked out, so the light under the water follows the same waves. Vanilla water has
 // no waves to shape; a pack draws its own there with hooks/water_surface.glsl. Each value arrives as 1:
 //   strength how steep the waves are (the normal's tilt, and the wave height hookWaterSurface is given): 0 is flat
 //            water, 2 twice as rough. On top of the Water Wave Strength setting

@@ -5,7 +5,7 @@
 // are only added. radiante-pt itself never includes this file, so it renders the same without it.
 //
 // Include it from a hook file: #include "common/pack_world.glsl". It reads skyUBO, which every hook point can see
-// (the miss shader's sky, stars and clouds, the closest hit's surface, direct light and cloud shadow, the fog and the
+// (the sky, stars and clouds, a hit's surface, direct light and cloud shadow, the fog and the
 // water); post_render/post_hook_grade.frag declares it too, so hooks/post_grade.glsl can use it as well.
 //
 // The biome values are those at the camera, not at the point shaded, and they are eased over about two and a half

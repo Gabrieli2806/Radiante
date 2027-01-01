@@ -16,7 +16,7 @@ import net.minecraft.client.Minecraft;
  * <p>Leaving out an atlas's finest mip levels keeps every copy's layout (the tracer reads them by normalised
  * coordinates) at a half or a quarter of the size a side. Minecraft's own atlas, which the menus and the hand draw
  * from, keeps its detail. Automatic keeps up to 128 pixels a block, the finest the opacity micromaps of leaves and
- * grass describe (past it every ray through them asks the any-hit shader), unless the copies of all the atlases would
+ * grass describe (past it every ray through them asks the shader), unless the copies of all the atlases would
  * take more than a fifth of the video memory the driver gives the game (VK_EXT_memory_budget: what other programs use
  * is taken off); then it halves the detail, the block atlas's first, until they fit, never under 16 pixels a block.
  * With a 128 px pack halved, the frame cost what it does with Minecraft's own textures (4.2 against 4.4 ms).

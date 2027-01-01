@@ -197,5 +197,5 @@ an estimate from the code, not a measurement.
 ## Not checked in game
 
 This change was built and the unit tests pass, but it has not been compared in game. Compare the same views in a
-`Radiante*` test world, with SHaRC on, in three states: a converted pack enabled, no pack before this change, and no pack
+`Radiante*` test world, with Radiante PT (removed after 1.5.0), in three states: a converted pack enabled, no pack before this change, and no pack
 after it.

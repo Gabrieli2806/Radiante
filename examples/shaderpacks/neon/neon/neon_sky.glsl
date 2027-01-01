@@ -22,7 +22,7 @@
 
 // The sky the camera sees, as opposed to light gathered for a surface: the camera's ray (bounce 0), the camera's own
 // path through glass and water, and a view chain, the reflection a smooth surface shows the camera
-// (RAY_VIEW_BOUNCE_MARK, pt_bounce.glsl). The wet ground's reflections are of the neon sky that way.
+// (RAY_VIEW_BOUNCE_MARK). The wet ground's reflections are of the neon sky that way.
 bool neonSkySeen() {
     return rayBounce(mainRay) == 0u || rayCameraPath(mainRay) || mainRay.pad0 == RAY_VIEW_BOUNCE_MARK;
 }

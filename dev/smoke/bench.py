@@ -14,7 +14,7 @@ It prints a table per view (total and world pass in milliseconds, and the change
 writes it with a picture of every variant to <out>/bench.md, so what a cheaper setting does to the picture can be
 seen next to what it saves. The development settings are backed up and put back, as smoke.py does.
 
-With --against <radiante-pt.zip> it compares two versions of the path tracer instead of the file's variants: the one
+With --against <radiante-pt.zip> it compares two versions of the ray tracer instead of the file's variants: the one
 built now and the one in that zip (keep a copy of radiante-native/shaders/world/ray_tracing/radiante-pt.zip before a
 change). Both run in the same client, turn about, and the one built now is measured twice: a change smaller than the
 difference between those two is noise. Between launches the same shaders come out as much as a fifth apart.
@@ -149,7 +149,7 @@ def main():
 
     text = smoke.ANSI.sub("", log_path.read_text(encoding="utf-8", errors="replace"))
     measured = {}
-    for match in re.finditer(r"\[dev\] fps (\S+) \d+ presented \S+ gpu ([\d.]+) ms \((.*?)\)", text):
+    for match in re.finditer(r"\[dev\] fps (\S+) \d+ traced \d+ % presented \S+ gpu ([\d.]+) ms \((.*?)\)", text):
         passes = dict(re.findall(r"(\w+) ([\d.]+)", match.group(3)))
         # Another program on the GPU only ever adds time, so of a variant's turns the lowest is the nearest to its
         # own cost.

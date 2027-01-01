@@ -152,7 +152,7 @@ class NgxContext : public SharedObject<NgxContext> {
 
     // DLSS Frame Generation, driven through NGX directly.
     NVSDK_NGX_Result queryDlssFrameGenerationAvailable();
-    // How many frames DLSS may generate per rendered one; 1 when NGX does not say.
+    // How many frames DLSS may generate per rendered one; 0 when NGX does not say, as a library too old to be used does not.
     uint32_t queryDlssFrameGenerationMaxFrames();
     // The capability parameter block every feature is created and evaluated with; null before init and after deinit.
     NVSDK_NGX_Parameter *parameters();
@@ -238,17 +238,17 @@ class DlssRR : public NgxFeature, public SharedObject<DlssRR> {
 
     // Binds an image to an input or the output; a null image unbinds it.
     void setResource(DlssResource resourceId, std::shared_ptr<gpu::DeviceLocalImage> image);
-    void resetResource(DlssResource resourceId);
 
     // Records the denoising into `cmdBuffer`. `renderSize` is the part of the inputs (from [0,0]) that was rendered,
     // `jitter` this frame's subpixel offset in [-0.5, 0.5], `modelView` and `projection` the camera. `reset` drops the
-    // history, for when the picture changes completely.
+    // history, for when the picture changes completely. `motionScale` 0 says that nothing moved since the last call.
     NVSDK_NGX_Result denoise(std::shared_ptr<gpu::CommandBuffer> cmdBuffer,
                              glm::uvec2 renderSize,
                              glm::vec2 jitter,
                              const glm::mat4 &modelView,
                              const glm::mat4 &projection,
-                             bool reset = false);
+                             bool reset = false,
+                             float motionScale = 1.0f);
 
   private:
     friend class NgxContext;
@@ -282,7 +282,6 @@ class DlssSR : public NgxFeature, public SharedObject<DlssSR> {
 
     // Binds an image to an input or the output; a null image unbinds it.
     void setResource(DlssResource resourceId, std::shared_ptr<gpu::DeviceLocalImage> image);
-    void resetResource(DlssResource resourceId);
 
     // Records the upscaling into `cmdBuffer`; the arguments mean what they mean for DlssRR::denoise.
     NVSDK_NGX_Result

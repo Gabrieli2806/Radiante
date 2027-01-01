@@ -2,7 +2,7 @@
 
 Radiante itself is licensed under the GNU General Public License v3.0. It is a modified version of Radiance (GPL-3.0),
 changed since 2026. This file covers the third party components redistributed
-inside the mod jar, or downloaded by it, which are **not** under the GPL and carry their
+inside the mod jar, or used by it, which are **not** under the GPL and carry their
 own terms.
 
 This software contains source code provided by NVIDIA Corporation.
@@ -16,29 +16,21 @@ against the components below.
 | Component | Owner | License |
 | --- | --- | --- |
 | DLSS / NGX SDK (Super Resolution, Ray Reconstruction, Frame Generation) | NVIDIA | [NVIDIA RTX SDK](NVIDIA-RTX-SDK-LICENSE.txt) |
-| NRD (NVIDIA Real-time Denoisers) | NVIDIA | [NVIDIA RTX SDK](NVIDIA-NRD-LICENSE.txt) |
 | FidelityFX SDK (FSR upscaling and frame generation, and FSR 1 EASU/RCAS for the output resolution upscale) | AMD | [MIT](AMD-FidelityFX-LICENSE.txt) |
 
-## Source shipped in the shader pack
+## Used from the player's computer, not in the jar
 
-The built-in shader pack (`radiante-native/shaders/world/ray_tracing/radiante-pt.zip`)
-carries the shader headers of SHaRC (Spatially Hashed Radiance Cache), by NVIDIA, under
-the [NVIDIA RTX SDK](NVIDIA-RTX-SDK-LICENSE.txt) license.
+Radiante ships no DLSS or XeSS runtime and downloads none:
 
-## Downloaded on request, not in the jar
-
-The DLSS and XeSS runtimes are not shipped. When a player asks for them in game, Radiante
-downloads them from the vendors' own repositories into the game's `radiante/` folder:
-
-| File | Component | Owner | License |
+| Component | Where it comes from | Owner | License |
 | --- | --- | --- | --- |
-| `dlss/nvngx_dlss.dll`, `nvngx_dlssd.dll`, `nvngx_dlssg.dll` (Windows); `dlss/libnvidia-ngx-dlss*.so.*` (Linux) | DLSS Super Resolution, Ray Reconstruction and Frame Generation | NVIDIA | [NVIDIA RTX SDK](NVIDIA-RTX-SDK-LICENSE.txt) |
-| `libxess.dll` (Windows) | XeSS Super Resolution | Intel | [Intel XeSS](Intel-XeSS-LICENSE.txt) |
+| DLSS Super Resolution, Ray Reconstruction and Frame Generation | The NVIDIA graphics driver, or files the player puts in `radiante/dlss-custom` | NVIDIA | [NVIDIA RTX SDK](NVIDIA-RTX-SDK-LICENSE.txt) |
+| XeSS Super Resolution (`libxess.dll`, Windows) | A file the player puts in `radiante/` | Intel | [Intel XeSS](Intel-XeSS-LICENSE.txt) |
 
 They stay proprietary files, are not licensed under the GPL, and are combined with
 Radiante under the additional permission in [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md).
 NVIDIA Reflex is used through the driver's `VK_NV_low_latency2` extension; no Reflex or
-Streamline library is shipped or downloaded.
+Streamline library is shipped.
 
 ## Note on the NVIDIA RTX SDK terms
 

@@ -46,7 +46,7 @@ del anochecer a la medianoche, en la derecha.
 
 ## En un paquete de shaders
 
-Un paquete que extiende Radiante PT trae su cielo como `textures/sky.png` y `textures/sky_light.png`: ocupan el lugar de los
+Un paquete que extiende radiante-pt trae su cielo como `textures/sky.png` y `textures/sky_light.png`: ocupan el lugar de los
 de Radiante, sin código. El que un jugador tenga en `radiante/atmosphere/` va primero; si tu paquete necesita su cielo, añade
 esto a las texturas de su `configs.json`:
 

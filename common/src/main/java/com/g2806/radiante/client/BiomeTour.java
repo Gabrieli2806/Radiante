@@ -19,17 +19,10 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
 
 /**
- * {@code /radiante biome}: walks through every biome the current dimension can generate, one at a time, for checking
- * fog, water and sky colour per biome. Singleplayer only (the biome is found on the integrated server).
- *
- * <ul>
- * <li>{@code /radiante biome} or {@code /radiante biome next}: the next biome in the list, nearest place first.
- * <li>{@code /radiante biome back}: the previous one.
- * <li>{@code /radiante biome <name>}: a given biome, e.g. {@code swamp} or {@code minecraft:cherry_grove}.
- * <li>{@code /radiante biome list}: the biomes of this dimension, in the order the tour takes.
- * </ul>
+ * Takes the player to a biome of the dimension they are in, for checking fog, water and sky colour per biome. For the
+ * world the settings' Debug section makes for it ({@link TestWorlds}); the biome is found on the integrated server.
  */
-final class BiomeTour {
+public final class BiomeTour {
 
     /** How far from the player a biome is searched for, in blocks. */
     private static final int SEARCH_RADIUS = 6400;
@@ -40,56 +33,34 @@ final class BiomeTour {
     /** How many rings past the first place found one inside the biome is still looked for. */
     private static final int INSIDE_EXTRA_RINGS = 24;
 
-    private static int index = -1;
-
     private BiomeTour() {
     }
 
-    /** Runs on the client thread with the arguments after {@code biome}. */
-    static void handle(Minecraft minecraft, MinecraftServer server, String[] args) {
+    /** The biomes of the player's dimension by id, in order; none outside a singleplayer world. */
+    public static List<String> names(Minecraft minecraft) {
+        MinecraftServer server = minecraft.getSingleplayerServer();
+        ServerLevel level = server == null || minecraft.level == null ? null
+            : server.getLevel(minecraft.level.dimension());
+        return level == null ? List.of()
+            : biomes(level).stream().map(key -> key.identifier().toString()).toList();
+    }
+
+    /** Takes the player to the nearest place of a biome, named by its id or the end of it. */
+    public static void visit(Minecraft minecraft, String name) {
+        MinecraftServer server = minecraft.getSingleplayerServer();
+        if (server == null || minecraft.player == null) {
+            return;
+        }
         BlockPos playerPos = minecraft.player.blockPosition();
         var dimension = minecraft.player.level().dimension();
         server.execute(() -> {
             ServerLevel level = server.getLevel(dimension);
-            if (level == null) {
+            ResourceKey<Biome> wanted = level == null ? null : find(biomes(level), name);
+            if (wanted == null) {
+                RadianteClient.LOGGER.warn("No biome {} in {}", name, dimension.identifier());
                 return;
             }
-            List<ResourceKey<Biome>> biomes = biomes(level);
-            if (biomes.isEmpty()) {
-                return;
-            }
-            String action = args.length > 0 ? args[0] : "next";
-            ResourceKey<Biome> target;
-            switch (action) {
-                case "list" -> {
-                    StringBuilder names = new StringBuilder();
-                    for (int i = 0; i < biomes.size(); i++) {
-                        names.append(i == 0 ? "" : ", ").append(i + 1).append(' ')
-                            .append(biomes.get(i).identifier().getPath());
-                    }
-                    say(minecraft, Component.translatable("message.radiante.biome.list", biomes.size(),
-                        names.toString()));
-                    return;
-                }
-                case "next" -> {
-                    index = (index + 1) % biomes.size();
-                    target = biomes.get(index);
-                }
-                case "back" -> {
-                    index = (index - 1 + biomes.size()) % biomes.size();
-                    target = biomes.get(index);
-                }
-                default -> {
-                    target = find(biomes, action);
-                    if (target == null) {
-                        say(minecraft, Component.translatable("message.radiante.biome.unknown", action));
-                        return;
-                    }
-                    index = biomes.indexOf(target);
-                }
-            }
-            ResourceKey<Biome> wanted = target;
-            String name = wanted.identifier().toString();
+            Component title = title(wanted.identifier().toString());
             // Where the biome is the one on the surface, if it is anywhere: found by height alone it is as often the
             // ground under another one (an ocean's bed below a cold ocean's water) or a cave under it.
             BlockPos pos = findOnSurface(level, wanted, playerPos);
@@ -97,8 +68,8 @@ final class BiomeTour {
                 Pair<BlockPos, Holder<Biome>> found = level.findClosestBiome3d(holder -> holder.is(wanted), playerPos,
                     SEARCH_RADIUS, HORIZONTAL_STEP, VERTICAL_STEP);
                 if (found == null) {
-                    say(minecraft, Component.translatable("message.radiante.biome.not_found", name, index + 1,
-                        biomes.size()));
+                    say(minecraft, Component.translatable("message.radiante.biome.not_found", title,
+                        SEARCH_RADIUS));
                     return;
                 }
                 pos = found.getFirst();
@@ -119,8 +90,7 @@ final class BiomeTour {
             server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(level)
                     .withSuppressedOutput(),
                 String.format(Locale.ROOT, "tp @p %d %d %d", pos.getX(), y, pos.getZ()));
-            say(minecraft, Component.translatable("message.radiante.biome.at", name, index + 1, biomes.size(),
-                pos.getX(), y, pos.getZ()));
+            say(minecraft, Component.translatable("message.radiante.biome.at", title, pos.getX(), y, pos.getZ()));
         });
     }
 
@@ -191,6 +161,11 @@ final class BiomeTour {
             }
         }
         return start;
+    }
+
+    /** A biome's name in the player's language, by its id. */
+    public static Component title(String biome) {
+        return Component.translatable("biome." + biome.replace(':', '.').replace('/', '.'));
     }
 
     private static List<ResourceKey<Biome>> biomes(ServerLevel level) {

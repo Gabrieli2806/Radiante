@@ -36,6 +36,9 @@ class FSR3Upscaler {
         Image depth;
         Image motionVectors;
         Image output;
+        // The size of the input images, and how much of them this frame was rendered in.
+        uint32_t inputWidth = 0;
+        uint32_t inputHeight = 0;
         uint32_t renderWidth = 0;
         uint32_t renderHeight = 0;
         uint32_t displayWidth = 0;

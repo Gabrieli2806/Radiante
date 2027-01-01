@@ -29,7 +29,7 @@ void main() {
     ivec2 cells = fluxAirCells();
     if (any(greaterThanEqual(cell.xy, cells)) || !fluxAirLit()) { return; }
     fluxLoadFrame();
-    ivec2 size = imageSize(outputImage);
+    ivec2 size = fluxSize();
     float reach = fluxAirReach();
     bool wet = fluxAirWet();
 
@@ -42,7 +42,7 @@ void main() {
     vec4 clip = lastWorldUBO.cameraProjMat * (lastWorldUBO.cameraEffectedViewMat * vec4(was, 1.0));
     vec4 known = vec4(0.0);
     if (fluxInFront(clip)) {
-        vec3 place = vec3((clip.xy / clip.w * 0.5 + 0.5) * vec2(size) / float(FLUX_AIR_CELL),
+        vec3 place = vec3((clip.xy / clip.w * 0.5 + 0.5) * vec2(fluxSizeBefore()) / float(FLUX_AIR_CELL),
                           fluxAirShare(length(was - lastWorldUBO.cameraEffectedViewMatInv[3].xyz), reach) * float(FLUX_AIR_SLICES)) - 0.5;
         ivec3 corner = ivec3(floor(place));
         vec3 part = place - vec3(corner);
@@ -52,7 +52,7 @@ void main() {
             vec3 share = mix(1.0 - part, part, vec3(step_));
             float weight = share.x * share.y * share.z;
             if (weight < 1e-3) { continue; }
-            vec4 other = airBefore(corner + step_, cells);
+            vec4 other = airBefore(corner + step_, fluxAirCellsBefore());
             known += weight * vec4(other.rgb * other.a, other.a);
             weights += weight;
         }

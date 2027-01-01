@@ -370,7 +370,7 @@ Sampler::Sampler(std::shared_ptr<Device> device,
                  VkFilter samplingMode,
                  VkSamplerMipmapMode mipmapMode,
                  VkSamplerAddressMode addressMode)
-    : device_(std::move(device)), filter_(samplingMode), mipmapMode_(mipmapMode), addressMode_(addressMode) {
+    : device_(std::move(device)), filter_(samplingMode), addressMode_(addressMode) {
     VkSamplerCreateInfo info{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
     info.magFilter = samplingMode;
     info.minFilter = samplingMode;

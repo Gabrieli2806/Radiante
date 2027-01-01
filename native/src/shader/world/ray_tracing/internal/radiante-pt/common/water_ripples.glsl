@@ -10,7 +10,7 @@
 
 // Minecraft's look for the weather's marks: puddles, the rings on them and on water, the wakes, the wetness of every
 // surface, the snow and the footprints in it go on in pixels of a sixteenth of a block, the size of a block
-// texture's, with hard edges, as a texture painted for the game would show them. Always in Radiante PT; a pack that
+// texture's, with hard edges, as a texture painted for the game would show them. Always in radiante-pt; a pack that
 // extends it may define VPT_RAIN_PIXELS 0 for smooth, round shapes (Aether's Pixel Weather).
 #ifndef VPT_RAIN_PIXELS
 #    define VPT_RAIN_PIXELS 1

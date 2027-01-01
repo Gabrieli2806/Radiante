@@ -1,5 +1,11 @@
 #include "prism/render/modules/world/ray_tracing/ray_tracing_internal.hpp"
 
+#include "prism/render/chunks.hpp"
+
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+
 // The ray tracing module's set-up and build steps. Its passes are in ray_tracing_passes.cpp, what it does each
 // frame in ray_tracing_frames.cpp.
 
@@ -40,9 +46,9 @@ bool RayTracingModule::setOrCreateOutputImages(std::vector<std::shared_ptr<gpu::
     auto framework = framework_.lock();
     for (size_t i = 0; i < images.size(); i++) {
         if (images[i] == nullptr) {
-            // Every module that reads an output is built by now and has made it: this one nobody reads. The path tracer
-            // writes it all the same, Flux only what it names, so there it is as small as an image can be.
-            const bool unread = tracer::flux() && i != 0;
+            // Every module that reads an output is built by now and has made it: this one nobody reads, and it is as
+            // small as an image can be.
+            const bool unread = i != 0;
             images[i] = gpu::DeviceLocalImage::create(
                 framework->device(), framework->vma(), false, unread ? 1 : size->width, unread ? 1 : size->height, 1,
                 formats[i],
@@ -99,23 +105,6 @@ void RayTracingModule::setAttributes(int attributeCount, std::vector<std::string
     Settings settings;
     if (const std::string *value = valueOf(kShaderPackPathAttribute)) settings.shaderPackPath = *value;
     if (const std::string *value = valueOf(kUseJitterAttribute)) settings.jitter = *value == kTrue;
-    if (const std::string *value = valueOf(kUseSharcAttribute)) settings.sharc = *value == kTrue;
-    if (const std::string *value = valueOf(kSharcDebugModeAttribute)) {
-        settings.sharcDebugMode = readSharcDebugMode(*value);
-    }
-    if (const std::string *value = valueOf(kSharcSceneScaleAttribute)) {
-        if (const auto scale = readFloat(*value)) settings.sharcSceneScale = std::max(0.001f, *scale);
-    }
-    if (const std::string *value = valueOf(kSharcAccumulationAttribute)) {
-        settings.sharcAccumulationFrameNum = readFrameCount(*value, 1).value_or(settings.sharcAccumulationFrameNum);
-    }
-    if (const std::string *value = valueOf(kSharcStaleAttribute)) {
-        settings.sharcStaleFrameNumMax = readFrameCount(*value, 8).value_or(settings.sharcStaleFrameNumMax);
-    }
-    if (const std::string *value = valueOf(kSharcDownsampleAttribute)) {
-        settings.sharcUpdateDownsampleFactor =
-            readFrameCount(*value, 1).value_or(settings.sharcUpdateDownsampleFactor);
-    }
     settings_ = settings;
     Renderer::instance().buffers()->setUseJitter(settings_.jitter);
 }
@@ -124,34 +113,6 @@ bool RayTracingModule::setRuntimeAttribute(const std::string &key, const std::st
     if (key == kUseJitterAttribute) {
         settings_.jitter = value == kTrue;
         Renderer::instance().buffers()->setUseJitter(settings_.jitter);
-        return true;
-    }
-    if (key == kSharcDebugModeAttribute) {
-        settings_.sharcDebugMode = readSharcDebugMode(value);
-        return true;
-    }
-    if (key == kSharcSceneScaleAttribute) {
-        const auto scale = readFloat(value);
-        if (!scale.has_value()) return false;
-        settings_.sharcSceneScale = std::max(0.001f, *scale);
-        return true;
-    }
-    if (key == kSharcAccumulationAttribute) {
-        const auto frames = readFrameCount(value, 1);
-        if (!frames.has_value()) return false;
-        settings_.sharcAccumulationFrameNum = *frames;
-        return true;
-    }
-    if (key == kSharcStaleAttribute) {
-        const auto frames = readFrameCount(value, 8);
-        if (!frames.has_value()) return false;
-        settings_.sharcStaleFrameNumMax = *frames;
-        return true;
-    }
-    if (key == kSharcDownsampleAttribute) {
-        const auto factor = readFrameCount(value, 1);
-        if (!factor.has_value()) return false;
-        settings_.sharcUpdateDownsampleFactor = *factor;
         return true;
     }
     return false;
@@ -167,21 +128,16 @@ ShaderPrewarm::Work RayTracingModule::preparePrewarm(const std::vector<std::stri
     auto framework = framework_.lock();
     if (framework == nullptr || shaderPack_ == nullptr) return {};
     if (descriptorTables_.empty() || descriptorTables_[0] == nullptr) return {};
-    // The rebuild loads the pack these attributes name and lays the pipelines out by it and by SHaRC; the pipelines
-    // warmed here use this build's layout, so they only match when neither changes. The defines are worked out as
-    // ShaderPack::initialize will, from the same pack's attribute list.
+    // The defines are worked out as ShaderPack::initialize will, from the same pack's attribute list.
     const ShaderPack::BuildConfig config = ShaderPack::buildConfigFromRayTracingAttributes(attributeKVs);
-    if (config.shaderPackPath != settings_.shaderPackPath || config.shouldUseSharc != settings_.sharc ||
-        config.flux != shaderPack_->shaderPack().flux) {
-        return {};
-    }
+    if (config.shaderPackPath != settings_.shaderPackPath) return {};
     auto definitions =
         ShaderPackLoader::buildAttributeDefinitions(shaderPack_->shaderPack().attributes, config.staticAttributes);
     ShaderPackLoader::addDebugViewDefinitions(shaderPack_->shaderPack().debugViews, config.debugView, definitions);
     ShaderPackLoader::addResourceDefinitions(shaderPack_->shaderPack(), definitions);
 
     // Fresh passes with only their configuration, so collectShaders asks for exactly what the rebuild's own passes
-    // will (the hit groups, SHaRC variants and SER flag included) and nothing built for the frames is shared.
+    // will and nothing built for the frames is shared.
     std::vector<Pass> passes;
     std::vector<ShaderPack::ShaderCreateInfo> requests;
     passes.reserve(passes_.size());
@@ -196,44 +152,20 @@ ShaderPrewarm::Work RayTracingModule::preparePrewarm(const std::vector<std::stri
                 using PassType = typename std::decay_t<decltype(source)>::element_type;
                 auto pass = std::make_shared<PassType>();
                 pass->config = source->config;
-                if constexpr (std::is_same_v<PassType, RayTracingPass>) {
-                    pass->querySharcEnabled = source->querySharcEnabled;
-                    pass->isSharcUpdatePass = source->isSharcUpdatePass;
-                }
-                entry.firstShader = requests.size();
                 collectShaders(entry, *pass, requests);
-                entry.shaderCount = requests.size() - entry.firstShader;
                 entry.pass = std::move(pass);
             },
             built.pass);
     }
 
-    return [shaderPack = shaderPack_, device = framework->device(), layout = descriptorTables_[0],
-            passes = std::move(passes), requests = std::move(requests),
-            definitions = std::move(definitions)](ShaderPrewarm::Progress &progress) mutable {
+    // Only the shaders: the driver makes a compute or full-screen pipeline of one in milliseconds, in the rebuild.
+    return [shaderPack = shaderPack_, device = framework->device(), requests = std::move(requests),
+            definitions = std::move(definitions)](ShaderPrewarm::Progress &progress) {
         const auto shaders = shaderPack->createShaders(
             device, requests, definitions,
             {.done = &progress.shadersDone, .total = &progress.shadersTotal, .cancel = &progress.cancel});
         if (progress.cancel.load()) return;
         if (shaders.size() != requests.size()) throw std::runtime_error("prewarm shader count mismatch");
-
-        // Only the ray tracing pipelines: the driver takes seconds over each, while compute and full-screen
-        // pipelines take milliseconds in the rebuild. One at a time, so the compile keeps to the cores a background
-        // deferred operation may use.
-        std::vector<const RayTracingPass *> pipelines;
-        for (Pass &entry : passes) {
-            auto *pass = std::get_if<std::shared_ptr<RayTracingPass>>(&entry.pass);
-            if (pass == nullptr) continue;
-            takeShaders(**pass, ShaderList(shaders.data() + entry.firstShader, entry.shaderCount));
-            pipelines.push_back(pass->get());
-        }
-        progress.pipelinesTotal.store(static_cast<uint32_t>(pipelines.size()));
-        for (const RayTracingPass *pass : pipelines) {
-            if (progress.cancel.load()) return;
-            // Dropped at once: it only had to pass through the driver's pipeline cache.
-            buildRayTracingPipeline(*pass, layout, device);
-            progress.pipelinesDone.fetch_add(1);
-        }
     };
 }
 
@@ -254,8 +186,6 @@ void RayTracingModule::build() {
     timer.step("initDescriptorTables");
     initRuntimeResources();
     timer.step("initRuntimeResources");
-    initSharc();
-    timer.step("initSharc");
     initPipelines();
     timer.step("initPipelines");
     initContexts();
@@ -278,10 +208,10 @@ void RayTracingModule::bindTexture(std::shared_ptr<gpu::Sampler> sampler,
 }
 
 void RayTracingModule::preClose() {
+    Chunks::setPackWindShader(nullptr);
     contexts_.clear();
     passes_.clear();
     passIndices_.clear();
-    sharcUpdatePass_.reset();
     executionVariableConfigs_.clear();
     globalVariables_.clear();
     worldPrepare_ = nullptr;
@@ -297,7 +227,6 @@ void RayTracingModule::loadShaderPack() {
         radiante::err() << "[Ray Tracing] Failed to get shared shader pack runtime." << std::endl;
         throw std::runtime_error("the world pipeline has no shader pack");
     }
-    hasSharcRuntime_ = shaderPack_->hasSharcRuntime();
 }
 
 void RayTracingModule::initDescriptorTables() {
@@ -309,7 +238,7 @@ void RayTracingModule::initDescriptorTables() {
         defineSet(builder, kSceneBindings);
         defineSet(builder, kUniformBindings);
         defineSet(builder, kOutputBindings);
-        defineSet(builder, kSharcBindings);
+        defineSet(builder, kReservedBindings);
         shaderPack_->defineRuntimeResourceDescriptorSet(builder, kAllStages, kAllStages, kAllStages);
         shaderPack_->defineExecutionDescriptorSet(builder, ShaderPackLoader::Stage::RayTracing, kAllStages);
 
@@ -340,48 +269,19 @@ void RayTracingModule::initRuntimeResources() {
     }
 }
 
-void RayTracingModule::initSharc() {
-    sharcConfigBuffers_.clear();
-    sharcHashEntriesBuffer_ = nullptr;
-    sharcLockBuffer_ = nullptr;
-    sharcAccumulationBuffer_ = nullptr;
-    sharcResolvedBuffer_ = nullptr;
-    if (!hasSharcRuntime_) return;
+namespace {
 
-    auto framework = framework_.lock();
-    auto device = framework->device();
-    auto vma = framework->vma();
-    const auto makeBuffer = [&](size_t entryBytes) {
-        return gpu::DeviceLocalBuffer::create(vma, device, false, static_cast<size_t>(sharcCapacity) * entryBytes,
-                                              VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
-                                                  VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
-                                              0, VMA_MEMORY_USAGE_GPU_ONLY);
-    };
-    sharcHashEntriesBuffer_ = makeBuffer(sizeof(uint64_t));
-    sharcLockBuffer_ = makeBuffer(sizeof(uint32_t));
-    sharcAccumulationBuffer_ = makeBuffer(sizeof(uint32_t) * 4);
-    sharcResolvedBuffer_ = makeBuffer(sizeof(uint32_t) * 4);
+constexpr const char *kWindPass = "world/wind/wind_displace.comp";
 
-    // The cache starts empty.
-    submitAndWait(*framework, [&](const std::shared_ptr<gpu::CommandBuffer> &commandBuffer) {
-        for (const auto &buffer :
-             {sharcHashEntriesBuffer_, sharcLockBuffer_, sharcAccumulationBuffer_, sharcResolvedBuffer_}) {
-            vkCmdFillBuffer(commandBuffer->vkCommandBuffer(), buffer->vkBuffer(), 0, VK_WHOLE_SIZE, 0);
-        }
-    });
-
-    sharcConfigBuffers_.resize(descriptorTables_.size());
-    for (size_t frameIndex = 0; frameIndex < descriptorTables_.size(); frameIndex++) {
-        sharcConfigBuffers_[frameIndex] =
-            gpu::HostVisibleBuffer::create(vma, device, sizeof(SharcConfigData), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
-        const auto &table = descriptorTables_[frameIndex];
-        table->bindBuffer(sharcConfigBuffers_[frameIndex], kSharcSet, 0);
-        table->bindBuffer(sharcHashEntriesBuffer_, kSharcSet, 1);
-        table->bindBuffer(sharcAccumulationBuffer_, kSharcSet, 2);
-        table->bindBuffer(sharcResolvedBuffer_, kSharcSet, 3);
-        table->bindBuffer(sharcLockBuffer_, kSharcSet, 4);
-    }
+// Whether the pack replaces hooks/wind.glsl: the default file says that it is the default.
+bool changesWind(const std::filesystem::path &pack) {
+    std::ifstream stream(pack / "hooks/wind.glsl", std::ios::binary);
+    if (!stream.is_open() || !std::filesystem::exists(pack / kWindPass)) return false;
+    const std::string hook{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+    return hook.find("RADIANTE_HOOK_WIND_DEFAULT") == std::string::npos;
 }
+
+} // namespace
 
 void RayTracingModule::initPipelines() {
     StepTimer timer("[RayTracing initPipelines]");
@@ -392,11 +292,9 @@ void RayTracingModule::initPipelines() {
 
     passes_.clear();
     passIndices_.clear();
-    sharcUpdatePass_.reset();
     for (const auto &config : pack.passes) {
         if (config.stage == ShaderPackLoader::Stage::RayTracing) addPass(config, executionBuffer);
     }
-    if (hasSharcRuntime_) selectSharcUpdatePass();
     timer.step("create all passes");
 
     // Every pass's shaders are compiled in one batch; each pass then takes its own range of it.
@@ -405,6 +303,12 @@ void RayTracingModule::initPipelines() {
         entry.firstShader = requests.size();
         std::visit([&](auto &pass) { collectShaders(entry, *pass, requests); }, entry.pass);
         entry.shaderCount = requests.size() - entry.firstShader;
+    }
+    // A pack that changes how the wind moves the plants brings the pass that moves them as well.
+    const size_t windShader = requests.size();
+    const bool packWind = changesWind(pack.rootPath);
+    if (packWind) {
+        requests.push_back({.path = pack.rootPath / kWindPass, .stage = VK_SHADER_STAGE_COMPUTE_BIT, .definitions = {}});
     }
     timer.step("collect shader requests");
 
@@ -424,6 +328,7 @@ void RayTracingModule::initPipelines() {
     const std::vector<std::shared_ptr<gpu::Shader>> shaders = shaderPack_->createShaders(device, requests);
 #endif
     if (shaders.size() != requests.size()) throw std::runtime_error("ray tracing shader offset count mismatch");
+    Chunks::setPackWindShader(packWind ? shaders[windShader] : nullptr);
 
     Pipeline::rebuildPassesTotal.fetch_add(static_cast<uint32_t>(passes_.size()));
     // On a phone one at a time: its driver needs a great deal of memory for each.
@@ -436,7 +341,6 @@ void RayTracingModule::initPipelines() {
             Pipeline::rebuildPassesDone.fetch_add(1);
         },
         "PRISM_RT_PIPELINE_BUILD_THREADS", gpu::Device::mobile() ? 1u : 0u);
-    uploadStaticSbts();
     timer.step("build all passes");
 }
 

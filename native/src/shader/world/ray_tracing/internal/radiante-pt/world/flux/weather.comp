@@ -2,7 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 
 // How much rain and snow lies on the surface seen, first the snow (FLUX_SNOW), then the rain (common/rain_wetness.glsl).
-// surface.comp then lays it on the material (flux_weather.glsl). As pt/pt_material.glsl has it, but for the rays that one
+// surface.comp then lays it on the material (flux_weather.glsl). Without the rays that one
 // asks at the edges of roofs and over fences: there the columns alone tell. A pack changes the amounts between the two
 // (hooks/weather_surface.glsl), once both are known. In dry weather nothing at all.
 #define FLUX_PLACE_ONLY 1
@@ -14,7 +14,6 @@
 #    define FLUX_SNOW 0
 #endif
 
-// As in pt/pt_material.glsl.
 #ifndef PLANT_SNOW
 #    define PLANT_SNOW 0.4
 #endif
@@ -22,7 +21,7 @@
 void main() {
     if (!fluxWeatherLies()) { return; }
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 size = imageSize(outputImage);
+    ivec2 size = fluxSize();
     if (any(greaterThanEqual(pixel, size))) { return; }
     uvec4 record = imageLoad(fluxStateImage, ivec3(pixel, FLUX_HIT));
     if (record.x == 0u) { return; }

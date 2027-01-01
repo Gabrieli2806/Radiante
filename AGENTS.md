@@ -9,7 +9,7 @@ The contributor guide for people is [CONTRIBUTING.md](CONTRIBUTING.md) (Spanish:
 
 Radiante is a ray tracing mod for Minecraft Java. The Java side (`common/`, plus the `fabric/`, `neoforge/` and
 `forge/` loaders) collects the world and the settings; PrismRT, the native C++/Vulkan renderer in `native/src/prism`,
-traces it on Minecraft's own Vulkan device. The path tracer itself is PrismRT's built-in shader pack, `radiante-pt`,
+traces it on Minecraft's own Vulkan device. The ray tracer itself, Radiante Flux, is PrismRT's built-in shader pack, `radiante-pt`,
 in `native/src/shader/world/ray_tracing/internal/radiante-pt/`.
 
 ## Map of the code
@@ -22,13 +22,13 @@ in `native/src/shader/world/ray_tracing/internal/radiante-pt/`.
 | `common/.../client/bedrock/` | Bedrock packs (converter, fog, lighting) and `BedrockRtxValues`, the Bedrock RTX values that are radiante-pt's and tone mapping's defaults (a test checks they agree) |
 | `common/.../client/pipeline/ShaderPack*.java` | Shader packs in `radiante/shaderpacks/`: manifest, library, settings page keys, validation |
 | `common/.../client/gui/` | Settings screen (`RadianteOptionsScreen`, on top of `SettingsChoices`, what is chosen until Apply and applying it, and `SettingsRows` / `SettingsUpscalerRows`, each section's rows; `SettingsLayout`, `SettingsLayoutDraw`, `SettingsLayoutNav`, `AdvancedOptions`, `Tunable`; **a new setting goes where [docs/dev/settings-menu.md](docs/dev/settings-menu.md) says**: its section, its group, basic or advanced), Shader Packs and Share Settings (`ShaderPacksScreen`, `ShareSettingsScreen`, both a `PanelScreen`: sidebar, list, panel), a pack's settings page (`PackSettingsPage`), the shared colours and measures (`Theme`), toasts, background rebuild, start-up warm-up |
-| `common/.../client/render/` | Chunk collection (`ChunkManager`, with what kind of block a block is and how it sways in `BlockKinds`); the haze and water of each biome (`BiomeAmbiance`, `BiomeWater`); what is traced as entities: `EntityManager` (a frame's collection), `RigidPartCache` (per-`ModelPart` local BLAS cache), `EntityBlockEntities`, `EntityWeather` (rain, snow, vanilla clouds), `EntityHands` (first person and VR hands, held lights), `RaisedParts` and `RaisedPartModels` (player models a resource pack builds out of raised player heads, `docs/dev/raised-parts.md`), `ModelLights` and `LightClusters` (the lights a model's glowing faces cast), `EntityUpload` (handing them to the renderer); point lights (`BedrockPointLights`), emission (`EmissionTiles`, `EmissionMaps`), held light, biome ambiance; the sky a resource pack draws: `PackSky` (whose sky it is and where its light comes from), `SkyCapture` (the picture of it, taken by running Minecraft's own sky renderer; written for each version, as mixins are) and `SkyPicture` (the light read out of the picture), [docs/dev/pack-sky.md](docs/dev/pack-sky.md) |
+| `common/.../client/render/` | Chunk collection (`ChunkManager`, with what kind of block a block is and how it sways in `BlockKinds`); the haze and water of each biome (`BiomeAmbiance`, `BiomeWater`); the hot air over lava and fire (`HotAir`, a map of columns for `post_heat_haze.frag`) and the fireflies (`Fireflies`); what is traced as entities: `EntityManager` (a frame's collection), `RigidPartCache` (per-`ModelPart` local BLAS cache), `EntityBlockEntities`, `EntityWeather` (rain, snow, vanilla clouds), `EntityHands` (first person and VR hands, held lights), `RaisedParts` and `RaisedPartModels` (player models a resource pack builds out of raised player heads, `docs/dev/raised-parts.md`), `ModelLights` and `LightClusters` (the lights a model's glowing faces cast), `EntityUpload` (handing them to the renderer); point lights (`BedrockPointLights`), emission (`EmissionTiles`, `EmissionMaps`), held light, biome ambiance; the sky a resource pack draws: `PackSky` (whose sky it is and where its light comes from), `SkyCapture` (the picture of it, taken by running Minecraft's own sky renderer; written for each version, as mixins are) and `SkyPicture` (the light read out of the picture), [docs/dev/pack-sky.md](docs/dev/pack-sky.md) |
 | `common/.../client/option/Options.java` | Plain options saved in `radiante/options.properties` |
 | `common/.../client/option/SettingsFile.java` | How every settings file is written (whole, then moved over the old one) and how one that cannot be read is kept as `<name>.bak` |
 | `common/.../compat/VersionCompat.java` | Where Minecraft's API differs between the versions Radiante is built for: one small static method per differing call, with the same signatures on every version branch and each branch's own bodies. Not `client/compat/`, which is for other mods |
 | `common/src/main/resources/assets/radiante/lang/` | Texts: `en_us`, `es_es`, `zh_cn` |
 | `native/src/prism/` | Renderer: `gpu/`, `render/` (modules, framework, pipeline), `middleware/` (JNI, one file per Java class) |
-| `native/src/shader/world/ray_tracing/internal/radiante-pt/` | The path tracer: `configs.json` (attributes, textures, passes), `world/` (the ray generation shader's `main()` is one file a stage in `world/main/`), `pt/`, `common/`, and `hooks/`, the hook points shader packs replace |
+| `native/src/shader/world/ray_tracing/internal/radiante-pt/` | The ray tracer: `configs.json` (attributes, textures, passes), `world/flux/` (its passes), `pt/`, `common/`, and `hooks/`, the hook points shader packs replace |
 | `native/src/prism/render/chunks*.cpp`, `chunk_*.cpp` | The sections: `chunks.cpp` (the grid and its slots), `chunk_geometry.cpp` (packing a section for the GPU), `chunk_build_scheduler.cpp` (building structures in batches), `chunks_wind.cpp` (the wind pass); what they share is in `chunks_internal.hpp` |
 | `native/src/prism/render/modules/world/ray_tracing/` | The ray tracing module: `ray_tracing_module.cpp` (set-up and build steps), `ray_tracing_passes.cpp`, `ray_tracing_frames.cpp`; what they share is in `ray_tracing_internal.hpp` |
 | `native/src/prism/render/modules/world/upscaler_common.hpp` | What the upscaler modules do the same way: when to drop history, taking or making their images at the sizes they adopt or choose, the helper pass, the three guide upscales, the stretched copy. A new upscaler module uses these rather than writing its own |
@@ -39,8 +39,8 @@ in `native/src/shader/world/ray_tracing/internal/radiante-pt/`.
 | `native/src/tools/` | Offline checks: `check_shaders.py`, `check_example_packs.py`, `check_v1_layout.py`, `compile_pack.py`, `shader_pack_stage` and the small C++ tests (`native_tests` target, `ctest`) |
 | `native/src/shader/include/radiante/v1/` | The public headers shader packs include (`#include <radiante/v1/surface.glsl>`; `uniforms.glsl`, the per-frame uniforms under names of their own), the same for every pack on this Radiante. Written from scratch, nothing copied, so packs on them can keep their own licence (`LICENSE-EXCEPTION.md`); within v1 functions are only added, never renamed, removed or changed |
 | `examples/shaderpacks/` | Example packs built on radiante-pt (`./gradlew shaderPackExamples`); the design is `docs/dev/shader-packs.md`, the author guide `docs/en/shader-packs.md`, the roadmap issue #55 |
-| `native/src/shader/world/ray_tracing/internal/radiante-pt/world/flux/` | Radiante Flux, the default ray tracer, and the only one of Android phones (experimental): small compute passes with ray queries, the `"ray_query"` section of `configs.json`. Java's side is `AndroidSupport`, `PhoneStart` (a phone's first settings), `client/render/PhoneHeat` (frames and size by its heat), `client/pipeline/FluxSettings` (what Flux leaves out, and what starts otherwise on a phone); the upscalers are `snapdragon_gsr.cpp` and `display/sgsr1.comp`. [docs/dev/android.md](docs/dev/android.md) |
-| `docs/en`, `docs/es` | Player documentation (same pages in both languages), one page per settings section in `settings/` (`opciones/`) |
+| `native/src/shader/world/ray_tracing/internal/radiante-pt/world/flux/` | Radiante Flux, on computers and Android phones (experimental): small compute passes with ray queries. Java's side is `AndroidSupport`, `PhoneStart` (a phone's first settings), `client/render/PhoneHeat` (frames and size by its heat), `client/pipeline/PhoneDefaults` (what starts otherwise on a phone); the upscalers are `snapdragon_gsr.cpp` and `display/sgsr1.comp`. [docs/dev/android.md](docs/dev/android.md) |
+| `docs/en`, `docs/es` | Player documentation (same pages in both languages), one page per settings section in `settings/` (`opciones/`). g2806.net shows them from the default branch by `docs/nav.json`; the rules are in [docs/README.md](docs/README.md), and `python dev/docs.py` writes the advanced settings reference and checks the rest (`--check`, in the CI too) |
 | `docs/dev` | Developer documentation, English only: building, testing, architecture, shader pack design |
 | `dev/smoke/` | The visual smoke test (`smoke.py`, `scenes.json`), the measurement of what settings cost on the GPU (`bench.py`, `bench.json`) and the settings sweep, which finds settings that change nothing in the picture (`settings.py`, `settings.json`), a first start without caches, watched for "Not Responding" (`cold_start.py`), and one client that stays open and takes over changed shaders in seconds (`live.py`, `live.json`) |
 | `changelog.md` | What changed per version (open work is in GitHub Issues) |
@@ -64,18 +64,18 @@ in `native/src/shader/world/ray_tracing/internal/radiante-pt/`.
   `native` method changes its header: commit the header with it and change the C++ function to match, or the native
   build stops. Revert a header that changed without such a change.
 - Android (experimental): `native/build-android.sh` builds `libprismrt.so` for arm64 (`docs/dev/android.md`). A change to the
-  native code has to compile there too, without DLSS, NRD, XeSS and FidelityFX.
-- `-DPRISM_ENABLE_NRD=OFF` builds the renderer without the NRD module (its pipelines are then not offered). DLSS is
+  native code has to compile there too, without DLSS, XeSS and FidelityFX.
+- DLSS is
   not optional: NGX is part of the device set-up and of frame generation. Its libraries are not in the repository;
   the setup scripts and the CI fetch the pinned version, and CMake fetches them itself when `native/extern/DLSS/lib`
   is missing.
 
 ## Testing
 
-- After any change under `native/src/shader`, run `python native/src/tools/check_shaders.py`: it compiles Radiante PT
+- After any change under `native/src/shader`, run `python native/src/tools/check_shaders.py`: it compiles radiante-pt
   under every compiled-in setting and debug view without the game (under a minute; the CI runs it too). A shader that
-  compiles at the defaults can still fail with one setting off. After a change in radiante-pt, run it with `--ray-query` as well:
-  the same for the phones' passes, whose size it holds down.
+  compiles at the defaults can still fail with one setting off. It also holds
+  down the size of each pass, for phones, and names a setting no shader reads.
 - After a change to a hook, to a file in radiante-pt's `common/` or to an example pack, run
   `python native/src/tools/check_example_packs.py --stage <build dir>/src/tools/Release/shader_pack_stage.exe`
   (the `shader_pack_stage` target of the native build; no `Release/` on Linux): it stages every pack in
@@ -101,7 +101,7 @@ in `native/src/shader/world/ray_tracing/internal/radiante-pt/`.
   `nvidia-smi`): its last variant repeats the default, and a run where that differs from the first is not a
   measurement. Say the numbers, and what the change does to the picture.
 - While working on shaders, use `python dev/smoke/live.py`: `start` once, then `load` after an edit and `see`, `still`,
-  `turn` or `settle` for the numbers of its views against a reference of the path tracer (`ref`). An edit is judged in
+  `turn` or `settle` for the numbers of its views against a reference taken before the edit (`ref`). An edit is judged in
   seconds. Use `--exposure 4` to compare light: with the eye adapting, a floor half as bright looks right.
 - `python dev/smoke/settings.py` is the settings sweep: for each setting listed per view in
   `dev/smoke/settings.json` it compares the picture with the setting changed against the unchanged view before and
@@ -110,8 +110,8 @@ in `native/src/shader/world/ray_tracing/internal/radiante-pt/`.
 - A scripted run switches pipelines with `pipe=preset:<key>`, the key being the translation key
   (`render_pipeline.preset.rt_nrd_fsr`, `rt_nrd_xess`, `rt_nrd`, `rt_dlss`, `rt_nrd_dlss`), not the enum's
   name: an unknown key falls back to the best pipeline without saying so. The GPU times of `fps=` name the
-  passes that ran (`Nrd`, `XessSr`, `FSRUpscaler`, `DLSS`): check them. XeSS needs its runtime, which a
-  development folder gets with `download=xess` and a restart.
+  passes that ran (`XessSr`, `FSRUpscaler`, `DLSS`): check them. XeSS needs Intel's `libxess.dll` in
+  the development `radiante/` folder at the start.
 - Never touch the user's worlds. Test only in worlds whose name starts with `Radiante` (for example
   `RadianteParityA`, `RadianteRealisticTerrain`); copies get a distinct level name; never delete a copy while a client
   is running.
@@ -119,7 +119,6 @@ in `native/src/shader/world/ray_tracing/internal/radiante-pt/`.
   `join=` (the experimental-features prompt hangs `join=`).
 - Settings tests write to the dev `radiante/` files (`options.properties`, `pipeline.yaml`, `radiante-pt.zip.txt`) and
   `options.txt`: back them up first and restore them after.
-- Parity and visual runs need SHaRC on (`use_sharc`), the player's default; without it indirect light reads low.
 - Do not send keys or commands to a client the user is playing in. Ask before launching a client while one is
   running, unless told extra dev clients are fine.
 - Bedrock Edition: input only in worlds named `RadianteRef*`, through a chat verified open on a screenshot (the first
@@ -169,14 +168,17 @@ in `native/src/shader/world/ray_tracing/internal/radiante-pt/`.
   `upscaler_common.hpp`, `util/numeric.glsl`).
 - Settings files are written with `SettingsFile.write`, never with `Files.writeString`: a crash in the middle of a
   save must leave the old file. Code that gives up on a file it cannot read calls `SettingsFile.keepDamaged` first.
-- A command or tool that changes the world or moves the player (`/radiante showcase`, `/radiante biome`) checks that
-  the world allows commands.
+- Radiante registers no chat commands (CurseForge refuses debug commands in a release): a tool is a row of the settings'
+  Debug section. One that builds or moves the player works only in a world Radiante made for it (`TestWorlds`), never in
+  one of the player's.
 - `PBRVertex` (`common/shared.hpp`) is written by Java at fixed offsets (`PBRVertexWriter.OFF_*`): move a member in
   both, and in the `static_assert`s under the struct.
-- There are two ray tracers: Radiante Flux (`world/flux/`), the default and the only one on Android, and Radiante PT (`world.rgen`), deprecated. How something
-  looks (sun, lights, water, lava, sky, fog, glow) goes in radiante-pt's `common/` and `pt/`, which both use; only how rays are
-  shared out is each one's own. New work is for the computer first, and goes to phones where it fits. A third tracer is not
-  wanted.
+- There is one ray tracer, Radiante Flux (`world/flux/`), for computers and phones; a second one is not wanted. How something
+  looks (sun, lights, water, lava, sky, fog, glow) goes in radiante-pt's `common/`; how rays are shared out, in `world/flux/`.
+  New work is for the computer first, and goes to phones where it fits.
+- Nothing is downloaded while the game runs, and no scripted test tool is in a released jar: CurseForge's
+  rules refuse both. DLSS is the graphics driver's or the player's own files in `radiante/dlss-custom`, XeSS the player's
+  `libxess.dll`. A test tool is reached through `DevHooks` and named in the root `build.gradle`'s list of what the jar leaves out.
 - A phone's defaults are tried as a new player has them, on battery, folded and open, cool and after half an hour of play, never with settings of one's own.
 - radiante-pt's defaults are the Bedrock RTX look: a change to one of them goes in `configs.json` (or
   `tone_mapping.yaml`) and in `BedrockRtxValues`. Other looks are shader packs, not settings.

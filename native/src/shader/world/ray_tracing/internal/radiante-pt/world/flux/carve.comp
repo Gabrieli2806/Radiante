@@ -2,9 +2,9 @@
 #extension GL_GOOGLE_include_directive : require
 
 // Carved surfaces: where the view meets what a height map cuts into the face it ends on, and whether that relief stands in the
-// sun there (pt/pt_parallax.glsl, util/height_map.glsl). A pass of its own: the walk through a height map is as large as what
-// surface.comp does with the place it finds. The corner of a block stays whole: to see past one that is carved away the
-// path tracer asks with a ray and goes on behind it. Texel by texel, or smoothly (FLUX_SMOOTH) as PBR Sampling says: two
+// sun there (util/height_map.glsl). A pass of its own: the walk through a height map is as large as what
+// surface.comp does with the place it finds. The corner of a block stays whole: seeing past one that is carved away
+// would take another ray. Texel by texel, or smoothly (FLUX_SMOOTH) as PBR Sampling says: two
 // shaders, of which one has something to do.
 #define FLUX_PLACE_ONLY 1
 #include "world/flux/flux_pass.glsl"
@@ -18,7 +18,7 @@
 void main() {
     if (VPT_ENABLE_PARALLAX == 0 || (VPT_PBR_SAMPLING_MODE != 0u) != (FLUX_SMOOTH != 0)) { return; }
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 size = imageSize(outputImage);
+    ivec2 size = fluxSize();
     if (any(greaterThanEqual(pixel, size))) { return; }
     uvec4 record = imageLoad(fluxStateImage, ivec3(pixel, FLUX_HIT));
     if (record.x == 0u) { return; }
@@ -92,7 +92,7 @@ void main() {
             if (found.w == FLUX_NOT_CARVED) { found.w--; }
             float out_ = dot(g_sunDirection, face);
             if (out_ <= 1e-6 || g_sunLight.r + g_sunLight.g + g_sunLight.b <= 0.0) { break; }
-            // As traceLocalHeightIntersectionAndExit sets out (pt/pt_parallax.glsl).
+            // As traceLocalHeightIntersectionAndExit sets out.
             way = g_sunDirection;
             low = heightMapInnerMinUV(least, most, texels);
             high = heightMapInnerMaxUV(least, most, texels);

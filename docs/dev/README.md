@@ -8,7 +8,7 @@ They are in English only.
 | [Building and releasing](building.md) | Requirements, Windows and Linux builds, the Linux fixes to keep, CI, publishing a version |
 | [Testing](testing.md) | Development clients, test worlds, scripted runs, the smoke test, the settings sweep, the shader check under every setting, visual comparisons, unit tests |
 | [Performance audit](performance-audit.md) | Where a frame's time goes, measured, and what could save the most |
-| [Architecture](architecture.md) | How PrismRT works: JNI, frames, acceleration structures, pipelines, the path tracer |
+| [Architecture](architecture.md) | How PrismRT works: JNI, frames, acceleration structures, pipelines, the ray tracer |
 | [The settings menu](settings-menu.md) | Where a setting goes: sections, groups, what is basic and what is advanced; the rules for adding one |
 | [Shader packs: design](shader-packs.md) | The pack contract: manifest, `extends`, hooks, settings, versioning, safety |
 | [Player models drawn by a pack's shader](raised-parts.md) | How a server's resource pack tells Radiante about characters built out of player heads (emotes, drivers) |

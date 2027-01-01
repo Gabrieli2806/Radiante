@@ -2,7 +2,6 @@ package com.g2806.radiante.mixin.compat;
 
 import com.g2806.radiante.client.render.EntityCollector;
 import com.g2806.radiante.client.render.EntityHands;
-import com.g2806.radiante.client.render.EntityManager;
 import com.g2806.radiante.client.render.RadianteRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import org.spongepowered.asm.mixin.Mixin;

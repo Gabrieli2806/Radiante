@@ -1,6 +1,5 @@
 package com.g2806.radiante.client.render;
 
-import com.g2806.radiante.client.pipeline.Pipeline;
 import com.g2806.radiante.client.pipeline.PipelineSettings;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;

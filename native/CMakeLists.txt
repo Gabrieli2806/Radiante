@@ -139,38 +139,6 @@ else()
     message(STATUS "FidelityFX Upscaler Disabled")
 endif()
 
-# NRD Denoiser
-option(PRISM_ENABLE_NRD "Enable NRD denoiser support" ON)
-if(PRISM_ENABLE_NRD)
-    message(STATUS "NRD Denoiser Enabled")
-
-    set(NRD_STATIC_LIBRARY ON CACHE BOOL "Build NRD as a static library" FORCE)
-    set(NRD_DISABLE_SHADER_COMPILATION ON CACHE BOOL "Disable NRD shader compilation" FORCE)
-    set(NRD_SHADERS_PATH "${PROJECT_SOURCE_DIR}/extern/nrd/_Shaders" CACHE STRING "NRD shader headers path" FORCE)
-    set(NRD_NORMAL_ENCODING "2" CACHE STRING "Normal encoding variant (0-4, matches nrd::NormalEncoding)" FORCE)
-    set(NRD_ROUGHNESS_ENCODING "1" CACHE STRING "Roughness encoding variant (0-2, matches nrd::RoughnessEncoding)" FORCE)
-    # NRD 4.18 reads neighbours across a quad in some passes when this is on, which on Vulkan needs
-    # VK_KHR_compute_shader_derivatives; the renderer does not enable it, and these pipelines are mostly for GPUs
-    # where it is not a given.
-    set(NRD_SUPPORTS_QUAD_INTRINSICS OFF CACHE BOOL "Quad intrinsics in NRD shaders" FORCE)
-
-    add_subdirectory(extern/nrd EXCLUDE_FROM_ALL)
-
-    set(NRD_INCLUDE_DIR ${PROJECT_SOURCE_DIR}/extern/nrd/Include)
-
-    if(TARGET NRD)
-        target_include_directories(NRD PRIVATE "${NRD_SHADERS_PATH}")
-        # NRD builds with warnings as errors, and MSVC 14.52 (Visual Studio 18, on GitHub's runners since November
-        # 2026) warns of a discarded [[nodiscard]] result in NRD's own MathLib (C4834): a newer compiler's warning in
-        # code that is not ours must not stop the build.
-        if(MSVC)
-            target_compile_options(NRD PRIVATE /wd4834)
-        endif()
-    endif()
-else()
-    message(STATUS "NRD Denoiser Disabled")
-endif()
-
 # Intel XeSS
 option(PRISM_ENABLE_XESS "Enable Intel XeSS support" ON)
 if(PRISM_ENABLE_XESS)

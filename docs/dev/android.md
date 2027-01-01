@@ -1,19 +1,19 @@
 # Android (experimental)
 
-Minecraft Java runs on Android through launchers. Phones that trace rays in hardware do it with **ray queries** only: they
-have no `VK_KHR_ray_tracing_pipeline`, which the path tracer is written for. What a device traces with decides, never its
-name (`gpu::Device::tracing()`, from `tracingSupport` in `gpu/physical_device.cpp`): with ray tracing pipelines the frame is
-the PC's, with ray queries only (and on Android always) it is the one below. A phone without either gets Minecraft's own
-rendering, and so does one that binds fewer than seven descriptor sets at once, which the frame needs (Vulkan promises
-four; most drivers of phones with ray queries give seven or more).
+Minecraft Java runs on Android through launchers. Phones that trace rays in hardware do it with **ray queries**, which is what
+Radiante's ray tracer is made of, so a phone runs the same passes as a PC with fewer pixels and rays. What a GPU can do
+decides, never its name (`tracingSupport` in `gpu/physical_device.cpp`): it needs acceleration structures, ray queries, buffer
+device addresses, synchronization2 and seven descriptor sets bound at once (Vulkan promises four; most drivers of phones with
+ray queries give seven or more). Without them it gets Minecraft's own rendering. On Android, or where there are no ray tracing
+pipelines, it is taken for a phone (`TracingSupport::Phone`): the traced size is held down, settings start lower
+(`PhoneDefaults`) and heat is watched (`PhoneHeat`).
 
 Seen working on one phone, a Galaxy Z Fold 7 (Snapdragon 8 Elite, Adreno 830). Any other is untried.
 
 ## The frame
 
-It lives in `native/src/shader/world/ray_tracing/internal/radiante-pt/world/flux/`, and its passes, images and order in the
-`"ray_query"` section of `configs.json`, which takes the place of the rest where it applies (`takeRayQueryFrame` in
-`shader_pack_loader.cpp`). A pixel each at the traced size, unless it says otherwise:
+It lives in `native/src/shader/world/ray_tracing/internal/radiante-pt/world/flux/`, and its passes, images and order in
+`configs.json`. A pixel each at the traced size, unless it says otherwise:
 
 | Pass | What it does |
 |---|---|
@@ -47,7 +47,7 @@ takes the light already known there (`flux_known.glsl`), so light goes on from s
 more rays. What is not in the picture gets what it had when it was, kept for every face of every block near and for rooms of
 four blocks (`flux_memory.glsl`), as a share of what Minecraft's own light says there. By that light alone the corners of a
 room with a window came out eight times too bright. The look comes from the PC's own functions: the sun, the block lights
-and their grid, glow, lava, water, rain and snow, sky and fog are the same files. SHaRC, NRD and ray reconstruction are not
+and their grid, glow, lava, water, rain and snow, sky and fog are the same files. Ray Reconstruction is not
 there. Tone mapping and the post pass are the PC's.
 
 Snapdragon GSR 2 upscales, in the FSR module (`snapdragon_gsr.cpp`, `world/upscaler/sgsr2_*.comp`). The light is one ray a
@@ -65,7 +65,7 @@ Qualcomm's:
 - The nine samples are worked out in 16 bit numbers, of which an Adreno does two at a time.
 
 The hook points of shader packs that see a surface or the light on it are called from `flux_hooks.glsl`, which says how what a
-pack keeps from one hook to the next gets from pass to pass. `check_example_packs.py --ray-query` compiles every example pack in
+pack keeps from one hook to the next gets from pass to pass. `check_example_packs.py` compiles every example pack in
 these passes, under the same limit. A pack must not write 64 bit numbers as `1.0LF`: `double(1.0)` is a 32 bit one here.
 
 Not there: seeing past the carved corner of a block, and the rays that tell a wall from the room behind it where rain and snow
@@ -75,7 +75,7 @@ come in under a roof (there Minecraft's columns alone decide).
 
 A phone's compiler and its registers decide what is possible, more than the number of rays:
 
-- **One shader with the whole of `world.rgen`** came to 180 000 instructions, and Adreno's compiler got it wrong: a loop of
+- **One shader with a whole path tracer** (Radiante PT, up to 1.5.0) came to 180 000 instructions, and Adreno's compiler got it wrong: a loop of
   eight steps counted to thousands. Somewhere past 30 000 instructions in a loop's body it can no longer be trusted.
 - **One path tracer written for it**, 30 000 instructions, came out right and took 320 ms a frame. It used all 48 registers
   and spilled 2752 units a pixel to memory. The same work in passes takes a third of the registers, spills nothing but the
@@ -83,10 +83,9 @@ A phone's compiler and its registers decide what is possible, more than the numb
 - So: one `rayQueryEXT` a shader and one place that calls `rayQueryProceedEXT`, nothing kept across it that the next pass
   can load, and nothing assumed of what the driver made: `RADIANTE_PIPELINE_STATS` reads it.
 
-`check_shaders.py --ray-query` compiles the passes under every setting, for Vulkan 1.3, and keeps each under
+`check_shaders.py` compiles the passes under every setting, for Vulkan 1.3, and keeps each under
 `FLUX_MAX_EXPANDED` instructions with its calls written out in place. It also reads from the compiled shaders which
-settings no pass uses. The settings screen leaves those out on a phone, by the list in `FluxSettings.java`: a pass that
-starts or stops reading a setting changes the list, and the check says how.
+settings no pass uses, and fails when there is one.
 
 ## What else a phone needs different
 
@@ -129,7 +128,7 @@ its width and height, 6 at half. Warm, it allows 832 or 525 MHz; on its charger 
 - `PhoneStart.java` brings Minecraft's own settings down once, at the first start: 6 chunks, 5 simulated, 60 frames a
   second. Its graphics preset gives a phone 16 chunks. A level of `QualityPreset` sets the same look on a phone as on a computer; only its chunks and
   the upscaler's step are a phone's own, as a computer's Low meant more chunks than that. A phone starts at Medium
-  (`FluxSettings.ON_A_PHONE`). Try a change with these, not with settings of your own, and on both screens.
+  (`PhoneDefaults`). Try a change with these, not with settings of your own, and on both screens.
 - **Memory** (`PhoneMemory.java`, told by the launcher): the picture is made smaller only where it has been short for six
   seconds, as a world that loads takes the last of it for a moment: to 70 % of its pixels, and to 45 % with less than 1000 MB
   left. It grows back once there has been some to spare for a minute.
@@ -162,11 +161,11 @@ source:
 2. Set `SHADERC_ANDROID` to a folder with the result as `lib/libshaderc_combined.a` and, in `include/`, shaderc's
    `shaderc`, spirv-tools' `spirv-tools`, and the Vulkan SDK's `vulkan` and `vk_video` (the NDK's are older).
 
-DLSS, NRD, FidelityFX and XeSS are left out. `PRISM_ENABLE_DLSS=OFF` puts `ngx_absent.cpp` in NGX's place.
+DLSS, FidelityFX and XeSS are left out. `PRISM_ENABLE_DLSS=OFF` puts `ngx_absent.cpp` in NGX's place.
 
 ## Trying it on a PC
 
-`RADIANTE_NO_RT_PIPELINE=1` makes a PC take the phones' path, `RADIANTE_NO_OMM=1` leaves out opacity micromaps, which phones
+`RADIANTE_AS_PHONE=1` makes a PC take what a phone gets, `RADIANTE_NO_OMM=1` leaves out opacity micromaps, which phones
 do not have, and `RADIANTE_SGSR2=1` upscales with GSR 2. `RADIANTE_PACK_FOLDER=<name>` runs a pack in `radiante/` instead of
 the jar's own, so a shader can be tried without a build. For the picture, that is nearly the phone; for the time it says
 nothing.

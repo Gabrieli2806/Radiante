@@ -3,7 +3,7 @@
 
 // Noise and a few colour helpers for shader packs. Part of the public pack interface (radiante/v1): functions are
 // only added, and what one returns for a given input does not change, so a pack's clouds or grain look the same on
-// a later Radiante. Radiante PT itself does not include this file.
+// a later Radiante. radiante-pt itself does not include this file.
 //
 //   #include <radiante/v1/noise.glsl>
 //

@@ -5,7 +5,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import org.joml.Vector4f;
 
 /**
- * The air's wetness after rain, for shader packs (radiante-pt's {@code common/pack_world.glsl}). Radiante PT reads it
+ * The air's wetness after rain, for shader packs (radiante-pt's {@code common/pack_world.glsl}). radiante-pt reads it
  * too: the air stays a little hazier after rain (aerial perspective, {@code common/biome_haze.glsl}).
  *
  * <p>x is Iris's {@code wetness}: the rain strength smoothed with Iris's default half-lives, {@code wetnessHalflife}

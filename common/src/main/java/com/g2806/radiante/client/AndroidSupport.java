@@ -116,11 +116,11 @@ public final class AndroidSupport {
     }
 
     /**
-     * Whether a device without ray tracing pipelines is taken all the same. On Android always: a phone has one GPU, and
-     * turned away the game would have none. On a PC only to try the phones' path (RADIANTE_NO_RT_PIPELINE).
+     * Whether a device that counts as a phone's is taken all the same. On Android any is: a phone has one GPU, and
+     * turned away the game would have none. On a PC only to try what a phone gets (RADIANTE_AS_PHONE).
      */
     public static boolean allowsDevice(long physicalDevice) {
-        return ANDROID || System.getenv("RADIANTE_NO_RT_PIPELINE") != null
+        return ANDROID || System.getenv("RADIANTE_AS_PHONE") != null
             && RendererProxy.tracingSupport(physicalDevice) == 1;
     }
 }

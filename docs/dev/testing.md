@@ -45,9 +45,8 @@ RADIANTE_DEV_PRESCRIPT="100:testworld=RadianteSmoke" RADIANTE_DEV_SCRIPT="400:qu
 
 - `pipe=preset:<key>` switches pipeline, by the preset's translation key (`render_pipeline.preset.rt_nrd_fsr`,
   `...rt_nrd_xess`, `...rt_nrd`, `...rt_dlss`). An unknown key falls back to the best pipeline silently: the
-  pass names in the `fps=` line (`Nrd`, `XessSr`, `FSRUpscaler`, `DLSS`) say which one really ran.
-- XeSS runs on any ray tracing GPU once its runtime is there: `download=xess` fetches it into the
-  development folder, and the next start finds it.
+  pass names in the `fps=` line (`XessSr`, `FSRUpscaler`, `DLSS`) say which one really ran.
+- XeSS runs on any ray tracing GPU once Intel's `libxess.dll` is in the development `radiante/` folder at the start.
 - Use `testworld=`, not `join=`: `join=` hangs on the experimental-features prompt, `testworld=` answers it.
 - Scripts stop by themselves in a world whose name does not start with `Radiante`.
 - `connect=<port>` joins a test server on this machine (and no other), for what a singleplayer world cannot show, as
@@ -70,7 +69,7 @@ RADIANTE_DEV_PRESCRIPT="100:testworld=RadianteSmoke" RADIANTE_DEV_SCRIPT="400:qu
 
 ## First start without caches
 
-What a new player sees the first time: the driver compiles the ray tracing pipelines for minutes, during which the
+What a new player sees the first time: the driver compiles every pass, during which the
 world must be drawn by Minecraft, with the progress toast, and the window must never be "not responding"
 (`PipelineCompile`, see the architecture page). Close every client, then:
 
@@ -100,9 +99,9 @@ python dev/smoke/smoke.py
 ```
 
 It starts a development client, opens the test world `RadianteSmokeSuite`, builds the showcase gallery
-(`/radiante showcase`) and takes a picture of each of its rooms, by day and at night, then of each feature in
+(`showcase=rooms`, the rooms of the Debug section's Showcase) and takes a picture of each of its rooms, by day and at night, then of each feature in
 `toggles` off and on. It fails when the renderer did not start, a shader did not compile, the renderer logged an
-error or a pipeline that could not be built, a picture was not ray traced (no `world` pass in its GPU times), a
+error or a pipeline that could not be built, a picture was not ray traced (no `flux_` pass in its GPU times), a
 picture is black or one flat colour, or a feature's two pictures do not differ. The pictures, each
 view's frame rate and GPU times, and what to look at are in `build/smoke/<time>/report.html`: read it, the
 automatic checks only catch what is plainly broken. About five minutes; it needs the native renderer built, a GPU
@@ -112,10 +111,10 @@ that can ray trace, and Python with Pillow and numpy. It backs up the developmen
 - `--flicker` takes ten frames in a row of each scene with the camera still, reports how much of the picture jumps
   from one to the next and writes a map of where (`<name>_flicker.png`). Noise and dropped history show there and in
   no single picture; what moves by itself (fire, water, particles) shows as well. A scene fails over its
-  `max_flicker` (`max_flicker_nrd` with an NRD preset), and its ten frames are kept (`<name>_frame_<n>.png`). A scene with a limit
+  `max_flicker` (`max_flicker_nrd` without Ray Reconstruction), and its ten frames are kept (`<name>_frame_<n>.png`). A scene with a limit
   has nothing in it that moves by itself: an ember of lava passing close to the camera fills the picture.
-- `--preset rt_nrd_fsr` draws the scenes with NRD and FSR, as players without an NVIDIA card see them. Run it as well
-  after a change to the denoisers, to water or glass, or to what the path tracer hands on.
+- `--preset rt_nrd_fsr` draws the scenes with FSR and Flux's own cleaning, as players without an NVIDIA card see them. Run it as well
+  after a change to that cleaning, to water or glass, or to what the ray tracer hands on.
 - `--pack build/shaderpacks/<pack>.zip` draws them with a shader pack (`./gradlew shaderPackExamples` first).
 - `--golden <folder>` compares each picture with the one of the same name from an earlier run (keep one set per
   GPU vendor: their denoisers and upscalers differ) and reports the difference without failing on it.
@@ -136,7 +135,7 @@ that can ray trace, and Python with Pillow and numpy. It backs up the developmen
 python dev/smoke/bench.py
 ```
 
-To compare two versions of the path tracer, keep a copy of the built `radiante-pt.zip` before the change and give it to
+To compare two versions of the ray tracer, keep a copy of the built `radiante-pt.zip` before the change and give it to
 `--against`: both run in the same client, turn about, and the new one is measured twice. A change smaller than the
 difference between those two is noise; between two launches the same shaders come out as much as a fifth apart.
 `--bench dev/smoke/bench-signs.json` has a server's signs, rings and smoke.
@@ -186,14 +185,14 @@ read. A full run is about an hour. Like the smoke test, it backs up the developm
 
 ## Shaders under every setting
 
-The path tracer is compiled in game, with the player's settings as defines, so a shader that only breaks with one
+The ray tracer is compiled in game, with the player's settings as defines, so a shader that only breaks with one
 setting off its default is not caught by building the mod. After any change under `native/src/shader`, run:
 
 ```sh
 python native/src/tools/check_shaders.py
 ```
 
-It compiles Radiante PT at the defaults, then once for each compiled-in setting on each of its other values and once
+It compiles radiante-pt at the defaults, then once for each compiled-in setting on each of its other values and once
 for each debug view (about fifty builds, under a minute). It needs Python 3 and `glslangValidator` from the Vulkan
 SDK, nothing else: no native build and no game. The CI runs it on every push; `--only <text>` runs the builds whose
 name contains the text.
@@ -208,9 +207,8 @@ Settings tests write to the development `radiante/` files (`options.properties`,
 1. **Reproduce the bug first**, with a screenshot.
 2. Compare **the same view** before and after: same world, position, time of day and settings. Toggle the change in
    place rather than walking between shots; `/fillbiome` changes a biome without moving.
-3. Keep **SHaRC on** (`use_sharc`, the player's default): without it indirect light reads about 25% low.
-4. **A/B Capture** in the Debug section saves the screenshot with a text file of every setting and GPU timing.
-5. Check the window size in the log before trusting timings: a resized window changes them.
+3. **A/B Capture** in the Debug section saves the screenshot with a text file of every setting and GPU timing.
+4. Check the window size in the log before trusting timings: a resized window changes them.
 
 ## Unit tests
 

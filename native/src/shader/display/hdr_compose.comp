@@ -1,7 +1,7 @@
 #version 460
 
 // HDR display output (render/hdr_output.cpp): Minecraft's final image, composed for a 16-bit float scRGB swapchain,
-// where 1.0 is 80 nits, linear, with sRGB primaries.
+// where 1.0 is 80 nits, linear, with sRGB primaries; or, last of all, turned into HDR10 for a window that takes that.
 //
 // Tone mapping (selected curve, Bedrock grade, Nether hue shoulder and bloom) and the post render passes (stars,
 // motion blur, depth of field and shader pack post grading) have already run in 16-bit float, keeping values <= 1.0
@@ -28,7 +28,7 @@ layout(push_constant) uniform ComposeParams {
     int scaled;        // the world images are at a lower output resolution than shownImage
     int calibration;   // the HDR calibration screen: 0 off, 1 peak pattern in rectA, 2 pictures in rectA and rectB
     float testLevel;   // the scRGB value of the peak pattern's marks
-    float padding;
+    int hdr10;         // the window takes HDR10: Rec. 2020 primaries and the PQ curve (SMPTE ST 2084)
     vec4 rectA;        // x, y, width, height, as fractions of the image
     vec4 rectB;
 } params;
@@ -129,6 +129,16 @@ vec3 pictureToScRgb(vec3 code) {
     return color * params.paperWhite;
 }
 
+// Rec. 709 primaries to Rec. 2020 (ITU-R BT.2087), then light to the share of 10000 nits the PQ curve codes it as.
+vec3 scRgbToHdr10(vec3 color) {
+    const mat3 TO_REC_2020 = mat3(0.6274039, 0.0690973, 0.0163914,
+                                  0.3292830, 0.9195404, 0.0880133,
+                                  0.0433131, 0.0113623, 0.8955953);
+    vec3 light = clamp(TO_REC_2020 * max(color, vec3(0.0)) * (80.0 / 10000.0), vec3(0.0), vec3(1.0));
+    vec3 p = pow(light, vec3(0.1593017578125));
+    return pow((0.8359375 + 18.8515625 * p) / (1.0 + 18.6875 * p), vec3(78.84375));
+}
+
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
     if (any(greaterThanEqual(pixel, imageSize(composed)))) { return; }
@@ -182,5 +192,6 @@ void main() {
 
     if (params.debugView != 0 && !fromWorldHdr) { result = vec3(0.25, 0.45, 1.0) * dot(result, LUMA); }
 
+    if (params.hdr10 != 0) { result = scRgbToHdr10(result); }
     imageStore(composed, pixel, vec4(result, 1.0));
 }

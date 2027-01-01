@@ -62,7 +62,7 @@ public final class RadianteDebugEntries {
                 // Measured on the GPU with timestamps: what the frame costs there, whatever the CPU is doing.
                 String stats = Pipeline.gpuStats();
                 if (stats != null && !stats.isEmpty()) {
-                    for (String line : wrapGpuStats(gpuLine(stats, Pipeline.usesFlux()))) {
+                    for (String line : wrapGpuStats(gpuLine(stats))) {
                         displayer.addLine(line);
                     }
                 }
@@ -114,9 +114,9 @@ public final class RadianteDebugEntries {
                     return;
                 }
                 displayer.addLine(com.g2806.radiante.client.hdr.HdrDisplay.isActive()
-                    ? String.format(Locale.ROOT, "HDR: on (scRGB), peak %d nits, paper white %d nits%s",
-                        Options.hdrPeakNits, Options.hdrPaperWhiteNits, Options.hdrDebugView ? ", debug view" : "")
-                    : "HDR: not running (check HDR is on in Windows)");
+                    ? String.format(Locale.ROOT, "HDR: on (%s), peak %d nits, paper white %d nits%s",
+                        com.g2806.radiante.client.hdr.HdrDisplay.signal(), Options.hdrPeakNits, Options.hdrPaperWhiteNits, Options.hdrDebugView ? ", debug view" : "")
+                    : "HDR: not running (check HDR is on in the system)");
             }
         });
         // Its line is Minecraft's own frame rate line (withFramesOnScreen); the entry is what hides it in F3 + F6.
@@ -150,14 +150,13 @@ public final class RadianteDebugEntries {
 
     /**
      * "2.54 ms (prepare 0.27, flux_sun 0.11)" as players read it: "Radiante GPU: 2.54 ms · Flux (prepare 0.27, sun 0.11)".
-     * The ray tracer is named once and its passes say what they do, so that the line stays the same whichever draws.
+     * The ray tracer is named once and its passes say what they do.
      */
-    static String gpuLine(String stats, boolean flux) {
+    static String gpuLine(String stats) {
         String passes = stats.replaceAll("(?<=[( ])flux_", "");
         int open = passes.indexOf(" (");
-        String tracer = " · " + (flux ? "Flux" : "PT");
-        return "Radiante GPU: " + (open < 0 ? passes + tracer
-            : passes.substring(0, open) + tracer + passes.substring(open));
+        return "Radiante GPU: " + (open < 0 ? passes + " · Flux"
+            : passes.substring(0, open) + " · Flux" + passes.substring(open));
     }
 
     /**

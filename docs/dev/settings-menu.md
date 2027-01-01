@@ -46,7 +46,7 @@ another one therefore needs its case there, and its line in `AFFECTS`.
 | Extras | What Radiante adds to the world that Minecraft does not have and ray tracing does not need: a switch each | Weather, World, Player |
 | Performance | Settings whose point is speed, not look | Materials, Ray Tracing, World Building (advanced) |
 | Other | Interface and compatibility, and what fits nowhere else | none |
-| Debug | Developer tools; only with Advanced on | none |
+| Debug | Developer tools; only with Advanced on. There are no chat commands: a tool is a row here | Shader Pack, Test Worlds |
 
 ## Adding a setting
 

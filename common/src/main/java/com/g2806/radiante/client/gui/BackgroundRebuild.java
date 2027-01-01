@@ -29,10 +29,8 @@ public final class BackgroundRebuild {
 
     /** A rebuild between (a window resize) stops a prewarm; it is started again this many times at most. */
     private static final int MAX_RESTARTS = 3;
-    /** Shares of the progress line: the driver's pipeline compile takes most of the time. */
-    private static final float SHADER_SHARE = 0.3f;
 
-    private static final int[] STATUS = new int[5];
+    private static final int[] STATUS = new int[3];
     private static boolean active;
     /** The prewarm could not finish: the wait screen opens once no settings screen is in the way. */
     private static boolean fallbackPending;
@@ -246,11 +244,7 @@ public final class BackgroundRebuild {
     }
 
     private static void showProgress(Minecraft minecraft) {
-        float shaders = STATUS[2] > 0 ? STATUS[1] / (float) STATUS[2] : 0.0f;
-        float pipelines = STATUS[4] > 0 ? STATUS[3] / (float) STATUS[4] : 0.0f;
-        int percent = Math.min(99, (int) (100.0f * (SHADER_SHARE * shaders + (1.0f - SHADER_SHARE) * pipelines)));
-        Component status = shaders < 1.0f ? Component.translatable("toast.radiante.compiling", percent)
-            : Component.translatable("toast.radiante.pipelines", percent);
-        RebuildToast.running(minecraft, percent / 100.0f, status);
+        int percent = STATUS[2] > 0 ? Math.min(99, 100 * STATUS[1] / STATUS[2]) : 0;
+        RebuildToast.running(minecraft, percent / 100.0f, Component.translatable("toast.radiante.compiling", percent));
     }
 }

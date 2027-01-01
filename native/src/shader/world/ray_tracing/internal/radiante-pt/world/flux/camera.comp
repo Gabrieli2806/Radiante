@@ -8,7 +8,7 @@
 
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 size = imageSize(outputImage);
+    ivec2 size = fluxSize();
     if (any(greaterThanEqual(pixel, size))) { return; }
     vec2 resolution = vec2(size);
     vec2 center = vec2(pixel) + 0.5 + worldUBO.cameraJitter;
@@ -33,7 +33,7 @@ void main() {
         vec3 origin = fluxEye();
         vec3 direction = fluxCameraRay(center, resolution, turn == 0);
         if (fluxLens()) {
-            // From a point of the lens by chance towards what the pixel has in focus, as world.rgen does.
+            // From a point of the lens by chance towards what the pixel has in focus.
             vec3 from, way;
             sampleThinLensViewRay(transpose(mat3(worldUBO.cameraEffectedViewMatInv)) * direction, worldUBO.cameraLens,
                                   uvec2(pixel), worldUBO.seed, worldUBO.frameCounter, from, way);

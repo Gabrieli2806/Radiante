@@ -37,6 +37,8 @@ struct EntitiesBuildTask {
     int *entityGeometryCounts;
     const uint8_t *entityHasLocalTransforms;
     const float *entityLocalTransforms;
+    // How much snow lies on each (EntitySnow on the Java side): 0 to 1, or below 0 for what takes the snow of a block.
+    const float *entitySnow;
     int *geometryTypes;
     // Hit group of each geometry; "Entity" where null.
     const char **geometryGroupNames;
@@ -59,6 +61,7 @@ struct Entity : public SharedObject<Entity> {
     World::Coordinates coordinate = World::WORLD;
     bool hasLocalTransform = false;
     VkTransformMatrixKHR localTransform{};
+    float snow = 0.0f;
 
     std::shared_ptr<gpu::BLAS> blas;
     // Where each geometry's indices, positions and materials start; the shaders read the geometry through these.

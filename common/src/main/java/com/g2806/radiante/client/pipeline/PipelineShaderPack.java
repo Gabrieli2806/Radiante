@@ -48,7 +48,7 @@ public final class PipelineShaderPack {
 
     /**
      * The settings page of the pack in use ({@link ShaderPackSettings}): its own attributes with their groups and
-     * the rest, and its presets. {@code NONE} for Radiante PT.
+     * the rest, and its presets. {@code NONE} for radiante-pt.
      */
     public static ShaderPackSettings shaderPackSettings() {
         String path = shaderPackPath();
@@ -56,7 +56,7 @@ public final class PipelineShaderPack {
     }
 
     /**
-     * A name from the lang files of the pack in use (Radiante PT's lines, then the pack's, in the game's language),
+     * A name from the lang files of the pack in use (radiante-pt's lines, then the pack's, in the game's language),
      * or null when they have no such key. The renderer reads them with the pack's attributes.
      */
     public static String shaderPackTranslation(String key) {

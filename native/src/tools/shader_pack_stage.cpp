@@ -55,7 +55,6 @@ int selfTest() {
     const json base = json::parse(R"({
         "radiance": {"shader_pack": true, "display_name": "Base"},
         "requires_emission": false,
-        "sharc": {"update_pass": "world", "resolve_comp": "sharc.comp"},
         "attributes": [
             {"name": "a.one", "type": "bool", "default_value": "render_pipeline.true", "define": "ONE"},
             {"name": "a.two", "type": "float_range:0.0-1.0", "default_value": "0.5", "define": "TWO"}
@@ -67,7 +66,7 @@ int selfTest() {
                            "commands": [{"pass": "post_a"}, {"if_else": {"condition": "HOOK", "then": [{"pass": "post_b"}]}}]},
         "passes": [
             {"type": "full_screen", "name": "sky", "fragment": "sky.frag"},
-            {"type": "ray_tracing", "name": "world", "rgen": "world.rgen"},
+            {"type": "compute", "name": "world", "compute": "world.comp"},
             {"type": "full_screen", "stage": "post_render", "name": "post_a", "fragment": "a.frag"},
             {"type": "full_screen", "stage": "post_render", "name": "post_b", "fragment": "b.frag"}
         ]
@@ -114,7 +113,6 @@ int selfTest() {
                (*named(merged["attributes"], "a.two"))["define"] == "TWO",
            "attribute of the same name merged field by field");
     expect(merged["textures"].size() == 2, "textures appended");
-    expect(merged["sharc"]["update_pass"] == "world", "sharc kept from the base");
 
     const json &passes = merged["passes"];
     expect(passes.size() == 7, "passes added");
@@ -132,6 +130,15 @@ int selfTest() {
                merged["execution_post"]["global_variables"][0]["HOOK"] == true &&
                merged["execution_post"]["global_variables"][1]["MINE"] == 1,
            "global variables merged by name");
+
+    // what went with Radiante PT: a pack that only sets it is not refused for it, one that brings its own keeps it
+    const json older = mergeConfigs(base, json::parse(R"({"textures": [{"name": "material_state", "depth": 4}],
+        "attributes": [{"name": "x.attribute.num_ray_bounces", "default_value": "2"},
+                       {"name": "x.attribute.restir", "type": "bool", "default_value": "render_pipeline.true"}]})"));
+    expect(older["textures"].size() == 1 && older["attributes"].size() == 3, "settings of Radiante PT left out");
+    expectThrows([&] { mergeConfigs(base, json::parse(R"({"passes": [{"type": "full_screen", "name": "p",
+                           "fragment": "p.frag", "after": "fog_march"}]})")); },
+                 "Radiante PT", "a pass next to one of Radiante PT's says why it cannot be placed");
 
     // debug views: merged by name like attributes, so a pack keeps radiante-pt's and adds its own
     const json withViews = mergeConfigs(json::parse(R"({"passes": [], "debug_views": [

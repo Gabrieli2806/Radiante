@@ -2,7 +2,7 @@
 #define RADIANTE_HOOK_SURFACE_GLSL
 
 // Inkwell: poster colours. Each texel's brightness is snapped to a few levels, like the flat inks of a comic; the
-// shading still comes from the path tracer. The texture's own value (albedoValue, also the denoiser's albedo guide)
+// shading still comes from the ray tracer. The texture's own value (albedoValue, also the denoiser's albedo guide)
 // and the material's albedo change by the same ratio, so the denoiser puts back the same flat colours.
 //
 // Only the brightness is snapped, keeping each texel's hue. Snapping each channel on its own was tried in the test

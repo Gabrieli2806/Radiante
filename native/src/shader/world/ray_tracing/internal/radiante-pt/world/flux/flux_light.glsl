@@ -11,8 +11,7 @@ vec3 g_sunLight = vec3(0.0);
 float g_sunSpread = 3000.0;
 // The light of the open sky on a surface facing up, as the radiance a white one shows.
 vec3 g_skyLight = vec3(0.0);
-// The sun's light as the air shows it, partly in the sky's colour around it (applySampledLightChroma in
-// pt/pt_volumetric.glsl): without that the night sky lacked nearly half of its blue.
+// The sun's light as the air shows it, partly in the sky's colour around it: without that the night sky lacked nearly half of its blue.
 vec3 g_airLight = vec3(0.0);
 
 // What the light gathered by a ray that left for the sky is, along its way.
@@ -40,12 +39,7 @@ void fluxFindSun() {
     bool lightning = lightningFlash() > 1e-3;
     g_sunDirection = lightning ? lightningDirection() : flash ? celestialSunDirection() : celestialLightDirection();
     g_sunSpread = lightning ? 400.0 : celestialSunDirection().y < 0.0 ? 1200.0 : 3000.0;
-    shadowRay.radiance = vec3(0.0);
-    shadowRay.throughput = vec3(1.0);
-    shadowRay.insideBoat = 0u;
-    shadowRay.pad0 = 0u;
-    vptShadowMiss(shadowRay, vec3(0.0));
-    g_sunLight = shadowRay.radiance * (lightning ? 1.0 : 1.0 - skyUBO.rainGradient);
+    g_sunLight = vptCelestialLight(vec3(0.0)) * (lightning ? 1.0 : 1.0 - skyUBO.rainGradient);
     g_airLight = g_sunLight;
     vec3 around = max(texture(skyFull, g_sunDirection).rgb, vec3(0.0));
     float level = luminance709(around);
@@ -61,7 +55,7 @@ struct FluxRequest {
 };
 
 // The sun or the moon on a surface, and the ray that finds what stands in its light. As sampleSurfaceDirectLight has it
-// (pt/pt_direct.glsl), with a pack's say in the light, its clouds' shadow and where the ray starts (flux_hooks.glsl).
+//, with a pack's say in the light, its clouds' shadow and where the ray starts (flux_hooks.glsl).
 bool fluxSun(FluxSurface s, vec3 view, vec2 xi, out FluxRequest request) {
     if (g_sunLight.r + g_sunLight.g + g_sunLight.b <= 0.0) { return false; }
     // Its own relief stands in the sun (carve.comp).
@@ -128,7 +122,7 @@ const float FLUX_SHINE_UNTIL = 0.35;
 // Metal through and through: it has no colour of its own to light. What is metal in part, as most of Bedrock's gold is, is lit
 // as anything else for the rest of it, and its reflection has a ray.
 // Up to how rough a surface may be for its reflection to be something seen, with the stars and a lamp's picture in it, and not
-// light gathered (VIEW_CHAIN_MAX_ROUGHNESS in pt/pt_bounce.glsl).
+// light gathered .
 const float FLUX_SEEN_UNTIL = 0.3;
 bool fluxMetal(FluxSurface s) { return s.mat.metallic > 0.9; }
 bool fluxSheen(FluxSurface s) { return fluxMetal(s) && s.mat.roughness > FLUX_SHEEN_FROM; }
@@ -372,7 +366,7 @@ vec3 fluxScatter(FluxSurface s, vec2 xi) {
     return out_ > 0.0 ? direction : direction - s.face * (2.0 * out_ - 1e-3);
 }
 
-// What a surface glows with: as the camera sees it, or as light on something else (pt/pt_shade_default.glsl).
+// What a surface glows with: as the camera sees it, or as light on something else.
 vec3 fluxGlow(FluxSurface s, bool seen) {
     bool lava = radianteIsLava(s.flags);
     float emission = s.mat.emission;

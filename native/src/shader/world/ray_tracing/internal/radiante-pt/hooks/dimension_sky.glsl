@@ -8,7 +8,7 @@
 // dimension it is goes by the sky it has (worldUBO.skyType: 0 none, the Nether's; 2 the End's), so a modded
 // dimension with the Nether's or the End's sky goes through the same hooks.
 //
-// The sky, in the miss shader, for every ray that leaves the world (the camera's, reflections, bounces):
+// The sky, for every ray that leaves the world (the camera's, reflections, bounces):
 //   radiance  the sky's radiance along direction. The Nether has none, so it arrives as zero there: the light of the
 //             sky over the Nether's roof and past the edge of the world. The End's is its violet void with its stars
 //             and flash
@@ -18,7 +18,7 @@
 void hookNetherSky(inout vec3 radiance, vec3 direction) {}
 void hookEndSky(inout vec3 radiance, vec3 direction, bool seen) {}
 
-// The fog the camera sees the world through (world/world.rgen, once per pixel, with the camera outside water, lava
+// The fog the camera sees the world through (world/flux/flux_air.glsl, once per pixel, with the camera outside water, lava
 // and powder snow and without Blindness or Darkness; in the End only over what the view hits, its sky being the
 // fog's colour already):
 //   colour  the colour things fade into: the dimension's fog colour (the End's turned violet like its sky)

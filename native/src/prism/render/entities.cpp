@@ -198,6 +198,7 @@ std::shared_ptr<Entity> makeEntity(const EntityInput &input, World::Coordinates 
     entity->coordinate = coordinate;
     entity->hasLocalTransform = input.hasLocalTransform;
     entity->localTransform = input.localTransform;
+    entity->snow = input.snow;
 
     auto lists = std::make_shared<EntityLists>();
     const auto geometries = static_cast<size_t>(input.geometryCount);
@@ -229,6 +230,7 @@ std::shared_ptr<Entity> cloneRigidInstance(const Entity &prototype, const Entity
     clone->coordinate = prototype.coordinate;
     clone->hasLocalTransform = input.hasLocalTransform;
     clone->localTransform = input.localTransform;
+    clone->snow = input.snow;
     clone->blas = prototype.blas;
     clone->indexBufferAddresses = prototype.indexBufferAddresses;
     clone->positionBufferAddresses = prototype.positionBufferAddresses;

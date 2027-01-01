@@ -21,8 +21,8 @@ struct EntityBatch;
 struct WorldPrepareContext;
 
 // The scene as the ray tracing passes see it. Every frame records the bottom-level builds still pending, the
-// top-level acceleration structure over every chunk and entity instance, and the tables the hit shaders read per
-// instance and per geometry (set 1), and fills the hit records of the passes' shader binding tables.
+// top-level acceleration structure over every chunk and entity instance, and the tables the shaders read per
+// instance and per geometry (set 1).
 //
 // What the chunks contribute only changes when a chunk is built, dropped or compacted (Chunks::contentVersion), so
 // it is gathered here once per change for every frame slot; only the chunks' camera-relative transforms are redone
@@ -42,7 +42,6 @@ class WorldPrepare : public SharedObject<WorldPrepare> {
     struct ChunkInstance {
         std::shared_ptr<gpu::BLAS> blas;
         int x, y, z;
-        uint32_t sbtOffset;
         // The blocks its geometry spans along x and z (Chunk1::minX).
         int minX, maxX, minZ, maxZ;
     };
@@ -55,26 +54,12 @@ class WorldPrepare : public SharedObject<WorldPrepare> {
         std::vector<ChunkInstance> instances;
         // Instances from here on are Distant Horizons terrain (the slots past the chunk grid).
         size_t lodStart = 0;
-        // Per instance its shadow slot, then one name per geometry. They point into the chunks' own name lists, which
-        // the frame retainer keeps alive while a frame may still use them; copying them cost an allocation each.
-        std::vector<const std::string *> hitGroupNames;
         std::vector<uint32_t> blasOffsets;
         std::vector<uint64_t> indexAddresses;
         std::vector<uint64_t> positionAddresses;
         std::vector<uint64_t> materialAddresses;
-        // Per geometry its hit group's number (rayQueryGroup), where a device traces with ray queries only.
+        // Per geometry its hit group's number (rayQueryGroup).
         std::vector<uint32_t> rayQueryGroups;
-    };
-
-    // A ray tracing pass's hit group table and every hit record's group as resolved against it: the chunks' part,
-    // kept while the chunk cache is unchanged, then the entities' part of the frame set up last.
-    struct HitGroupTable {
-        const std::unordered_map<std::string, uint32_t> *groups = nullptr;
-        size_t groupCount = 0;
-        uint32_t fallback = 0;
-        uint32_t shadow = 0;
-        uint64_t generation = 0;
-        std::vector<uint32_t> indices;
     };
 
     // The Distant Horizons columns the near terrain covers (lod_coverage.glsl), in blocks.
@@ -98,9 +83,6 @@ class WorldPrepare : public SharedObject<WorldPrepare> {
 
     const ChunkCache &refreshChunkCache(Chunks &chunks);
     LodWindow refreshLodCoverage(Chunks &chunks, const std::shared_ptr<gpu::CommandBuffer> &commandBuffer);
-    HitGroupTable &hitGroupTable(const std::unordered_map<std::string, uint32_t> &groups,
-                                 uint32_t fallback,
-                                 uint32_t shadow);
 
     // The entities of the last frame that had an entity batch, by hash code, with the transform they were drawn
     // with: an entity found there again gets its buffers and transform of then for its motion vectors.
@@ -111,8 +93,6 @@ class WorldPrepare : public SharedObject<WorldPrepare> {
     std::weak_ptr<Framework> framework_;
 
     ChunkCache chunkCache_;
-    // Keyed by the address of a pass's group table, so they are dropped whenever the passes are made again.
-    std::vector<HitGroupTable> hitGroupTables_;
 
     // The coverage last uploaded (Chunks::updateLodCoverage), and the instance range it was uploaded for.
     std::vector<uint32_t> lodCoverage_;
@@ -135,8 +115,8 @@ struct WorldPrepareContext : public SharedObject<WorldPrepareContext> {
         LastIndexAddresses, // per geometry, last frame's, or 0 where there was none
         LastPositionAddresses,
         LastObjectToWorld, // per instance: the transform it had last frame
-        RayQueryGroups,    // per geometry: its hit group, in place of the hit records (ray queries only)
-        EntityObjectToWorld, // the first entity's instance, then each entity's transform (ray queries only)
+        RayQueryGroups,    // per geometry: its hit group
+        EntityObjectToWorld, // the first entity's instance, then each entity's transform
         Count,
     };
 
@@ -145,16 +125,6 @@ struct WorldPrepareContext : public SharedObject<WorldPrepareContext> {
     // Records this frame's structure builds and table uploads into the frame's world command buffer. tlas is null
     // afterwards when there is nothing to trace, and the tables are then not uploaded.
     void render();
-
-    // Fills the hit records of this frame's instances into the given tables (either may be null), each geometry's
-    // group name resolved against a ray tracing pass's table: unknown names get the fallback group, every instance's
-    // shadow slot the shadow group.
-    void setupHitGroupSbt(const std::unordered_map<std::string, uint32_t> &hitGroupNameToIndex,
-                          uint32_t fallbackHitGroupIndex,
-                          uint32_t shadowHitGroupIndex,
-                          const std::shared_ptr<gpu::CommandBuffer> &commandBuffer,
-                          const std::shared_ptr<gpu::SBT> &updateSbt,
-                          const std::shared_ptr<gpu::SBT> &querySbt);
 
     const std::shared_ptr<gpu::DeviceLocalBuffer> &table(Table table) const;
 
@@ -215,8 +185,7 @@ struct WorldPrepareContext : public SharedObject<WorldPrepareContext> {
     std::shared_ptr<gpu::TlasBuilder> tlasBuilder_;
     std::array<FrameTable, static_cast<size_t>(Table::Count)> tables_;
 
-    // This frame's entity part of the tables and of the hit group names; kept to reuse their memory.
-    std::vector<const std::string *> entityHitGroupNames_;
+    // This frame's entity part of the tables; kept to reuse their memory.
     std::vector<uint32_t> entityBlasOffsets_;
     std::vector<uint64_t> entityIndexAddresses_;
     std::vector<uint64_t> entityPositionAddresses_;
@@ -226,6 +195,5 @@ struct WorldPrepareContext : public SharedObject<WorldPrepareContext> {
     std::vector<uint32_t> entityRayQueryGroups_;
     std::vector<glm::mat4> entityTransforms_;
 
-    std::vector<std::pair<const std::string *, uint32_t>> resolvedNames_;
     std::vector<gpu::CommandBuffer::BufferMemoryBarrier> uploadBarriers_;
 };

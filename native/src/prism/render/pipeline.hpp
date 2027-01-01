@@ -59,9 +59,8 @@ class WorldPipelineBlueprint : public SharedObject<WorldPipelineBlueprint> {
     void setAttributeValue(std::string_view moduleName, const std::string &key, const std::string &value);
     // The attributes of the first module named moduleName (name, value, name, value...); null without one.
     const std::vector<std::string> *attributesOf(std::string_view moduleName) const;
-    // Makes Photo Mode's blueprint, leaving the stored one untouched: unupscaled and with the denoiser bypassed
-    // (RayTracing -> PhotoAccumulate -> ToneMapping -> PostRender) for a reference picture, or with Photo Mode's
-    // Denoiser on, this blueprint's own modules with the accumulation put in ahead of its tone mapping.
+    // Makes Photo Mode's blueprint, leaving the stored one untouched: this blueprint's own modules with the accumulation
+    // put in ahead of its tone mapping.
     bool makePhotoBlueprint(WorldPipelineBlueprint &out) const;
 
   private:
@@ -185,10 +184,6 @@ class Pipeline : public SharedObject<Pipeline> {
     static std::map<std::string, std::pair<uint32_t, uint32_t>> worldModuleInOutImageNums;
     static std::map<std::string, std::function<void()>> worldModuleStaticPreCloser;
     static void collectWorldModules();
-    // Makes the module of an upscaler that was downloaded while the game runs available, as collectWorldModules would
-    // have with its files there. False when the device lacks something it needs: it can then be used from the next
-    // start on. Called from Java's render thread, with no world pipeline of that module.
-    static bool enableUpscaler(const std::string &name);
 
     // Brackets a rebuild Java asked for, so its progress can be shown while it runs.
     static void beginNativeRebuild();

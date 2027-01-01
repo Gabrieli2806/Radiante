@@ -1,14 +1,10 @@
 package com.g2806.radiante.client.gui;
 
 import com.g2806.radiante.client.RadianteClient;
-import com.g2806.radiante.client.download.UpscalerDownloads;
 import com.g2806.radiante.client.option.Options;
 import com.g2806.radiante.client.pipeline.Pipeline;
 import com.g2806.radiante.client.pipeline.PipelineSettings;
-import com.g2806.radiante.client.pipeline.PipelineShaderPack;
 import com.g2806.radiante.client.pipeline.Presets;
-import com.g2806.radiante.client.pipeline.RtAttributes;
-import com.g2806.radiante.client.pipeline.ShaderPackLibrary;
 import com.g2806.radiante.client.render.FrameGeneration;
 import com.g2806.radiante.client.render.OutputResolution;
 import com.g2806.radiante.client.render.RadianteRenderer;
@@ -20,7 +16,7 @@ import net.minecraft.client.OptionInstance;
 import net.minecraft.network.chat.Component;
 
 /**
- * Pipeline, upscaler, resolution, frame-generation and ReSTIR option builders for {@link SettingsRows}.
+ * Pipeline, upscaler, resolution, and frame-generation option builders for {@link SettingsRows}.
  */
 abstract class SettingsUpscalerRows extends SettingsChoices {
 
@@ -47,38 +43,7 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
         return OptionInstance.cachedConstantTooltip(Component.translatable(key + ".tooltip"));
     }
 
-    /** The ray tracers to choose from, where the GPU runs both. Radiante PT is deprecated: it says so in its name. */
-    enum Tracer {
-        FLUX, PT;
-
-        String key() {
-            return "options.radiante.tracer." + name().toLowerCase(java.util.Locale.ROOT);
-        }
-    }
-
-    /** Radiante PT or Radiante Flux; null where there is only one. */
-    OptionInstance<Tracer> tracerOption() {
-        if (!offersTracer()) {
-            return null;
-        }
-        return new OptionInstance<>("options.radiante.tracer", value -> net.minecraft.client.gui.components.Tooltip.create(
-            Component.translatable("options.radiante.tracer.tooltip").append("\n")
-                .append(Component.translatable(value.key() + ".about"))),
-            (caption, value) -> Component.translatable(value.key()),
-            new OptionInstance.Enum<>(List.of(Tracer.values()), Codec.STRING.xmap(Tracer::valueOf, Tracer::name)),
-            fluxPicked() ? Tracer.FLUX : Tracer.PT, value -> {
-                if ((value == Tracer.FLUX) == fluxPicked()) {
-                    return;
-                }
-                pickTracer(value == Tracer.FLUX);
-                // Its settings, and what the others below can be, change with it.
-                if (this.minecraft != null) {
-                    this.minecraft.execute(this::reopenWithSameChoices);
-                }
-            });
-    }
-
-    /** Ray Reconstruction as applied, or as the tracer chosen starts with it while another upscaler is in use. */
+    /** Ray Reconstruction as applied, or as it starts while another upscaler is in use. */
     private void readRayReconstruction() {
         if (this.pendingRayReconstruction == null) {
             Presets active = Presets.byKey(Pipeline.INSTANCE.getActivePresetName());
@@ -104,15 +69,6 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
                 available.add(preset);
             }
         }
-        // DLSS and XeSS are downloaded on request: they are listed even when missing, and picking one offers it.
-        List<Presets> listed = new ArrayList<>(available);
-        for (Presets preset : Presets.values()) {
-            UpscalerDownloads.Component needed = downloadFor(preset);
-            if (preset != Presets.RT_NRD_DLSS && !listed.contains(preset) && needed != null
-                && offersDownload(needed)) {
-                listed.add(preset);
-            }
-        }
         if (available.isEmpty()) {
             return null;
         }
@@ -128,11 +84,6 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
             active = this.pendingPreset;
         }
         this.pendingPreset = active;
-        if (this.shownPreset != null && listed.contains(this.shownPreset) && !available.contains(this.shownPreset)) {
-            active = this.shownPreset;
-        } else {
-            this.shownPreset = null;
-        }
 
         // What an upscaler is, and the one shown: all four at once covered half the screen.
         return new OptionInstance<>("options.radiante.preset", value -> net.minecraft.client.gui.components.Tooltip.create(
@@ -144,22 +95,10 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
                     case RT_GSR -> "options.radiante.preset.about.gsr";
                     default -> "options.radiante.preset.about.native";
                 }))),
-            (caption, value) -> available.contains(value) ? Component.translatable(value.key)
-                : Component.translatable(value.key).append(" ").append(Component.translatable(
-                    UpscalerDownloads.isInstalled(downloadFor(value)) ? "options.radiante.download.restart_needed"
-                        : "options.radiante.download.needed")),
-            new OptionInstance.Enum<>(listed, Codec.STRING.xmap(Presets::valueOf, Presets::name)), active,
+            (caption, value) -> Component.translatable(value.key),
+            new OptionInstance.Enum<>(available, Codec.STRING.xmap(Presets::valueOf, Presets::name)), active,
             value -> {
-                if (!available.contains(value)) {
-                    // Not usable yet: shown with Install (or Restart) at the bottom; the applied choice stays.
-                    this.shownPreset = value;
-                    if (this.minecraft != null) {
-                        this.minecraft.execute(this::reopenWithSameChoices);
-                    }
-                    return;
-                }
-                boolean changed = value != this.pendingPreset || this.shownPreset != null;
-                this.shownPreset = null;
+                boolean changed = value != this.pendingPreset;
                 this.pendingPreset = value;
                 // Which of the settings below make sense depends on this one, so the screen has to be laid out
                 // again. Doing it straight away would edit the widget list that is handling this very click.
@@ -186,23 +125,6 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
             });
     }
 
-    /** The download a preset needs, or null when it needs none. */
-    static UpscalerDownloads.Component downloadFor(Presets preset) {
-        return switch (preset) {
-            case RT_DLSSRR, RT_NRD_DLSS -> UpscalerDownloads.Component.DLSS;
-            case RT_NRD_XESS -> UpscalerDownloads.Component.XESS;
-            default -> null;
-        };
-    }
-
-    /** DLSS only on NVIDIA GPUs; XeSS wherever its runtime exists (Windows). */
-    static boolean offersDownload(UpscalerDownloads.Component component) {
-        if (!component.offeredHere()) {
-            return false;
-        }
-        return component != UpscalerDownloads.Component.DLSS || RadianteRenderer.isNvidiaGpu();
-    }
-
     /** Clouds come from the shader pack, which ray marches them, so nothing has to be submitted for them. */
     OptionInstance<String> cloudModeOption() {
         if (!PipelineSettings.supportsClouds()) {
@@ -219,7 +141,7 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
 
         return new OptionInstance<>("options.radiante.cloud_mode", tooltip("options.radiante.cloud_mode"),
             (caption, value) -> Component.translatable(value),
-            new OptionInstance.Enum<>(PipelineSettings.offeredCloudModes(flux()), Codec.STRING), chosenClouds(),
+            new OptionInstance.Enum<>(PipelineSettings.CLOUD_MODES, Codec.STRING), chosenClouds(),
             value -> {
                 this.pendingCloudMode = value;
                 refreshQualityLater();
@@ -227,7 +149,7 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
     }
 
     /**
-     * Ray Reconstruction is DLSS's own denoiser; off, NRD (or Flux itself) denoises and DLSS only upscales. Offered only
+     * Ray Reconstruction is DLSS's own denoiser; off, the ray tracer cleans its own light and DLSS only upscales. Offered only
      * with DLSS, and only where the pipeline that replaces it can be built.
      */
     OptionInstance<Boolean> rayReconstructionOption() {
@@ -236,57 +158,13 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
             return null;
         }
         readRayReconstruction();
-        if (flux()) {
-            return OptionInstance.createBoolean("options.radiante.ray_reconstruction",
-                tooltip("options.radiante.ray_reconstruction.flux"), this.pendingRayReconstruction, value -> {
-                    this.pendingRayReconstruction = value;
-                    // Whether Full-Resolution Light is the player's to choose hangs on it, and so does the level.
-                    refreshQualityLater();
-                });
-        }
-        // A shader pack with a denoiser of its own is cleaned by it only with this off: said here, where that is chosen.
-        ShaderPackLibrary.Entry pack = ShaderPackLibrary.entry(PipelineShaderPack.shaderPackPath());
-        OptionInstance.TooltipSupplier<Boolean> tooltip = pack == null || !pack.ownDenoiser()
-            ? tooltip("options.radiante.ray_reconstruction")
-            : OptionInstance.cachedConstantTooltip(
-                Component.translatable("options.radiante.ray_reconstruction.tooltip").append("\n\n")
-                    .append(Component.translatable("options.radiante.ray_reconstruction.own_denoiser")));
-        return OptionInstance.createBoolean("options.radiante.ray_reconstruction", tooltip, this.pendingRayReconstruction,
-            value -> this.pendingRayReconstruction = value);
-    }
-
-    /** Goes over to the graphics driver's DLSS or to the downloaded one, downloading it first when it is not here. */
-    abstract void chooseDlssVersion(boolean driver);
-
-    /**
-     * Where DLSS comes from: the graphics driver, with nothing to download, or NVIDIA's newest, downloaded. Only where the
-     * driver has one: elsewhere there is nothing to choose, and Install is under the selector.
-     */
-    OptionInstance<String> dlssVersionOption() {
-        if (!usingDlss() || !RadianteRenderer.isNvidiaGpu() || !UpscalerDownloads.driverHasDlss()) {
-            return null;
-        }
-        String key = "options.radiante.dlss_version";
-        String driverVersion = UpscalerDownloads.driverVersion();
-        return new OptionInstance<>(key, tooltip(key), (caption, value) -> {
-            // The files in use may be of an older Radiante: Update is then under this row, and no number is claimed here.
-            String version = value.equals(DLSS_OF_DRIVER) ? driverVersion
-                : UpscalerDownloads.isOutdated(UpscalerDownloads.Component.DLSS) ? ""
-                : UpscalerDownloads.Component.DLSS.version;
-            Component name = Component.translatable(key + "." + value);
-            return version.isEmpty() ? name : Component.empty().append(name).append(" (" + version + ")");
-        }, new OptionInstance.Enum<>(List.of(DLSS_OF_DRIVER, DLSS_DOWNLOADED), Codec.STRING),
-            UpscalerDownloads.usesDownload(UpscalerDownloads.Component.DLSS) ? DLSS_DOWNLOADED : DLSS_OF_DRIVER,
-            value -> {
-                // Another screen opens, which cannot happen under the list that is handling this very click.
-                if (this.minecraft != null) {
-                    this.minecraft.execute(() -> chooseDlssVersion(value.equals(DLSS_OF_DRIVER)));
-                }
+        return OptionInstance.createBoolean("options.radiante.ray_reconstruction",
+            tooltip("options.radiante.ray_reconstruction"), this.pendingRayReconstruction, value -> {
+                this.pendingRayReconstruction = value;
+                // Whether Full-Resolution Light is the player's to choose hangs on it, and so does the level.
+                refreshQualityLater();
             });
     }
-
-    private static final String DLSS_OF_DRIVER = "driver";
-    private static final String DLSS_DOWNLOADED = "newest";
 
     OptionInstance<String> dlssModeOption() {
         if (!usingDlss()) {
@@ -313,17 +191,8 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
 
     /**
      * Frame generation: DLSS on NVIDIA cards that support it, FSR on the others. It runs in the renderer, so it
-     * switches on and off without a restart. Not offered with HDR output, which presents its own way.
+     * switches on and off without a restart.
      */
-    /**
-     * Whether HDR output keeps frame generation off: while HDR runs, or once it is turned on here (it runs from
-     * Apply on). HDR Output left on with the display in SDR does not: frame generation then runs and is offered.
-     */
-    private boolean hdrTakesFrameGeneration() {
-        boolean turnedOnHere = staged("hdrOutput", Options.hdrOutput) && !Options.hdrOutput;
-        return com.g2806.radiante.client.hdr.HdrDisplay.isActive() || turnedOnHere;
-    }
-
     OptionInstance<Integer> frameGenerationOption() {
         int max = FrameGeneration.maxGeneratedFrames();
         String backend = FrameGeneration.backendName();
@@ -333,7 +202,7 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
             max = fsr ? 1 : FrameGeneration.dlssMaxGeneratedFrames();
             backend = fsr ? "FSR" : "DLSS";
         }
-        if (max <= 0 || hdrTakesFrameGeneration()) {
+        if (max <= 0) {
             return null;
         }
 
@@ -355,33 +224,9 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
             });
     }
 
-    /** ReSTIR for block lights, where the shader pack has it. */
-    OptionInstance<Boolean> restirOption() {
-        if (!PipelineSettings.supportsShaderPackToggle(RtAttributes.RESTIR_ATTRIBUTE)) {
-            return null;
-        }
-        if (this.pendingRestir == null) {
-            this.pendingRestir = PipelineSettings.isShaderPackToggleOn(RtAttributes.RESTIR_ATTRIBUTE);
-        }
-        return OptionInstance.createBoolean("options.radiante.restir", tooltip("options.radiante.restir"),
-            this.pendingRestir, value -> this.pendingRestir = value);
-    }
-
-    /** ReSTIR GI for the first bounce of light, where the shader pack has it. */
-    OptionInstance<Boolean> restirGiOption() {
-        if (!PipelineSettings.supportsShaderPackToggle(RtAttributes.RESTIR_GI_ATTRIBUTE)) {
-            return null;
-        }
-        if (this.pendingRestirGi == null) {
-            this.pendingRestirGi = PipelineSettings.isShaderPackToggleOn(RtAttributes.RESTIR_GI_ATTRIBUTE);
-        }
-        return OptionInstance.createBoolean("options.radiante.restir_gi", tooltip("options.radiante.restir_gi"),
-            this.pendingRestirGi, value -> this.pendingRestirGi = value);
-    }
-
     /** DLSS or FSR frame generation, offered where the GPU runs both (FSR works next to any upscaler). */
     OptionInstance<Integer> frameGenerationBackendOption() {
-        if (!FrameGeneration.hasBackendChoice() || hdrTakesFrameGeneration()) {
+        if (!FrameGeneration.hasBackendChoice()) {
             return null;
         }
         return new OptionInstance<>("options.radiante.frame_generation_backend",
@@ -438,6 +283,53 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
         List<String> all = new ArrayList<>(modes);
         all.add(CUSTOM_MODE);
         return all;
+    }
+
+    /** Automatic Resolution: the frames a second the render resolution gives way for; absent without an upscaler. */
+    OptionInstance<Integer> automaticResolutionOption() {
+        if (RadianteRenderer.isPhone() || !usingDlss() && upscalerModes() == null) {
+            return null;
+        }
+        List<Integer> values = List.of(0, 30, 45, 60, 75, 90, 120, 144, 165, 240);
+        int current = staged("automaticResolutionFps", Options.automaticResolutionFps);
+        return new OptionInstance<>("options.radiante.automatic_resolution",
+            tooltip("options.radiante.automatic_resolution"),
+            (caption, value) -> value == 0 ? Component.translatable("options.radiante.reflex.off")
+                : Component.translatable("options.radiante.automatic_resolution.fps", value),
+            new OptionInstance.Enum<>(values, Codec.intRange(0, 1000)), values.contains(current) ? current : 60,
+            value -> {
+                stage("automaticResolutionFps", value);
+                refreshQualityLater();
+            });
+    }
+
+    /** How far Automatic Resolution may go down. */
+    OptionInstance<Integer> automaticResolutionLeastOption() {
+        if (automaticResolutionOption() == null) {
+            return null;
+        }
+        return new OptionInstance<>("options.radiante.automatic_resolution_least",
+            tooltip("options.radiante.automatic_resolution_least"),
+            (caption, value) -> Component.translatable("options.percent_value", caption, value),
+            new OptionInstance.IntRange(50, 95, false),
+            staged("automaticResolutionLeast", Options.automaticResolutionLeast),
+            value -> stage("automaticResolutionLeast", value));
+    }
+
+    /**
+     * Whether the render resolution of the chosen mode may shrink. DLSS takes half of the screen and more in Balanced and
+     * Quality and one size only in the others, and every upscaler's Ultra Performance is the least it takes
+     * (traced_size::allow).
+     */
+    boolean automaticResolutionHasRoom() {
+        if (this.pendingCustomScale) {
+            return true;
+        }
+        if (usingDlss()) {
+            return this.pendingDlssMode == null || this.pendingDlssMode.endsWith(".quality")
+                || this.pendingDlssMode.endsWith(".balanced");
+        }
+        return this.pendingUpscalerMode == null || !this.pendingUpscalerMode.equals(upscalerModes().getLast());
     }
 
     /** The render resolution slider of the Custom upscaling mode; absent in any other mode. */

@@ -52,7 +52,7 @@ const float HEAT_DRYING = 0.85;
 const float RAIN_PIXELS_PER_BLOCK = 16.0;
 // Minecraft's look for the weather's marks: puddles, the rings on them and on water, the wakes, the wetness of every
 // surface, the snow and the footprints in it go on in pixels of a sixteenth of a block, the size of a block
-// texture's, with hard edges, as a texture painted for the game would show them. Always in Radiante PT; a pack that
+// texture's, with hard edges, as a texture painted for the game would show them. Always in radiante-pt; a pack that
 // extends it may define VPT_RAIN_PIXELS 0 for smooth, round shapes (Aether's Pixel Weather).
 #ifndef VPT_RAIN_PIXELS
 #    define VPT_RAIN_PIXELS 1
@@ -186,28 +186,12 @@ float vptShelterNearest(ivec2 column, vec2 withinColumn, int surfaceBlockY, uint
     return nearest;
 }
 
-// What pt_material.glsl found for the upward face being shaded (vptShelterProbe and a ray): how far the closest open
+// What was found for the upward face being shaded (vptShelterProbe and a ray): how far the closest open
 // column is that the rain and the snow can come in from, 1e3 with a wall in the way; negative when not worked out,
 // and the columns alone are gone by. The columns do not tell a wall from the room behind it (both lie under the
 // roof), so by them alone the rain blown in and the snow drifting in reached through every outside wall: a damp,
 // frosted strip along the inside of a house's walls, and specks of water on the floor of its corners.
 float g_vptShelterNearest = -1.0;
-
-/** Whether position is on an upward face under cover with an open column in reach; then how far, and the way to it. */
-bool vptShelterProbe(vec3 position, out float nearest, out vec2 toward) {
-    nearest = 1e3;
-    toward = vec2(0.0);
-    uint textureId = vptRainTextureId();
-    if (textureId == 0u || max(abs(position.x), abs(position.z)) > 238.0) { return false; }
-    ivec3 cameraCell = ivec3(floor(worldUBO.cameraPos.xyz));
-    vec3 relativePosition = position + vec3(worldUBO.cameraPos.xyz - dvec3(cameraCell));
-    ivec2 column = cameraCell.xz + ivec2(floor(relativePosition.xz));
-    int surfaceBlockY = cameraCell.y + int(floor(relativePosition.y - 0.001));
-    ivec4 center = vptRainColumn(column, textureId);
-    if (center.b == 0 || !vptRainColumnBlocks(center, surfaceBlockY)) { return false; }
-    nearest = vptShelterNearest(column, vptRainPixelWithin(fract(relativePosition.xz)), surfaceBlockY, textureId, toward);
-    return true;
-}
 
 /** How the rain reaches a face here, whatever the weather.
  *  x: how open an upward face is to the sky, 0..1, for standing water: 1 on the top of its column, fading towards a
@@ -429,7 +413,7 @@ float vptRainValueNoise(vec2 p) {
 }
 
 /** How much standing water there is here, 0..1, on the flat top of a full block under the open sky (open:
- *  vptGroundOpen; porous: 1 on grass and earth). In pixels (Radiante PT) drops come down evenly over the ground, as
+ *  vptGroundOpen; porous: 1 on grass and earth). In pixels (radiante-pt) drops come down evenly over the ground, as
  *  the snow's first flakes, and puddles with pixel edges grow among them into one sheet. Without them it gathers in
  *  patches, by a noise fixed to the world, that grow and merge into one film. Once the rain stops it dries up the other way round,
  *  the last of it gone by VPT_RAIN_DRYING_TIME. */
@@ -658,23 +642,8 @@ vec2 vptSnowFireMelt(ivec2 column, uint textureId, vec2 withinColumn) {
 
 // Whether the top (of a face up) or the top edge (of a side) of a fence, a wall or a pane above its column's top is
 // open to the sky: the column map lets the snow fall past them (RainExposure.isThin) and does not know how high they
-// stand, so pt_material.glsl asks with a ray straight up (vptSnowOnThin says when).
+// stand, so a ray asks straight up (vptSnowOnThin says when).
 bool g_vptThinTopOpen = false;
-
-/** Whether a face is part of fences, walls or panes standing over its column's top in a snowy column while snow may
- *  lie: the case g_vptThinTopOpen is needed for. */
-bool vptSnowOnThin(vec3 position, vec3 outwardNormal) {
-    if (skyUBO.rainGradient <= 0.2 && skyUBO.rainStoppedFor > SNOW_THAW_TIME) { return false; }
-    uint textureId = vptRainTextureId();
-    if (textureId == 0u || max(abs(position.x), abs(position.z)) > 238.0) { return false; }
-    ivec3 cameraCell = ivec3(floor(worldUBO.cameraPos.xyz));
-    vec3 relativePosition = position + vec3(worldUBO.cameraPos.xyz - dvec3(cameraCell));
-    bool up = outwardNormal.y > 0.5;
-    ivec2 own = cameraCell.xz + ivec2(floor(relativePosition.xz - (up ? vec2(0.0) : outwardNormal.xz * 0.02)));
-    int blockY = cameraCell.y + int(floor(relativePosition.y - (up ? 0.001 : 0.0)));
-    ivec4 data = vptRainColumn(own, textureId);
-    return data.a != 0 && (data.b & 160) == 32 && vptColumnThinAbove(data) && blockY > vptColumnHeight(data);
-}
 
 /** How far the snow has settled on a top that has soaked this far (g_vptSnowSoak), 0..1: evenly over the Wet-Up
  *  Time while it snows, thinning over SNOW_THAW_TIME after it stops; times the Snow & Frost Cover setting. */
@@ -700,7 +669,7 @@ float vptSnowSpread(float topSoak) {
  *  pale film of rime over their whole height before, which read as a washed-out wall more than as snow. */
 // How wide the view's ray is where it meets the surface, in blocks, the camera-relative height of the top edge of the
 // face hit (above 1e8, the top of the block), and, for a side under a roof (vptSnowSideUnderCover), whether there is
-// open air over its top edge. pt_material.glsl sets them before vptGroundSnow.
+// open air over its top edge. They are set before vptGroundSnow.
 float g_vptSnowFootprint = 0.0;
 float g_vptSnowFaceTop = 1e9;
 // The bottom edge of the face hit, camera-relative, as g_vptSnowFaceTop: for the riser of a stair (vptStairRiser).
@@ -732,50 +701,11 @@ float vptSnowSideFringe(float below, float along, float spread, float salt) {
     return mix(band, smoothBand, smoothstep(0.03, 0.09, footprint));
 }
 
-/** Whether an upright face is the riser of a stair: inside its block (its own column on both sides of it), from the
- *  lower step's top, half a block up, to the upper step's, the block's top. Its snow is that of the two steps
- *  (vptStairRiserSnow), which pt_material.glsl reads where the riser meets them. */
-bool vptStairRiser(vec3 position, vec3 outwardNormal) {
-    if (abs(outwardNormal.y) > 0.1 || g_vptSnowFaceTop > 1e8 || g_vptSnowFaceBottom < -1e8) { return false; }
-    ivec3 cameraCell = ivec3(floor(worldUBO.cameraPos.xyz));
-    vec3 relativePosition = position + vec3(worldUBO.cameraPos.xyz - dvec3(cameraCell));
-    ivec2 front = ivec2(floor(relativePosition.xz + outwardNormal.xz * 0.02));
-    ivec2 own = ivec2(floor(relativePosition.xz - outwardNormal.xz * 0.02));
-    if (front != own) { return false; }
-    float blockY = floor(relativePosition.y);
-    float offset = float(worldUBO.cameraPos.y - double(cameraCell.y));
-    float top = g_vptSnowFaceTop + offset - blockY;
-    float bottom = g_vptSnowFaceBottom + offset - blockY;
-    return abs(top - 1.0) < 0.01 && abs(bottom - 0.5) < 0.01;
-}
-
-/** The snow on the riser of a stair: the band along its top edge from the snow on the upper step, and a drift along
- *  its foot from the snow on the lower step, each with its ragged pixel edge. upper and lower are how far the snow
- *  reaches each step where the riser meets it (vptGroundSnow there, under a roof too, where the snow blown in lies),
- *  upperSpread and lowerSpread how far it has settled there (vptSnowSpread). Under a roof the riser had nothing,
- *  though the snow lay on both steps either side of it: told by its own column, it is under cover. */
-float vptStairRiserSnow(vec3 position, vec3 outwardNormal, float upper, float upperSpread, float lower,
-                        float lowerSpread) {
-    ivec3 cameraCell = ivec3(floor(worldUBO.cameraPos.xyz));
-    vec3 relativePosition = position + vec3(worldUBO.cameraPos.xyz - dvec3(cameraCell));
-    float offset = float(worldUBO.cameraPos.y - double(cameraCell.y));
-    vec2 sideWorld = vptRainWorldXZ(position);
-    float along = abs(outwardNormal.z) > abs(outwardNormal.x) ? sideWorld.x : sideWorld.y;
-    int faceBlockY = cameraCell.y + int(floor(relativePosition.y));
-    float salt = float(faceBlockY & 255) + (abs(outwardNormal.x) > 0.5 ? 17.0 : 0.0) +
-                 (outwardNormal.x + outwardNormal.z > 0.0 ? 41.0 : 0.0);
-    float band = upper > 0.0 ? vptSnowSideFringe(g_vptSnowFaceTop + offset - relativePosition.y, along,
-                                                 upperSpread * upper, salt) : 0.0;
-    float drift = lower > 0.0 ? vptSnowSideFringe(relativePosition.y - (g_vptSnowFaceBottom + offset), along,
-                                                  lowerSpread * lower * 0.8, salt + 113.0) : 0.0;
-    return max(band, drift);
-}
-
 /** How snowfall and frost reach a surface in a snowy biome.
  *  On upward faces, x: openness to falling snow (0..1), melted near heat sources and frayed under roof eaves; y: rime
  *  frost reach (0..1), including the ground under leaves and by the eaves. On upright faces, x: the snow along the top
  *  edge of a block whose top carries it, already as far as it has settled (vptSnowSideFringe); y: none. */
-/** How far the snow has settled round a plant at position, 0..1, for the dusting on grass and ferns (pt_material.glsl):
+/** How far the snow has settled round a plant at position, 0..1, for the dusting on grass and ferns:
  *  as on the open ground it grows from (the top of its column, one or two blocks under it), frayed at a biome's edge
  *  and melted round heat as that ground is; none under leaves or over water, where the ground takes none either. */
 float vptPlantSnowSettled(vec3 position) {
@@ -799,22 +729,6 @@ float vptPlantSnowSettled(vec3 position) {
     float spread = vptSnowSpread(vptColumnSince(data) >= 0.0 ? vptColumnSoak(data) : 1.0);
     vec2 melt = vptSnowHeatMelt(column, textureId, within);
     return spread * (1.0 - melt.x) * (1.0 - smoothstep(220.0, 238.0, max(abs(position.x), abs(position.z))));
-}
-
-/** Whether a side is that of a block under a roof in a snowy column, facing a column open at its height: the one case
- *  vptGroundSnow needs to know about the air over the block's top for (g_vptSnowAboveOpen), told by the columns. */
-bool vptSnowSideUnderCover(vec3 position, vec3 outwardNormal) {
-    uint textureId = vptRainTextureId();
-    if (textureId == 0u || max(abs(position.x), abs(position.z)) > 238.0) { return false; }
-    ivec3 cameraCell = ivec3(floor(worldUBO.cameraPos.xyz));
-    vec3 relativePosition = position + vec3(worldUBO.cameraPos.xyz - dvec3(cameraCell));
-    ivec2 front = cameraCell.xz + ivec2(floor(relativePosition.xz + outwardNormal.xz * 0.02));
-    ivec2 own = cameraCell.xz + ivec2(floor(relativePosition.xz - outwardNormal.xz * 0.02));
-    if (front == own) { return false; }
-    int faceBlockY = cameraCell.y + int(floor(relativePosition.y));
-    ivec4 ownData = vptRainColumn(own, textureId);
-    if (ownData.a == 0 || (ownData.b & 160) != 32 || vptColumnHeight(ownData) <= faceBlockY) { return false; }
-    return !vptRainColumnBlocks(vptRainColumn(front, textureId), faceBlockY);
 }
 
 vec2 vptGroundSnow(vec3 position, vec3 outwardNormal) {

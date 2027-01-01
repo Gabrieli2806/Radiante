@@ -17,11 +17,9 @@ PhysicalDevice::PhysicalDevice(std::shared_ptr<Instance> instance,
       physicalDevice_(physicalDevice),
       mainQueueIndex_(mainQueueFamily),
       secondaryQueueIndex_(secondaryQueueFamily) {
-    VkPhysicalDeviceProperties2 properties{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &rayTracingProperties_};
-    rayTracingProperties_.pNext = &accelerationStructProperties_;
+    VkPhysicalDeviceProperties2 properties{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
+                                           &accelerationStructProperties_};
     vkGetPhysicalDeviceProperties2(physicalDevice_, &properties);
-    // Each is read on its own; none stays chained to another.
-    rayTracingProperties_.pNext = nullptr;
     properties_ = properties.properties;
 
     radiante::out() << "[PhysicalDevice] using " << properties_.deviceName << " (main queue family " << mainQueueIndex_
@@ -42,10 +40,6 @@ uint32_t PhysicalDevice::secondaryQueueIndex() const {
 
 const VkPhysicalDeviceProperties &PhysicalDevice::properties() const {
     return properties_;
-}
-
-const VkPhysicalDeviceRayTracingPipelinePropertiesKHR &PhysicalDevice::rayTracingProperties() const {
-    return rayTracingProperties_;
 }
 
 const VkPhysicalDeviceAccelerationStructurePropertiesKHR &PhysicalDevice::accelerationStructProperties() const {
@@ -105,26 +99,20 @@ uint32_t descriptorSetsAtOnce(VkPhysicalDevice device) {
 
 TracingSupport PhysicalDevice::tracingSupport(VkPhysicalDevice device) {
     const TracingFeatures features = tracingFeatures(device, extensionNames(device));
-    if (!features.accelerationStructure || !features.synchronization2 || !features.bufferDeviceAddress) {
+    if (!features.accelerationStructure || !features.rayQuery || !features.synchronization2 ||
+        !features.bufferDeviceAddress || descriptorSetsAtOnce(device) < kRayQueryDescriptorSets) {
         return TracingSupport::None;
     }
 #ifdef __ANDROID__
-    // A phone with ray tracing pipelines too still gets the frame made for phones: the other is far beyond it.
-    constexpr bool pipelinesLeftOut = true;
+    return TracingSupport::Phone;
 #else
-    static const bool pipelinesLeftOut = std::getenv("RADIANTE_NO_RT_PIPELINE") != nullptr;
+    static const bool asPhone = std::getenv("RADIANTE_AS_PHONE") != nullptr;
+    return features.rayTracingPipeline && !asPhone ? TracingSupport::Full : TracingSupport::Phone;
 #endif
-    if (features.rayTracingPipeline && !pipelinesLeftOut) return TracingSupport::Pipeline;
-    return features.rayQuery && descriptorSetsAtOnce(device) >= kRayQueryDescriptorSets ? TracingSupport::RayQuery :
-                                                                                         TracingSupport::None;
-}
-
-bool PhysicalDevice::bindsRayQueryFrame(VkPhysicalDevice device) {
-    return descriptorSetsAtOnce(device) >= kRayQueryDescriptorSets;
 }
 
 bool PhysicalDevice::isRayTracingCapable(VkPhysicalDevice device) {
-    return tracingSupport(device) == TracingSupport::Pipeline;
+    return tracingSupport(device) == TracingSupport::Full;
 }
 
 void PhysicalDevice::logSupport(VkPhysicalDevice device) {

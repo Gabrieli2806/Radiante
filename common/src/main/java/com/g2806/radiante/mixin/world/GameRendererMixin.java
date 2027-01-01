@@ -124,7 +124,7 @@ public abstract class GameRendererMixin {
     @WrapOperation(method = "render", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel()V"))
     private void radiante$renderLevel(GameRenderer gameRenderer, Operation<Void> original) {
-        com.g2806.radiante.client.DevAutomation.frame();
+        com.g2806.radiante.client.DevHooks.frame();
         if (!RadianteRenderer.isRayTracingEnabled()) {
             original.call(gameRenderer);
             // Before / After's Radiante Off / On takes the game's own picture from here.
@@ -150,7 +150,7 @@ public abstract class GameRendererMixin {
             radiante$debugCrosshair();
         }
         com.g2806.radiante.client.gui.BeforeAfterPreview.onWorldFrameRendered(this.mainRenderTarget);
-        com.g2806.radiante.client.DevAutomation.frameDrawn();
+        com.g2806.radiante.client.DevHooks.frameDrawn();
     }
 
     @WrapOperation(method = "renderLevel", at = @At(value = "INVOKE",

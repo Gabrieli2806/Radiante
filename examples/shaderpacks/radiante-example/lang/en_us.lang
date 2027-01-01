@@ -19,3 +19,8 @@ example.desc.transmission=How much sunlight comes through a leaf. Changes withou
 example.desc.grade_strength=How much of the grade is applied. Changes without a rebuild.
 example.desc.bloom=A glow round bright things, from Radiante's bloom pyramid. Higher is a stronger glow. Changes without a rebuild.
 example.desc.lens=Ghosts of bright lights mirrored through the centre and colour fringes towards the edges. Changes without a rebuild.
+
+render_pipeline.module.ray_tracing.attribute.example_cloud_streets=Cloud Streets
+render_pipeline.module.ray_tracing.attribute.example_waving_grass=Waving Grass
+example.desc.cloud_streets=The low volumetric clouds gather in streets, with clear sky between them. Shows with Clouds: Volumetric.
+example.desc.waving_grass=Waves of wind run over the grass, and leaves are calmer. Shows with Wind on.

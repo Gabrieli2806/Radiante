@@ -37,9 +37,6 @@ std::ostream &deviceError() {
     return radiante::err() << "[Device] ";
 }
 
-// The switches of each feature structure in a chain, by the structure's type.
-using FeatureFlags = std::map<VkStructureType, std::vector<VkBool32>>;
-
 // What createMerged enabled on the device it made last. A wrapper answers for its own device only.
 struct CreatedDevice {
     VkDevice handle = VK_NULL_HANDLE;
@@ -49,12 +46,8 @@ struct CreatedDevice {
     bool fsrFrameGeneration = false;
     bool opacityMicromap = false;
     uint32_t opacityMicromapMaxLevel = 0;
-    bool rayQuery = false;
-    bool enoughDescriptorSets = false;
     bool xess = false;
     bool memoryBudget = false;
-    std::unordered_set<std::string> extensions;
-    FeatureFlags features;
 };
 
 CreatedDevice g_created;
@@ -64,7 +57,6 @@ CreatedDevice g_created;
 // Requested on every device: ray tracing, and what the render modules, upscalers and frame generation build on.
 constexpr const char *kRendererExtensions[] = {
     VK_KHR_SWAPCHAIN_EXTENSION_NAME,
-    VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME,
     VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME,
     VK_KHR_SPIRV_1_4_EXTENSION_NAME,
     VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME,
@@ -174,8 +166,6 @@ class DeviceExtensions {
 // createMerged fills another with what the device enables. The chain points into the object, so it stays where it is.
 struct FeatureChain {
     VkPhysicalDeviceFeatures2 features2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
-    VkPhysicalDeviceRayTracingPipelineFeaturesKHR rayTracingPipeline{
-        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR};
     VkPhysicalDeviceAccelerationStructureFeaturesKHR accelerationStructure{
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR};
     VkPhysicalDeviceVulkan12Features vulkan12{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
@@ -196,8 +186,7 @@ struct FeatureChain {
     VkBaseOutStructure *tail = nullptr;
 
     FeatureChain() {
-        features2.pNext = &rayTracingPipeline;
-        rayTracingPipeline.pNext = &accelerationStructure;
+        features2.pNext = &accelerationStructure;
         accelerationStructure.pNext = &vulkan12;
         vulkan12.pNext = &vulkan11;
         vulkan11.pNext = &vulkan13;
@@ -229,7 +218,6 @@ struct FeatureChain {
         const auto keep = [&](const char *extension, void *structure) {
             if (!extensions.enabled(extension)) drop(structure);
         };
-        keep(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME, &rayTracingPipeline);
         keep(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME, &accelerationStructure);
         keep(VK_EXT_EXTENDED_DYNAMIC_STATE_2_EXTENSION_NAME, &dynamicState2);
         keep(VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME, &dynamicState3);
@@ -246,45 +234,6 @@ struct FeatureChain {
         tail = node;
     }
 };
-
-// Reads the switches of the structures FeatureChain is made of, and lists the types of any others in `unknown`. All of
-// them are a header and then nothing but VkBool32s.
-FeatureFlags flagsOf(const void *chain, std::vector<VkStructureType> &unknown) {
-    static const std::map<VkStructureType, size_t> sizes = {
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, sizeof(VkPhysicalDeviceFeatures2)},
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR,
-         sizeof(VkPhysicalDeviceRayTracingPipelineFeaturesKHR)},
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR,
-         sizeof(VkPhysicalDeviceAccelerationStructureFeaturesKHR)},
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES, sizeof(VkPhysicalDeviceVulkan11Features)},
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, sizeof(VkPhysicalDeviceVulkan12Features)},
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, sizeof(VkPhysicalDeviceVulkan13Features)},
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_2_FEATURES_EXT,
-         sizeof(VkPhysicalDeviceExtendedDynamicState2FeaturesEXT)},
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT,
-         sizeof(VkPhysicalDeviceExtendedDynamicState3FeaturesEXT)},
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_INPUT_DYNAMIC_STATE_FEATURES_EXT,
-         sizeof(VkPhysicalDeviceVertexInputDynamicStateFeaturesEXT)},
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COHERENT_MEMORY_FEATURES_AMD,
-         sizeof(VkPhysicalDeviceCoherentMemoryFeaturesAMD)},
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES, sizeof(VkPhysicalDeviceMaintenance5Features)},
-        {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MUTABLE_DESCRIPTOR_TYPE_FEATURES_EXT,
-         sizeof(VkPhysicalDeviceMutableDescriptorTypeFeaturesEXT)},
-    };
-    constexpr size_t kHeader = offsetof(VkPhysicalDeviceFeatures2, features);
-    FeatureFlags flags;
-    for (auto *node = static_cast<const VkBaseInStructure *>(chain); node != nullptr; node = node->pNext) {
-        const auto size = sizes.find(node->sType);
-        if (size == sizes.end()) {
-            unknown.push_back(node->sType);
-            continue;
-        }
-        std::vector<VkBool32> &values = flags[node->sType];
-        values.resize((size->second - kHeader) / sizeof(VkBool32));
-        std::memcpy(values.data(), reinterpret_cast<const char *>(node) + kHeader, values.size() * sizeof(VkBool32));
-    }
-    return flags;
-}
 
 // Takes each listed feature over from what the GPU supports.
 template <typename T, typename... Fields>
@@ -316,7 +265,7 @@ void enableRendererFeatures(FeatureChain &enabled, const FeatureChain &supported
         &Vulkan12::shaderBufferInt64Atomics, &Vulkan12::shaderStorageBufferArrayNonUniformIndexing,
         &Vulkan12::shaderStorageImageArrayNonUniformIndexing, &Vulkan12::shaderUniformBufferArrayNonUniformIndexing);
 #ifdef PRISM_ENABLE_XESS
-    // What XeSS wants on besides: it may be downloaded while the game runs, and is then used at once (adoptXess).
+    // What XeSS wants on besides.
     enableSupported(enabled.vulkan12, supported.vulkan12, &Vulkan12::shaderInt8, &Vulkan12::scalarBlockLayout);
 #endif
 
@@ -334,10 +283,6 @@ void enableRendererFeatures(FeatureChain &enabled, const FeatureChain &supported
     enableSupported(enabled.accelerationStructure, supported.accelerationStructure,
                     &AccelerationStructure::accelerationStructure,
                     &AccelerationStructure::descriptorBindingAccelerationStructureUpdateAfterBind);
-    if (extensions.enabled(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME)) {
-        enableSupported(enabled.rayTracingPipeline, supported.rayTracingPipeline,
-                        &VkPhysicalDeviceRayTracingPipelineFeaturesKHR::rayTracingPipeline);
-    }
 
     if (extensions.enabled(VK_EXT_MUTABLE_DESCRIPTOR_TYPE_EXTENSION_NAME)) {
         enableSupported(enabled.mutableDescriptorType, supported.mutableDescriptorType,
@@ -613,7 +558,7 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
         const prism::StartTimer capableTimer("ray tracing capable");
         return PhysicalDevice::tracingSupport(physicalDeviceHandle);
     }();
-    if (tracing != TracingSupport::Pipeline) PhysicalDevice::logSupport(physicalDeviceHandle);
+    if (tracing != TracingSupport::Full) PhysicalDevice::logSupport(physicalDeviceHandle);
     if (tracing == TracingSupport::None) {
         deviceError() << "selected GPU does not support hardware ray tracing" << std::endl;
 #ifdef __ANDROID__
@@ -628,18 +573,12 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
     for (uint32_t i = 0; i < baseInfo->enabledExtensionCount; i++) {
         extensions.request(baseInfo->ppEnabledExtensionNames[i]);
     }
-    for (const char *name : kRendererExtensions) {
-        if (tracing == TracingSupport::RayQuery &&
-            std::string_view(name) == VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME) {
-            continue;
-        }
-        extensions.request(name);
-    }
+    for (const char *name : kRendererExtensions) extensions.request(name);
 
     // NVIDIA Reflex (VK_NV_low_latency2; the present ids tie its markers to presented frames).
     const bool reflexSupported = [&] {
         const prism::StartTimer reflexTimer("Reflex support");
-        return tracing != TracingSupport::RayQuery && framegen::Reflex::deviceSupports(physicalDeviceHandle);
+        return tracing != TracingSupport::Phone && framegen::Reflex::deviceSupports(physicalDeviceHandle);
     }();
     if (reflexSupported) {
         extensions.request(VK_NV_LOW_LATENCY_2_EXTENSION_NAME);
@@ -685,25 +624,18 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
     }
 #endif
     for (const std::string &name : xess.extensions) extensions.request(name);
-#ifdef PRISM_ENABLE_XESS
-    // Its libraries may come while the game runs (adoptXess): the one extension it lists that is not asked for anyway.
-    if (extensions.offered(VK_EXT_MUTABLE_DESCRIPTOR_TYPE_EXTENSION_NAME)) {
-        extensions.request(VK_EXT_MUTABLE_DESCRIPTOR_TYPE_EXTENSION_NAME);
-    }
-#endif
 
     if (extensions.offered(VK_AMD_DEVICE_COHERENT_MEMORY_EXTENSION_NAME)) {
         extensions.request(VK_AMD_DEVICE_COHERENT_MEMORY_EXTENSION_NAME);
     }
     // Opacity micromaps: cut-out terrain (leaves, grass, flowers) is baked into per-texel opacity, so most rays that
-    // meet it are answered by the traversal hardware without running the any-hit shader. Optional: without them the
-    // any-hit shader decides every such hit, as before. RADIANTE_NO_OMM leaves them off, to compare the two.
+    // meet it are answered by the traversal hardware without asking the shader. Optional: without them the shader decides
+    // every such hit. RADIANTE_NO_OMM leaves them off, to compare the two.
     const bool micromapWanted = std::getenv("RADIANTE_NO_OMM") == nullptr;
     const bool micromapOffered = extensions.offered(VK_EXT_OPACITY_MICROMAP_EXTENSION_NAME);
     if (micromapWanted && micromapOffered) extensions.request(VK_EXT_OPACITY_MICROMAP_EXTENSION_NAME);
-    // Ray queries: shadow rays that only ask whether something is in the way, traced inline in the shader that
-    // asks instead of through the shadow hit group.
-    if (extensions.offered(VK_KHR_RAY_QUERY_EXTENSION_NAME)) extensions.request(VK_KHR_RAY_QUERY_EXTENSION_NAME);
+    // Ray queries: every ray is traced with them, inside a compute shader (tracingSupport asked for them above).
+    extensions.request(VK_KHR_RAY_QUERY_EXTENSION_NAME);
     // Android shows a frame at the moment it is told, instead of at the first refresh after it is done.
     if (extensions.offered(VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME)) {
         extensions.request(VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME);
@@ -794,18 +726,9 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
     }
 
     VkPhysicalDeviceRayQueryFeaturesKHR rayQuery{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR};
-    bool rayQueryEnabled = false;
-    if (extensions.enabled(VK_KHR_RAY_QUERY_EXTENSION_NAME)) {
-        VkPhysicalDeviceRayQueryFeaturesKHR supportedRayQuery{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR};
-        VkPhysicalDeviceFeatures2 query{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &supportedRayQuery};
-        vkGetPhysicalDeviceFeatures2(physicalDeviceHandle, &query);
-        rayQueryEnabled = supportedRayQuery.rayQuery == VK_TRUE;
-        if (rayQueryEnabled) {
-            rayQuery.rayQuery = VK_TRUE;
-            rayQuery.pNext = enabled.features2.pNext;
-            enabled.features2.pNext = &rayQuery;
-        }
-    }
+    rayQuery.rayQuery = VK_TRUE;
+    rayQuery.pNext = enabled.features2.pNext;
+    enabled.features2.pNext = &rayQuery;
 
     VkPhysicalDevicePipelineExecutablePropertiesFeaturesKHR pipelineStats{
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_EXECUTABLE_PROPERTIES_FEATURES_KHR};
@@ -815,10 +738,6 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
         pipelineStats.pNext = enabled.features2.pNext;
         enabled.features2.pNext = &pipelineStats;
     }
-
-    // Kept for an upscaler that comes later (adoptXess). Structures of Minecraft's own are of no use to it.
-    std::vector<VkStructureType> othersEnabled;
-    FeatureFlags enabledFlags = flagsOf(&enabled.features2, othersEnabled);
 
     // Minecraft's queues, layers and flags as it asked for them.
     VkDeviceCreateInfo createInfo = *baseInfo;
@@ -864,12 +783,8 @@ VkResult Device::createMerged(VkPhysicalDevice physicalDeviceHandle,
         .fsrFrameGeneration = fsrFrameGenerationCompatible,
         .opacityMicromap = micromapEnabled,
         .opacityMicromapMaxLevel = micromapMaxLevel,
-        .rayQuery = rayQueryEnabled,
-        .enoughDescriptorSets = PhysicalDevice::bindsRayQueryFrame(physicalDeviceHandle),
         .xess = xessCompatible,
         .memoryBudget = extensions.enabled(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME),
-        .extensions = {enabledExtensions.begin(), enabledExtensions.end()},
-        .features = std::move(enabledFlags),
     };
     deviceLog() << "created shared device with " << enabledExtensions.size() << " extensions (dlss=" << dlssCompatible
                 << ", dlss frame generation=" << dlssFrameGenerationCompatible
@@ -884,38 +799,8 @@ bool Device::servesRenderer(VkDevice device) {
     return device != VK_NULL_HANDLE && g_created.handle == device;
 }
 
-TracingSupport Device::tracing() {
-    return g_created.tracing;
-}
-
 bool Device::mobile() {
-    return g_created.tracing == TracingSupport::RayQuery;
-}
-
-bool Device::fluxCapable() {
-    return g_created.rayQuery && g_created.enoughDescriptorSets;
-}
-
-VkPipelineStageFlags2 Device::tracingStages() {
-    return VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT |
-           (g_created.tracing == TracingSupport::Pipeline ? VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR :
-                                                            VkPipelineStageFlags2{0});
-}
-
-VkPipelineStageFlags2 Device::stagesHere(VkPipelineStageFlags2 stages) {
-    constexpr VkPipelineStageFlags2 kTracing = VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR;
-    if ((stages & kTracing) == 0) return stages;
-    if (g_created.tracing != TracingSupport::Pipeline) stages &= ~kTracing;
-    return stages | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
-}
-
-VkShaderStageFlags Device::shaderStagesHere(VkShaderStageFlags stages) {
-    constexpr VkShaderStageFlags kTracing = VK_SHADER_STAGE_RAYGEN_BIT_KHR | VK_SHADER_STAGE_MISS_BIT_KHR |
-                                            VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR | VK_SHADER_STAGE_ANY_HIT_BIT_KHR |
-                                            VK_SHADER_STAGE_INTERSECTION_BIT_KHR | VK_SHADER_STAGE_CALLABLE_BIT_KHR;
-    if ((stages & kTracing) == 0) return stages;
-    if (g_created.tracing != TracingSupport::Pipeline) stages &= ~kTracing;
-    return stages | VK_SHADER_STAGE_COMPUTE_BIT;
+    return g_created.tracing == TracingSupport::Phone;
 }
 
 // ---- Device
@@ -963,66 +848,12 @@ bool Device::isXessDeviceExtensionsCompatible() const {
     return g_created.handle == device_ && g_created.xess;
 }
 
-bool Device::adoptXess() {
-#ifdef PRISM_ENABLE_XESS
-    if (g_created.handle != device_) return false;
-    if (g_created.xess) return true;
-    if (!instance_->adoptXess()) return false;
-
-    std::vector<const char *> needed;
-    if (!prism::XeSSWrapper::getRequiredDeviceExtensions(instance_->vkInstance(), physicalDevice_->vkPhysicalDevice(),
-                                                         needed)) {
-        return false;
-    }
-    bool met = true;
-    for (const char *name : needed) {
-        if (name != kBufferDeviceAddressExtension && !g_created.extensions.contains(name)) {
-            deviceLog() << "xess needs " << name << ", which the device was made without" << std::endl;
-            met = false;
-        }
-    }
-
-    // XeSS turns on what it needs in a chain where nothing is on: each of those has to be on already.
-    FeatureChain wanted;
-    void *chain = &wanted.features2;
-    if (!prism::XeSSWrapper::getRequiredDeviceFeatures(instance_->vkInstance(), physicalDevice_->vkPhysicalDevice(),
-                                                       &chain)) {
-        return false;
-    }
-    std::vector<VkStructureType> unknown;
-    for (const auto &[type, flags] : flagsOf(chain, unknown)) {
-        const auto enabled = g_created.features.find(type);
-        for (size_t i = 0; i < flags.size(); i++) {
-            if (flags[i] == VK_FALSE) continue;
-            if (enabled == g_created.features.end() || enabled->second[i] == VK_FALSE) {
-                deviceLog() << "xess needs switch " << i << " of feature structure " << type
-                            << ", which the device was made without" << std::endl;
-                met = false;
-            }
-        }
-    }
-    for (const VkStructureType type : unknown) {
-        deviceLog() << "xess needs feature structure " << type << ", which the device was made without" << std::endl;
-        met = false;
-    }
-    if (!met) return false;
-    g_created.xess = true;
-    return true;
-#else
-    return false;
-#endif
-}
-
 bool Device::isDlssFrameGenerationDeviceExtensionsCompatible() const {
     return g_created.handle == device_ && g_created.dlssFrameGeneration;
 }
 
 bool Device::isFsrFrameGenerationDeviceExtensionsCompatible() const {
     return g_created.handle == device_ && g_created.fsrFrameGeneration;
-}
-
-bool Device::isRayQueryEnabled() const {
-    return g_created.handle == device_ && g_created.rayQuery;
 }
 
 bool Device::isOpacityMicromapEnabled() const {

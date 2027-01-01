@@ -1,5 +1,9 @@
 # Performance audit, November 2026
 
+> [!NOTE]
+> This is about Radiante PT, the path tracer that was removed after 1.5.0, and is kept for what it found out about tracing
+> Minecraft. For Radiante Flux, see [its design](flux.md#what-was-measured).
+
 Where a frame's time goes, measured with `dev/smoke/bench.py` on an RTX 5070 at 1920x1080 in the `RadianteBenchmark`
 test world (a pond, a dock with a lantern, a flower forest), Radiante PT at its defaults. Times are the renderer's own
 GPU times per pass; the lowest of two turns counts. The bench files and the pictures of every variant are in

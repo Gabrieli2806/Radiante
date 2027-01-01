@@ -4,9 +4,9 @@
 // Hook point (shader packs that extend radiante-pt replace this file). Part of the pack interface: the signature
 // stays as it is within radiante-pt@1.
 //
-// Called in the default closest-hit shader for every surface that is not water, glass or a rain streak, in any
+// Called for every surface that is not water, glass or a rain streak, in any
 // weather, after radiante-pt has worked out how much rain and snow lie on it and before it lays them on the material
-// (pt/pt_material.glsl). A pack changes the amounts to make radiante-pt's effects its own: softer, in other shapes,
+//. A pack changes the amounts to make radiante-pt's effects its own: softer, in other shapes,
 // in other places or conditions (wet caves, frost at night, snow in a biome where it never snows), or sets them to 0
 // to draw its own in hookSurface instead. Each is 0..1, as radiante-pt would lay it:
 //   wetness   darker, glossier ground (and walls the rain runs down)

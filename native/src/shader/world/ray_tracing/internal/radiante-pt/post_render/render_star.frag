@@ -33,7 +33,9 @@ void main() {
     star.a *= 1.0 - skyUBO.rainGradient;
 
     // Any noticeable cloud in front hides the star completely, rather than leaving a dimmed dot inside the cloud.
-    float clouds = clamp(texture(postStarCloudTransmittance, clamp(screenUv, vec2(0.0), vec2(1.0))).r, 0.0, 1.0);
+    // Only as much of it as was traced (WorldUBO.tracedSize), and no pixel beyond.
+    vec2 tracedUv = clamp(screenUv, 0.5 / worldUBO.tracedSize.xy, 1.0 - 0.5 / worldUBO.tracedSize.xy) * worldUBO.tracedSize.zw;
+    float clouds = clamp(texture(postStarCloudTransmittance, tracedUv).r, 0.0, 1.0);
     if (clouds < 0.99) { discard; }
 
     // fogControls.w is the star clarity: it grows with camera height and with thin biome air, letting faint stars

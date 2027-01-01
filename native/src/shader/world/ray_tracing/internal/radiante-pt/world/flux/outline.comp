@@ -9,7 +9,7 @@
 void main() {
     if (worldUBO.hasGlowOutline == 0u) { return; }
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 size = imageSize(outputImage);
+    ivec2 size = fluxSize();
     if (any(greaterThanEqual(pixel, size))) { return; }
     vec3 passed;
     uvec4 record = fluxTrace(FLUX_FOR_LIGHT, GLOW_OUTLINE_MASK, fluxEye(),

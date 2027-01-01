@@ -19,7 +19,7 @@ What it does:
   4. Checks, and exits with status 1 when one fails:
        - the renderer started, and no shader failed to compile;
        - no error from the renderer in the log, and no pipeline that could not be built;
-       - every picture was ray traced (the path tracer's pass is in its GPU times);
+       - every picture was ray traced (the scene's set-up is in its GPU times);
        - every screenshot was taken, and none is black or one flat colour;
        - each toggle's two pictures differ;
        - what should look the same does: a scene's "alike" names two boxes of its picture (the sky and the sky behind
@@ -29,9 +29,9 @@ What it does:
      With --flicker, ten frames in a row are taken of each scene, the camera still, and the share of the pixels that
      jump from one to the next is reported, with a map of where they are (<name>_flicker.png). Noise and dropped
      history show there and in no single picture. A scene fails over its "max_flicker" percent, if it has one
-     ("max_flicker_nrd" with a --preset that has NRD, which keeps a little more).
+     ("max_flicker_without_rr" with a --preset without Ray Reconstruction, which keeps a little more).
      With --preset, the scenes are drawn by that pipeline (rt_nrd_fsr, rt_nrd_xess, rt_nrd_dlss, rt_dlss) in place of
-     the development settings': NRD, which players without an NVIDIA card have, goes wrong in ways of its own.
+     the development settings': without Ray Reconstruction, as on AMD and Intel, light is cleaned another way.
      With --pack, they are drawn with that shader pack, such as one of build/shaderpacks (./gradlew
      shaderPackExamples), at the settings of a <pack>.txt beside it, if there is one, or its defaults.
   5. Writes report.html next to the screenshots, with every picture, what to look at in it and the frame rate there.
@@ -65,6 +65,8 @@ HARMLESS = ("Realms", "Block-attached entity", "FabricLoader/Mixin", "Failed to 
 
 
 # Frames of a flicker burst, and how far a pixel's brightness has to stray over them (standard deviation, of 255) to count.
+# The pass each pipeline's upscaler is in the GPU times.
+UPSCALER_PASS = {"rt_nrd_fsr": "FSRUpscaler", "rt_nrd_xess": "XessSr", "rt_nrd_dlss": "DLSS", "rt_dlss": "DLSS"}
 FLICKER_FRAMES = 10
 FLICKER_JUMP = 5.0
 # What the copy of a pack under test is called by, in the game's folder of packs.
@@ -290,9 +292,12 @@ def main():
             failures.append("log: " + line.strip()[:220])
         elif ("/ERROR]" in line or "Unreported exception" in line) and not any(word in line for word in HARMLESS):
             failures.append("log: " + line.strip()[:220])
+        # The gallery itself: a block with nothing to hold on to drops as an item sooner or later (ShowcaseGround.settle).
+        elif re.search(r"\[showcase\] .* [1-9]\d* blocks with nothing", line):
+            failures.append("log: " + line.strip()[:220])
     rates = {}
     for line in lines:
-        match = re.search(r"\[dev\] fps (\S+) (\d+) presented \S+ gpu (.*)", line)
+        match = re.search(r"\[dev\] fps (\S+) (\d+) traced \d+ % presented \S+ gpu (.*)", line)
         if match:
             rates[match.group(1)] = (int(match.group(2)), match.group(3).strip())
 
@@ -302,11 +307,11 @@ def main():
         source = screenshots / f"smoke_{name}.png"
         row = {"name": name, "what": scene.get("what", ""), "problems": [], "file": None,
                "fps": rates.get(name, (None, ""))[0], "gpu": rates.get(name, (None, ""))[1]}
-        if args.preset and args.preset != "rt_dlss" and name in rates and "Nrd " not in row["gpu"]:
-            row["problems"].append(f"not drawn by {args.preset} (no NRD in the GPU times)")
+        ran = UPSCALER_PASS.get(args.preset)
+        if ran and name in rates and ran not in row["gpu"]:
+            row["problems"].append(f"not drawn by {args.preset} (no {ran} in the GPU times)")
         if name in rates and "prepare " not in row["gpu"]:
-            # No time for setting the scene up for either ray tracer (Flux's own passes are left out below 0.05 ms): the
-            # picture is not ray traced.
+            # No time for setting the scene up (the passes themselves are left out below 0.05 ms): not ray traced.
             row["problems"].append("no ray tracing in this frame (no 'prepare' in the GPU times)")
         if not source.is_file():
             row["problems"].append("no screenshot was taken")
@@ -337,7 +342,7 @@ def main():
                     row["flicker"] = flicker_of(burst, out / f"{name}_flicker.png")
                     most = scene.get("max_flicker")
                     if args.preset and args.preset.startswith("rt_nrd"):
-                        most = scene.get("max_flicker_nrd", most)
+                        most = scene.get("max_flicker_without_rr", most)
                     if most is not None and row["flicker"] > most:
                         row["problems"].append(f"{row['flicker']:.2f}% of the still view flickers (at most {most}%)")
                 # The frames of a scene that failed are kept: what went wrong for one of them is in no other picture.

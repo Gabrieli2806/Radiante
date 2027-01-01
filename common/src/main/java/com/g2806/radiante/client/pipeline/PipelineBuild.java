@@ -39,6 +39,7 @@ public final class PipelineBuild {
 
     public static void build() {
         com.g2806.radiante.client.render.EntityWeather.onPipelineRebuilt();
+        com.g2806.radiante.client.gui.PipelineCompile.anotherDescribed();
         boolean built = false;
         lastBuildError = null;
         try {
@@ -128,23 +129,6 @@ public final class PipelineBuild {
         return live;
     }
 
-    static void connectFogTransmission() {
-        for (var entry : new ArrayList<>(INSTANCE.moduleConnections.entrySet())) {
-            if (!entry.getKey().name.equals("fog_image")) { continue; }
-            ImageConfig source = entry.getKey().owner.outputImageConfigs.stream()
-                .filter(c -> c.name.equals("fog_transmission")).findFirst().orElse(null);
-            if (source == null) { continue; }
-            for (ImageConfig fogInput : entry.getValue()) {
-                ImageConfig destination = fogInput.owner.inputImageConfigs.stream()
-                    .filter(c -> c.name.equals("fog_transmission")).findFirst().orElse(null);
-                if (destination != null && INSTANCE.moduleConnections.values().stream()
-                    .noneMatch(inputs -> inputs.contains(destination))) {
-                    connect(source, destination);
-                }
-            }
-        }
-    }
-
     /**
      * Starts compiling, in the background, what {@link #build()} with the current values will need, while the game
      * keeps drawing with the pipeline it has: the build that follows then takes a fraction of a second instead of
@@ -164,19 +148,6 @@ public final class PipelineBuild {
         }
     }
 
-    /**
-     * Tells the shader pack whether NRD denoises this pipeline (NRD_SIGNALS_ATTRIBUTE): with Ray Reconstruction the
-     * path tracer hands over one picture, with NRD the light in signals NRD can denoise well. Part of every build, so
-     * a preset switch, a custom pipeline or a pipeline file from an older session cannot leave it wrong.
-     */
-    static void syncDenoiserSignals() {
-        boolean nrd = false;
-        for (Module module : INSTANCE.modules) {
-            nrd |= module != null && Objects.equals(module.name, NRD_MODULE_NAME);
-        }
-        setShaderPackValue(RtAttributes.NRD_SIGNALS_ATTRIBUTE, nrd ? "render_pipeline.true" : "render_pipeline.false");
-    }
-
     private static final String TRUE = "render_pipeline.true";
     private static final String FALSE = "render_pipeline.false";
     private static final String JITTER_ATTRIBUTE = "render_pipeline.module.ray_tracing.attribute.use_jitter";
@@ -189,10 +160,6 @@ public final class PipelineBuild {
     static String valueForBuild(AttributeConfig attribute) {
         if (attribute.name == null) {
             return attribute.value;
-        }
-        if (!usesFlux()) {
-            // Chosen, but not with this pack or on this GPU: the renderer is told who draws, not what is stored.
-            return attribute.name.equals(RtAttributes.TRACER_ATTRIBUTE) ? Pipeline.PATH_TRACER : attribute.value;
         }
         boolean rayReconstruction = usesRayReconstruction();
         return switch (attribute.name) {
@@ -227,9 +194,9 @@ public final class PipelineBuild {
         return attributes;
     }
 
-    /** Whether an input may stay without a source: Flux with DLSS super resolution connects no guides it does not read. */
+    /** Whether an input may stay without a source: DLSS super resolution is given no guides it does not read. */
     private static boolean mayStayOpen(Module module, ImageConfig input) {
-        return usesFlux() && !usesRayReconstruction() && Objects.equals(module.name, DLSS_MODULE_NAME)
+        return !usesRayReconstruction() && Objects.equals(module.name, DLSS_MODULE_NAME)
             && PresetAssembly.RAY_RECONSTRUCTION_GUIDES.contains(input.name);
     }
 
@@ -240,13 +207,7 @@ public final class PipelineBuild {
     /** With prewarmOnly, hands the pipeline to {@link #prewarmNative} instead and returns what it says. */
     static boolean buildInternal(boolean prewarmOnly) {
         fallbackUnavailableShaderPacks();
-        followTracer();
-        connectFogTransmission();
         getModuleAttributes();
-        // After the attributes are read: a pack chosen since the last build brings its own, and set before, the value
-        // went to the pack it replaces. Under NRD every pack then drew with Ray Reconstruction's signals until the
-        // next build: blurred textures under water, sparks on walls.
-        syncDenoiserSignals();
 
         Layout layout = layOut();
         List<List<AttributeConfig>> moduleAttributes = new ArrayList<>();
@@ -389,6 +350,35 @@ public final class PipelineBuild {
         }
 
         RendererProxy.setFrameGenerationImages(depth, motionVectors);
+    }
+
+    /**
+     * After a build the renderer could not finish: when the pipeline's upscaler turned out not to be there (DLSS that
+     * NGX offered and could not start), describes the best pipeline there is without it, and says so by returning true.
+     * The player's own choice stays the one in the file, and is tried again at the next start.
+     */
+    public static boolean leaveMissingUpscaler() {
+        String wanted = INSTANCE.getActivePresetName();
+        if (wanted == null || Pipeline.isPresetAvailable(wanted)) {
+            return false;
+        }
+        String instead = getBestAvailablePresetName();
+        if (instead == null) {
+            return false;
+        }
+        try {
+            RadianteClient.LOGGER.warn("[compile] {} did not start; going on with {}", wanted, instead);
+            String chosen = INSTANCE.standsInFor != null ? INSTANCE.standsInFor : wanted;
+            Pipeline.switchToPresetMode(instead);
+            INSTANCE.standsInFor = chosen;
+            buildInternal();
+            INSTANCE.pendingRuntimeChanges.clear();
+            INSTANCE.structuralChange = false;
+            return true;
+        } catch (RuntimeException e) {
+            RadianteClient.LOGGER.error("No other pipeline could be described either", e);
+            return false;
+        }
     }
 
     static boolean isPipelineCompatibilityFailure(Exception e) {

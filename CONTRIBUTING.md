@@ -31,7 +31,7 @@ Languages: **EN** · [ES](CONTRIBUTING.es.md) · Quick links: [Issues](https://g
 ## 3. The project
 
 Radiante has two halves: the **Java mod** collects the world and the settings, and **PrismRT**, a C++/Vulkan
-renderer, traces it on Minecraft's own Vulkan device. The path tracer itself is PrismRT's built-in shader pack,
+renderer, traces it on Minecraft's own Vulkan device. The ray tracer itself, Radiante Flux, is PrismRT's built-in shader pack,
 **radiante-pt**.
 
 | Where | What |
@@ -41,7 +41,7 @@ renderer, traces it on Minecraft's own Vulkan device. The path tracer itself is 
 | `common/.../compat/VersionCompat.java` | Where Minecraft's API differs between versions: the same methods on every version branch, each with its own bodies |
 | `common/src/main/resources/assets/radiante/lang/` | Player-facing texts |
 | `native/src/prism/` | The renderer ([architecture](docs/dev/architecture.md)) |
-| `native/src/shader/world/ray_tracing/internal/radiante-pt/` | The path tracer, and the hooks shader packs replace |
+| `native/src/shader/world/ray_tracing/internal/radiante-pt/` | The ray tracer, and the hooks shader packs replace |
 | `examples/shaderpacks/` | Example shader packs |
 | `docs/en`, `docs/es`, `docs/dev` | Player docs (two languages) and developer docs |
 
@@ -168,7 +168,7 @@ If your change needs a newer version of something, say so in the pull request.
 ## 12. Licence
 
 Radiante is [GPL-3.0](LICENSE) with [additional permissions](LICENSE-EXCEPTION.md) to ship it with the NVIDIA and Intel runtime
-libraries, and to let shader packs that use only its pack interface (`radiante/v1`, Radiante PT's hooks) keep their
+libraries, and to let shader packs that use only its pack interface (`radiante/v1`, radiante-pt's hooks) keep their
 own licence. By contributing, you agree your contribution is licensed the same way. Write that interface from
 scratch: nothing copied from any other project, so the permission can cover it. Name the source of
 anything you adapt from another project.

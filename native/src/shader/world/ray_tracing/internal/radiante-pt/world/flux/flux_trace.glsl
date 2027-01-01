@@ -14,8 +14,8 @@ uvec2 g_waterFace = uvec2(0u);
 #    define VPT_WATER_LIGHT_DEPTH 3.0
 #endif
 
-// How far the frost on glass has grown where a ray meets it, as a pack's hooks/glass_frost.glsl has it. That is written for
-// the hit shaders: the place of the hit is told by the ray.
+// How far the frost on glass has grown where a ray meets it, as a pack's hooks/glass_frost.glsl has it. That is written in
+// terms of the ray: its origin and direction tell the place of the hit.
 vec3 g_frostAt = vec3(0.0);
 #define gl_WorldRayOriginEXT g_frostAt
 #define gl_WorldRayDirectionEXT vec3(0.0)
@@ -29,7 +29,7 @@ vec3 g_frostAt = vec3(0.0);
 
 // What is left of a lamp's or the sun's light at a place under water, after a ray to it that climbs `rise` a block. The
 // sun's is taken all along its way through the water; of a lamp's, the first blocks of water over the place (Water Light
-// Depth) count in full and those above them half (waterSurfaceLight in world/shadow.rahit).
+// Depth) count in full and those above them half .
 vec3 fluxThroughWater(float rise, uint water, bool sun) {
     if (g_waterEnds >= INF_DISTANCE) { return vec3(1.0); }
     float depth = sun ? g_waterEnds : g_waterEnds * max(rise, 0.01);
@@ -49,7 +49,7 @@ void fluxCoverage(uint geometry, uint primitive, vec3 bary, out uint flags, out 
                    out vec4 colour) {
     uint i0, i1, i2;
     loadTriangleIndices(geometry, primitive, i0, i1, i2);
-    uint64_t address = materialBufferAddrs.addrs[geometry];
+    GpuAddress address = materialBufferAddrs.addrs[geometry];
     uvec3 colours;
     vec2 uv0, uv1, uv2;
     if (isCompactAddress(address)) {
@@ -85,7 +85,7 @@ vec3 g_fallNear = vec3(FLUX_FAR, 0.0, 0.0);
 vec3 g_fallNext = vec3(FLUX_FAR, 0.0, 0.0);
 float g_fallSpread = 0.0;
 
-// Keeps one of them (weatherViewHit in world/shadow.rahit). A streak is thinner than a pixel and read over its width; its
+// Keeps one of them . A streak is thinner than a pixel and read over its width; its
 // sheet is a block wide and as wide as its picture.
 void fluxFall(uint flags, uint textureID, vec2 uv, vec4 colour, float t) {
     bool snow = radianteIsSnowfall(flags);
@@ -116,11 +116,11 @@ bool fluxTowards(uint geometry, uint primitive, vec3 along) {
     return dot(cross(p1.pos - p0.pos, p2.pos - p0.pos), along) < 0.0;
 }
 
-// From how far on a pixel of the frost on glass shows: written in its vertex glow (world/default.rahit).
+// From how far on a pixel of the frost on glass shows: written in its vertex glow.
 float fluxFrostRank(uint geometry, uint primitive) {
     uint i0, i1, i2;
     loadTriangleIndices(geometry, primitive, i0, i1, i2);
-    uint64_t address = materialBufferAddrs.addrs[geometry];
+    GpuAddress address = materialBufferAddrs.addrs[geometry];
     return isCompactAddress(address) ? uintBitsToFloat(CompactWords(untagAddress(address)).w[3]) :
                                        MaterialBuffer(address).vertices[i0].albedoEmission;
 }
@@ -175,7 +175,7 @@ bool fluxStops(uint kind, uint geometry, uint primitive, vec3 bary, float t, vec
     if (glass && end) { return false; }
     // What the camera sees goes into glass by a face turned to it; the one it comes out by is taken along there
     // (through.comp), so that a pane costs the view one of its few steps. Nor is the inner cube of a slime or honey block
-    // there for it, and of an item's half-clear layer it sees the front (world/default.rahit).
+    // there for it, and of an item's half-clear layer it sees the front.
     if (view && !radianteIsHeld(flags) && (glass || (mode == ALPHA_MODE_STOCHASTIC && !radianteIsThin(flags)))) {
         if (!fluxTowards(geometry, primitive, along)) {
             // But the frame of a pane is solid from within as well, and seen through the clear of the near one.
@@ -220,7 +220,7 @@ bool fluxStops(uint kind, uint geometry, uint primitive, vec3 bary, float t, vec
 uint fluxFlags(uint geometry, uint primitive) {
     uint i0, i1, i2;
     loadTriangleIndices(geometry, primitive, i0, i1, i2);
-    uint64_t address = materialBufferAddrs.addrs[geometry];
+    GpuAddress address = materialBufferAddrs.addrs[geometry];
     return isCompactAddress(address) ? CompactWords(untagAddress(address)).w[4] :
                                        MaterialBuffer(address).vertices[i0].packedData;
 }
@@ -255,7 +255,7 @@ uvec4 fluxTrace(const uint kind, uint mask, vec3 origin, vec3 direction, float r
     VptLodWindow far = vptLodWindow(worldUBO.lodCoverageAddressLo, worldUBO.lodCoverageAddressHi, worldUBO.cameraPos.xyz);
     while (rayQueryProceedEXT(query)) {
         uint instance = uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, false));
-        // Distant Horizons' terrain is not there where the world's own is built (world/default.rahit): drawn over it, whole
+        // Distant Horizons' terrain is not there where the world's own is built: drawn over it, whole
         // sections of it came and went as the player walked.
         bool distant = vptLodInWindow(far, instance);
         if (distant && vptLodHidden(far, worldUBO.lodCoverageAddressLo, worldUBO.lodCoverageAddressHi,

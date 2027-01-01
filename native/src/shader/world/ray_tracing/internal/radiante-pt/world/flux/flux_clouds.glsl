@@ -25,7 +25,8 @@ bool fluxCloudy() {
 }
 
 int fluxCloudTurn(uint frame) { return int(frame & 1u); }
-ivec2 fluxCloudCells() { return (imageSize(outputImage) + 1) / 2; }
+ivec2 fluxCloudCells() { return (fluxSize() + 1) / 2; }
+ivec2 fluxCloudCellsBefore() { return (fluxSizeBefore() + 1) / 2; }
 
 // The upper half of all directions on a square and back, evenly: x and z turned by an eighth, their sizes added up to one.
 vec2 fluxDomeAt(vec3 direction) {

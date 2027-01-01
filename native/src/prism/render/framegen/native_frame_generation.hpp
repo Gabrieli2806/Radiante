@@ -29,7 +29,7 @@ namespace framegen {
  * Frame generation without Streamline: DLSS through NGX, FSR through the FidelityFX API, fitted to Minecraft owning
  * the swapchain.
  *
- * Each frame the world pass hands over its finished image, depth and motion vectors (captureWorldFrame). When
+ * Each frame the world pipeline hands over its finished image, depth and motion vectors (captureWorldFrame). When
  * Minecraft blits its final image (world plus UI) into the swapchain, the generated frames are evaluated in that same
  * command buffer and the first of them goes to the swapchain in place of the real frame (evaluateAndBlit). After
  * Minecraft has presented it, the other generated frames and then the real one are shown on further swapchain images
@@ -46,9 +46,6 @@ class NativeFrameGeneration {
     uint32_t maxGeneratedFrames();
     // The backend the player asked for; Off is automatic (DLSS where it runs, FSR otherwise).
     void setPreference(Backend preference);
-    // Lets go of the backend in use, before the NGX context it was made with goes; the backends are looked for again
-    // at the next question.
-    void releaseBackend();
     bool available(Backend which);
     uint32_t maxGeneratedFramesFor(Backend which);
 
@@ -70,6 +67,13 @@ class NativeFrameGeneration {
     // Records the evaluation into Minecraft's present command buffer, then blits the first generated frame (the real
     // one while there is no history yet) into the swapchain image, which is in TRANSFER_DST_OPTIMAL. Minecraft's final
     // image is in GENERAL and is left so. False when nothing was recorded and Minecraft blits as usual.
+    // For an HDR window finalImage is the picture composed for it, and hdr says how it is coded and has the world
+    // alone composed the same way.
+    struct HdrPicture {
+        gpu::DeviceLocalImage *world = nullptr;
+        ColorCoding coding = ColorCoding::ScRgb;
+        float peakNits = 1000.0f;
+    };
     bool evaluateAndBlit(VkCommandBuffer cmd,
                          VkImage finalImage,
                          VkFormat finalFormat,
@@ -78,7 +82,8 @@ class NativeFrameGeneration {
                          VkImage swapchainImage,
                          uint32_t swapchainWidth,
                          uint32_t swapchainHeight,
-                         bool flipY);
+                         bool flipY,
+                         const HdrPicture *hdr = nullptr);
 
     // After Minecraft's present: hands the rest of the frame to the present thread. 0 fine (or nothing pending),
     // 1 suboptimal, -1 out of date.
@@ -142,6 +147,7 @@ class NativeFrameGeneration {
 
     bool probe();
     void selectBackend();
+    void giveUpBackend();
     bool evaluate(VkCommandBuffer cmd,
                   VkImage finalImage,
                   VkFormat finalFormat,
@@ -150,7 +156,8 @@ class NativeFrameGeneration {
                   VkImage swapchainImage,
                   uint32_t swapchainWidth,
                   uint32_t swapchainHeight,
-                  bool flipY);
+                  bool flipY,
+                  const HdrPicture *hdr);
     bool ensureResources(Framework &framework,
                          OutputSet &outputs,
                          uint32_t frames,
@@ -178,6 +185,7 @@ class NativeFrameGeneration {
     Capture capture_;
     bool capturedThisFrame_ = false;
     PreviousCamera previous_;
+    uint32_t failures_ = 0; // evaluations in a row that made nothing
     bool historyValid_ = false;
     std::chrono::steady_clock::time_point lastEvaluation_{};
 

@@ -2,7 +2,7 @@
 
 # Modo foto
 
-El modo foto congela el mundo, libera la cámara y promedia un fotograma tras otro de la imagen trazada a través de una lente delgada física trazada desde la cámara. Con el **Denoiser** activado (por defecto) promedia la imagen ya limpia y queda sin ruido en unas decenas de muestras; desactivado, promedia el trazado de rayos tal cual, una imagen de referencia sin denoiser que necesita miles de muestras para que desaparezca el ruido.
+El modo foto congela el mundo, libera la cámara y promedia un fotograma tras otro de la imagen trazada a través de una lente delgada física trazada desde la cámara. Promedia la imagen ya limpia, así que queda sin ruido en unas decenas de muestras.
 
 ## Cómo abrir el modo foto
 
@@ -43,6 +43,8 @@ Un solo panel a la derecha, con una pestaña para cada paso (`Tab` pasa a la sig
 
 ### Cámara
 
+![La pestaña Cámara del modo foto: aspectos, lente, desenfoque y enfoque sobre un lago](../images/ui/photo-camera.png)
+
 - **Estilos**: Natural, Paisaje, Retrato, Macro, Cinemático, Nocturno y Dramático. Cada uno pone a la vez el zoom, el desenfoque y la exposición, y enfoca lo que está en el centro. **Restablecer** (`R`) vuelve a la cámara de partida.
 - **Lente** y **Campo de visión**: el zoom, por objetivos de cámara (14 a 135 mm) o en grados.
 - **Inclinación** y **Exposición**.
@@ -55,17 +57,22 @@ Un solo panel a la derecha, con una pestaña para cada paso (`Tab` pasa a la sig
 
 ### Escena
 
+![La pestaña Escena del modo foto: escenas preparadas, hora y tiempo](../images/ui/photo-scene.png)
+
 Escenas preparadas (Amanecer, Mañana, Mediodía, Hora Dorada, Atardecer, Hora Azul, Luz de Luna, Día Lluvioso, Tormenta y Noche de Tormenta), y la **Hora del día** y el **Clima** por separado. Solo los ves tú, en un servidor igual que en tu mundo, y terminan con el Modo Foto. **La del mundo** vuelve a los del mundo.
 
 ### Marco
+
+![La pestaña Marco del modo foto: formatos, guías, logo y manos](../images/ui/photo-frame.png)
 
 El formato al que se recorta la foto (la pantalla, `16:9`, `2.39:1`, `1.85:1`, `4:3`, `1:1` o `9:16`), las **Guías** para componer, que nunca salen en la foto, el **Logo** de Radiante en una esquina del PNG y las **Manos**.
 
 ### Calidad
 
+![La pestaña Calidad del modo foto: cuánto acumula y el archivo](../images/ui/photo-save.png)
+
 - **Rápida / Buena / Alta / Máxima**: cuántos fotogramas se promedian (64, 256, 1024 o 4096). Buena sale limpia en casi cualquier escena.
 - **Resolución**: **Completa al guardar** (por defecto) encuadra a la resolución del juego y traza la foto en cada píxel de la pantalla, con más detalle; le basta con la cuarta parte de fotogramas. **Como al jugar** es más rápida y **Completa** lo hace siempre. Si no hay memoria de vídeo suficiente, la foto se guarda como al jugar.
-- **Denoiser**: activado, cada fotograma se limpia y luego se promedia. Desactivado, se promedian los rayos tal cual: una imagen de referencia que necesita la calidad Máxima y minutos.
 - **Formato**: PNG, EXR (luz HDR lineal en coma flotante de 16 bits, para Blender, Darktable, DaVinci Resolve o Photoshop) o los dos.
 
 ## Guardar

@@ -41,7 +41,7 @@ public class VulkanBackendMixin {
             && !com.g2806.radiante.client.AndroidSupport.allowsDevice(device.address())
             && !RendererProxy.isRayTracingCapable(device.address())) {
             cir.setReturnValue(new BackendCreationException("Device does not support hardware ray tracing",
-                BackendCreationException.Reason.VULKAN_MISSING_EXTENSION, List.of("VK_KHR_ray_tracing_pipeline")));
+                BackendCreationException.Reason.VULKAN_MISSING_EXTENSION, List.of("VK_KHR_ray_query")));
         }
     }
 }
