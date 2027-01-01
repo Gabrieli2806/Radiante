@@ -1,3 +1,4 @@
+#include "prism/render/traced_size.hpp"
 #include "prism/render/modules/world/xess_upscaler/xess_sr_module.hpp"
 
 #include "prism/render/buffers.hpp"
@@ -257,11 +258,13 @@ void XessSrModule::updateRenderResolution() {
     }
 
     auto framework = framework_.lock();
+    VkExtent2D least{};
     const bool asked = xessEnabled_ && framework != nullptr &&
                        prism::XeSSWrapper::queryOptimalInputResolution(
                            framework->instance()->vkInstance(), framework->physicalDevice()->vkPhysicalDevice(),
                            framework->device()->vkDevice(), displayWidth_, displayHeight_, toPreset(qualityMode_),
-                           &renderWidth_, &renderHeight_);
+                           &renderWidth_, &renderHeight_, &least);
+    traced_size::allow(least);
     if (!asked) getRenderResolution(displayWidth_, displayHeight_, qualityMode_, &renderWidth_, &renderHeight_);
 }
 
@@ -376,8 +379,8 @@ bool XessSrModule::upscaleWithXeSS(Frame &frame, gpu::CommandBuffer &commandBuff
         {frame.xessMotionVector, gpu::ImageUsage::StorageWrite, kCompute},
     });
     const DepthConversionPushConstants conversion{
-        kNearPlane, kFarPlane, renderWidth_, renderHeight_, world.cameraJitter.x, world.cameraJitter.y};
-    upscaler::recordPass(commandBuffer, frame.depthDescriptors, depthConversionPipeline_, conversion, renderWidth_, renderHeight_);
+        kNearPlane, kFarPlane, traced_size::now().width, traced_size::now().height, world.cameraJitter.x, world.cameraJitter.y};
+    upscaler::recordPass(commandBuffer, frame.depthDescriptors, depthConversionPipeline_, conversion, traced_size::now().width, traced_size::now().height);
 
     commandBuffer.sync({
         {frame.inputs[Input::Color], gpu::ImageUsage::Sampled, kCompute},
@@ -399,8 +402,8 @@ bool XessSrModule::upscaleWithXeSS(Frame &frame, gpu::CommandBuffer &commandBuff
         cameraJumped(glm::vec3(world.cameraPos),
                      glm::vec3(world.cameraViewMat[0][2], world.cameraViewMat[1][2], world.cameraViewMat[2][2]));
     input.resetHistory |= Renderer::instance().buffers()->heldLightHistoryReset();
-    input.inputWidth = renderWidth_;
-    input.inputHeight = renderHeight_;
+    input.inputWidth = traced_size::now().width;
+    input.inputHeight = traced_size::now().height;
     return xess_->dispatch(input);
 }
 
@@ -408,7 +411,7 @@ void XessSrModule::blitColor(Frame &frame, gpu::CommandBuffer &commandBuffer) {
     auto &color = frame.inputs[Input::Color];
     auto &output = frame.outputs[Output::Upscaled];
     commandBuffer.sync({{color, gpu::ImageUsage::TransferSrc}, {output, gpu::ImageUsage::TransferDst}});
-    upscaler::blitScaled(commandBuffer, *color, *output);
+    upscaler::blitScaled(commandBuffer, *color, *output, traced_size::now());
 }
 
 void XessSrModule::upscaleGuides(Frame &frame, gpu::CommandBuffer &commandBuffer, bool blitted) {
@@ -425,7 +428,7 @@ void XessSrModule::upscaleGuides(Frame &frame, gpu::CommandBuffer &commandBuffer
     });
 
     upscaler::recordGuideUpscales(commandBuffer, frame.descriptors, firstHitDepthUpscalePipeline_,
-                                  motionUpscalePipeline_, normalRoughnessUpscalePipeline_, renderWidth_, renderHeight_,
+                                  motionUpscalePipeline_, normalRoughnessUpscalePipeline_, traced_size::now().width, traced_size::now().height,
                                   displayWidth_, displayHeight_);
 }
 

@@ -21,6 +21,9 @@ target_include_directories(time_set_test PRIVATE ${PROJECT_SOURCE_DIR}/src ${GLM
 add_executable(light_slots_test EXCLUDE_FROM_ALL light_slots_test.cpp)
 target_include_directories(light_slots_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
 
+add_executable(traced_size_control_test EXCLUDE_FROM_ALL traced_size_control_test.cpp)
+target_include_directories(traced_size_control_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
+
 add_executable(spirv_pointers_test EXCLUDE_FROM_ALL spirv_pointers_test.cpp)
 target_include_directories(spirv_pointers_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
 
@@ -46,7 +49,8 @@ endforeach()
 # The offline checks as tests: build them with the native_tests target, then run ctest in the build folder
 # (ctest -C Release --output-on-failure). The CI does both.
 set(PRISM_NATIVE_TESTS hand_primary_bounds_test held_light_history_test time_set_test exr_writer_test emission_multiplier_test
-    held_item_emission_test light_slots_test spirv_pointers_test deep_stack_test)
+    held_item_emission_test light_slots_test spirv_pointers_test deep_stack_test
+    traced_size_control_test)
 add_custom_target(native_tests DEPENDS shader_pack_stage ${PRISM_NATIVE_TESTS})
 foreach(native_test ${PRISM_NATIVE_TESTS})
     add_test(NAME ${native_test} COMMAND ${native_test})

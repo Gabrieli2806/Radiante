@@ -342,6 +342,22 @@ Nothing is downloaded, by the stores' rules: a file Radiante needs is in the jar
 
 Frame generation (DLSS or FSR) and Reflex live in `render/framegen/`, after the world pipeline.
 
+**The size of a frame** may change from one to the next (Automatic Resolution, `render/traced_size.hpp`). The images at the
+render size are made once, as large as the upscaler's mode asks for, and a frame is traced in the part of them that starts at
+their first corner: `WorldUBO.tracedSize`, which the ray tracing module writes as it starts a frame (`traced_size::begin`).
+
+- A pass of Flux takes the size from `fluxSize()`, never from `imageSize(outputImage)`, and dispatches by `RENDER_WIDTH` and
+  `RENDER_HEIGHT`, which are the traced size in a dispatch and the whole one where a texture is made.
+- What is looked up in last frame's images is looked up at last frame's size: `fluxInLast` for a place, `fluxSizeBefore` for
+  the edges.
+- After the ray tracer, `traced_size::now()` says how much of its inputs an upscaler reads. What is sampled at the render size
+  later (the weather layer, the stars' clouds) is scaled by `tracedSize.zw` and held half a pixel inside.
+- An upscaler says how small it goes (`traced_size::allow`); without that the size never moves. Photo Mode's pipeline and packs
+  whose own compute shaders or hooks ask an image for its size are always given whole ones.
+- Ray Reconstruction draws the first frame at another size wrong (darker, unsteady), so that frame goes through it twice.
+- `TracedSizeControl` picks the size from the GPU's own time for a frame, which a frame limit or a busy CPU do not change. Its
+  rules are checked offline (`traced_size_control_test`). `traced=<percent>` in a dev script holds a size by hand.
+
 ## Settings: what applies live and what rebuilds
 
 ### `pipeline.yaml` and module configs

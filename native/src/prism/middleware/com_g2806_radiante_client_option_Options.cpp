@@ -5,6 +5,7 @@
 #include "prism/render/chunks.hpp"
 #include "prism/render/renderer.hpp"
 #include "prism/render/textures.hpp"
+#include "prism/render/traced_size.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -53,6 +54,17 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_option_Options_nativeSetCo
         if (collect) return;
         if (auto textures = jni::textures()) textures->releaseEmission();
     });
+}
+
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_option_Options_nativeSetTracedSize(
+    JNIEnv *, jclass, jint framesPerSecond, jint leastPercent, jint fixedPercent) {
+    traced_size::setWanted(static_cast<uint32_t>(std::max(framesPerSecond, 0)),
+                           static_cast<uint32_t>(std::clamp(leastPercent, 1, 100)),
+                           static_cast<uint32_t>(std::clamp(fixedPercent, 0, 100)));
+}
+
+JNIEXPORT jint JNICALL Java_com_g2806_radiante_client_option_Options_nativeTracedPercent(JNIEnv *, jclass) {
+    return static_cast<jint>(traced_size::percent());
 }
 
 } // extern "C"

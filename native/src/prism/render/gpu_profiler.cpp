@@ -56,6 +56,8 @@ struct State {
     bool restarting = false;
     // The last summary, for the F3 screen. Written and read on the render thread, like everything here.
     std::string summary;
+    std::array<double, SLOTS> shares{};
+    LastFrame last;
     static constexpr size_t PROBE_CAPACITY = 64;
     std::array<double, PROBE_CAPACITY> probeSamples{};
     size_t probeCount = 0;
@@ -138,6 +140,7 @@ void collect(State &s, uint32_t slot) {
     }
     const double frameMs = double(stamps[count - 1] - stamps[0]) * s.periodMs;
     s.totalMs += frameMs;
+    s.last = {frameMs, s.shares[slot]};
     if (frameMs > 0.0 && frameMs < 2000.0) {
         s.probeSamples[s.probeWrite] = frameMs;
         s.probeWrite = (s.probeWrite + 1) % State::PROBE_CAPACITY;
@@ -192,6 +195,15 @@ void restart() {
     state().restarting = true;
 }
 
+void noteShare(double share) {
+    State &s = state();
+    s.shares[s.slot] = share;
+}
+
+LastFrame lastFrame() {
+    return state().last;
+}
+
 void resetProbe() {
     State &s = state();
     s.probeCount = 0;
@@ -232,6 +244,8 @@ void beginFrame(VkDevice device, VkPhysicalDevice physicalDevice, VkCommandBuffe
         for (auto &marks : s.marks) marks.clear();
     }
     const uint32_t slot = frameIndex % SLOTS;
+    s.last = {};
+    s.shares[slot] = s.marks[slot].empty() ? 1.0 : s.shares[slot];
     collect(s, slot);
     vkCmdResetQueryPool(commandBuffer, s.pool, slot * PER_SLOT, PER_SLOT);
     s.slot = slot;

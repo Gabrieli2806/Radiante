@@ -504,6 +504,8 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         stage("rainWetness", true);
         stage("snowAccumulation", true);
         stage("fireflies", false);
+        stage("automaticResolutionFps", 0);
+        stage("automaticResolutionLeast", 65);
         stage("blockOutline", false);
         stage("phoneStaysCool", true);
         stage("touchMenu", com.g2806.radiante.client.AndroidSupport.isAndroid());

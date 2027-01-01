@@ -196,6 +196,10 @@ Las hojas y plantas que se mecen con el viento se mueven fuera del paquete, así
 puede activar el Viento de radiante-pt por defecto (`{"name": "render_pipeline.module.ray_tracing.attribute.wind",
 "default_value": "render_pipeline.true"}` en sus atributos) y ajustar `wind_strength` igual.
 
+El mundo puede trazarse solo en una parte de sus imágenes, y en otra distinta en el fotograma siguiente (Resolución
+Automática). En un hook o un compute shader tuyo, toma el tamaño de la imagen de `gl_LaunchSizeEXT.xy` y no de `imageSize`: con
+un paquete que le pide el tamaño a una imagen, la Resolución Automática no actúa.
+
 ### Clima, bioma y hora del día
 
 `#include "common/pack_world.glsl"` en un hook te da el tiempo, el bioma donde está la cámara y la hora del día, en

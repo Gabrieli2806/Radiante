@@ -196,10 +196,11 @@ inline void recordGuideUpscales(gpu::CommandBuffer &commandBuffer,
 
 // Stretches the colour as it is over the output, for a frame the upscaler itself cannot do. The caller has readied
 // the two images for the transfer.
-inline void blitScaled(gpu::CommandBuffer &commandBuffer, gpu::DeviceLocalImage &color, gpu::DeviceLocalImage &output) {
+inline void blitScaled(gpu::CommandBuffer &commandBuffer, gpu::DeviceLocalImage &color, gpu::DeviceLocalImage &output,
+                       VkExtent2D traced) {
     VkImageBlit region{};
     region.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    region.srcOffsets[1] = {static_cast<int32_t>(color.width()), static_cast<int32_t>(color.height()), 1};
+    region.srcOffsets[1] = {static_cast<int32_t>(traced.width), static_cast<int32_t>(traced.height), 1};
     region.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
     region.dstOffsets[1] = {static_cast<int32_t>(output.width()), static_cast<int32_t>(output.height()), 1};
     vkCmdBlitImage(commandBuffer.vkCommandBuffer(), color.vkImage(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,

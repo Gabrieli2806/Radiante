@@ -297,7 +297,7 @@ def main():
             failures.append("log: " + line.strip()[:220])
     rates = {}
     for line in lines:
-        match = re.search(r"\[dev\] fps (\S+) (\d+) presented \S+ gpu (.*)", line)
+        match = re.search(r"\[dev\] fps (\S+) (\d+) traced \d+ % presented \S+ gpu (.*)", line)
         if match:
             rates[match.group(1)] = (int(match.group(2)), match.group(3).strip())
 

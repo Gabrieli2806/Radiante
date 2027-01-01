@@ -1,3 +1,4 @@
+#include "prism/render/traced_size.hpp"
 #include "prism/render/modules/world/dlss/dlss_module.hpp"
 #include "prism/render/modules/world/dlss/ngx_answers.hpp"
 
@@ -427,6 +428,13 @@ void DLSSModule::chooseRenderSize() {
         radiante::out() << "[DLSS] custom render scale " << scale << ": " << inputWidth_ << "x" << inputHeight_
                         << std::endl;
     }
+
+    // The least NGX takes for this mode; as low as its floor for Ray Reconstruction, and no lower.
+    VkExtent2D least = supportedSizes_.minSize;
+    if (rayReconstruction_ && least.height > 0 && least.height < kMinRayReconstructionHeight) {
+        least = {inputWidth_ * kMinRayReconstructionHeight / std::max(inputHeight_, 1u), kMinRayReconstructionHeight};
+    }
+    traced_size::allow(least);
 }
 
 void DLSSModule::setAttributes(int attributeCount, std::vector<std::string> &attributeKVs) {
@@ -585,6 +593,7 @@ void DLSSModuleContext::render() {
     auto module = dLSSModule.lock();
     if (context == nullptr || module == nullptr) return;
     const std::shared_ptr<gpu::CommandBuffer> &cmd = context->worldCommandBuffer;
+    const VkExtent2D traced = traced_size::now();
 
     // NGX records work of its own on these: the General use waits for whatever wrote them and makes the next use
     // wait for all of NGX's work. The specular hit distance, last, is a guide only Ray Reconstruction reads.
@@ -607,6 +616,9 @@ void DLSSModuleContext::render() {
 
     // Ray Reconstruction's bias mask, out of the specular albedo guide's alpha, and its motion vectors, before NGX
     // reads any of them.
+    const VkExtent2D last = module->lastTraced_.width > 0 ? module->lastTraced_ : traced;
+    const bool resized = last.width != traced.width || last.height != traced.height;
+    module->lastTraced_ = traced;
     if (module->rayReconstruction_ && biasMaskImage != nullptr && module->biasMaskPipeline_ != nullptr) {
         constexpr VkPipelineStageFlags2 compute = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
         cmd->sync({
@@ -626,11 +638,10 @@ void DLSSModuleContext::render() {
                 glm::dvec3(ubo->cameraPos.x, ubo->cameraPos.y, ubo->cameraPos.z) - module->lastCamera_));
         }
         const float pixelsPerBlock =
-            ubo == nullptr ? 0.0f : std::abs(ubo->cameraProjMat[1][1]) * 0.5f * static_cast<float>(module->inputHeight_);
-        const MotionUpscalePushConstants size{cameraTravel, pixelsPerBlock, module->inputWidth_, module->inputHeight_,
-                                              module->inputWidth_, module->inputHeight_};
-        upscaler::recordPass(*cmd, motionDescriptorTable, module->biasMaskPipeline_, size, module->inputWidth_,
-                             module->inputHeight_);
+            ubo == nullptr ? 0.0f : std::abs(ubo->cameraProjMat[1][1]) * 0.5f * static_cast<float>(traced.height);
+        const MotionUpscalePushConstants size{cameraTravel, pixelsPerBlock, traced.width, traced.height, last.width, last.height};
+        upscaler::recordPass(*cmd, motionDescriptorTable, module->biasMaskPipeline_, size, traced.width,
+                             traced.height);
         cmd->sync({
             {keptDepthImage, gpu::ImageUsage::TransferSrc},
             {module->lastDepth_, gpu::ImageUsage::TransferDst, 0, true},
@@ -638,7 +649,7 @@ void DLSSModuleContext::render() {
         const VkImageCopy whole{
             .srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
             .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
-            .extent = {module->inputWidth_, module->inputHeight_, 1},
+            .extent = {traced.width, traced.height, 1},
         };
         vkCmdCopyImage(cmd->vkCommandBuffer(), keptDepthImage->vkImage(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                        module->lastDepth_->vkImage(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &whole);
@@ -660,7 +671,7 @@ void DLSSModuleContext::render() {
         module->lastCamera_ = camera;
         module->lastCameraKnown_ = true;
         const bool reset = starting || teleported || Renderer::instance().buffers()->heldLightHistoryReset();
-        const glm::uvec2 renderSize{module->inputWidth_, module->inputHeight_};
+        const glm::uvec2 renderSize{traced.width, traced.height};
         NVSDK_NGX_Result drawn = NVSDK_NGX_Result_Fail;
 
         if (module->rayReconstruction_) {
@@ -677,6 +688,14 @@ void DLSSModuleContext::render() {
                 dlss.setResource(DlssRR::RESOURCE_BIAS_MASK, biasMaskImage);
                 drawn = dlss.denoise(cmd, renderSize, ubo->cameraJitter, ubo->cameraEffectedViewMat, ubo->cameraProjMat,
                                      reset);
+                if (resized && NVSDK_NGX_SUCCEED(drawn)) {
+                    // On the first frame at another size Ray Reconstruction comes out darker and unsteady, and on the next
+                    // it is itself again, with all its history. So that frame goes through it twice, the second time as
+                    // one in which nothing moved, and the first picture is never seen.
+                    cmd->sync(std::span(ngxImages).first(ngxImageCount));
+                    drawn = dlss.denoise(cmd, renderSize, ubo->cameraJitter, ubo->cameraEffectedViewMat,
+                                         ubo->cameraProjMat, false, 0.0f);
+                }
             }
         } else {
             // Plain upscaling: the colour was already cleaned by Flux, and the G-buffer is none of its inputs.
@@ -697,7 +716,7 @@ void DLSSModuleContext::render() {
             // The traced picture stretched over the output: without it the frame shows what was in that memory before,
             // coloured rubbish or black.
             cmd->sync({{hdrImage, gpu::ImageUsage::TransferSrc}, {processedImage, gpu::ImageUsage::TransferDst, 0, true}});
-            upscaler::blitScaled(*cmd, *hdrImage, *processedImage);
+            upscaler::blitScaled(*cmd, *hdrImage, *processedImage, traced);
             // Handed on as DLSS leaves them.
             cmd->sync({{hdrImage, gpu::ImageUsage::General}, {processedImage, gpu::ImageUsage::General}});
             if (++module->emptyFrames_ == kMostEmptyFrames) {
@@ -720,6 +739,6 @@ void DLSSModuleContext::render() {
         {upscaledNormalRoughnessImage, gpu::ImageUsage::StorageWrite, compute},
     });
     upscaler::recordGuideUpscales(*cmd, motionDescriptorTable, module->upscalePipelines_[0],
-                                  module->upscalePipelines_[1], module->upscalePipelines_[2], module->inputWidth_,
-                                  module->inputHeight_, module->outputWidth_, module->outputHeight_);
+                                  module->upscalePipelines_[1], module->upscalePipelines_[2], traced.width,
+                                  traced.height, module->outputWidth_, module->outputHeight_);
 }

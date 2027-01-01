@@ -25,7 +25,7 @@ vec3 debugLight(vec3 light) {
 
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 size = imageSize(outputImage);
+    ivec2 size = fluxSize();
     if (any(greaterThanEqual(pixel, size)) || any(greaterThanEqual(pixel, imageSize(radianteDebugViewImage)))) { return; }
     fluxLoadFrame();
     FluxView view = fluxLoadView(pixel);

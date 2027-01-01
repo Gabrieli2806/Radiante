@@ -144,6 +144,7 @@ class DLSSModule : public WorldModule, public SharedObject<DLSSModule> {
     static std::atomic<bool> driverTooOld_;
     static std::atomic<bool> customLibraries_; // NGX runs those of the player's folder
 
+    VkExtent2D lastTraced_{}; // the size of what is in lastDepth_
     uint32_t emptyFrames_ = 0; // frames in a row NGX refused to draw
 
     bool rayReconstruction_ = true;

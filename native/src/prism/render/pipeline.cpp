@@ -1,3 +1,4 @@
+#include "prism/render/traced_size.hpp"
 #include "prism/render/pipeline.hpp"
 #include "prism/util/start_timer.hpp"
 
@@ -250,6 +251,7 @@ void WorldPipeline::init(std::shared_ptr<Framework> framework, std::shared_ptr<P
                                                       VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
     }
 
+    traced_size::reset();
     const auto initStart = Clock::now();
     if (loadShaderPack(framework, activeBlueprint)) {
         radiante::out() << "[Rebuild] shader pack " << msSince(initStart) << " ms" << std::endl;
@@ -274,6 +276,10 @@ void WorldPipeline::init(std::shared_ptr<Framework> framework, std::shared_ptr<P
             }
         }
     }
+
+    // A photograph is many frames of one view laid over each other, all of them whole. And a pack's own shaders that ask an
+    // image for its size would take all of it for the frame.
+    if (photoMode_ || shaderPack_ == nullptr || shaderPack_->shaderPack().asksForImageSizes) traced_size::reset();
 
     // The settings the shaders read live start at the values this build was made with; published only once every
     // module is built, so a failed build leaves the previous pack's values in place.

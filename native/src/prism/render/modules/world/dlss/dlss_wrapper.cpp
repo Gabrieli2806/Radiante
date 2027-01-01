@@ -586,7 +586,8 @@ NVSDK_NGX_Result DlssRR::denoise(std::shared_ptr<gpu::CommandBuffer> cmdBuffer,
                                  glm::vec2 jitter,
                                  const glm::mat4 &modelView,
                                  const glm::mat4 &projection,
-                                 bool reset) {
+                                 bool reset,
+                                 float motionScale) {
     if (!ready() || cmdBuffer == nullptr) return NVSDK_NGX_Result_FAIL_NotInitialized;
 
     NVSDK_NGX_VK_DLSSD_Eval_Params eval = {};
@@ -605,8 +606,8 @@ NVSDK_NGX_Result DlssRR::denoise(std::shared_ptr<gpu::CommandBuffer> cmdBuffer,
     // NGX counts the jitter with the opposite sign.
     eval.InJitterOffsetX = -jitter.x;
     eval.InJitterOffsetY = -jitter.y;
-    eval.InMVScaleX = 1.0f;
-    eval.InMVScaleY = 1.0f;
+    eval.InMVScaleX = motionScale;
+    eval.InMVScaleY = motionScale;
     eval.InRenderSubrectDimensions.Width = renderSize.x;
     eval.InRenderSubrectDimensions.Height = renderSize.y;
 

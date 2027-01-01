@@ -241,13 +241,14 @@ class DlssRR : public NgxFeature, public SharedObject<DlssRR> {
 
     // Records the denoising into `cmdBuffer`. `renderSize` is the part of the inputs (from [0,0]) that was rendered,
     // `jitter` this frame's subpixel offset in [-0.5, 0.5], `modelView` and `projection` the camera. `reset` drops the
-    // history, for when the picture changes completely.
+    // history, for when the picture changes completely. `motionScale` 0 says that nothing moved since the last call.
     NVSDK_NGX_Result denoise(std::shared_ptr<gpu::CommandBuffer> cmdBuffer,
                              glm::uvec2 renderSize,
                              glm::vec2 jitter,
                              const glm::mat4 &modelView,
                              const glm::mat4 &projection,
-                             bool reset = false);
+                             bool reset = false,
+                             float motionScale = 1.0f);
 
   private:
     friend class NgxContext;

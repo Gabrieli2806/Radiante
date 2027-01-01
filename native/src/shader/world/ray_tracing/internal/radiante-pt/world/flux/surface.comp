@@ -29,7 +29,7 @@ vec3 fluxHandPlace(vec3 position) {
 
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 size = imageSize(outputImage);
+    ivec2 size = fluxSize();
     if (any(greaterThanEqual(pixel, size))) { return; }
     uvec4 record = imageLoad(fluxStateImage, ivec3(pixel, FLUX_HIT));
     FluxView view = fluxLoadView(pixel);

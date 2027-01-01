@@ -36,7 +36,8 @@ bool fluxAirLit() {
                              VPT_VOLUMETRIC_LIGHT_MODE != 0 && fogVolumeHasMedium());
 }
 float fluxAirReach() { return fluxAirWet() ? FLUX_WATER_SHAFTS : fogVolumeReach(); }
-ivec2 fluxAirCells() { return (imageSize(outputImage) + FLUX_AIR_CELL - 1) / FLUX_AIR_CELL; }
+ivec2 fluxAirCellsBefore() { return (fluxSizeBefore() + FLUX_AIR_CELL - 1) / FLUX_AIR_CELL; }
+ivec2 fluxAirCells() { return (fluxSize() + FLUX_AIR_CELL - 1) / FLUX_AIR_CELL; }
 int fluxAirTurn(uint frame) { return int(frame & 1u) * FLUX_AIR_SLICES; }
 
 // How far off a share of the grid's depth is, and back: the slices lie close together near the camera (fogMarchDistance).

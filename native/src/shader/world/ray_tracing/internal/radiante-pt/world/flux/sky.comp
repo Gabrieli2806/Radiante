@@ -23,7 +23,7 @@ vec3 g_skyRay = vec3(0.0, 1.0, 0.0);
 
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 size = imageSize(outputImage);
+    ivec2 size = fluxSize();
     if (any(greaterThanEqual(pixel, size))) { return; }
     FluxView view = fluxLoadView(pixel);
     bool seen = (view.flags & FLUX_SEEN) != 0u;

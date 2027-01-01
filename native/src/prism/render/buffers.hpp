@@ -48,6 +48,9 @@ class Buffers : public SharedObject<Buffers> {
     // because the shader pack is recreated by every rebuild and Buffers is not.
     void setPackParams(const std::array<glm::vec4, PRISM_PACK_PARAM_COUNT> &params);
     void setPackParam(uint32_t slot, const glm::vec4 &value);
+    // WorldUBO.tracedSize of the frame being recorded, known only once the ray tracing module starts it; the next frame
+    // finds it among last frame's uniforms.
+    void setTracedSize(const glm::vec4 &size);
     // Whether the camera moves by a sub-pixel jitter from frame to frame, for the temporal passes and upscalers.
     void setUseJitter(bool useJitter);
     // Photo Mode's thin-lens camera parameters (WorldUBO.cameraLens) and unbounded R2 sub-pixel jitter sequence.

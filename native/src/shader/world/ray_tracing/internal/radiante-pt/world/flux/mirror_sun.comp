@@ -9,7 +9,7 @@
 
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
-    if (any(greaterThanEqual(pixel, imageSize(outputImage)))) { return; }
+    if (any(greaterThanEqual(pixel, fluxSize()))) { return; }
     uint flags = imageLoad(fluxStateImage, ivec3(pixel, FLUX_VIEW)).w;
     if ((flags & (FLUX_MIRRORS | FLUX_MIRROR_SKY)) != FLUX_MIRRORS) { return; }
     vec3 light = imageLoad(fluxLightImage, ivec3(pixel, FLUX_WEIGHT)).rgb;

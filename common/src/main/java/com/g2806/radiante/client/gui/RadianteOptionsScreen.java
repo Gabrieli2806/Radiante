@@ -414,6 +414,9 @@ public class RadianteOptionsScreen extends SettingsRows {
             T + "cloud_density", T + "cloud_quality")),
         java.util.Map.entry(O + "realistic_look", List.of(O + "cloud_mode", WATER_SURFACE)),
         java.util.Map.entry(O + "parallax", List.of(T + "parallax_depth")),
+        java.util.Map.entry(O + "automatic_resolution", List.of(O + "automatic_resolution_least")),
+        java.util.Map.entry(O + "dlss_mode", List.of(O + "automatic_resolution")),
+        java.util.Map.entry(O + "upscaler_mode", List.of(O + "automatic_resolution")),
         java.util.Map.entry(O + "preset", List.of(T + "fsr_sharpness")),
         java.util.Map.entry(O + "ray_reconstruction", List.of(O + "flux_full_light")),
         java.util.Map.entry(O + "quality", List.of(O + "dlss_mode", O + "upscaler_mode", O + "block_light_sampling",
@@ -479,6 +482,13 @@ public class RadianteOptionsScreen extends SettingsRows {
         } catch (NumberFormatException e) {
             return 0.0f;
         }
+    }
+
+    /** Why the upscaler's mode leaves Automatic Resolution no room, or null. */
+    private Component automaticResolutionRoom() {
+        return automaticResolutionHasRoom() ? null
+            : usingDlss() ? needsValue(O + "dlss_mode", PipelineSettings.DLSS_MODES.get(3))
+            : needsValue(O + "upscaler_mode", PipelineSettings.FSR_MODES.get(1));
     }
 
     private static Component needs(String otherKey) {
@@ -551,6 +561,9 @@ public class RadianteOptionsScreen extends SettingsRows {
                 : Component.translatable("options.radiante.blocked.title_screen");
             case "pack_reload" -> ShaderPackHotReload.canReload() ? null
                 : Component.translatable("options.radiante.blocked.pack_folder");
+            case "automatic_resolution" -> automaticResolutionRoom();
+            case "automatic_resolution_least" -> automaticResolutionRoom() != null ? automaticResolutionRoom()
+                : staged("automaticResolutionFps", Options.automaticResolutionFps) > 0 ? null : needs(O + "automatic_resolution");
             case "block_light_sampling" -> this.pendingCollectEmission ? null : needs(O + "collect_chunk_emission");
             case "adaptive_light_grid" -> !this.pendingCollectEmission ? needs(O + "collect_chunk_emission")
                 : blockLights ? null : needs(O + "block_light_sampling");

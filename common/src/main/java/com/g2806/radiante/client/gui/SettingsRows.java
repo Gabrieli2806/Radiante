@@ -340,8 +340,8 @@ abstract class SettingsRows extends SettingsUpscalerRows {
             fluxToggle(RtAttributes.FLUX_SHARP_REFLECTIONS_ATTRIBUTE, "options.radiante.flux_sharp_reflections"));
         group("upscaling");
         addRows(preset, dlssMode, upscalerModeOption(),
-            renderScaleOption());
-        addAdvanced(rayReconstructionOption(), outputResolutionOption(), outputScaleOption(),
+            renderScaleOption(), automaticResolutionOption());
+        addAdvanced(automaticResolutionLeastOption(), rayReconstructionOption(), outputResolutionOption(), outputScaleOption(),
             tunable(Tunable.FSR_SHARPNESS, false));
         group("frame_generation");
         addRows(frameGeneration, reflex);

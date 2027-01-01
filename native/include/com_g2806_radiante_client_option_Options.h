@@ -57,6 +57,22 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_option_Options_nativeSetEn
 
 /*
  * Class:     com_g2806_radiante_client_option_Options
+ * Method:    nativeSetTracedSize
+ * Signature: (III)V
+ */
+JNIEXPORT void JNICALL Java_com_g2806_radiante_client_option_Options_nativeSetTracedSize
+  (JNIEnv *, jclass, jint, jint, jint);
+
+/*
+ * Class:     com_g2806_radiante_client_option_Options
+ * Method:    nativeTracedPercent
+ * Signature: ()I
+ */
+JNIEXPORT jint JNICALL Java_com_g2806_radiante_client_option_Options_nativeTracedPercent
+  (JNIEnv *, jclass);
+
+/*
+ * Class:     com_g2806_radiante_client_option_Options
  * Method:    nativeSetCollectChunkEmission
  * Signature: (ZZ)V
  */

@@ -210,6 +210,9 @@ class ShaderPackLoader {
     struct ShaderPack {
         fs::path rootPath;
         bool requiresEmission = false;
+        // A compute shader or hook of the pack's own, not radiante-pt's, takes the size of the frame from an image
+        // (imageSize). Such a pack is always given whole ones (traced_size.hpp).
+        bool asksForImageSizes = false;
         std::vector<std::string> includeDirectories;
         std::vector<AttributeConfig> attributes;
         std::unordered_map<std::string, std::string> translations;

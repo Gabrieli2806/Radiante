@@ -12,7 +12,7 @@
 
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
-    if (any(greaterThanEqual(pixel, imageSize(outputImage)))) { return; }
+    if (any(greaterThanEqual(pixel, fluxSize()))) { return; }
     uvec4 view = imageLoad(fluxStateImage, ivec3(pixel, FLUX_VIEW));
     uint flags = view.w;
     if ((flags & (FLUX_SEEN | FLUX_OWN_COLOURS)) != FLUX_SEEN) {

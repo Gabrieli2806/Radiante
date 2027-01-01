@@ -11,7 +11,7 @@
 void main() {
     ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
     if (any(greaterThanEqual(cell, fluxSoftSize()))) { return; }
-    ivec2 pixel = min(fluxSoftPixel(cell), imageSize(outputImage) - 1);
+    ivec2 pixel = min(fluxSoftPixel(cell), fluxSize() - 1);
     uvec4 view = imageLoad(fluxStateImage, ivec3(pixel, FLUX_VIEW));
     uint flags = view.w;
     if ((flags & (FLUX_SEEN | FLUX_OWN_COLOURS)) != FLUX_SEEN) {

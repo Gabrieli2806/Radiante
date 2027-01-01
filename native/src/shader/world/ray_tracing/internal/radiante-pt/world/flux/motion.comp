@@ -28,7 +28,7 @@ vec2 fluxOnScreen(vec4 clip, vec2 resolution) { return (clip.xy / clip.w * 0.5 +
 
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 size = imageSize(outputImage);
+    ivec2 size = fluxSize();
     if (any(greaterThanEqual(pixel, size))) { return; }
     vec2 resolution = vec2(size);
     vec2 center = vec2(pixel) + 0.5 + worldUBO.cameraJitter;

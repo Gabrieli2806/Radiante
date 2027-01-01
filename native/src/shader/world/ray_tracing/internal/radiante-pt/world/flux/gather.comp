@@ -27,7 +27,7 @@ void main() {
     vec3 clear = vec3(1.0);
     vec3 glow = vec3(0.0);
     if (wet > 0.0) {
-        uvec4 view = imageLoad(fluxStateImage, ivec3(min(fluxSoftPixel(cell), imageSize(outputImage) - 1), FLUX_VIEW));
+        uvec4 view = imageLoad(fluxStateImage, ivec3(min(fluxSoftPixel(cell), fluxSize() - 1), FLUX_VIEW));
         uint tint = (view.z & 0xFFFFFFu) != 0u ? view.z | 0xFF000000u : 0u;
         vec3 place = imageLoad(fluxSoftImage, ivec3(cell, FLUX_SOFT_PLACE)).xyz;
         float share = waterMediumBounceAmbient(1u) * unpackUnorm4x8(view.z).a;

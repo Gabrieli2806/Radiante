@@ -20,7 +20,8 @@
 layout(set = 3, binding = 0, rgba16f) uniform image2D outputImage;
 // The launch grid is the dispatch's: a pixel each.
 #define gl_LaunchIDEXT gl_GlobalInvocationID
-#define gl_LaunchSizeEXT uvec3(uvec2(imageSize(outputImage)), 1u)
+ivec2 fluxSize(); // flux_common.glsl
+#define gl_LaunchSizeEXT uvec3(uvec2(fluxSize()), 1u)
 
 #ifndef FLUX_GROUP_SIZE
 #    define FLUX_GROUP_SIZE 8

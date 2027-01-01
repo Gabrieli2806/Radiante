@@ -1,3 +1,4 @@
+#include "prism/render/traced_size.hpp"
 #include "prism/render/modules/world/ray_tracing/ray_tracing_internal.hpp"
 
 // ---- RayTracingModule: frames
@@ -16,10 +17,22 @@ void RayTracingModule::render(RayTracingModuleContext &context) {
     const VkCommandBuffer commandBuffer = frame.commandBuffer->vkCommandBuffer();
     const auto &table = context.rayTracingDescriptorTable;
 
+    if (const auto &radiance = targets_[frame.index][0]; radiance != nullptr) {
+        const VkExtent2D traced = traced_size::begin({radiance->width(), radiance->height()});
+        const glm::vec2 size(traced.width, traced.height);
+        Renderer::instance().buffers()->setTracedSize(
+            glm::vec4(size, size / glm::vec2(radiance->width(), radiance->height())));
+    }
+
     // The pack's buffers may be sized by the scene (CHUNK_NUM), so they are looked at every frame.
     shaderPack_->setRuntimeResourceExpressionVariables(updateExpressionVariables());
     shaderPack_->refreshRuntimeBuffers();
     shaderPack_->bindRuntimeResources(table, kRuntimeResourceSet, frame.index);
+    // What the pack makes is as large as the images; its passes run over what is traced of them.
+    if (const VkExtent2D traced = traced_size::now(); traced.width > 0) {
+        expressionVariables_[0].value = static_cast<double>(traced.width);
+        expressionVariables_[1].value = static_cast<double>(traced.height);
+    }
 
     auto buffers = Renderer::instance().buffers();
     table->bindBuffer(buffers->worldUniformBuffer(), kUniformSet, 0);

@@ -343,6 +343,9 @@ struct WorldUBO {
     // xyz: where, relative to the camera; w: how many frames ago (255: longer, or none) plus 256 times how many blocks
     // around it that reaches. Light kept from before the change is wrong there (world/flux/flux_change.glsl).
     T_VEC4 lightChanges[4];
+    // The part of the render size images this frame is traced in, from their first corner on (traced_size.hpp): xy in
+    // pixels, zw as a share of them. All of it unless Automatic Resolution made it smaller.
+    T_VEC4 tracedSize;
 };
 
 struct SkyUBO {

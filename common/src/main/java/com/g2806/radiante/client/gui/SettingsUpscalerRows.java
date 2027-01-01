@@ -285,6 +285,53 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
         return all;
     }
 
+    /** Automatic Resolution: the frames a second the render resolution gives way for; absent without an upscaler. */
+    OptionInstance<Integer> automaticResolutionOption() {
+        if (RadianteRenderer.isPhone() || !usingDlss() && upscalerModes() == null) {
+            return null;
+        }
+        List<Integer> values = List.of(0, 30, 45, 60, 75, 90, 120, 144, 165, 240);
+        int current = staged("automaticResolutionFps", Options.automaticResolutionFps);
+        return new OptionInstance<>("options.radiante.automatic_resolution",
+            tooltip("options.radiante.automatic_resolution"),
+            (caption, value) -> value == 0 ? Component.translatable("options.off")
+                : Component.translatable("options.radiante.automatic_resolution.fps", value),
+            new OptionInstance.Enum<>(values, Codec.intRange(0, 1000)), values.contains(current) ? current : 60,
+            value -> {
+                stage("automaticResolutionFps", value);
+                refreshQualityLater();
+            });
+    }
+
+    /** How far Automatic Resolution may go down. */
+    OptionInstance<Integer> automaticResolutionLeastOption() {
+        if (automaticResolutionOption() == null) {
+            return null;
+        }
+        return new OptionInstance<>("options.radiante.automatic_resolution_least",
+            tooltip("options.radiante.automatic_resolution_least"),
+            (caption, value) -> Component.translatable("options.percent_value", caption, value),
+            new OptionInstance.IntRange(50, 95, false),
+            staged("automaticResolutionLeast", Options.automaticResolutionLeast),
+            value -> stage("automaticResolutionLeast", value));
+    }
+
+    /**
+     * Whether the render resolution of the chosen mode may shrink. DLSS takes half of the screen and more in Balanced and
+     * Quality and one size only in the others, and every upscaler's Ultra Performance is the least it takes
+     * (traced_size::allow).
+     */
+    boolean automaticResolutionHasRoom() {
+        if (this.pendingCustomScale) {
+            return true;
+        }
+        if (usingDlss()) {
+            return this.pendingDlssMode == null || this.pendingDlssMode.endsWith(".quality")
+                || this.pendingDlssMode.endsWith(".balanced");
+        }
+        return this.pendingUpscalerMode == null || !this.pendingUpscalerMode.equals(upscalerModes().getLast());
+    }
+
     /** The render resolution slider of the Custom upscaling mode; absent in any other mode. */
     OptionInstance<Integer> renderScaleOption() {
         if (renderScaleTarget() == null) {

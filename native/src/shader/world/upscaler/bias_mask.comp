@@ -23,14 +23,15 @@ layout(set = 0, binding = 10, r16f) uniform readonly image2D lastDepth;
 layout(set = 0, binding = 11, r16f) uniform writeonly image2D keptDepth;
 
 // The guide upscales' push constants (upscaler_common.hpp), with the camera's travel since the last frame, in blocks,
-// and how many pixels a block spans at a distance of one, in place of the scale, which is always 1 here.
+// and how many pixels a block spans at a distance of one, in place of the scale; and the size the last frame was traced
+// in, which its depth has, in place of the output's (WorldUBO.tracedSize).
 layout(push_constant) uniform Params {
     float cameraTravel;
     float pixelsPerBlock;
     uint srcWidth;
     uint srcHeight;
-    uint dstWidth;
-    uint dstHeight;
+    uint lastWidth;
+    uint lastHeight;
 } params;
 
 // Off the screen by as far as a half float reaches. Ray Reconstruction blends the vectors of neighbouring pixels: next
@@ -50,7 +51,7 @@ const float UNCOVERED_BLOCKS = 0.2;
 // here whose own motion leads back to that place; what died, was broken or flew on has none. The camera's travel says
 // how far apart the two can have come.
 const int FARTHEST_SHIFT = 12;
-bool stillThere(ivec2 pixel, ivec2 size, ivec2 at, float depth) {
+bool stillThere(ivec2 pixel, ivec2 size, vec2 at, float depth) {
     float shift = params.cameraTravel * params.pixelsPerBlock / max(depth, 0.05) + 3.0;
     // Too fast to look for it: a camera that quick uncovers far more than anything that vanishes.
     if (shift > float(FARTHEST_SHIFT)) { return true; }
@@ -64,7 +65,7 @@ bool stillThere(ivec2 pixel, ivec2 size, ivec2 at, float depth) {
             // Smoke and flames cannot say where they were: the next puff over is not the one that left.
             if (imageLoad(specularAlbedo, near).a > 0.5) { continue; }
             vec2 from = vec2(near) + imageLoad(motionVector, near).xy;
-            if (all(lessThanEqual(abs(from - vec2(at)), vec2(1.5)))) { return true; }
+            if (all(lessThanEqual(abs(from - at), vec2(1.5)))) { return true; }
         }
     }
     return false;
@@ -82,14 +83,16 @@ bool uncovered(ivec2 pixel, ivec2 size, vec2 motion) {
         }
     }
     float before = nearest * (1.0 - UNCOVERED_SHARE) - UNCOVERED_BLOCKS - params.cameraTravel;
-    ivec2 last = ivec2(floor(vec2(pixel) + 0.5 + motion));
+    ivec2 lastSize = ivec2(params.lastWidth, params.lastHeight);
+    vec2 toLast = vec2(lastSize) / vec2(size);
+    ivec2 last = ivec2(floor((vec2(pixel) + 0.5 + motion) * toLast));
     int nearer = 0;
     ivec2 coveredAt = last;
     float coveredBy = 1e30;
     for (int y = -AROUND; y <= AROUND; y++) {
         for (int x = -AROUND; x <= AROUND; x++) {
             ivec2 at = last + ivec2(x, y);
-            if (any(lessThan(at, ivec2(0))) || any(greaterThanEqual(at, size))) { continue; }
+            if (any(lessThan(at, ivec2(0))) || any(greaterThanEqual(at, lastSize))) { continue; }
             float depth = imageLoad(lastDepth, at).r;
             if (depth >= before) { continue; }
             nearer++;
@@ -99,7 +102,7 @@ bool uncovered(ivec2 pixel, ivec2 size, vec2 motion) {
             }
         }
     }
-    return nearer >= 4 && !stillThere(pixel, size, coveredAt, coveredBy);
+    return nearer >= 4 && !stillThere(pixel, size, (vec2(coveredAt) + 0.5) / toLast - 0.5, coveredBy);
 }
 
 void main() {

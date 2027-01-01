@@ -70,6 +70,14 @@ layout(std430, buffer_reference, buffer_reference_align = 4) readonly buffer Ind
     uint indices[];
 };
 
+
+// The part of its images a frame is traced in (traced_size.hpp), which may be another from one frame to the next, and what it
+// was a frame ago: whatever is looked up in last frame's images is looked up in that.
+ivec2 fluxSize() { return ivec2(worldUBO.tracedSize.xy); }
+ivec2 fluxSizeBefore() { return lastWorldUBO.tracedSize.x > 0.0 ? ivec2(lastWorldUBO.tracedSize.xy) : fluxSize(); }
+// A place in the picture, in pixels: where it is in last frame's.
+vec2 fluxInLast(vec2 at) { return at * (vec2(fluxSizeBefore()) / vec2(fluxSize())); }
+
 #include "util/vertex.glsl"
 #include <radiante/v1/surface.glsl>
 #include "common/weather_layer.glsl"

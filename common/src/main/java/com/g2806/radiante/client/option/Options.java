@@ -179,6 +179,10 @@ public class Options {
     public static volatile int hdrPaperWhiteNits = 200;
     /** HDR: tints blue what is shown as SDR (menus, text), to check the world is in HDR. Not saved. */
     public static volatile boolean hdrDebugView = false;
+    /** Automatic Resolution (AutomaticResolution): the frames a second the render resolution gives way for, 0 for off. */
+    public static volatile int automaticResolutionFps = 0;
+    /** The smallest share of the upscaler's render resolution that may be used for them, in percent. */
+    public static volatile int automaticResolutionLeast = 65;
     /** Frame generation (FrameGeneration), off until the player turns it on; generatedFrames says how many. */
     public static volatile boolean frameGeneration = false;
     /** Frames DLSS generates per rendered frame: 0 is off, 1 is 2x, up to 5 for 6x. */
@@ -349,6 +353,10 @@ public class Options {
         new Entry("blockEmissionOverrides", () -> blockEmissionOverrides,
             v -> blockEmissionOverrides = EmissionOverrides.serialize(EmissionOverrides.parse(v))),
         bool("useOpenGl", () -> useOpenGl, v -> useOpenGl = v),
+        number("automaticResolutionFps", () -> automaticResolutionFps,
+            v -> automaticResolutionFps = Math.max(0, Math.min(1000, v))),
+        number("automaticResolutionLeast", () -> automaticResolutionLeast,
+            v -> automaticResolutionLeast = Math.max(50, Math.min(95, v))),
         bool("frameGeneration", () -> frameGeneration, v -> frameGeneration = v),
         number("generatedFrames", () -> generatedFrames, v -> generatedFrames = v),
         number("frameGenerationBackend", () -> frameGenerationBackend, v -> frameGenerationBackend = v),
@@ -554,6 +562,16 @@ public class Options {
     }
 
     public native static void nativeSetEntityLightReach(int reach, boolean write);
+
+    /**
+     * How much of its images the world is traced in from frame to frame (traced_size.hpp): as much as leaves that many
+     * frames a second, 0 for always all of it, and at least that share of the width and height, in percent. {@code
+     * fixedPercent} above 0 is that share and no other, for the development scripts.
+     */
+    public native static void nativeSetTracedSize(int framesPerSecond, int leastPercent, int fixedPercent);
+
+    /** The share of the width and height the last frame was traced at, in percent. */
+    public native static int nativeTracedPercent();
 
     public static void setEntityLightReach(int reach, boolean write) {
         Options.entityLightReach = Math.max(8, Math.min(256, reach));

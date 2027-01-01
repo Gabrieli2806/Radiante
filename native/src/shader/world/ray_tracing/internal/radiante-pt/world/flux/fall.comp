@@ -11,7 +11,7 @@
 
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 size = imageSize(outputImage);
+    ivec2 size = fluxSize();
     if (any(greaterThanEqual(pixel, size))) { return; }
     vec4 layer = vec4(0.0);
     if (skyUBO.rainGradient > 0.01) {

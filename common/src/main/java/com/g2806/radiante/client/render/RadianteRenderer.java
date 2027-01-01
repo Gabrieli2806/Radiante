@@ -460,6 +460,7 @@ public final class RadianteRenderer {
             return false;
         }
         GpuCrashGuard.onWorldFrame(LEVEL_FRAMES.incrementAndGet());
+        AutomaticResolution.beforeFrame();
         DevProfiler.begin();
         Vec3 savedPos = cameraState.pos;
         net.minecraft.core.BlockPos savedBlockPos = cameraState.blockPos;

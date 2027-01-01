@@ -239,6 +239,7 @@ ivec2 fluxSoftPixel(ivec2 cell) {
     return cell * 2 + ivec2(turn & 1u, ((turn >> 1u) ^ turn) & 1u);
 #endif
 }
-ivec2 fluxSoftSize() { return (imageSize(outputImage) + FLUX_SOFT_SCALE - 1) / FLUX_SOFT_SCALE; }
+ivec2 fluxSoftSizeBefore() { return (fluxSizeBefore() + FLUX_SOFT_SCALE - 1) / FLUX_SOFT_SCALE; }
+ivec2 fluxSoftSize() { return (fluxSize() + FLUX_SOFT_SCALE - 1) / FLUX_SOFT_SCALE; }
 
 #endif // VPT_FLUX_STATE_GLSL

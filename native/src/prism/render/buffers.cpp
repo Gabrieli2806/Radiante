@@ -22,7 +22,7 @@ static_assert(offsetof(gpu::Data::WorldUBO, offHandLightPos) == 704);
 static_assert(offsetof(gpu::Data::WorldUBO, packParams) == 736);
 static_assert(offsetof(gpu::Data::WorldUBO, entityLightPad) == offsetof(gpu::Data::WorldUBO, entityLightCount) + 12);
 static_assert(offsetof(gpu::Data::WorldUBO, cameraPosFloat) == 736 + 16 * PRISM_PACK_PARAM_COUNT + 32);
-static_assert(sizeof(gpu::Data::WorldUBO) == 736 + 16 * PRISM_PACK_PARAM_COUNT + 48 + 64);
+static_assert(sizeof(gpu::Data::WorldUBO) == 736 + 16 * PRISM_PACK_PARAM_COUNT + 48 + 64 + 16);
 static_assert(offsetof(gpu::Data::SkyUBO, waterRippleControl) == 384);
 static_assert(offsetof(gpu::Data::SkyUBO, snowPrintControl) == 912);
 static_assert(sizeof(gpu::Data::SkyUBO) == 3552);
@@ -283,6 +283,16 @@ void Buffers::setAndUploadWorldUniformBuffer(gpu::Data::WorldUBO &ubo) {
     write(*ensureUniform(uniforms.world, *framework, sizeof(ubo), usage), &ubo, sizeof(ubo));
     write(*ensureUniform(uniforms.lastWorld, *framework, sizeof(ubo), usage), &lastWorld_, sizeof(lastWorld_));
     lastWorld_ = ubo;
+}
+
+void Buffers::setTracedSize(const glm::vec4 &size) {
+    auto framework = this->framework();
+    const uint32_t frame = framework->safeAcquireCurrentContext()->frameIndex;
+    std::scoped_lock lock(mutex_);
+    lastWorld_.tracedSize = size;
+    if (frame < uniforms_.size() && uniforms_[frame].world != nullptr) {
+        write(*uniforms_[frame].world, &size, sizeof(size), offsetof(gpu::Data::WorldUBO, tracedSize));
+    }
 }
 
 gpu::Data::WorldUBO Buffers::lastWrittenWorldUniform() {

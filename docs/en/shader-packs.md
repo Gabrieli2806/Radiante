@@ -192,6 +192,10 @@ Leaves and plants swaying in the wind are moved outside the pack, so there is no
 radiante-pt's Wind on by default (`{"name": "render_pipeline.module.ray_tracing.attribute.wind", "default_value":
 "render_pipeline.true"}` in its attributes) and set `wind_strength` the same way.
 
+The world may be traced in only a part of its images, and in another one on the next frame (Automatic Resolution). In a hook or
+a compute shader of your own take the size of the picture from `gl_LaunchSizeEXT.xy`, not from `imageSize`: with a pack that
+asks an image for its size, Automatic Resolution stays off.
+
 ### Weather, biome and time of day
 
 `#include "common/pack_world.glsl"` in a hook gives you the weather, the biome at the camera and the time of day, in

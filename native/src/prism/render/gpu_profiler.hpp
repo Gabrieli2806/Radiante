@@ -29,6 +29,15 @@ bool everyPass();
 void setReportFrames(uint32_t frames);
 void restart();
 
+// What the last frame that came out of the GPU took, and the share it was noted with (noteShare, for the frame being
+// recorded); ms is 0 where beginFrame found none new.
+struct LastFrame {
+    double ms = 0.0;
+    double share = 1.0;
+};
+void noteShare(double share);
+LastFrame lastFrame();
+
 // Short-window GPU timing probe for "Optimize for my GPU": clears recorded probe samples, reports how many completed
 // frames were timed since resetProbe(), and computes their outlier-trimmed mean in milliseconds.
 void resetProbe();

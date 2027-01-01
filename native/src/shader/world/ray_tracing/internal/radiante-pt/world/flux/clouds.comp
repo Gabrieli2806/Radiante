@@ -49,7 +49,7 @@ void main() {
     ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
     ivec2 cells = fluxCloudCells();
     if (any(greaterThanEqual(cell, cells))) { return; }
-    ivec2 size = imageSize(outputImage);
+    ivec2 size = fluxSize();
     int now = fluxCloudTurn(worldUBO.frameCounter);
     bool sky = false;
     [[dont_unroll]] for (int i = 0; i < 4; i++) {
@@ -79,13 +79,14 @@ void main() {
         vec3 was = middle * max(enter, 256.0) + vec3(worldUBO.cameraPos.xyz - lastWorldUBO.cameraPos.xyz);
         vec4 clip = lastWorldUBO.cameraProjMat * (lastWorldUBO.cameraEffectedViewMat * vec4(was, 1.0));
         if (fluxInFront(clip)) {
-            vec2 before = (clip.xy / clip.w * 0.5 + 0.5) * vec2(size) * 0.5 - 0.5;
+            vec2 before = (clip.xy / clip.w * 0.5 + 0.5) * vec2(fluxSizeBefore()) * 0.5 - 0.5;
+            ivec2 cellsBefore = fluxCloudCellsBefore();
             ivec2 corner = ivec2(floor(before));
             vec2 part = before - vec2(corner);
             [[dont_unroll]] for (int i = 0; i < 4; i++) {
                 ivec2 step_ = ivec2(i & 1, i >> 1);
                 ivec2 tap = corner + step_;
-                if (any(lessThan(tap, ivec2(0))) || any(greaterThanEqual(tap, cells))) { continue; }
+                if (any(lessThan(tap, ivec2(0))) || any(greaterThanEqual(tap, cellsBefore))) { continue; }
                 vec4 other = imageLoad(fluxCloudsImage, ivec3(tap, 1 - now));
                 if (!(other.a >= 0.0 && other.a <= 1.0) || !finiteVec3(other.rgb)) { continue; }
                 vec2 share = mix(1.0 - part, part, vec2(step_));

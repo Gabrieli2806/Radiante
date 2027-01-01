@@ -18,7 +18,7 @@
 void main() {
     if (VPT_ENABLE_PARALLAX == 0 || (VPT_PBR_SAMPLING_MODE != 0u) != (FLUX_SMOOTH != 0)) { return; }
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 size = imageSize(outputImage);
+    ivec2 size = fluxSize();
     if (any(greaterThanEqual(pixel, size))) { return; }
     uvec4 record = imageLoad(fluxStateImage, ivec3(pixel, FLUX_HIT));
     if (record.x == 0u) { return; }

@@ -11,7 +11,7 @@
 #include "world/flux/flux_lit.glsl"
 
 void main() {
-    ivec2 size = imageSize(outputImage);
+    ivec2 size = fluxSize();
     ivec2 meterCell = max(size / 16, ivec2(1));
     ivec2 index = ivec2(gl_GlobalInvocationID.xy);
     bool once = index == ivec2(16, 0); // the pixel at the corner stands for the frame

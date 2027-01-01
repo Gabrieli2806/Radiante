@@ -149,7 +149,7 @@ def main():
 
     text = smoke.ANSI.sub("", log_path.read_text(encoding="utf-8", errors="replace"))
     measured = {}
-    for match in re.finditer(r"\[dev\] fps (\S+) \d+ presented \S+ gpu ([\d.]+) ms \((.*?)\)", text):
+    for match in re.finditer(r"\[dev\] fps (\S+) \d+ traced \d+ % presented \S+ gpu ([\d.]+) ms \((.*?)\)", text):
         passes = dict(re.findall(r"(\w+) ([\d.]+)", match.group(3)))
         # Another program on the GPU only ever adds time, so of a variant's turns the lowest is the nearest to its
         # own cost.

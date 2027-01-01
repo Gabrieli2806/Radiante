@@ -40,6 +40,9 @@ public final class PipelineSettings {
      */
     public static String describeUpscaler() {
         String upscaler = describePipelineUpscaler();
+        if (com.g2806.radiante.client.render.AutomaticResolution.isOn()) {
+            upscaler += " at " + com.g2806.radiante.client.option.Options.nativeTracedPercent() + " %";
+        }
         int[] size = com.g2806.radiante.client.render.RadianteRenderer.lastOutputSize();
         if (size[0] > 0 && (size[0] != size[2] || size[1] != size[3])) {
             // A lower output resolution: what the pipeline upscales to, then what brings that to the window.

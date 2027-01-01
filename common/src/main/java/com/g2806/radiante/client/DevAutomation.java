@@ -822,8 +822,9 @@ final class DevAutomation {
             // Frames drawn in the last second, for comparing settings from a fixed camera.
             // The GPU's own time per pass (timestamps) as well, which does not move with what the CPU is doing.
             // And the renderer's video memory, for what a setting or a resource pack costs there.
-            RadianteClient.LOGGER.info("[dev] fps {} {} presented {} gpu {} vram {} MB", action.substring(4),
-                minecraft.getFps(), com.g2806.radiante.client.render.FrameGeneration.presentedFrameRate(),
+            RadianteClient.LOGGER.info("[dev] fps {} {} traced {} % presented {} gpu {} vram {} MB", action.substring(4),
+                minecraft.getFps(), com.g2806.radiante.client.option.Options.nativeTracedPercent(),
+                com.g2806.radiante.client.render.FrameGeneration.presentedFrameRate(),
                 com.g2806.radiante.client.pipeline.Pipeline.gpuStats(),
                 com.g2806.radiante.client.pipeline.Pipeline.sceneStats()[2]);
         } else if (action.startsWith("frames=")) {
@@ -1002,6 +1003,9 @@ final class DevAutomation {
             minecraft.options.renderDistance().set(Integer.parseInt(action.substring(3)));
             RadianteClient.LOGGER.info("[dev] render distance {} ({} ms)", action.substring(3),
                 String.format(java.util.Locale.ROOT, "%.2f", (System.nanoTime() - startNs) / 1_000_000.0));
+        } else if (action.startsWith("traced=")) {
+            // traced=<percent>: that share of the render size, without anything built again; 0 gives it back.
+            com.g2806.radiante.client.option.Options.nativeSetTracedSize(0, 1, Integer.parseInt(action.substring(7)));
         } else if (action.startsWith("pipe=")) {
             // pipe=dlss:<index> | fog:<bool> | clouds:<index> - shader pack settings, applied at once (see
             // applyPipelineChange), for benchmarks.

@@ -142,7 +142,8 @@ bool XeSSWrapper::queryOptimalInputResolution([[maybe_unused]] VkInstance instan
                                               [[maybe_unused]] uint32_t outputHeight,
                                               [[maybe_unused]] XeSSQualityMode qualityMode,
                                               [[maybe_unused]] uint32_t *outInputWidth,
-                                              [[maybe_unused]] uint32_t *outInputHeight) {
+                                              [[maybe_unused]] uint32_t *outInputHeight,
+                                              [[maybe_unused]] VkExtent2D *outLeast) {
 #ifdef PRISM_ENABLE_XESS
     if (instance == VK_NULL_HANDLE || physicalDevice == VK_NULL_HANDLE || device == VK_NULL_HANDLE ||
         outputWidth == 0 || outputHeight == 0 || outInputWidth == nullptr || outInputHeight == nullptr ||
@@ -174,6 +175,7 @@ bool XeSSWrapper::queryOptimalInputResolution([[maybe_unused]] VkInstance instan
     if (optimal.x == 0 || optimal.y == 0) return false;
     *outInputWidth = optimal.x;
     *outInputHeight = optimal.y;
+    if (outLeast != nullptr) *outLeast = {minimum.x, minimum.y};
     return true;
 #else
     return false;

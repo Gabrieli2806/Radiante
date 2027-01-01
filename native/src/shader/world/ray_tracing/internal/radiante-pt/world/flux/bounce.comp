@@ -16,7 +16,7 @@ void main() {
     if (any(greaterThanEqual(cell, fluxSoftSize()))) { return; }
     vec4 lamp = imageLoad(fluxSoftImage, ivec3(cell, FLUX_SOFT_NEW));
     if (lamp.a == 0.0) { return; }
-    ivec2 pixel = min(fluxSoftPixel(cell), imageSize(outputImage) - 1);
+    ivec2 pixel = min(fluxSoftPixel(cell), fluxSize() - 1);
     FluxSurface s = fluxLoadSurface(pixel);
     vec2 xi = fluxEvenNoise(cell, 2u + 7u * uint(FLUX_TURN));
     vec3 way, passed;

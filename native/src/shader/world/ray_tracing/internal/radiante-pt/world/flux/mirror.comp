@@ -10,7 +10,7 @@
 
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
-    if (any(greaterThanEqual(pixel, imageSize(outputImage)))) { return; }
+    if (any(greaterThanEqual(pixel, fluxSize()))) { return; }
     uint flags = imageLoad(fluxStateImage, ivec3(pixel, FLUX_VIEW)).w;
     if ((flags & (FLUX_AGAIN != 0 ? FLUX_MIRROR_AGAIN : FLUX_MIRRORS)) == 0u) { return; }
     uvec4 ray = imageLoad(fluxStateImage, ivec3(pixel, FLUX_MIRROR));

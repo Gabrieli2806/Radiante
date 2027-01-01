@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cctype>
 #include <fstream>
+#include <iterator>
 #include <functional>
 #include <initializer_list>
 #include <mutex>
@@ -842,6 +843,26 @@ PackConfig parseConfigFile(const fs::path &root, const std::string &language) {
     return pack;
 }
 
+std::string contentOf(const fs::path &file) {
+    std::ifstream stream(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+}
+
+// The passes of the ray tracing stage are compute shaders, and the files they include; the post stage's, drawn over the whole
+// picture, are fragment shaders.
+bool ownShadersAskForImageSizes(const fs::path &pack, const fs::path &builtIn) {
+    std::error_code error;
+    const fs::recursive_directory_iterator end;
+    for (fs::recursive_directory_iterator at(pack, error); !error && at != end; at.increment(error)) {
+        const auto extension = at->path().extension();
+        if (extension != ".comp" && extension != ".glsl") continue;
+        const std::string own = contentOf(at->path());
+        if (own.find("imageSize(") == std::string::npos) continue;
+        if (own != contentOf(builtIn / at->path().lexically_relative(pack))) return true;
+    }
+    return false;
+}
+
 } // namespace
 
 } // namespace shader_pack::loader
@@ -899,6 +920,10 @@ ShaderPackLoader::LoadResult ShaderPackLoader::load(const fs::path &path,
         }
         try {
             result.shaderPack = parseConfigFile(stageIfExtending(root, packPath), language);
+            if (packPath != fallbackPath) {
+                result.shaderPack.asksForImageSizes =
+                    ownShadersAskForImageSizes(root, packRoot(fallbackPath, error, options.tempFolder));
+            }
         } catch (const std::exception &exception) {
             result.error = exception.what();
             return false;
