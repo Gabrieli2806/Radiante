@@ -31,7 +31,11 @@ void setLostDeviceMarker(const std::filesystem::path &file);
 bool enableAftermath();
 
 // On a device that traces with ray queries only (a phone), a line before the driver compiles something and one after, with
-// the memory left: such a driver may end the process over it, and then the last line of the log says over what.
+// the memory left: such a driver may end the process over it, and then the last line of the log says over what. The same is
+// left in a file, which is gone once the driver is through: CompileCrashes, on the Java side, reads it at the next start.
+// RADIANTE_COMPILE_CRASH=<part of a shader's name> plays a driver that ends the process over that shader.
+void setCompilingMark(std::filesystem::path file);
+
 class BuildNote {
   public:
     explicit BuildNote(std::string what);

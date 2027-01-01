@@ -31,6 +31,7 @@ All notable changes to this project are documented in this file.
 - The showcase, the block gallery and the biome tour open from the title screen, each in a creative world of its own that Radiante makes the first time. They no longer build in, or move you through, a world of yours. Inside, Debug takes you to a room or a biome, and Build It Again puts the gallery back as it was.
 - The showcase no longer drops items or leaves pieces out: every block has what it holds on to, all rooms are built however short the render distance, and the waterfall stays in its pool. In the gallery of every block each one stands on what it needs (flowers on grass, wall torches on a wall, doors with both halves), so leaves no longer wither and ice no longer melts over its neighbours. Light Blocks has nine more lights.
 - The jar no longer has the tools Radiante is tested with by scripts.
+- On Android, where a phone's graphics driver closes the game while it prepares ray tracing, Radiante no longer closes it at every start: after two it leaves ray tracing off, says so, and offers to try again.
 - On Android, Radiante's shaders work out addresses in memory in a way the driver of the Galaxy S23 Ultra (Adreno 740) draws right.
 
 ## [1.5.0] - 2026-12-30

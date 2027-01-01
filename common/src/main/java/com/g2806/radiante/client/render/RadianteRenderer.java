@@ -100,7 +100,39 @@ public final class RadianteRenderer {
         /** The native renderer exists for this platform but its library did not load (a missing runtime...). */
         NATIVE_LOAD_FAILED,
         /** Sodium is installed, and the native renderer was left out for it (RadianteClient.ensureNativeLoaded). */
-        SODIUM
+        SODIUM,
+        /** A phone's graphics driver ended the game twice while it compiled one of the shaders (CompileCrashes). */
+        COMPILER_CRASHED
+    }
+
+    private static com.g2806.radiante.client.CompileCrashes compileCrashes;
+
+    /** The shader the driver ends the game over, for the screen that says so. */
+    public static String crashedShader() {
+        return compileCrashes == null ? "" : compileCrashes.shader();
+    }
+
+    /** Ray tracing is tried again at the next start. */
+    public static void tryCompilingAgain() {
+        try {
+            if (compileCrashes != null) {
+                compileCrashes.forget();
+            }
+        } catch (java.io.IOException e) {
+            LOGGER.warn("Ray tracing could not be set to be tried again", e);
+        }
+    }
+
+    /** Whether the driver ended the game over the shaders at the last starts, on a phone. */
+    private static boolean driverEndsTheGame() {
+        compileCrashes = new com.g2806.radiante.client.CompileCrashes(RadianteClient.radianceDir,
+            gpuName + " " + gpuDriverVersion + " " + RadianteClient.nativeBuild());
+        try {
+            return compileCrashes.leaveOff();
+        } catch (java.io.IOException e) {
+            LOGGER.warn("What the last start ended over could not be read", e);
+            return false;
+        }
     }
 
     private static Failure failure = Failure.NOT_VULKAN;
@@ -244,6 +276,17 @@ public final class RadianteRenderer {
             && RendererProxy.deviceServesRenderer(vkDevice.address());
         if (rayQueries) {
             LOGGER.warn("Radiante: {} traces with ray queries only, which is experimental", gpuName);
+            if (driverEndsTheGame()) {
+                LOGGER.error("Radiante: the graphics driver of this device closed the game at the last starts while it compiled "
+                    + "{}; Minecraft draws the world until the driver or Radiante is updated, or ray tracing is asked for again",
+                    crashedShader());
+                failure = Failure.COMPILER_CRASHED;
+                return;
+            }
+            if (!crashedShader().isEmpty()) {
+                LOGGER.warn("Radiante: the last start ended while the graphics driver compiled {}; trying once more",
+                    crashedShader());
+            }
         } else if (com.g2806.radiante.client.AndroidSupport.isAndroid()) {
             LOGGER.error("Radiante: {} cannot trace (support {}, device with the renderer's additions: {}); Minecraft "
                 + "draws the world", gpuName, RendererProxy.tracingSupport(physicalDevice),

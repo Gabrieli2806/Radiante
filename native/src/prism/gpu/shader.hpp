@@ -124,6 +124,7 @@ class Shader : public SharedObject<Shader> {
     VkShaderModule &vkShaderModule();
     // Its file and the size of its SPIR-V, for the log.
     const std::string &label() const { return label_; }
+    size_t bytes() const { return bytes_; }
 
     // The form every module made from now on has its pointers in. Set once a driver has refused OpConvertUToPtr and taken
     // another (ComputePipelineBuilder::build); RADIANTE_POINTER_FORM=1 or 2 sets it from the start, to try one on a PC,
@@ -144,6 +145,7 @@ class Shader : public SharedObject<Shader> {
     std::shared_ptr<Device> device_;
     VkShaderModule module_ = VK_NULL_HANDLE;
     std::string label_;
+    size_t bytes_ = 0;
     // The SPIR-V and its name, kept on Android where the module has pointers a driver may refuse (withPointers).
     std::vector<uint32_t> pointerSpirv_;
     std::function<std::vector<uint32_t>()> compileUnoptimized_;

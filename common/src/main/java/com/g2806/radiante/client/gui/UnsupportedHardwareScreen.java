@@ -31,7 +31,8 @@ public class UnsupportedHardwareScreen extends Screen {
         INIT_FAILED("init_failed"),
         UNSUPPORTED_PLATFORM("platform"),
         NATIVE_LOAD_FAILED("native_load_failed"),
-        SODIUM("sodium");
+        SODIUM("sodium"),
+        COMPILER_CRASHED("compiler");
 
         private final String suffix;
 
@@ -64,6 +65,7 @@ public class UnsupportedHardwareScreen extends Screen {
             case UNSUPPORTED_PLATFORM -> Reason.UNSUPPORTED_PLATFORM;
             case NATIVE_LOAD_FAILED -> Reason.NATIVE_LOAD_FAILED;
             case SODIUM -> Reason.SODIUM;
+            case COMPILER_CRASHED -> Reason.COMPILER_CRASHED;
             case NOT_VULKAN -> choseOpenGl() || !Options.openGlAfterFailedStart ? Reason.OPENGL : Reason.FAILED_START;
         };
     }
@@ -93,10 +95,11 @@ public class UnsupportedHardwareScreen extends Screen {
         layout.defaultCellSetting().alignHorizontallyCenter();
 
         layout.addChild(new MultiLineTextWidget(this.title, this.font).setMaxWidth(320).setCentered(true));
-        // The platform messages name the operating system and CPU that were detected.
+        // The platform messages name the operating system and CPU that were detected, that of the driver the GPU and the shader.
         layout.addChild(new MultiLineTextWidget(
             Component.translatable(this.reason.key("screen.radiante.unsupported.message"),
-                com.g2806.radiante.client.RadianteClient.platform()), this.font)
+                this.reason == Reason.COMPILER_CRASHED ? RadianteRenderer.gpuIdentity() + ", "
+                    + RadianteRenderer.crashedShader() : com.g2806.radiante.client.RadianteClient.platform()), this.font)
             .setMaxWidth(320).setCentered(true));
 
         switch (this.reason) {
@@ -116,6 +119,13 @@ public class UnsupportedHardwareScreen extends Screen {
                     Options.useOpenGl = true;
                     Options.overwriteConfig();
                     this.minecraft.gui.setScreen(new OpenGlSwitchedScreen(this.parent, false));
+                }).width(WIDGET_WIDTH).build());
+            }
+            case COMPILER_CRASHED -> {
+                layout.addChild(continueButton());
+                layout.addChild(Button.builder(Component.translatable("screen.radiante.unsupported.try_again"), button -> {
+                    RadianteRenderer.tryCompilingAgain();
+                    this.onClose();
                 }).width(WIDGET_WIDTH).build());
             }
             // Nothing to switch: a restart is all it takes.

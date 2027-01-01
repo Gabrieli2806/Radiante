@@ -261,8 +261,10 @@ std::shared_ptr<ComputePipeline> ComputePipelineBuilder::build(std::shared_ptr<D
         if (again == VK_SUCCESS) Shader::setPointerForm(form);
         result = again;
     }
-    // The same shader as it was written: a phone's driver may fail on what the optimizer made of it, without a reason.
-    if (result != VK_SUCCESS) {
+    // The same shader as it was written: a phone's driver may fail on what the optimizer made of it, without a reason. Not a long
+    // one: as written it is twice as long, and the Adreno 830's driver ends the game over those of 96 KB and more.
+    constexpr size_t kLongestUnoptimized = 64 * 1024;
+    if (result != VK_SUCCESS && shader_->bytes() <= kLongestUnoptimized) {
         if (const std::shared_ptr<Shader> plain = shader_->unoptimized()) {
             info.stage = shaderStageInfo(plain->vkShaderModule(), VK_SHADER_STAGE_COMPUTE_BIT);
             const VkResult again =

@@ -1008,6 +1008,7 @@ void Shader::createModule(std::span<const uint32_t> spirv, const std::string &na
         pointerSpirv_.assign(spirv.begin(), spirv.end());
         name_ = name;
     }
+    bytes_ = spirv.size_bytes();
     label_ = name.substr(name.find_last_of("/\\") + 1) + " (" + std::to_string(spirv.size_bytes() / 1024) + " KB)";
     VkShaderModuleCreateInfo createInfo{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
     createInfo.codeSize = spirv.size_bytes();
