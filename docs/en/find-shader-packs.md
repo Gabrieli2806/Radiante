@@ -8,6 +8,7 @@ A shader pack made for Radiante changes how the world is drawn. Packs for Iris o
 other way round.
 
 To add one, put its zip in `radiante/shaderpacks/`, or drop it on **Shader Packs** in Radiante's settings, and press **Use**.
+**Find Packs**, on that screen, opens this page.
 
 ## Made by Radiante
 

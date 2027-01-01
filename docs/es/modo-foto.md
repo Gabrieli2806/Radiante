@@ -72,7 +72,7 @@ El formato al que se recorta la foto (la pantalla, `16:9`, `2.39:1`, `1.85:1`, `
 ![La pestaña Calidad del modo foto: cuánto acumula y el archivo](../images/ui/photo-save.png)
 
 - **Rápida / Buena / Alta / Máxima**: cuántos fotogramas se promedian (64, 256, 1024 o 4096). Buena sale limpia en casi cualquier escena.
-- **Resolución**: **Completa al guardar** (por defecto) encuadra a la resolución del juego y traza la foto en cada píxel de la pantalla, con más detalle; le basta con la cuarta parte de fotogramas. **Como al jugar** es más rápida y **Completa** lo hace siempre. Si no hay memoria de vídeo suficiente, la foto se guarda como al jugar.
+- **Resolución**: **Completa al guardar** (por defecto) encuadra a la resolución del juego y traza la foto en cada píxel de la pantalla, con más detalle; le basta con la cuarta parte de fotogramas. **Como al jugar** es más rápida y **Completa** lo hace siempre. Si no hay memoria de vídeo suficiente, la foto se guarda como al jugar; en un teléfono, **Completa** también necesita unos 3 GB libres, y tarda alrededor de un minuto por foto.
 - **Formato**: PNG, EXR (luz HDR lineal en coma flotante de 16 bits, para Blender, Darktable, DaVinci Resolve o Photoshop) o los dos.
 
 ## Guardar

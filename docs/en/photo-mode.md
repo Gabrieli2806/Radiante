@@ -72,7 +72,7 @@ What the photo is cut to (the screen, `16:9`, `2.39:1`, `1.85:1`, `4:3`, `1:1` o
 ![Photo Mode's Quality tab: how long it gathers and the file](../images/ui/photo-save.png)
 
 - **Draft / Good / High / Best**: how many frames are averaged (64, 256, 1024 or 4096). Good is clean in almost every scene.
-- **Resolution**: **Full to save** (the default) frames at the game's resolution and traces the photo at every pixel of the screen, for finer detail; a quarter of the frames is enough for it. **As in game** is quicker, and **Full** does it all the time. Without enough video memory the photo is saved as in game.
+- **Resolution**: **Full to save** (the default) frames at the game's resolution and traces the photo at every pixel of the screen, for finer detail; a quarter of the frames is enough for it. **As in game** is quicker, and **Full** does it all the time. Without enough video memory the photo is saved as in game; on a phone **Full** needs about 3 GB free too, and takes about a minute a picture.
 - **Format**: PNG, EXR (linear HDR light in 16-bit float, for Blender, Darktable, DaVinci Resolve or Photoshop) or both.
 
 ## Saving

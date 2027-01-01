@@ -9,6 +9,7 @@
 | **Day Brightness** | 0% – 400% | 25% | Sun and sky light by day. |
 | **Night Brightness** | 0% – 400% | 35% | Moon and sky light by night. |
 | **Light Source Brightness** | 0% – 400% | 12% | Blocks that give off light: torches, lava, glowstone… |
+| **Lamp Glow** | 100% – 400% | 100% | How bright glowing blocks look in the dark, with their halo. The light they cast, and the look by day, stay the same. |
 | **Translucency** | 0% – 200% | 100% | Sun and moonlight let through leaves and plants from behind (they glow against a low sun), and wrapped a little past the shadowed edge of ice and snow, with a blue tint. 0% lights only their sunny side. Costs no extra rays. Shader packs can set it per surface (`surface.mat.subSurface` in `hookSurface`). |
 | **Block Light Sampling** | On / Off | On | Each surface casts a shadow ray straight at a nearby light. Much less noise at night and in caves. Needs Block Emission (in [Performance](performance.md)). |
 | **Adaptive Light Grid** | On / Off | On | Learns per two-block world cell which nearby block lights actually reach surfaces unshadowed (NEE-AT) and picks them more often, mixed with uniform exploration so brightness stays exact. Cuts grain and crawling spots in rooms and caves with many lights while keeping sharp shadows. Needs Block Light Sampling. |
