@@ -15,11 +15,13 @@ Galaxy Z Fold 7.
 
 | | |
 |---|---|
-| Un teléfono con trazado de rayos por hardware | En general un Snapdragon 8 Gen 2, Dimensity 9200 o Exynos 2200, o posterior. Su driver de Vulkan necesita ray queries (`VK_KHR_ray_query`) |
+| Un teléfono con trazado de rayos por hardware | Un Samsung Galaxy S23 o posterior, o uno con un chip equivalente: un Snapdragon 8 Gen 2, Dimensity 9200 o Exynos 2200, o posterior. Su driver de Vulkan necesita ray queries (`VK_KHR_ray_query`) |
 | Un launcher de Minecraft Java | Uno que ejecute esta versión de Minecraft con Java 25 sobre el **driver de Vulkan del propio teléfono**. Uno que pase por OpenGL no sirve |
 | El jar de Fabric | El mismo que en un ordenador. El renderizador para teléfonos va dentro |
 
 ### Teléfonos probados
+
+Estos dos. Los demás con un chip así deberían funcionar, pero nadie los ha probado todavía.
 
 | Teléfono | Chip | Resultado |
 |---|---|---|

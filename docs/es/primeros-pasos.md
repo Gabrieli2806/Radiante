@@ -35,8 +35,8 @@ pero están menos probados.
 
 ![Minecraft con Radiante en un teléfono: unas colinas por la mañana](../images/android/hills-morning.webp)
 
-Radiante también funciona en teléfonos que trazan rayos por hardware (en general un Snapdragon 8 Gen 2, Dimensity 9200 o Exynos
-2200, o posterior), con un launcher que ejecute este Minecraft sobre el driver de Vulkan del propio teléfono. Qué necesitas, qué
+Radiante también funciona en teléfonos que trazan rayos por hardware (un Samsung Galaxy S23 o posterior, o uno con
+un chip equivalente), con un launcher que ejecute este Minecraft sobre el driver de Vulkan del propio teléfono. Qué necesitas, qué
 teléfonos se han probado, a qué velocidad va y qué hacer si falla está en [Radiante en Android](android.md).
 
 ### Minecraft y loader

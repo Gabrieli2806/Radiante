@@ -15,11 +15,13 @@ Fold 7.
 
 | | |
 |---|---|
-| A phone with hardware ray tracing | In general a Snapdragon 8 Gen 2, Dimensity 9200 or Exynos 2200, or newer. Its Vulkan driver needs ray queries (`VK_KHR_ray_query`) |
+| A phone with hardware ray tracing | A Samsung Galaxy S23 or newer, or one with an equivalent chip: a Snapdragon 8 Gen 2, Dimensity 9200 or Exynos 2200, or newer. Its Vulkan driver needs ray queries (`VK_KHR_ray_query`) |
 | A launcher for Minecraft Java | One that runs this Minecraft version with Java 25 on the phone's **own Vulkan driver**. One that goes through OpenGL does not work |
 | The Fabric jar | The same as for a computer. The renderer for phones is inside |
 
-### Phones tried
+### Phones tested
+
+These two. The others with such a chip should work, and nobody has tried them yet.
 
 | Phone | Chip | Result |
 |---|---|---|
