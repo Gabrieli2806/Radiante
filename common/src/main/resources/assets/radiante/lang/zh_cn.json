@@ -515,7 +515,7 @@
   "options.radiante.render_scale.limited.tooltip": "放大前追踪的屏幕分辨率比例。越低越快越模糊；推荐 50% 至 67%。仅限自定义模式。",
   "options.radiante.automatic_resolution": "自动分辨率",
   "options.radiante.automatic_resolution.fps": "%s FPS",
-  "options.radiante.automatic_resolution.tooltip": "当 GPU 达不到所选帧率时降低渲染分辨率，能达到时再恢复，且不会使游戏停顿。不会高于当前超采样模式的分辨率。启用帧生成时，按生成前的帧计算。DLSS 需要质量、平衡或自定义模式。",
+  "options.radiante.automatic_resolution.tooltip": "GPU 达不到所选帧率时降低渲染分辨率，能达到时再恢复，不会停顿。按帧生成之前的帧计算。DLSS 需要质量、平衡或自定义模式。",
   "options.radiante.automatic_resolution_least": "自动分辨率下限",
   "options.radiante.automatic_resolution_least.tooltip": "自动分辨率最低可降到当前超采样模式分辨率的多少。越低越能在复杂场景保持帧率；越高画面越清晰。",
   "options.radiante.output_resolution": "输出分辨率",

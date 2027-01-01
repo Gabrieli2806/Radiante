@@ -515,7 +515,7 @@
   "options.radiante.render_scale.limited.tooltip": "Share of the screen resolution traced before the upscaler scales it up. Lower is faster and softer; 50% to 67% is recommended. Custom mode only.",
   "options.radiante.automatic_resolution": "Automatic Resolution",
   "options.radiante.automatic_resolution.fps": "%s FPS",
-  "options.radiante.automatic_resolution.tooltip": "Lowers the render resolution while the GPU does not reach these frames a second, and raises it again when it does, without stopping the game. Never above the resolution of your upscaler mode. With Frame Generation, counts the frames before it. DLSS needs Quality, Balanced or Custom.",
+  "options.radiante.automatic_resolution.tooltip": "Lowers the render resolution while the GPU misses this frame rate, and raises it again when it can, without a pause. Counts frames before Frame Generation. DLSS needs Quality, Balanced or Custom.",
   "options.radiante.automatic_resolution_least": "Lowest Automatic Resolution",
   "options.radiante.automatic_resolution_least.tooltip": "How far Automatic Resolution may go down, as a share of the resolution of your upscaler mode. Lower holds the frame rate in heavier places; higher stays sharper.",
   "options.radiante.output_resolution": "Output Resolution",

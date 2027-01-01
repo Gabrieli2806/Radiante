@@ -294,7 +294,7 @@ abstract class SettingsUpscalerRows extends SettingsChoices {
         int current = staged("automaticResolutionFps", Options.automaticResolutionFps);
         return new OptionInstance<>("options.radiante.automatic_resolution",
             tooltip("options.radiante.automatic_resolution"),
-            (caption, value) -> value == 0 ? Component.translatable("options.off")
+            (caption, value) -> value == 0 ? Component.translatable("options.radiante.reflex.off")
                 : Component.translatable("options.radiante.automatic_resolution.fps", value),
             new OptionInstance.Enum<>(values, Codec.intRange(0, 1000)), values.contains(current) ? current : 60,
             value -> {

@@ -515,7 +515,7 @@
   "options.radiante.render_scale.limited.tooltip": "Porcentaje de la resolución de pantalla trazado antes de que el escalador lo amplíe. Menos es más rápido y borroso; se recomienda 50% a 67%. Solo en modo Personalizado.",
   "options.radiante.automatic_resolution": "Resolución Automática",
   "options.radiante.automatic_resolution.fps": "%s FPS",
-  "options.radiante.automatic_resolution.tooltip": "Baja la resolución de render mientras la GPU no llega a estos fotogramas por segundo y la sube cuando puede, sin parar el juego. Nunca pasa de la resolución de tu modo de escalador. Con Generación de Fotogramas cuenta los de antes de ella. DLSS necesita Calidad, Equilibrado o Personalizado.",
+  "options.radiante.automatic_resolution.tooltip": "Baja la resolución de render mientras la GPU no llega a estos fotogramas y la sube cuando puede, sin pausas. Cuenta los de antes de la Generación de Fotogramas. DLSS necesita Calidad, Equilibrado o Personalizado.",
   "options.radiante.automatic_resolution_least": "Resolución Automática Mínima",
   "options.radiante.automatic_resolution_least.tooltip": "Hasta dónde puede bajar la Resolución Automática, como parte de la resolución de tu modo de escalador. Más bajo mantiene los fotogramas en sitios más pesados; más alto se ve más nítido.",
   "options.radiante.output_resolution": "Resolución de Salida",
