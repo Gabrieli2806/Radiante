@@ -228,7 +228,7 @@ final class BlockEntityCache {
                     cursor += bytes;
                 }
                 kept.add(new PendingEntity(entity.id(), entity.x(), entity.y(), entity.z(), entity.rayTracingFlag(),
-                    layers, EntityManager.PREBUILT_BLAS_KEYED));
+                    layers, EntityManager.PREBUILT_BLAS_KEYED, -1, entity.snow()));
             }
             entry.entities = kept;
         } else {

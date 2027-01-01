@@ -435,6 +435,8 @@
   "options.radiante.snow_accumulation.tooltip": "下雪时，降雪群系的露天地面逐渐结霜积雪，玻璃从边缘开始结霜。在火把、营火和熔岩附近融化，雪停后缓慢消退。",
   "options.radiante.snow_on_paths": "小径和耕地积雪",
   "options.radiante.snow_on_paths.tooltip": "雪会像落在旁边的地面上一样落在土径和耕地上。关闭时，它们上面不积雪，与 Minecraft 一致。",
+  "options.radiante.snow_on_creatures": "生物积雪",
+  "options.radiante.snow_on_creatures.tooltip": "站在降雪中的动物、怪物和玩家，背部和头顶会积雪。在屋顶下或火源旁会融化，入水立即消失，奔跑或受击会将其抖落。",
   "options.radiante.water_foam": "水面泡沫与水雾",
   "options.radiante.water_foam.tooltip": "流动的水面上会有随水流漂动的水花，瀑布落入水中的地方会溅起水沫并升起水雾，使用 Minecraft 自带的粒子。静水保持平静。 Radiante Flux 中默认关闭，水面保持 Minecraft 原样；Aether 会开启。",
   "options.radiante.rain_wetness.tooltip": "下雨时露天的表面会变暗并反光，雨停后慢慢变干。",

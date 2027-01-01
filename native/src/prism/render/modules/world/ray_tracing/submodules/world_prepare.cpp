@@ -555,6 +555,8 @@ void WorldPrepareContext::addEntityInstances(WorldPrepare &prepare,
         const uint32_t geometryCount = entity->geometryCount;
         const auto *groupNames = entity->geometryGroupNames.get();
         entityTransforms_.push_back(toMatrix(transform));
+        // A place in the matrix that turns nothing and is always 0 (fluxSnowOf in world/flux/flux_surface.glsl).
+        entityTransforms_.back()[0][3] = entity->snow;
         for (uint32_t j = 0; j < geometryCount; j++) {
             entityRayQueryGroups_.push_back(
                 rayQueryGroup(groupNames != nullptr && j < groupNames->size() ? (*groupNames)[j] : kDefaultGroup));

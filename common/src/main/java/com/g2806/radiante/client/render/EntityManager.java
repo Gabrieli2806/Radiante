@@ -217,9 +217,16 @@ public final class EntityManager {
      * {@code cacheable}: geometry that usually stays the same from frame to frame (block entities). The native
      * side keeps the acceleration structure of such an entity while its content is unchanged instead of
      * rebuilding it every frame.
+     *
+     * <p>{@code snow}: how much lies on it, or {@link EntitySnow#AS_BLOCK}; that of what is being collected.
      */
     record PendingEntity(int id, double x, double y, double z, int rayTracingFlag,
-        List<PendingLayer> layers, int prebuiltBlas, int localTransformIndex) {
+        List<PendingLayer> layers, int prebuiltBlas, int localTransformIndex, float snow) {
+
+        PendingEntity(int id, double x, double y, double z, int rayTracingFlag, List<PendingLayer> layers,
+            int prebuiltBlas, int localTransformIndex) {
+            this(id, x, y, z, rayTracingFlag, layers, prebuiltBlas, localTransformIndex, snowNow);
+        }
 
         PendingEntity(int id, double x, double y, double z, int rayTracingFlag, List<PendingLayer> layers,
             int prebuiltBlas) {
@@ -243,6 +250,9 @@ public final class EntityManager {
     static final int PREBUILT_BLAS_KEYED = -3;
     /** Shared across every entity using the same ModelPart geometry, posed by a 3x4 local transform. */
     static final int PREBUILT_BLAS_RIGID_SHARED = -4;
+
+    /** The snow of what is being collected (EntitySnow). */
+    static float snowNow;
 
     static float[] frameTransforms = new float[12 * 256];
     static int frameTransformCount;
@@ -409,6 +419,16 @@ public final class EntityManager {
         if (still && BlockEntityCache.reuseEntity(historyId(state), state.x, state.y, state.z, PENDING)) {
             return;
         }
+        snowNow = EntitySnow.on(((EntityIdHolder) state).radiante$entityId());
+        try {
+            collectBody(minecraft, cameraState, state, still);
+        } finally {
+            snowNow = 0.0f;
+        }
+    }
+
+    private static void collectBody(Minecraft minecraft, CameraRenderState cameraState, EntityRenderState state,
+        boolean still) {
 
         COLLECTOR.reset();
         if (!still) {

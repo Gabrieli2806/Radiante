@@ -404,7 +404,7 @@ public class RadianteOptionsScreen extends SettingsRows {
             O + "adaptive_light_grid")),
         java.util.Map.entry(O + "block_light_sampling", List.of(O + "adaptive_light_grid")),
         java.util.Map.entry(O + "held_item_light", List.of(O + "held_light_brightness")),
-        java.util.Map.entry(O + "snow_accumulation", List.of(T + "snow_frost")),
+        java.util.Map.entry(O + "snow_accumulation", List.of(O + "snow_on_creatures", T + "snow_frost")),
         java.util.Map.entry(O + "rain_wetness", List.of(T + "puddles", T + "rain_wetness", T + "rain_wet_walls",
             T + "rain_wet_up_time", T + "rain_drying_time")),
         java.util.Map.entry(O + "wind", List.of(T + "wind_strength")),
@@ -569,7 +569,7 @@ public class RadianteOptionsScreen extends SettingsRows {
                 : blockLights ? null : needs(O + "block_light_sampling");
             case "held_light_brightness" ->
                 staged("heldItemLight", Options.heldItemLight) ? null : needs(O + "held_item_light");
-            case "tunable.snow_frost", "snow_on_paths" ->
+            case "tunable.snow_frost", "snow_on_paths", "snow_on_creatures" ->
                 staged("snowAccumulation", Options.snowAccumulation) ? null : needs(O + "snow_accumulation");
             case "tunable.puddles", "tunable.rain_wetness", "tunable.rain_wet_walls", "tunable.rain_wet_up_time",
                 "tunable.rain_drying_time" ->

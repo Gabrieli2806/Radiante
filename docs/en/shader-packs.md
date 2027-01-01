@@ -282,7 +282,7 @@ optional, the renderer ignores them, and a key with the wrong kind of value is s
 | `visible_when` | `{"attribute": "...", "equals": value}`, or `"not_equals"`; the value can be a list. The setting shows only while that one matches. `true`, `"true"` and `"render_pipeline.true"` are the same value, `2` and `"2.0"` too, and an enum value can be its last part (`"off"`) |
 
 Names in these keys (`visible_when`, `presets`) may leave out
-`render_pipeline.module.ray_tracing.attribute.`. Settings of type `vec3` have no row yet.
+`render_pipeline.module.ray_tracing.attribute.`. A setting of type `vec3` has three sliders there, one a channel.
 
 **Presets** go at the top of `configs.json`, next to `attributes`: named sets of your settings, shown as a **Pack
 Preset** row at the top of the page. Picking one sets its values (live or with a rebuild, as each setting does); the

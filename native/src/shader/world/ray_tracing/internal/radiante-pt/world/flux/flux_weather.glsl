@@ -28,6 +28,27 @@ float fluxPorous(FluxSurface s) { return any(lessThan(s.colour, vec3(0.98))) ? 1
 
 #ifdef FLUX_IN_FULL
 #    if FLUX_IN_FULL
+// Snow on an animal, a monster or a player, on what looks up of it: a head, a back, shoulders. Whole pixels of its own
+// texture, which go where the body goes, the deeper in clumps of two the longer it has snowed on it.
+void fluxSnowOnBody(inout FluxSurface s, float amount) {
+    if (s.mode != ALPHA_MODE_OPAQUE && s.mode != ALPHA_MODE_CUTOUT) { return; }
+    if (s.mat.emission > 0.02 || s.vertexGlow < VPT_OWN_COLOURS_MARK) { return; }
+    float up = smoothstep(0.35, 0.8, s.face.y);
+    if (up <= 0.0) { return; }
+    uvec2 pixel = uvec2(floor(g_fluxUv * g_fluxTexels));
+    uint one = xxhash32(uvec3(pixel, 7u));
+    uint clump = xxhash32(uvec3(pixel >> 1u, 11u));
+    float rank = 0.4 * float(one & 1023u) / 1023.0 + 0.6 * float(clump & 1023u) / 1023.0;
+    if (rank * 0.9 + 0.05 >= amount * up) { return; }
+    float shade = 0.93 + 0.07 * float((one >> 10u) & 255u) / 255.0;
+    s.mat.albedo = vec3(0.90, 0.93, 0.97) * shade;
+    s.mat.metallic = 0.0;
+    s.mat.roughness = 0.75;
+    s.mat.f0 = vec3(0.03);
+    s.tint = s.mat.albedo;
+    s.normal = s.face;
+}
+
 void fluxLayWeather(inout FluxSurface s, vec3 direction, float width) {
     if (!fluxTakesWeather(s)) { return; }
     bool upward = s.face.y >= 0.5;

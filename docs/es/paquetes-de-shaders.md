@@ -287,7 +287,7 @@ con una línea en el registro:
 | `visible_when` | `{"attribute": "...", "equals": valor}`, o `"not_equals"`; el valor puede ser una lista. El ajuste solo se ve mientras el otro coincide. `true`, `"true"` y `"render_pipeline.true"` son el mismo valor, `2` y `"2.0"` también, y un valor de enum puede ser su última parte (`"off"`) |
 
 Los nombres en estas claves (`visible_when`, `presets`) pueden omitir
-`render_pipeline.module.ray_tracing.attribute.`. Los ajustes de tipo `vec3` aún no tienen fila.
+`render_pipeline.module.ray_tracing.attribute.`. Un ajuste de tipo `vec3` tiene ahí tres deslizadores, uno por canal.
 
 Los **preajustes** van arriba en `configs.json`, junto a `attributes`: combinaciones con nombre de tus ajustes, que
 salen como una fila **Preajuste del paquete** arriba de la página. Elegir uno pone sus valores (en vivo o

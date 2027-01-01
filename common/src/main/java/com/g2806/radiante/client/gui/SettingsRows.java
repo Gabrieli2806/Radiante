@@ -530,6 +530,9 @@ abstract class SettingsRows extends SettingsUpscalerRows {
             OptionInstance.createBoolean("options.radiante.snow_accumulation",
                 tooltip("options.radiante.snow_accumulation"), staged("snowAccumulation", Options.snowAccumulation),
                 value -> stage("snowAccumulation", value)),
+            OptionInstance.createBoolean("options.radiante.snow_on_creatures",
+                tooltip("options.radiante.snow_on_creatures"), staged("snowOnCreatures", Options.snowOnCreatures),
+                value -> stage("snowOnCreatures", value)),
             tunable(Tunable.SNOW_FROST, false),
             packToggle(RtAttributes.WIND_ATTRIBUTE, "options.radiante.wind"), tunable(Tunable.WIND_STRENGTH, false),
             tunable(Tunable.LIGHTNING_FLASH, false));

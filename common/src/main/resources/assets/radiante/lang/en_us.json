@@ -435,6 +435,8 @@
   "options.radiante.snow_accumulation.tooltip": "While it snows, frost and snow build up on open ground in snowy biomes and glass frosts over from its edges. It melts near torches, campfires and lava, and clears slowly after.",
   "options.radiante.snow_on_paths": "Snow on Paths & Farmland",
   "options.radiante.snow_on_paths.tooltip": "Snow settles on dirt paths and farmland as on the ground beside them. Off, they keep none, as in Minecraft.",
+  "options.radiante.snow_on_creatures": "Snow on Creatures",
+  "options.radiante.snow_on_creatures.tooltip": "Snow settles on the backs and heads of animals, monsters and players that stand in the snowfall. It melts under a roof or by a fire, goes at once in water, and a run or a blow shakes it off.",
   "options.radiante.water_foam": "Water Foam & Mist",
   "options.radiante.water_foam.tooltip": "Splashes ride the current of flowing water, and spray and mist rise where a waterfall lands in water, with Minecraft's own particles. Still water stays calm. Off in Radiante Flux, whose water stays as Minecraft's; Aether turns it on.",
   "options.radiante.rain_wetness.tooltip": "Surfaces under open sky turn darker and glossy while it rains, and dry slowly after it stops.",

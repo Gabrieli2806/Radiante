@@ -17,6 +17,8 @@ All notable changes to this project are documented in this file.
 - Black sky and entities, flickering, and a world in bright green and blue rubbish on NVIDIA cards whose driver is older than DLSS asks for are gone (#94). DLSS was refused by the driver and Radiante showed a picture nobody had drawn. The game now goes on with another upscaler, says that the driver has to be updated, and does not try again until it is; DLSS is back with your settings after the update. The same goes for DLSS that stops drawing while you play, and when nothing can be built the world is drawn by Minecraft.
 - To use a newer DLSS than your driver's, put NVIDIA's files in `radiante/dlss-custom` ([how](docs/en/upscalers.md)). Without them, DLSS needs a driver that brings Ray Reconstruction.
 - Automatic Resolution, in Quality: pick a frame rate, and the render resolution goes down where the GPU does not reach it and back up where it does, without the pause a change of mode has. Off by default (#22).
+- Snow settles on animals, monsters and players that stand in the snowfall, on their heads and backs, and is shaken off by a run or a blow. Snow on Creatures, in Extras (#73).
+- Snow lies on chests and the other blocks Minecraft draws as entities, as on any block (#73).
 - Heat Haze, in Extras: the air over lava, fire and campfires shimmers and bends what is behind it. Off by default (#109).
 - Fireflies, in Extras: at night, small groups over the grass and water of forests and swamps, and round firefly bushes, each lighting what is near it. Off by default (#108).
 - Frame generation works with HDR Output, in scRGB and in HDR10. Turning one on turned the other off (#27).

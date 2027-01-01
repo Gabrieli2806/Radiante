@@ -504,6 +504,7 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
         stage("rainWetness", true);
         stage("snowAccumulation", true);
         stage("fireflies", false);
+        stage("snowOnCreatures", true);
         stage("automaticResolutionFps", 0);
         stage("automaticResolutionLeast", 65);
         stage("blockOutline", false);

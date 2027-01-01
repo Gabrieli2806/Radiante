@@ -390,7 +390,7 @@ an entry. Settings of the other modules (tone mapping) are not the pack's: they 
 grades the picture in `hooks/post_grade.glsl` instead; tone mapping's bloom intensity and exposure speeds are out of a
 pack's reach (a pack-level default for module settings would be needed).
 
-Not done: `requires_feature`; rows for `vec3` attributes. (Live settings in post passes: built, section 5.)
+Not done: `requires_feature`. (Rows for `vec3` attributes: built, `colour_settings`. Live settings in post passes: built, section 5.)
 
 ## 8. Materials and opacity micromaps
 

@@ -342,7 +342,9 @@ public final class EntityBlockEntities {
         BlockPos pos = state.blockPos;
         int before = PENDING.size();
         DevProfiler.kind(state);
+        snowNow = EntitySnow.AS_BLOCK;
         addPending(blockId(pos) ^ 0x5BD1E995, pos.getX(), pos.getY(), pos.getZ(), RAY_TRACING_WORLD, true);
+        snowNow = 0.0f;
         DevProfiler.kind(null);
         BlockEntity cached = CACHE_CANDIDATES.get(pos);
         if (cached != null) {

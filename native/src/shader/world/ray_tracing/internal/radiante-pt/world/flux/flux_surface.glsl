@@ -80,6 +80,13 @@ mat4 fluxTransform(uint instance) {
     return instance < first ? lastObjToWorldMats.mat[instance] : entityTransforms.objectToWorld[instance - first];
 }
 
+// How much snow lies on what this instance is, 0 to 1 (EntitySnow on the Java side); below 0 what stands in the world as a
+// block and takes the snow of one: a chest, a bed, a sign.
+float fluxSnowOf(uint instance) {
+    uint first = entityTransforms.firstEntity.x;
+    return instance < first ? 0.0 : entityTransforms.objectToWorld[instance - first][0][3];
+}
+
 // What a triangle's corners say, blended where it is met; what is the same all over it, from the first. As loadTriangleMaterial
 // reads them (util/vertex.glsl), without the three written out.
 struct FluxCorners {
@@ -153,6 +160,8 @@ FluxSurface fluxPlaceSurface(FluxHit hit, vec3 direction, float coneRadius) {
     // here not to meet the surface they start on.
     s.position = (stands * vec4(hit.bary.x * p0.pos + hit.bary.y * p1.pos + hit.bary.z * p2.pos, 1.0)).xyz;
     s.flags = corners.flags;
+    float lying = fluxSnowOf(hit.instance);
+    if (lying < 0.0) { s.flags &= ~USE_OVERLAY_BIT; }
     s.mode = getAlphaMode(s.flags);
     s.group = hitGroups.groups[hit.geometry];
     s.vertexGlow = corners.glow;
@@ -314,6 +323,7 @@ FluxSurface fluxPlaceSurface(FluxHit hit, vec3 direction, float coneRadius) {
         }
     }
     fluxLayWeather(s, direction, coneRadius);
+    if (lying > 0.0) { fluxSnowOnBody(s, lying); }
 #endif
     if (fluxIsPortal(s.group)) {
         // Nothing lights it: it shows what is behind it (common/end_portal.glsl).

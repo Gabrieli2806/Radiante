@@ -135,6 +135,8 @@ public class Options {
      * mods draw into the world shows: schematics, selection boxes, waypoint beams, guides.
      */
     public static volatile boolean modOverlays = true;
+    /** Snow settles on animals, monsters and players that stand in the snowfall (EntitySnow). */
+    public static volatile boolean snowOnCreatures = true;
     /** Fireflies at night in forests and swamps, each with a light of its own (Fireflies). */
     public static volatile boolean fireflies = false;
     /** The translucent plate behind text displays (leaderboards, holograms), as Minecraft draws it. */
@@ -322,6 +324,7 @@ public class Options {
         bool("snowOnPaths", () -> snowOnPaths, v -> snowOnPaths = v),
         number("cloudThickness", () -> cloudThickness,
             v -> cloudThickness = Math.max(MIN_CLOUD_THICKNESS, Math.min(MAX_CLOUD_THICKNESS, v))),
+        bool("snowOnCreatures", () -> snowOnCreatures, v -> snowOnCreatures = v),
         bool("fireflies", () -> fireflies, v -> fireflies = v),
         bool("blockOutline", () -> blockOutline, v -> blockOutline = v),
         number("backgroundFrameRate", () -> backgroundFrameRate,
