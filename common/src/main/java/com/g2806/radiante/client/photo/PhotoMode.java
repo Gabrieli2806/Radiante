@@ -586,6 +586,11 @@ public final class PhotoMode {
         long[] stats = Pipeline.sceneStats();
         var window = Minecraft.getInstance().getWindow();
         long needed = (long) window.getWidth() * window.getHeight() * FULL_DETAIL_BYTES >> 20;
+        if (com.g2806.radiante.client.render.RadianteRenderer.isPhone()) {
+            // Its GPU has the phone's own memory and says nothing of how much there is. Android closes the game when it runs out.
+            long free = com.g2806.radiante.client.AndroidSupport.freeMemoryMb();
+            return free < 0 || free > needed + 512L;
+        }
         return stats == null || stats.length < 4 || stats[3] <= 0 || stats[3] - stats[2] > needed;
     }
 
