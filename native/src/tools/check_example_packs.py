@@ -107,7 +107,7 @@ def main():
             # The pack's own files went in as they are: name the public headers in quotes there too.
             check_shaders.quote_public_includes(staged)
             result = subprocess.run([sys.executable, str(TOOLS / "compile_pack.py"), str(staged), "--quiet",
-                                     "--max-size", str(MAX_SIZE), "--glslang", args.glslang],
+                                     "--max-size", str(MAX_SIZE), "--any-tables", "--glslang", args.glslang],
                                     capture_output=True, text=True)
             status, output = result.returncode, (result.stdout + result.stderr).strip()
             if status == 0 and (pack / "hooks" / "wind.glsl").is_file():

@@ -97,6 +97,15 @@ settings no pass uses, and fails when there is one.
   vertex or a light by its address had it. Where a compute pipeline fails, the shader is tried again with its pointers made
   by `OpBitcast` (`gpu/spirv_pointers.hpp`); a `[Build]` line says which form the driver took. On a PC,
   `RADIANTE_POINTER_FORM=refuse` plays such a driver, `1` or `2` picks a form.
+- **Arrays of constants looked up by a number known as it runs** stop the Adreno 830's compiler in some long passes ("relative
+  address offset overflow"): two of eight entries, in LabPBR's metals, closed the game at every start of a Fold 7.
+  Compare one by one instead. `compile_pack.py` refuses a pass with more of them than a phone has compiled (`TABLES_TRIED`).
+- **A shader the driver refuses is tried once more as it is written**, not optimized (`light_grid/resolve.comp` and `motion.comp`
+  need it on the Adreno 740 and 830). Never one of more than 64 KB: the Adreno 830's driver ends the game over those.
+- **A driver may end the game over a shader**, with no error to catch. The renderer leaves the shader's name in
+  `radiante/compiling.txt` while it compiles; after two starts in a row that ended there, `CompileCrashes` leaves ray tracing off and
+  the game says so, until the driver or Radiante changes or the player asks for another try. `RADIANTE_AS_PHONE=1` with
+  `RADIANTE_COMPILE_CRASH=surface.comp` plays it on a PC.
 - **Barriers** take their tracing stages from `gpu::Device::tracingStages()`, never the ray tracing stage by name.
 - **Full screen passes at 2520x1080 cost as much as rays.** The tone curve's histogram and the local tone read one pixel of
   several there (`sampleStep` in `tone_mapping_module.cpp`), and the guides nobody reads are not upscaled.

@@ -29,17 +29,43 @@ float radianteLabPbrRoughness(float red) {
 // _s green at 230 to 237 of 255: one of the metals the format names, by what they reflect at red, green and blue. In order
 // iron, gold, aluminium, chrome, copper, lead, platinum and silver. Anything else: black.
 vec3 radianteMetalF0(int id) {
-    const vec3 refraction[8] = vec3[8](
-        vec3(2.9114, 2.9497, 2.5845), vec3(0.18299, 0.42108, 1.3734), vec3(1.3456, 0.96521, 0.61722),
-        vec3(3.1071, 3.1812, 2.3230), vec3(0.27105, 0.67693, 1.3164), vec3(1.9100, 1.8300, 1.4400),
-        vec3(2.3757, 2.0847, 1.8453), vec3(0.15943, 0.14512, 0.13547));
-    const vec3 absorption[8] = vec3[8](
-        vec3(3.0893, 2.9318, 2.7670), vec3(3.4242, 2.3459, 1.7704), vec3(7.4746, 6.3995, 5.3031),
-        vec3(3.3314, 3.3291, 3.1350), vec3(3.6092, 2.6248, 2.2921), vec3(3.5100, 3.4000, 3.1800),
-        vec3(4.2655, 3.7153, 3.1365), vec3(3.9291, 3.1900, 2.3808));
     if (id < 230 || id > 237) { return vec3(0.0); }
-    vec3 n = refraction[id - 230];
-    vec3 k = absorption[id - 230];
+    // Compared one by one and not looked up in a table: the driver of an Adreno 830 cannot compile a long shader that
+    // indexes an array of constants ("relative address offset overflow").
+    vec3 n = vec3(1.0);
+    vec3 k = vec3(0.0);
+    if (id == 230) { // iron
+        n = vec3(2.9114, 2.9497, 2.5845);
+        k = vec3(3.0893, 2.9318, 2.7670);
+    }
+    if (id == 231) { // gold
+        n = vec3(0.18299, 0.42108, 1.3734);
+        k = vec3(3.4242, 2.3459, 1.7704);
+    }
+    if (id == 232) { // aluminium
+        n = vec3(1.3456, 0.96521, 0.61722);
+        k = vec3(7.4746, 6.3995, 5.3031);
+    }
+    if (id == 233) { // chrome
+        n = vec3(3.1071, 3.1812, 2.3230);
+        k = vec3(3.3314, 3.3291, 3.1350);
+    }
+    if (id == 234) { // copper
+        n = vec3(0.27105, 0.67693, 1.3164);
+        k = vec3(3.6092, 2.6248, 2.2921);
+    }
+    if (id == 235) { // lead
+        n = vec3(1.9100, 1.8300, 1.4400);
+        k = vec3(3.5100, 3.4000, 3.1800);
+    }
+    if (id == 236) { // platinum
+        n = vec3(2.3757, 2.0847, 1.8453);
+        k = vec3(4.2655, 3.7153, 3.1365);
+    }
+    if (id == 237) { // silver
+        n = vec3(0.15943, 0.14512, 0.13547);
+        k = vec3(3.9291, 3.1900, 2.3808);
+    }
     // Fresnel's equations for a conductor, met head on.
     vec3 lost = 4.0 * n;
     vec3 whole = (n + 1.0) * (n + 1.0) + k * k;
