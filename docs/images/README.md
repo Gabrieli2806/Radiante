@@ -8,6 +8,7 @@ Screenshots used by the docs (`docs/en`, `docs/es`), the READMEs and the Radiant
 |---|---|---|
 | `ui/` | Settings screens | PNG |
 | `scenes/` | `hero` (README and site header) and `distant-horizons` | WebP, quality 90 |
+| `android/` | The phone page's: taken on a Galaxy Z Fold 7 at its 2520x1080, in Photo Mode but for `playing` | WebP, quality 92 |
 | `compare/` | Comparisons, one file per variant: `<id>-<variant>.webp` | WebP, quality 90 |
 
 The gallery (`docs/en/gallery.md`, `docs/es/galeria.md`) is eighteen `off` / `on` pairs in `compare/`; the `on` half is

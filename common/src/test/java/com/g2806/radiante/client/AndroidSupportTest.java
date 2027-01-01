@@ -46,4 +46,10 @@ class AndroidSupportTest {
             assertEquals(1, left.count());
         }
     }
+
+    @Test
+    void readsWhatMemoryIsLeft() {
+        assertEquals(4643L, AndroidSupport.freeMemoryMb(java.util.List.of("MemTotal:       11534336 kB", "MemAvailable:    4754432 kB")));
+        assertEquals(-1L, AndroidSupport.freeMemoryMb(java.util.List.of("MemTotal:       11534336 kB")));
+    }
 }
