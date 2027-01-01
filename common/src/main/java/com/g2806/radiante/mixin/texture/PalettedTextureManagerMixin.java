@@ -29,7 +29,7 @@ public abstract class PalettedTextureManagerMixin {
         int width = Math.round(placed.getU(1.0f) * size) - x;
         int height = Math.round(placed.getV(1.0f) * size) - y;
         if (x >= 0 && y >= 0 && width > 0 && height > 0 && x + width <= size && y + height <= size) {
-            TrimPbr.placed(pattern, palette, placed.textureLocation(), size, x, y, width, height);
+            TrimPbr.placed(pattern, palette, placed.textureLocation(), size, size, x, y, width, height);
         }
     }
 

@@ -40,12 +40,14 @@ public final class TrimPbr {
     }
 
     private static final class Sheet {
-        final int size;
+        final int width;
+        final int height;
         final List<Placed> trims = new ArrayList<>();
         boolean changed = true;
 
-        Sheet(int size) {
-            this.size = size;
+        Sheet(int width, int height) {
+            this.width = width;
+            this.height = height;
         }
     }
 
@@ -56,13 +58,13 @@ public final class TrimPbr {
     private TrimPbr() {
     }
 
-    /** A trim was painted onto a sheet of size by size texels, at x and y. */
-    public static synchronized void placed(Identifier pattern, Identifier palette, Identifier sheet, int size, int x,
-        int y, int width, int height) {
+    /** A trim was painted onto a sheet of these many texels, at x and y. */
+    public static synchronized void placed(Identifier pattern, Identifier palette, Identifier sheet, int sheetWidth,
+        int sheetHeight, int x, int y, int width, int height) {
         String path = palette.getPath();
         String material = path.contains("trim/")
             ? path.substring(path.lastIndexOf('/') + 1).replace("_darker", "") : "";
-        Sheet on = SHEETS.computeIfAbsent(sheet, id -> new Sheet(size));
+        Sheet on = SHEETS.computeIfAbsent(sheet, id -> new Sheet(sheetWidth, sheetHeight));
         on.trims.add(new Placed(pattern, material, x, y, width, height));
         on.changed = true;
     }
@@ -99,27 +101,27 @@ public final class TrimPbr {
             armourHasMaps = !resources.listResources("textures/entity/equipment",
                 id -> id.getPath().endsWith("_s.png")).isEmpty();
         }
-        ByteBuffer specular = PbrAtlases.fill(sheet.size, sheet.size, 0);
-        ByteBuffer normal = PbrAtlases.fill(sheet.size, sheet.size, PbrAtlases.NORMAL_DEFAULT);
+        ByteBuffer specular = PbrAtlases.fill(sheet.width, sheet.height, 0);
+        ByteBuffer normal = PbrAtlases.fill(sheet.width, sheet.height, PbrAtlases.NORMAL_DEFAULT);
         try {
             boolean anySpecular = false;
             boolean anyNormal = false;
             for (Placed trim : sheet.trims) {
-                if (copy(resources, trim, "_s", specular, sheet.size)) {
+                if (copy(resources, trim, "_s", specular, sheet.width)) {
                     anySpecular = true;
                 } else if (armourHasMaps && MATERIALS.containsKey(trim.material())) {
                     int[] shine = MATERIALS.get(trim.material());
                     int texel = shine[0] | (shine[1] << 8);
                     for (int y = trim.y(); y < trim.y() + trim.height(); y++) {
                         for (int x = trim.x(); x < trim.x() + trim.width(); x++) {
-                            specular.putInt((y * sheet.size + x) * 4, texel);
+                            specular.putInt((y * sheet.width + x) * 4, texel);
                         }
                     }
                     anySpecular = true;
                 }
-                anyNormal |= copy(resources, trim, "_n", normal, sheet.size);
+                anyNormal |= copy(resources, trim, "_n", normal, sheet.width);
             }
-            EntityPbr.setSheet(location, albedoId, sheet.size, anySpecular ? specular : null,
+            EntityPbr.setSheet(location, albedoId, sheet.width, sheet.height, anySpecular ? specular : null,
                 anyNormal ? normal : null);
         } finally {
             MemoryUtil.memFree(specular);
@@ -128,7 +130,7 @@ public final class TrimPbr {
     }
 
     /** A pack's map for a trim's pattern onto its place on the sheet; false when there is none. */
-    private static boolean copy(ResourceManager resources, Placed trim, String suffix, ByteBuffer target, int size) {
+    private static boolean copy(ResourceManager resources, Placed trim, String suffix, ByteBuffer target, int sheetWidth) {
         Identifier map = Identifier.fromNamespaceAndPath(trim.pattern().getNamespace(),
             "textures/" + trim.pattern().getPath() + suffix + ".png");
         Optional<Resource> resource = resources.getResource(map);
@@ -140,7 +142,7 @@ public final class TrimPbr {
                 for (int x = 0; x < trim.width(); x++) {
                     int texel = image.getPixel(x * image.getWidth() / trim.width(),
                         y * image.getHeight() / trim.height());
-                    target.putInt(((trim.y() + y) * size + trim.x() + x) * 4, PbrAtlases.toRgba(texel));
+                    target.putInt(((trim.y() + y) * sheetWidth + trim.x() + x) * 4, PbrAtlases.toRgba(texel));
                 }
             }
             return true;
