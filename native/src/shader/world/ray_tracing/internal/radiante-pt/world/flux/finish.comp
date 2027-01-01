@@ -55,6 +55,9 @@ void main() {
     float open = 0.5 * ((seen ? s.light.y : 1.0) + clamp(skyUBO.biomeFogHeights.z, 0.0, 1.0));
     fluxAir(direction, isHand == 1 ? 0.0 : airDepth, open,
              fluxAirAcross(pixel), airThrough, airAdded);
+#if VPT_SUN_DUST
+    if (isHand == 0) { airAdded += fluxDust(direction, min(airDepth, volumetricMediumMaxDistance()), fluxAirAcross(pixel)); }
+#endif
     if (view.first < 0.0) {
         // Behind glass the light in the air has its tint (fogGlassTint in pt/pt_fog.glsl).
         airAdded *= mix(view.through, vec3(1.0),

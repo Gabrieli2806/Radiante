@@ -768,6 +768,9 @@
   "screen.radiante.shader_packs.hint": "To add one, drop its .zip here or put it in radiante/%s",
   "screen.radiante.shader_packs.open_folder": "Open Folder",
   "screen.radiante.shader_packs.open_folder.tooltip": "Opens radiante/shaderpacks, where packs go.",
+  "screen.radiante.shader_packs.find": "Find Packs",
+  "screen.radiante.shader_packs.find.tooltip": "Opens the list of shader packs for Radiante in your browser.",
+  "screen.radiante.shader_packs.find.link": "https://github.com/Gabrieli2806/Radiante/blob/HEAD/docs/en/find-shader-packs.md",
   "screen.radiante.shader_packs.refresh": "Refresh",
   "screen.radiante.shader_packs.use": "Use",
   "screen.radiante.shader_packs.use.tooltip": "Switches to the selected pack. The shaders are compiled again.",
@@ -1036,6 +1039,8 @@
   "toast.radiante.pack_check.errors": "%s errors: see the Shader Packs screen or the log",
   "options.radiante.heat_haze": "Heat Haze",
   "options.radiante.heat_haze.tooltip": "The air over lava, fire and campfires shimmers and bends what is behind it. Changing it rebuilds the shaders.",
+  "options.radiante.sun_dust": "Dust in Sunlight",
+  "options.radiante.sun_dust.tooltip": "Fine dust drifts in the sun that falls into caves and dark rooms. Seen best looking towards the light. Needs Volumetric Fog. Changing it rebuilds the shaders.",
   "options.radiante.fireflies": "Fireflies",
   "options.radiante.fireflies.tooltip": "At night, groups of fireflies over the grass and water of forests and swamps, and round firefly bushes. Each lights what is near it."
 }

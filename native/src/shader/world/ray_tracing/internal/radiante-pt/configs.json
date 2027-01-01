@@ -725,6 +725,12 @@
             "define": "VPT_ATMOSPHERE_MIN_VIEW_COS"
         },
         {
+            "name": "render_pipeline.module.ray_tracing.attribute.sun_dust",
+            "type": "bool",
+            "default_value": "render_pipeline.false",
+            "define": "VPT_SUN_DUST"
+        },
+        {
             "name": "render_pipeline.module.ray_tracing.attribute.post_heat_haze",
             "type": "bool",
             "default_value": "render_pipeline.false",

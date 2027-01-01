@@ -549,6 +549,7 @@ abstract class SettingsRows extends SettingsUpscalerRows {
             realisticLookOption(),
             packToggle(RtAttributes.WATER_FOAM_ATTRIBUTE, "options.radiante.water_foam"),
             packToggle(RtAttributes.HEAT_HAZE_ATTRIBUTE, "options.radiante.heat_haze"),
+            packToggle(RtAttributes.SUN_DUST_ATTRIBUTE, "options.radiante.sun_dust"),
             OptionInstance.createBoolean("options.radiante.fireflies", tooltip("options.radiante.fireflies"),
                 staged("fireflies", Options.fireflies), value -> stage("fireflies", value)),
             tunable(Tunable.WATER_RIPPLES, false), seamlessGlassOption());

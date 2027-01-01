@@ -768,6 +768,9 @@
   "screen.radiante.shader_packs.hint": "要添加光影包，将 .zip 拖到此处，或放入 radiante/%s",
   "screen.radiante.shader_packs.open_folder": "打开文件夹",
   "screen.radiante.shader_packs.open_folder.tooltip": "打开存放光影包的 radiante/shaderpacks。",
+  "screen.radiante.shader_packs.find": "查找光影包",
+  "screen.radiante.shader_packs.find.tooltip": "在浏览器中打开适用于 Radiante 的光影包列表。",
+  "screen.radiante.shader_packs.find.link": "https://github.com/Gabrieli2806/Radiante/blob/HEAD/docs/en/find-shader-packs.md",
   "screen.radiante.shader_packs.refresh": "刷新",
   "screen.radiante.shader_packs.use": "使用",
   "screen.radiante.shader_packs.use.tooltip": "切换到所选光影包，着色器将重新编译。",
@@ -1036,6 +1039,8 @@
   "toast.radiante.pack_check.errors": "%s 个错误：见光影包界面或日志",
   "options.radiante.heat_haze": "热浪",
   "options.radiante.heat_haze.tooltip": "熔岩、火焰和营火上方的空气会晃动，使后面的景物扭曲。更改会重新编译着色器。",
+  "options.radiante.sun_dust": "阳光浮尘",
+  "options.radiante.sun_dust.tooltip": "照进洞穴和昏暗房间的阳光中飘浮着细小的灰尘。朝向光源时最明显。需要体积雾。更改会重新编译着色器。",
   "options.radiante.fireflies": "萤火虫",
   "options.radiante.fireflies.tooltip": "夜间，成群的萤火虫出现在森林和沼泽的草地与水面上，以及萤火虫灌木丛周围。每只都会照亮附近的景物。"
 }

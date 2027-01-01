@@ -768,6 +768,9 @@
   "screen.radiante.shader_packs.hint": "Para añadir uno, suelta aquí su .zip o ponlo en radiante/%s",
   "screen.radiante.shader_packs.open_folder": "Abrir carpeta",
   "screen.radiante.shader_packs.open_folder.tooltip": "Abre radiante/shaderpacks, donde van los paquetes.",
+  "screen.radiante.shader_packs.find": "Buscar Paquetes",
+  "screen.radiante.shader_packs.find.tooltip": "Abre en tu navegador la lista de paquetes de shaders para Radiante.",
+  "screen.radiante.shader_packs.find.link": "https://github.com/Gabrieli2806/Radiante/blob/HEAD/docs/es/encontrar-paquetes-de-shaders.md",
   "screen.radiante.shader_packs.refresh": "Actualizar",
   "screen.radiante.shader_packs.use": "Usar",
   "screen.radiante.shader_packs.use.tooltip": "Cambia al paquete elegido. Los shaders se compilan de nuevo.",
@@ -1036,6 +1039,8 @@
   "toast.radiante.pack_check.errors": "%s errores: están en Paquetes de Shaders y en el registro",
   "options.radiante.heat_haze": "Aire Caliente",
   "options.radiante.heat_haze.tooltip": "El aire sobre la lava, el fuego y las fogatas tiembla y deforma lo que hay detrás. Cambiarlo recompila los shaders.",
+  "options.radiante.sun_dust": "Polvo en la Luz",
+  "options.radiante.sun_dust.tooltip": "Un polvo fino flota en el sol que entra en cuevas y habitaciones oscuras. Se ve mejor mirando hacia la luz. Necesita Niebla Volumétrica. Cambiarlo recompila los shaders.",
   "options.radiante.fireflies": "Luciérnagas",
   "options.radiante.fireflies.tooltip": "De noche, grupos de luciérnagas sobre la hierba y el agua de bosques y pantanos, y junto a los arbustos de luciérnagas. Cada una ilumina lo que tiene cerca."
 }

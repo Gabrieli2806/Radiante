@@ -126,6 +126,8 @@ def start(size):
         sys.exit("a client is open already, or was not stopped: live.py stop")
     OUT.mkdir(parents=True, exist_ok=True)
     saves = ROOT / "run-shared/saves"
+    # What is left of it where the last client still held some of its files as it was deleted does not open.
+    shutil.rmtree(saves / WORLD, ignore_errors=True)
     if not (saves / WORLD).exists():
         import gzip
         shutil.copytree(saves / "RadianteProbeTerrain", saves / WORLD, ignore=shutil.ignore_patterns("session.lock"))

@@ -334,5 +334,33 @@
       "/summon armor_stand 3503.7 230 3448.5 {Rotation:[160f,0f],NoGravity:1b,equipment:{head:{id:\"minecraft:netherite_helmet\",components:{\"minecraft:trim\":{material:\"minecraft:emerald\",pattern:\"minecraft:eye\"}}},chest:{id:\"minecraft:netherite_chestplate\",components:{\"minecraft:trim\":{material:\"minecraft:emerald\",pattern:\"minecraft:eye\"}}},legs:{id:\"minecraft:netherite_leggings\",components:{\"minecraft:trim\":{material:\"minecraft:emerald\",pattern:\"minecraft:eye\"}}},feet:{id:\"minecraft:netherite_boots\",components:{\"minecraft:trim\":{material:\"minecraft:emerald\",pattern:\"minecraft:eye\"}}}}}",
       "/summon armor_stand 3505.3 230 3448.5 {Rotation:[160f,0f],NoGravity:1b,equipment:{head:{id:\"minecraft:iron_helmet\",components:{\"minecraft:trim\":{material:\"minecraft:redstone\",pattern:\"minecraft:spire\"}}},chest:{id:\"minecraft:iron_chestplate\",components:{\"minecraft:trim\":{material:\"minecraft:redstone\",pattern:\"minecraft:spire\"}}},legs:{id:\"minecraft:iron_leggings\",components:{\"minecraft:trim\":{material:\"minecraft:redstone\",pattern:\"minecraft:spire\"}}},feet:{id:\"minecraft:iron_boots\",components:{\"minecraft:trim\":{material:\"minecraft:redstone\",pattern:\"minecraft:spire\"}}}}}"
     ]
+  },
+  "dust": {
+    "at": "3402.5 230.4 3409.5 -115 -8",
+    "time": 1900,
+    "packs": "vanilla",
+    "wait": 8,
+    "build": [
+      "/fill 3399 228 3399 3413 239 3413 minecraft:dark_oak_planks hollow",
+      "/fill 3400 228 3400 3412 228 3412 minecraft:stone_bricks",
+      "/fill 3413 234 3403 3413 236 3404 minecraft:air",
+      "/fill 3413 234 3407 3413 236 3408 minecraft:air",
+      "/fill 3409 229 3410 3411 230 3412 minecraft:bookshelf",
+      "/fill 3401 229 3401 3402 229 3402 minecraft:barrel"
+    ]
+  },
+  "dust_side": {
+    "at": "3406.5 230.4 3401.5 -20 -4",
+    "time": 1900,
+    "packs": "vanilla",
+    "wait": 8,
+    "build": [
+      "/fill 3399 228 3399 3413 239 3413 minecraft:dark_oak_planks hollow",
+      "/fill 3400 228 3400 3412 228 3412 minecraft:stone_bricks",
+      "/fill 3413 234 3403 3413 236 3404 minecraft:air",
+      "/fill 3413 234 3407 3413 236 3408 minecraft:air",
+      "/fill 3409 229 3410 3411 230 3412 minecraft:bookshelf",
+      "/fill 3401 229 3401 3402 229 3402 minecraft:barrel"
+    ]
   }
 }

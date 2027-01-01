@@ -65,6 +65,8 @@ public final class RtAttributes {
      * world: sections carry their wind codes only while it is on, so with it off nothing is moved and nothing is refit.
      */
     /** Heat Haze: the air over lava and fire bends what is seen through it (HotAir). */
+    public static final String SUN_DUST_ATTRIBUTE =
+        "render_pipeline.module.ray_tracing.attribute.sun_dust";
     public static final String HEAT_HAZE_ATTRIBUTE =
         "render_pipeline.module.ray_tracing.attribute.post_heat_haze";
     public static final String WIND_ATTRIBUTE = "render_pipeline.module.ray_tracing.attribute.wind";

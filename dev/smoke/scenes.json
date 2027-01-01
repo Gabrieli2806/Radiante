@@ -458,6 +458,50 @@
       ],
       "settle_ticks": 400,
       "min_difference": 0.3
+    },
+    {
+      "name": "sun_dust",
+      "what": "In a dark room, fine specks in the two shafts of sun from the windows, and nowhere else.",
+      "view": [
+        "cmd=/time set 1900",
+        "showcase=5",
+        "cmd=/fill ~-7 ~-1 ~90 ~7 ~10 ~104 dark_oak_planks hollow",
+        "cmd=/fill ~7 ~5 ~94 ~7 ~7 ~95 air",
+        "cmd=/fill ~7 ~5 ~98 ~7 ~7 ~99 air",
+        "cmd=/tp @s ~-3.5 ~1.2 ~100.5 -115 -8"
+      ],
+      "off": [
+        "pipe=attr:render_pipeline.module.ray_tracing.attribute.sun_dust:render_pipeline.false"
+      ],
+      "on": [
+        "pipe=attr:render_pipeline.module.ray_tracing.attribute.sun_dust:render_pipeline.true"
+      ],
+      "settle_ticks": 260,
+      "min_difference": 0.05
+    },
+    {
+      "name": "snow_on_creatures",
+      "what": "Snow on the backs and heads of the cow, the pig and the sheep, in pixels of their own.",
+      "view": [
+        "cmd=/time set 3000",
+        "showcase=5",
+        "cmd=/fill ~-14 ~-1 ~50 ~14 ~-1 ~84 grass_block",
+        "cmd=/fill ~-14 ~ ~50 ~14 ~12 ~84 air",
+        "cmd=/fillbiome ~-14 ~-4 ~50 ~14 ~12 ~84 snowy_plains",
+        "cmd=/weather rain 6000",
+        "cmd=/summon cow ~-2 ~ ~66 {NoAI:1b,Silent:1b,Rotation:[40f,0f]}",
+        "cmd=/summon pig ~0 ~ ~66 {NoAI:1b,Silent:1b,Rotation:[80f,0f]}",
+        "cmd=/summon sheep ~2 ~ ~66 {NoAI:1b,Silent:1b,Rotation:[120f,0f]}",
+        "cmd=/tp @s ~ ~2 ~62 0 25"
+      ],
+      "off": [
+        "opt=snowOnCreatures=false"
+      ],
+      "on": [
+        "opt=snowOnCreatures=true"
+      ],
+      "settle_ticks": 700,
+      "min_difference": 0.1
     }
   ]
 }

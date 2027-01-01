@@ -19,6 +19,9 @@ All notable changes to this project are documented in this file.
 - Automatic Resolution, in Quality: pick a frame rate, and the render resolution goes down where the GPU does not reach it and back up where it does, without the pause a change of mode has. Off by default (#22).
 - Snow settles on animals, monsters and players that stand in the snowfall, on their heads and backs, and is shaken off by a run or a blow. Snow on Creatures, in Extras (#73).
 - Snow lies on chests and the other blocks Minecraft draws as entities, as on any block (#73).
+- Dust in Sunlight, in Extras: fine dust drifts in the shafts of sun in caves and dark rooms. Off by default (#110).
+- For shader pack authors: a hook for the shape of the volumetric clouds (`hooks/cloud_shape.glsl`), one for how the wind moves each kind of plant (`hooks/wind.glsl`), and `radiante/v1/material.glsl`, LabPBR and Bedrock RTX materials in one struct (#107).
+- Find Packs, in Shader Packs, opens the list of packs for Radiante (#107).
 - Heat Haze, in Extras: the air over lava, fire and campfires shimmers and bends what is behind it. Off by default (#109).
 - Fireflies, in Extras: at night, small groups over the grass and water of forests and swamps, and round firefly bushes, each lighting what is near it. Off by default (#108).
 - Frame generation works with HDR Output, in scRGB and in HDR10. Turning one on turned the other off (#27).

@@ -566,6 +566,9 @@ abstract class SettingsChoices extends VersionCompat.DrawnScreen {
                 this.pendingPackToggles.put(attribute, Boolean.TRUE);
             }
         }
+        if (PipelineSettings.supportsShaderPackToggle(RtAttributes.SUN_DUST_ATTRIBUTE)) {
+            this.pendingPackToggles.put(RtAttributes.SUN_DUST_ATTRIBUTE, Boolean.FALSE);
+        }
         if (PipelineSettings.supportsShaderPackToggle(RtAttributes.HEAT_HAZE_ATTRIBUTE)) {
             this.pendingPackToggles.put(RtAttributes.HEAT_HAZE_ATTRIBUTE, Boolean.FALSE);
         }

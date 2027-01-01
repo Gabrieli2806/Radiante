@@ -392,7 +392,7 @@ public class RadianteOptionsScreen extends SettingsRows {
 
     /** The options an option switches off or takes the place of, named under its description. */
     private static final java.util.Map<String, List<String>> AFFECTS = java.util.Map.ofEntries(
-        java.util.Map.entry(O + "volumetric_fog", List.of(O + "volumetric_fog_strength",
+        java.util.Map.entry(O + "volumetric_fog", List.of(O + "volumetric_fog_strength", O + "sun_dust",
             T + "fog_distance", T + "light_shafts", T + "fog_veil_dimming")),
         java.util.Map.entry(O + "motion_blur", List.of(T + "motion_blur_strength")),
         java.util.Map.entry(O + "light_style", List.of(T + "exposure_bias", T + "local_tone_mapping",
@@ -549,7 +549,7 @@ public class RadianteOptionsScreen extends SettingsRows {
         }
         return switch (key.substring(O.length())) {
             // Bedrock's fog volume lights the air's shafts too, but keeps its own fixed reach.
-            case "volumetric_fog_strength", "tunable.light_shafts", "tunable.fog_veil_dimming" -> !fog ? needs(O + "volumetric_fog") : null;
+            case "volumetric_fog_strength", "tunable.light_shafts", "tunable.fog_veil_dimming", "sun_dust" -> !fog ? needs(O + "volumetric_fog") : null;
             case "tunable.fog_distance" -> !fog ? needs(O + "volumetric_fog") : bedrock ? bedrockFogReason : null;
             case "tunable.motion_blur_strength" ->
                 Boolean.TRUE.equals(this.pendingMotionBlur) ? null : needs(O + "motion_blur");
