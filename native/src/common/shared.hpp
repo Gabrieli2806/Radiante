@@ -16,11 +16,10 @@
 #define PI 3.14159265358979323
 #define INV_PI 0.31830988618379067
 #define TWO_PI 6.28318530717958648
-#define INV_TWO_PI 0.15915494309189533
 #define INV_4_PI 0.07957747154594766
 
-// Slots in WorldUBO.packParams: shader pack settings the shaders read live instead of having them compiled in. Radiante
-// PT takes about 60; 256 leaves a pack that extends it room for its own. 4 KB of the world uniform, well inside the
+// Slots in WorldUBO.packParams: shader pack settings the shaders read live instead of having them compiled in. radiante-pt
+// takes about 60; 256 leaves a pack that extends it room for its own. 4 KB of the world uniform, well inside the
 // 16 KB every Vulkan device allows a uniform buffer.
 #define PRISM_PACK_PARAM_COUNT 256
 #define PRISM_WATER_RIPPLE_MAX 16
@@ -227,7 +226,7 @@ namespace Data {
 // Uniform and storage blocks.
 // ---------------------------------------------------------------------------------------------------------------------
 
-// Per-frame state of the world pass. Java writes everything before packParams (736 bytes, BufferProxy.java's
+// Per-frame state of the world. Java writes everything before packParams (736 bytes, BufferProxy.java's
 // WORLD_UBO_SIZE) each frame; the native side fills the fields marked as set natively and packParams before upload.
 // Offsets in the comments are bytes, identical in C++ and std140.
 struct WorldUBO {
@@ -280,15 +279,14 @@ struct WorldUBO {
     T_VEC4 heldLightPos;
     T_VEC4 heldLightColor;
 
-    // Non-zero: where a parallax-carved face meets an outer edge of its block the carved corner is see-through; zero
-    // shows the border's colour instead.
+    // Always 0: nothing uses it, but shader packs know its place.
     T_UINT parallaxTransparentEdges;
     // Player brightness sliders, 1 meaning the shader pack's own values: sun and day sky, moon and night sky, and
     // light-giving blocks (their glow and the light they cast).
     T_FLOAT sunBrightness;
     T_FLOAT moonBrightness;
     T_FLOAT emissionBrightness;
-    // Non-zero lights each texel as a flat tile of its own, the blocky look of pixelated lighting; zero is smooth.
+    // Always 0, as parallaxTransparentEdges.
     T_UINT pixelLighting;
     // Ray reach for terrain in blocks when it has to go past the usual distance (Distant Horizons terrain); else 0.
     T_FLOAT traceDistance;
@@ -300,7 +298,7 @@ struct WorldUBO {
     T_FLOAT heldLightBrightness;
 
     // ---- Mostly set natively (656..703)
-    // Frames rendered so far; picks which half of a ping-pong history (the ReSTIR reservoirs) is read this frame.
+    // Frames rendered so far.
     T_UINT frameCounter;
     // Lights inside emissive entities (dropped items, item frames...), sampled with the block lights: their count and
     // the device address of their buffer, split in two 32-bit halves.
@@ -345,6 +343,9 @@ struct WorldUBO {
     // xyz: where, relative to the camera; w: how many frames ago (255: longer, or none) plus 256 times how many blocks
     // around it that reaches. Light kept from before the change is wrong there (world/flux/flux_change.glsl).
     T_VEC4 lightChanges[4];
+    // The part of the render size images this frame is traced in, from their first corner on (traced_size.hpp): xy in
+    // pixels, zw as a share of them. All of it unless Automatic Resolution made it smaller.
+    T_VEC4 tracedSize;
 };
 
 struct SkyUBO {
@@ -365,7 +366,7 @@ struct SkyUBO {
     T_UINT sunTextureID;
     T_UINT moonTextureID;
     // Night vision strength 0..1, fading out over its last ten seconds like vanilla's. Vanilla applies it through the
-    // lightmap, which a path tracer never reads, so the shaders get it here.
+    // lightmap, which the ray tracer never reads, so the shaders get it here.
     T_FLOAT nightVision;
 
     // Each body's rectangle (u0, v0, u1, v1) in the celestials atlas. Minecraft 26.3 stitches the sun and all eight
@@ -488,6 +489,10 @@ struct SkyUBO {
     // rgb: the light there is even in the shade, linear; w: how far away the world loaded ends, negative for a sky drawn in
     // pixels and not smooth.
     T_VEC4 packSkyShade;
+
+    // ---- Hot air over lava and fire (3536..3551), HotAir on the Java side, for Heat Haze (post_heat_haze.frag). x: the id of
+    // its map of columns, 0 for none; yzw: where the camera is in it, x and z wrapped round its 128 blocks.
+    T_VEC4 hotAir;
 };
 
 // Per-texture lookup from an atlas texture to its PBR companions. specular, normal and rawMer are texture ids,

@@ -1,13 +1,14 @@
 package com.g2806.radiante.client.gui;
 
+import com.g2806.radiante.client.BiomeTour;
+import com.g2806.radiante.client.Showcase;
+import com.g2806.radiante.client.TestWorlds;
 import com.g2806.radiante.client.addon.AddonImpl;
 import com.g2806.radiante.client.addon.AddonRegistry;
-import com.g2806.radiante.client.download.UpscalerDownloads;
 import com.g2806.radiante.client.render.RadianteRenderer;
 import com.g2806.radiante.client.RadianteClient;
 import com.g2806.radiante.client.option.Options;
 import com.g2806.radiante.client.render.FrameGeneration;
-import com.g2806.radiante.client.render.OutputResolution;
 import com.g2806.radiante.client.pipeline.Pipeline;
 import com.g2806.radiante.client.pipeline.PipelineSettings;
 import com.g2806.radiante.client.pipeline.RtAttributes;
@@ -15,7 +16,6 @@ import com.g2806.radiante.client.pipeline.Presets;
 import com.mojang.serialization.Codec;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.network.chat.Component;
 import com.g2806.radiante.client.gui.RadianteOptionsScreen.Category;
@@ -41,13 +41,6 @@ abstract class SettingsRows extends SettingsUpscalerRows {
     /** Rows that act at once and hold no value of their own: never changed, applied or put back. */
     final java.util.Set<OptionInstance<?>> instantRows =
         java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-
-    /** A row that does something about the pipeline chosen: installing, updating or deleting its upscaler. */
-    record Manage(Component label, Component tooltip, Component word, Runnable action, boolean everyday) {
-    }
-
-    /** What there is to do about the chosen pipeline's upscaler, or null. */
-    abstract Manage manageUpscaler();
 
     /** Measures the machine and chooses the settings for it. */
     abstract void startOptimizeGpu();
@@ -164,10 +157,6 @@ abstract class SettingsRows extends SettingsUpscalerRows {
         if (PipelineSettings.supportsVolumetricFog() && this.pendingVolumetricFog == null) {
             this.pendingVolumetricFog = PipelineSettings.isVolumetricFog();
         }
-        if (this.pendingBounces == null && PipelineSettings.getShaderPackValue(RtAttributes.RAY_BOUNCES_ATTRIBUTE) != null) {
-            this.pendingBounces = Math.max(1, Math.min(128,
-                PipelineSettings.getShaderPackInt(RtAttributes.RAY_BOUNCES_ATTRIBUTE, 4)));
-        }
         if (this.pendingParallax == null && PipelineSettings.supportsShaderPackToggle(RtAttributes.PARALLAX_ATTRIBUTE)) {
             this.pendingParallax = PipelineSettings.isShaderPackToggleOn(RtAttributes.PARALLAX_ATTRIBUTE);
         }
@@ -175,12 +164,6 @@ abstract class SettingsRows extends SettingsUpscalerRows {
             && PipelineSettings.supportsShaderPackToggle(RtAttributes.BEDROCK_ATMOSPHERE_ATTRIBUTE)) {
             this.pendingBedrockAtmosphere = PipelineSettings.isShaderPackToggleOn(RtAttributes.BEDROCK_ATMOSPHERE_ATTRIBUTE);
         }
-        if (this.pendingFogSamples == null
-            && PipelineSettings.getShaderPackValue(RtAttributes.VOLUMETRIC_SAMPLES_ATTRIBUTE) != null) {
-            this.pendingFogSamples = Math.max(4, Math.min(32,
-                PipelineSettings.getShaderPackInt(RtAttributes.VOLUMETRIC_SAMPLES_ATTRIBUTE, 16)));
-        }
-
         readTunables();
 
         List<QualityPreset> levels = List.of(QualityPreset.values());
@@ -351,23 +334,14 @@ abstract class SettingsRows extends SettingsUpscalerRows {
                 });
         }
         group("tracing");
-        addRows(tracerOption());
-        if (flux()) {
-            addAdvanced(fluxToggle(RtAttributes.FLUX_FULL_LIGHT_ATTRIBUTE, "options.radiante.flux_full_light"),
-                tunable(Tunable.FLUX_GATHER_RAYS, true), tunable(Tunable.FLUX_CACHE_UPDATES, true),
-                fluxToggle(RtAttributes.FLUX_SHARP_REFLECTIONS_ATTRIBUTE, "options.radiante.flux_sharp_reflections"));
-        }
+        addAdvanced(fluxToggle(RtAttributes.FLUX_FULL_LIGHT_ATTRIBUTE, "options.radiante.flux_full_light"),
+            tunable(Tunable.FLUX_GATHER_RAYS, true), tunable(Tunable.FLUX_CACHE_UPDATES, true),
+            tunable(Tunable.MIRROR_REFLECTIONS, true),
+            fluxToggle(RtAttributes.FLUX_SHARP_REFLECTIONS_ATTRIBUTE, "options.radiante.flux_sharp_reflections"));
         group("upscaling");
-        Manage manage = manageUpscaler();
-        OptionInstance<Boolean> manageRow = manage == null ? null
-            : actionRow(manage.label(), manage.tooltip(), manage.word(), manage.action());
-        OptionInstance<String> dlssVersion = dlssVersionOption();
-        if (dlssVersion != null) {
-            this.instantRows.add(dlssVersion);
-        }
-        addRows(preset, manage != null && manage.everyday() ? manageRow : null, dlssVersion, dlssMode, upscalerModeOption(),
-            renderScaleOption());
-        addAdvanced(manage != null && !manage.everyday() ? manageRow : null, rayReconstructionOption(), outputResolutionOption(), outputScaleOption(),
+        addRows(preset, dlssMode, upscalerModeOption(),
+            renderScaleOption(), automaticResolutionOption());
+        addAdvanced(automaticResolutionLeastOption(), rayReconstructionOption(), outputResolutionOption(), outputScaleOption(),
             tunable(Tunable.FSR_SHARPNESS, false));
         group("frame_generation");
         addRows(frameGeneration, reflex);
@@ -468,7 +442,6 @@ abstract class SettingsRows extends SettingsUpscalerRows {
                     refreshQualityLater();
                 }),
             packToggle(RtAttributes.ADAPTIVE_LIGHT_GRID_ATTRIBUTE, "options.radiante.adaptive_light_grid"),
-            restirOption(), restirGiOption(),
             OptionInstance.createBoolean("options.radiante.glowing_pixel_light",
                 tooltip("options.radiante.glowing_pixel_light"),
                 staged("glowingPixelLight", Options.glowingPixelLight), value -> stage("glowingPixelLight", value)),
@@ -480,7 +453,7 @@ abstract class SettingsRows extends SettingsUpscalerRows {
                 (caption, value) -> Component.translatable("options.radiante.blocks_value", caption, value),
                 new OptionInstance.IntRange(8, 256, false), this.pendingEntityLightReach,
                 value -> this.pendingEntityLightReach = value),
-            tunable(Tunable.TRANSLUCENCY, false));
+            tunable(Tunable.LAMP_GLOW, false), tunable(Tunable.TRANSLUCENCY, false));
     }
 
     private void addSkyOptions(OptionInstance<String> clouds) {
@@ -503,7 +476,6 @@ abstract class SettingsRows extends SettingsUpscalerRows {
             staged("cloudThickness", Options.cloudThickness), value -> stage("cloudThickness", value));
         OptionInstance<Boolean> volumetricFog = null;
         OptionInstance<Integer> volumetricStrength = null;
-        OptionInstance<Boolean> fogStyle = null;
         if (PipelineSettings.supportsVolumetricFog()) {
             volumetricFog = OptionInstance.createBoolean("options.radiante.volumetric_fog",
                 OptionInstance.cachedConstantTooltip(Component.translatable("options.radiante.volumetric_fog.tooltip")),
@@ -511,16 +483,6 @@ abstract class SettingsRows extends SettingsUpscalerRows {
                     this.pendingVolumetricFog = value;
                     refreshQualityLater();
                 });
-            // Bedrock's fog is always its froxel volume: the style is only a choice with Bedrock's fog off.
-            if (PipelineSettings.supportsShaderPackToggle(RtAttributes.FROXEL_FOG_ATTRIBUTE) && !bedrockFog()) {
-                if (this.pendingFroxelFog == null) {
-                    this.pendingFroxelFog = PipelineSettings.isShaderPackToggleOn(RtAttributes.FROXEL_FOG_ATTRIBUTE);
-                }
-                fogStyle = OptionInstance.createBoolean("options.radiante.fog_style", tooltip("options.radiante.fog_style"),
-                    (caption, value) -> Component.translatable(value ? "options.radiante.fog_style.froxel"
-                        : "options.radiante.fog_style.march"),
-                    this.pendingFroxelFog, value -> this.pendingFroxelFog = value);
-            }
             volumetricStrength = brightnessSlider("options.radiante.volumetric_fog_strength",
                 staged("volumetricFogStrength", Options.volumetricFogStrength), value -> stage("volumetricFogStrength", value));
         }
@@ -550,7 +512,7 @@ abstract class SettingsRows extends SettingsUpscalerRows {
             tunable(Tunable.CLOUD_QUALITY, false));
         group("fog");
         addRows(volumetricFog, volumetricStrength);
-        addAdvanced(fogStyle, tunable(Tunable.FOG_DISTANCE, false),
+        addAdvanced(tunable(Tunable.FOG_DISTANCE, false),
             tunable(Tunable.LIGHT_SHAFTS, false), tunable(Tunable.FOG_VEIL_DIMMING, false),
             tunable(Tunable.AERIAL_PERSPECTIVE, false), tunable(Tunable.AERIAL_PERSPECTIVE_START, false));
     }
@@ -568,6 +530,9 @@ abstract class SettingsRows extends SettingsUpscalerRows {
             OptionInstance.createBoolean("options.radiante.snow_accumulation",
                 tooltip("options.radiante.snow_accumulation"), staged("snowAccumulation", Options.snowAccumulation),
                 value -> stage("snowAccumulation", value)),
+            OptionInstance.createBoolean("options.radiante.snow_on_creatures",
+                tooltip("options.radiante.snow_on_creatures"), staged("snowOnCreatures", Options.snowOnCreatures),
+                value -> stage("snowOnCreatures", value)),
             tunable(Tunable.SNOW_FROST, false),
             packToggle(RtAttributes.WIND_ATTRIBUTE, "options.radiante.wind"), tunable(Tunable.WIND_STRENGTH, false),
             tunable(Tunable.LIGHTNING_FLASH, false));
@@ -583,6 +548,10 @@ abstract class SettingsRows extends SettingsUpscalerRows {
                 this.pendingBiomeAmbiance, value -> this.pendingBiomeAmbiance = value),
             realisticLookOption(),
             packToggle(RtAttributes.WATER_FOAM_ATTRIBUTE, "options.radiante.water_foam"),
+            packToggle(RtAttributes.HEAT_HAZE_ATTRIBUTE, "options.radiante.heat_haze"),
+            packToggle(RtAttributes.SUN_DUST_ATTRIBUTE, "options.radiante.sun_dust"),
+            OptionInstance.createBoolean("options.radiante.fireflies", tooltip("options.radiante.fireflies"),
+                staged("fireflies", Options.fireflies), value -> stage("fireflies", value)),
             tunable(Tunable.WATER_RIPPLES, false), seamlessGlassOption());
         addAdvanced(
             new OptionInstance<>("options.radiante.biome_ambiance_strength",
@@ -769,22 +738,12 @@ abstract class SettingsRows extends SettingsUpscalerRows {
     }
 
     private void addPerformanceOptions() {
-        OptionInstance<Integer> bounces = this.pendingBounces == null ? null
-            : slider("options.radiante.ray_bounces", 1, 128, this.pendingBounces, value -> {
-                this.pendingBounces = value;
-                refreshQualityLater();
-            });
         OptionInstance<Boolean> parallax = this.pendingParallax == null ? null
             : OptionInstance.createBoolean("options.radiante.parallax", tooltip("options.radiante.parallax"),
                 this.pendingParallax, value -> {
                     this.pendingParallax = value;
                     refreshQualityLater();
                 });
-        OptionInstance<Integer> fogSamples = this.pendingFogSamples == null || !PipelineSettings.supportsVolumetricFog() ? null
-            : slider("options.radiante.volumetric_fog_samples", 4, 32, this.pendingFogSamples, value -> {
-                this.pendingFogSamples = value;
-                refreshQualityLater();
-            });
         OptionInstance<Integer> backgroundFrameRate = new OptionInstance<Integer>("options.radiante.background_frame_rate",
             SettingsRows.<Integer>tooltip("options.radiante.background_frame_rate"),
             (caption, value) -> value == 0 ? Component.translatable("options.generic_value", caption,
@@ -796,17 +755,10 @@ abstract class SettingsRows extends SettingsUpscalerRows {
                 staged("phoneStaysCool", Options.phoneStaysCool), value -> stage("phoneStaysCool", value));
         addRows(phoneStaysCool, parallax, textureDetailOption(), backgroundFrameRate);
         group("materials");
-        addAdvanced(tunable(Tunable.PARALLAX_DEPTH, false),
-            OptionInstance.createBoolean("options.radiante.parallax_transparent_edges",
-                tooltip("options.radiante.parallax_transparent_edges"),
-                staged("parallaxTransparentEdges", Options.parallaxTransparentEdges),
-                value -> stage("parallaxTransparentEdges", value)));
+        addAdvanced(tunable(Tunable.PARALLAX_DEPTH, false));
         addAdvanced(packToggle(RtAttributes.BEDROCK_MATERIALS_ATTRIBUTE, "options.radiante.bedrock_materials"));
         group("tracing");
-        addAdvanced(bounces, tunable(Tunable.MIRROR_BOUNCES, false), tunable(Tunable.MIRROR_SMOOTHNESS, false),
-            packToggle(RtAttributes.CACHE_DEEP_BOUNCES_ATTRIBUTE, "options.radiante.cache_deep_bounces"),
-            packToggle(RtAttributes.TRANSPARENT_CHECKERBOARD_ATTRIBUTE, "options.radiante.transparent_checkerboard"),
-            fogSamples);
+        addAdvanced(tunable(Tunable.MIRROR_SMOOTHNESS, false));
         group("world");
         addAdvanced(
             OptionInstance.createBoolean("options.radiante.chunk_building_auto",
@@ -883,13 +835,84 @@ abstract class SettingsRows extends SettingsUpscalerRows {
                 onClose();
             }),
             actionRow("options.radiante.open_logs", () -> VersionCompat.openFolder(
-                this.minecraft.gameDirectory.toPath().resolve("logs"))),
+                this.minecraft.gameDirectory.toPath().resolve("logs"))));
+        group("pack_tools");
+        addRows(actionRow("options.radiante.pack_check", () -> PackCheck.start(this.minecraft)),
+            actionRow("options.radiante.pack_reload", () -> PackCheck.reload(this.minecraft)),
             actionRow("options.radiante.open_shader_packs", () -> {
                 java.nio.file.Path folder = com.g2806.radiante.client.pipeline.ShaderPackLibrary.folder();
                 if (folder != null) {
                     VersionCompat.openFolder(folder);
                 }
             }));
+        group("test_worlds");
+        addTestWorlds();
+    }
+
+    /** What was picked last, kept while the game runs: the screen is made anew each time it opens. */
+    private static int testRoom = 1;
+    private static String testBiome = "";
+
+    /**
+     * On the title screen, the worlds made for looking at the renderer. Inside one of them, what there is to do in it.
+     * In any other world they are there in grey (RadianteOptionsScreen.blockedReason): nothing is built in it.
+     */
+    private void addTestWorlds() {
+        TestWorlds.Kind kind = TestWorlds.current(this.minecraft);
+        if (kind == null) {
+            addRows(testWorldRow("options.radiante.test_rooms", TestWorlds.Kind.ROOMS),
+                testWorldRow("options.radiante.test_blocks", TestWorlds.Kind.BLOCKS),
+                testWorldRow("options.radiante.test_biomes", TestWorlds.Kind.BIOMES));
+            return;
+        }
+        if (kind == TestWorlds.Kind.ROOMS) {
+            String key = "options.radiante.test_room";
+            addRows(picker(key, java.util.stream.IntStream.rangeClosed(1, Showcase.ROOMS).boxed().toList(),
+                    com.mojang.serialization.Codec.INT, testRoom,
+                    room -> Component.translatable(key + ".value." + room), room -> testRoom = room),
+                actionRow("options.radiante.test_room_go", () -> {
+                    onClose();
+                    Showcase.visit(this.minecraft, testRoom);
+                }));
+        }
+        if (kind == TestWorlds.Kind.BIOMES) {
+            List<String> biomes = BiomeTour.names(this.minecraft);
+            if (!biomes.isEmpty()) {
+                // Another dimension has biomes of its own.
+                testBiome = biomes.contains(testBiome) ? testBiome : biomes.get(0);
+                addRows(picker("options.radiante.test_biome", biomes, com.mojang.serialization.Codec.STRING, testBiome,
+                        BiomeTour::title, biome -> testBiome = biome),
+                    actionRow("options.radiante.test_biome_go", () -> {
+                        onClose();
+                        BiomeTour.visit(this.minecraft, testBiome);
+                    }));
+            }
+        }
+        if (kind != TestWorlds.Kind.BIOMES) {
+            addRows(actionRow("options.radiante.test_rebuild", () -> {
+                onClose();
+                TestWorlds.rebuild(this.minecraft);
+            }));
+        }
+    }
+
+    private OptionInstance<Boolean> testWorldRow(String key, TestWorlds.Kind kind) {
+        return actionRow(key, () -> {
+            if (this.minecraft.level == null) {
+                onClose();
+                TestWorlds.open(this.minecraft, kind);
+            }
+        });
+    }
+
+    /** A choice for the row under it: no setting, so it is neither applied nor put back. */
+    private <T> OptionInstance<T> picker(String key, List<T> values, com.mojang.serialization.Codec<T> codec, T current,
+        java.util.function.Function<T, Component> name, java.util.function.Consumer<T> pick) {
+        OptionInstance<T> row = new OptionInstance<>(key, SettingsRows.<T>tooltip(key),
+            (caption, value) -> Component.empty().append(caption).append(": ").append(name.apply(value)),
+            new OptionInstance.Enum<>(values, codec), current, pick::accept);
+        this.instantRows.add(row);
+        return row;
     }
 
     /** The picker of debug views: off, and the ones the pack in use lists, its own among them. */
@@ -923,16 +946,6 @@ abstract class SettingsRows extends SettingsUpscalerRows {
         Component word = Component.translatable(key + ".action");
         OptionInstance<Boolean> row = OptionInstance.createBoolean(key, tooltip(key), (caption, value) -> word, false,
             value -> action.run());
-        this.instantRows.add(row);
-        return row;
-    }
-
-    /** The same with a name that is not a plain key (it takes values), its description and the action's name given. */
-    private OptionInstance<Boolean> actionRow(Component name, Component description, Component word, Runnable action) {
-        OptionInstance<Boolean> row = OptionInstance.createBoolean("radiante.manage",
-            description == null ? OptionInstance.noTooltip() : OptionInstance.cachedConstantTooltip(description),
-            (caption, value) -> word, false, value -> action.run());
-        ((com.g2806.radiante.mixin.gui.OptionInstanceAccessor) (Object) row).radiante$setCaption(name);
         this.instantRows.add(row);
         return row;
     }

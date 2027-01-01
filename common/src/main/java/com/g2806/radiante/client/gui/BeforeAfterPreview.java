@@ -156,17 +156,6 @@ public final class BeforeAfterPreview {
         return offCapturePending;
     }
 
-    /**
-     * Captures the current un-applied world frame as "Before" on the next rendered frame, then runs {@code onCaptured}
-     * on the client thread so staged changes apply only after the baseline is taken.
-     */
-    public static void captureBeforeAndThen(Runnable onCaptured) {
-        beforeIsOff = false;
-        afterBaselineCallback = onCaptured;
-        baselineRequested = true;
-        waitFrames = 0;
-    }
-
     /** Ends the settings session and frees the snapshot texture. */
     public static void onSessionClose() {
         setActive(false);
@@ -292,10 +281,6 @@ public final class BeforeAfterPreview {
 
     public static boolean isActive() {
         return active;
-    }
-
-    public static boolean wasHudHiddenBeforeCompare() {
-        return hudWasHidden;
     }
 
     public static void setActive(boolean enabled) {

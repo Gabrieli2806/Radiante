@@ -15,12 +15,10 @@ class DeviceLocalImage;
 class DescriptorTable;
 class GraphicsPipeline;
 class ComputePipeline;
-class RayTracingPipeline;
 class RenderPass;
 class Framebuffer;
 class Buffer;
 class Image;
-class SBT;
 class Fence;
 
 class CommandPool : public SharedObject<CommandPool> {
@@ -133,19 +131,10 @@ class CommandBuffer : public SharedObject<CommandBuffer> {
     std::shared_ptr<CommandBuffer> bindDescriptorTable(std::shared_ptr<DescriptorTable> descriptorTable,
                                                        VkPipelineBindPoint bindPoint);
     std::shared_ptr<CommandBuffer> bindGraphicsPipeline(std::shared_ptr<GraphicsPipeline> pipeline);
-    std::shared_ptr<CommandBuffer> bindRTPipeline(std::shared_ptr<RayTracingPipeline> pipeline);
     std::shared_ptr<CommandBuffer> bindComputePipeline(std::shared_ptr<ComputePipeline> pipeline);
     std::shared_ptr<CommandBuffer> bindVertexBuffers(std::shared_ptr<DeviceLocalBuffer> buffer);
-    std::shared_ptr<CommandBuffer> bindIndexBuffer(std::shared_ptr<DeviceLocalBuffer> buffer,
-                                                   VkIndexType indexType = VK_INDEX_TYPE_UINT32);
     std::shared_ptr<CommandBuffer>
     draw(uint32_t vertexCount, uint32_t instanceCount, uint32_t firstVertex = 0, uint32_t firstInstance = 0);
-    std::shared_ptr<CommandBuffer> drawIndexed(uint32_t indexCount,
-                                               uint32_t instanceCount,
-                                               uint32_t firstIndex = 0,
-                                               int32_t vertexOffset = 0,
-                                               uint32_t firstInstance = 0);
-    std::shared_ptr<CommandBuffer> raytracing(std::shared_ptr<SBT> sbt, uint32_t width, uint32_t height, uint32_t depth);
 
     void submitMainQueueIndividual(std::shared_ptr<Device> device, std::shared_ptr<Fence> fence = nullptr);
 

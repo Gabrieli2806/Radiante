@@ -16,7 +16,7 @@ const float GLOW_OUTLINE_RADIANCE = 2.0;
 
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 size = imageSize(outputImage);
+    ivec2 size = fluxSize();
     if (any(greaterThanEqual(pixel, size))) { return; }
     fluxLoadFrame();
     FluxView view = fluxLoadView(pixel);
@@ -34,7 +34,7 @@ void main() {
         if (!ownColours) {
             direct = fluxSunlight(pixel, size, s, view.travelled);
             gathered = fluxSoftShare(s, -direction) * fluxSoftLight(pixel, s);
-            // Bedrock's ambient (world/main/main_compose.glsl): night vision, and a faint floor in the dark.
+            // Bedrock's ambient: night vision, and a faint floor in the dark.
             if (lightMeter.bedrockMeter.w == 1.0) {
                 float darkFloor = clamp(0.25 * lightMeter.bedrockMeter.x - 2.5, 0.0, 1.0) * 0.05;
                 float level = skyUBO.nightVision * (1.0 - darkFloor) + darkFloor;
@@ -55,6 +55,9 @@ void main() {
     float open = 0.5 * ((seen ? s.light.y : 1.0) + clamp(skyUBO.biomeFogHeights.z, 0.0, 1.0));
     fluxAir(direction, isHand == 1 ? 0.0 : airDepth, open,
              fluxAirAcross(pixel), airThrough, airAdded);
+#if VPT_SUN_DUST
+    if (isHand == 0) { airAdded += fluxDust(direction, min(airDepth, volumetricMediumMaxDistance()), fluxAirAcross(pixel)); }
+#endif
     if (view.first < 0.0) {
         // Behind glass the light in the air has its tint (fogGlassTint in pt/pt_fog.glsl).
         airAdded *= mix(view.through, vec3(1.0),

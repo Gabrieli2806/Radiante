@@ -5,10 +5,10 @@
 // cyan away from it, so looking into the light the shafts and the glow are pink and the rest of the air a cool cyan;
 // it is thicker in the dusk and night looks and in rain. The sun's shafts through leaves and windows are its god rays.
 //
-// This hook is only called for Radiante's own air (pt/pt_volumetric.glsl, and the froxel fog without Bedrock's fog
+// This hook is only called for Radiante's own air (the volumetric fog without Bedrock's fog
 // volume), so the pack turns Bedrock Volumetric Fog off by default in configs.json and raises Light Shafts; the
 // player can turn it back on, and the haze is then gone. In the froxel fog the extinction it adds also makes block
-// lights glow in the air (pt/pt_froxel.glsl scatters them by the air's extinction), so the neon lights get halos.
+// lights glow in the air, so the neon lights get halos.
 #ifndef NEON_HAZE
 #    define NEON_HAZE 0.35
 #endif

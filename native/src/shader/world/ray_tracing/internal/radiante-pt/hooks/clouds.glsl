@@ -4,7 +4,7 @@
 // Hook point (shader packs that extend radiante-pt replace this file). Part of the pack interface: the signature
 // stays as it is within radiante-pt@1.
 //
-// A pack's own cloud layer, called in the overworld miss shader after rain has greyed the sky and after the sun and
+// A pack's own cloud layer, called where a ray reaches the Overworld sky, after rain has greyed the sky and after the sun and
 // moon discs and their halos are added, so the clouds cover them and stay in rain. Rays that bounce off the world and
 // reach the sky go through here too, as through hookSky. The sky behind becomes sky * transmittance + radiance; the
 // stars drawn later where the camera looks are dimmed by the transmittance as well.

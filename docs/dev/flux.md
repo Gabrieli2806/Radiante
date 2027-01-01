@@ -2,30 +2,30 @@
 
 # Radiante Flux: design
 
-**Status: built, and the default of a new install** since 2026-12-29; PT is deprecated and stays as a choice. It was tried on
-Windows with an RTX 5070; Ray Tracer, in Quality, chooses. This page is the design it was built to, so parts of it still read as a plan. Open: an
-Ultra tier of its own, and everything under [Platforms](#platforms) but Windows on NVIDIA.
+**Status: built, and Radiante's only ray tracer.** It took the place of Radiante PT, a path tracer on ray tracing pipelines that was
+the default before 1.5.0 and was removed after it. "PT" below is that one: this page is the design Flux was built to and the
+measurements that decided it, so parts of it still read as a plan. Open: an Ultra tier of its own, and everything under
+[Platforms](#platforms) but Windows on NVIDIA.
 
 ## The goal
 
 One tracer that runs from a phone to the fastest PC. A slow GPU gets the same light with fewer rays and pixels. A fast one
-spends what is left on things Radiante PT cannot afford in play.
+spends what is left on things a path tracer could not afford in play.
 
-| | Radiante PT (today) | Radiante Flux |
+| | Radiante PT (removed) | Radiante Flux |
 |---|---|---|
 | Traces with | Ray tracing pipelines | Ray queries in compute passes |
 | Runs on | PCs with ray tracing pipelines | Any GPU with ray queries, those PCs included |
-| Light after the first bounce | Paths, ended early by SHaRC | One ray, then a cache in the world |
-| Cleaned by | Ray Reconstruction or NRD | Its own passes; Ray Reconstruction as an option |
-| Role once Flux is done | Photo Mode and the reference pictures | Play |
+| Light after the first bounce | Paths, ended early by a hash grid of radiance (SHaRC) | One ray, then a cache in the world |
+| Cleaned by | Ray Reconstruction or NRD | Its own passes, or Ray Reconstruction |
 
-Both run on PrismRT, which is kept: acceleration structures, materials, textures, light grid, upscalers, frame generation,
-HDR. Flux is a frame, not an engine.
+It runs on PrismRT: acceleration structures, materials, textures, light grid, upscalers, frame generation, HDR. Flux is a
+frame, not an engine.
 
 ### Rules
 
 1. **Light converges to one answer.** What a place looks like once settled depends on the world, not on where the camera
-   has been. Today it does ([Known faults](#known-faults-of-todays-frame)).
+   has been. At first it did ([Known faults](#known-faults-of-the-first-frame)).
 2. **Tiers change how much, never what.** Every tier runs the same passes on the same data. A tier has fewer rays, a coarser
    grid or a pass left out, so a fix for one is a fix for all.
 3. **What a GPU can do is asked, never guessed** from its name or its system.
@@ -48,7 +48,7 @@ Performance. Error of the large-area light against an unfiltered Photo Mode refe
 
 Only this GPU and one phone (Adreno 830) were measured. **AMD, Intel and older RTX cards are unknown.**
 
-### Known faults of today's frame
+### Known faults of the first frame
 
 | Fault | What is known |
 |---|---|
@@ -63,7 +63,7 @@ Only this GPU and one phone (Adreno 830) were measured. **AMD, Intel and older R
 
 ```mermaid
 flowchart TD
-    S[Scene: acceleration structures, materials, light grid. Shared with PT] --> V
+    S[Scene: acceleration structures, materials, light grid] --> V
     V[1 Visibility: camera ray, what it passes through, the surface] --> D
     V --> G
     C[(Face cache: light on the world's faces)]
@@ -75,32 +75,21 @@ flowchart TD
     R{5 Reconstruct} -->|own passes| F
     R -->|Ray Reconstruction| F
     A[Air, water, clouds] --> F
-    F[6 Compose] --> P[Upscaler, tone mapping, post. Shared with PT]
+    F[6 Compose] --> P[Upscaler, tone mapping, post]
 ```
 
 Each box is a group of small passes that leave their result in named images. A group can be replaced alone, and its result
 looked at alone with a debug view.
 
-### Choosing the tracer
-
-Today the device decides: `gpu::Device::tracing()` is `RayQuery` or `Pipeline` for the whole process, and a PC gets the
-phone's frame only by pretending with `RADIANTE_NO_RT_PIPELINE`. That one answer also turns on what is for *phones*: the
-traced size held down (`holdToPhone`), the shorter lists of settings, no opacity micromaps, the old pipeline dropped before
-the new one is built, PT's passes erased from the pack. These are four questions, and get four answers:
+### What decides what a GPU gets
 
 | Question | Answered by |
 |---|---|
-| What can this GPU do? | `gpu::Capabilities`: ray query, ray tracing pipeline, micromaps, descriptor sets, 16 bit types |
-| Which tracer draws? | `Tracer { PT, FLUX }`, part of the pipeline's description (`Pipeline.java`, the blueprint), stored in `pipeline.yaml` |
-| How much does it do? | The [tier](#tiers) |
-| Is this a device that heats up or has little memory? | `DeviceClass { DESKTOP, MOBILE }`: heat, held size, order of rebuild |
+| Can this GPU run it? | `tracingSupport` (`gpu/physical_device.cpp`): acceleration structures, ray queries, buffer device addresses, seven descriptor sets |
+| How much does it do? | The settings, which quality levels and `AutoTune` choose ([tiers](#tiers)) |
+| Is this a device that heats up or has little memory? | `TracingSupport::Phone`: heat, held size, order of rebuild |
 
-What both tracers share is built so that either can read it; changing tracer is a pipeline rebuild like any other. In
-`configs.json`, `"ray_query"` becomes a frame with a name, `"frames": {"flux": {...}}`, and choosing one no longer erases the
-other. The old key is still read, as a pack may carry it.
-
-Presets no longer have the denoiser in their name for Flux: it runs with DLSS, FSR, XeSS or GSR 2, whichever the GPU has.
-The experiment has shown that DLSS super resolution takes Flux's outputs as they are.
+It runs with DLSS, FSR, XeSS or GSR 2, whichever the GPU has.
 
 ### The face cache
 
@@ -145,7 +134,7 @@ scenes before the gate.
 ### Cleaning up
 
 **Ray Reconstruction** is the default where DLSS has it; Flux's own passes clean everywhere else, and where it is turned off. It wants unfiltered light and guides Flux does not fill (diffuse and specular albedo,
-the mirror ray's length), so it is a variant of the passes `settle` and `smooth` and of `surface`'s outputs. NRD is not used by Flux.
+the mirror ray's length), so it is a variant of the passes `settle` and `smooth` and of `surface`'s outputs.
 
 What smooths must not lose light. `smooth.comp` measures how far apart two cells are by the brighter of them: by its own
 light a dim cell turned away one that had found the window, and a room lit by a window lost half its light. A pixel that is
@@ -201,33 +190,15 @@ instructions, is only compiled for the tiers that have it. `check_shaders.py` co
 
 GPUs without ray queries stay unsupported.
 
-## Everything there is today
+## What it does of what PT did
 
-Flux becomes the default only when nothing a player uses is lost. Of Radiante PT's 111 settings 46 do nothing in the phone's
-frame (`FluxSettings.java`):
-
-| Group | Settings | Plan |
-|---|---|---|
-| Volumetric clouds | 20 | The same settings, in a pass of their own from Medium up |
-| Air and water (distant haze, shafts, caustics, ripples, scattering) | 10 | The same settings. Haze and ripples in every tier |
-| Surfaces (parallax, Bedrock's Fresnel and tints, sampling, mirror roughness) | 7 | The same settings; parallax from Medium |
-| How PT shares out its rays (bounces, ReSTIR, checkerboard, hand samples, NRD's signals) | 9 | They mean nothing here. Still there with PT; with Flux the tier takes their place |
-
-| Feature | Plan |
-|---|---|
-| DLSS, FSR, XeSS, GSR 2, output resolution, HDR | Shared modules. DLSS and GSR 2 tried with Flux; FSR 3, XeSS and HDR not |
-| Frame generation | Shared; needs Flux's depth and motion only. Not tried |
-| Photo Mode | PT where the GPU has it. Elsewhere Flux gathers over time, saved with a note that it is not the reference |
-| Bedrock packs, LabPBR, Distant Horizons, Litematica and other mods | Same scene data. Each needs a look in game. Of Distant Horizons, `fluxTrace` hides what stands where the near terrain is built, as `default.rahit` does for PT (`common/lod_coverage.glsl`) |
-| Vivecraft | **Open.** Histories and the cache's requests are per view, and rebuilding drops the old frame first today. A view needs histories of its own; the cache is shared by both eyes |
-| Shared settings codes, profiles | A code says which tracer it is for. Old ones mean PT |
-| Debug views | `debug.comp` draws PT's, but for those of what Flux does not do (`FluxSettings.NO_DEBUG_VIEWS`). One for the cache is still to come |
-
-Nothing in these tables is dropped without the owner's word.
+All of it but three things, which went with PT when the owner chose to keep one tracer (2026-12-31): the settings that shared
+out its rays (bounces, ReSTIR, checkerboard, hand samples), Photo Mode's reference picture (many paths a pixel with no
+denoiser), and packs that replaced its own files or brought a ray tracing pipeline.
 
 ### Shader packs
 
-Flux reaches 13 of the 23 hook files of `radiante-pt@1` (by its includes; no pack has been looked at in it). The other ten, and where they go:
+Flux calls every hook of `radiante-pt@1`. Ten of them had to find a place in it:
 
 | Hook | Where in Flux |
 |---|---|
@@ -236,11 +207,13 @@ Flux reaches 13 of the 23 hook files of `radiante-pt@1` (by its includes; no pac
 | `cloud_shadow.glsl` | `sun`, and the sun ray of a cache update |
 | `water_waves.glsl`, `water_surface.glsl`, `underwater_fog.glsl` | `through.comp` |
 | `glass_frost.glsl` | `through.comp` |
+| `cloud_shape.glsl` | `clouds.comp`, `cloud_shade.comp` |
+| `wind.glsl` | The wind pass, before anything is traced, and `motion.comp` |
 | `ray_origins.glsl` | Every pass that starts a ray from a surface |
 
-The signatures stay as they are, so packs keep working with both tracers. A hook that changes light must also change what the
-cache keeps, or a pack's look would end at the first bounce. A pack that replaces files only PT reads is drawn by PT
-(`ShaderPackLibrary.hasFluxFrame`), unless it names the feature `flux`. `check_example_packs.py` compiles every example against both frames.
+The signatures stay as they are, so packs keep working. A hook that changes light must also change what the
+cache keeps, or a pack's look would end at the first bounce. A pack that replaces files only PT read is drawn without them and
+the player is told so (`ShaderPackLibrary`), unless it names the feature `flux`.
 
 ## Platforms
 
@@ -258,7 +231,7 @@ A platform counts as supported when the gallery and a 30 minute session have run
 
 - **Small shaders.** A mistake by a driver's compiler is contained in one pass, a cold compile takes seconds instead of
   minutes, and a lost device names the pass (`RADIANTE_GPU_CHECKPOINTS`).
-- **A chain to fall back on:** the chosen tier, then the one below, then PT where the GPU has it, then Minecraft's own
+- **A chain to fall back on:** the chosen settings, then the defaults, then Minecraft's own
   picture, each with its reason in the log and on screen.
 - **Bounds in the shader**, not in the driver: every loop has a fixed end, every index is clamped, and light that is not
   finite is dropped before it reaches a history or the cache, where it would stay.
@@ -273,7 +246,7 @@ was needed, and none shows in a single screenshot: film a still view (`burst=`) 
 - **History marks** (the alpha of the specular albedo guide, read by `world/upscaler/bias_mask.comp`): 0.8 favours this frame,
   1 drops the history. Only a flame may drop it. Flux wrote 1 for whatever is thin, animated or behind smoke, and all of that
   trembled in a frame's bare noise.
-- **Wind:** foliage has no last positions, its motion is worked out (`common/wind_motion.glsl`, for both tracers). Without it
+- **Wind:** foliage has no last positions, its motion is worked out (`common/wind_motion.glsl`). Without it
   swaying leaves were said to stand still.
 - **Light kept in cells** (the fog's grid, the face cache) cannot be cleaned by an upscaler, which sees a patch and not grain.
   Their rays go by a sequence that covers the cell evenly from look to look, never by `rand`, even with Ray Reconstruction,

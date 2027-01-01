@@ -11,6 +11,7 @@ of each biome, are in [Extras](extras.md).
 
 **Volumetric fog.** Fog off and on at sunrise.
 
+<!-- compare -->
 | Off | On |
 |---|---|
 | ![Off](../../images/compare/volumetric-fog-off.webp) | ![On](../../images/compare/volumetric-fog-on.webp) |
@@ -38,8 +39,7 @@ Defaults are radiante-pt's, the Bedrock RTX look ([bedrock-rtx.md](../bedrock-rt
 | **Vanilla Sun/Moon Rotation** | On / Off | On | Keeps the sun and moon squares lined up with their path as in vanilla, instead of turning as they cross the sky. |
 | **Resource Pack Skies** | On / Off | On | Shows the sky a resource pack draws, usually a server's, wherever it differs from Minecraft's own: overhead, in reflections and in the light. Off keeps Radiante's sky everywhere. |
 | **Volumetric Fog** | On / Off | On | Ray marches the air: sunlight and moonlight scatter in it, and trees and terrain cast light shafts through it. Costs noticeably more GPU time than the plain haze. By default it is Bedrock's own fog volume. |
-| **Fog Style** | Froxel · Radiante | Froxel | Froxel: a 3D grid of light fixed to the world around the camera, lit cell by cell and kept across frames, so the fog holds still while you look around; sharper shafts, block lights glow in the fog, and it costs less. Radiante: each pixel marches the air itself; follows every surface exactly but costs more. Hidden while Bedrock Volumetric Fog (Advanced, on by default) fogs the air with its own volume. |
-| **Volumetric Fog Strength** | 0% – 400% | 60% | How thick the air that shows sunbeams and light shafts is. No effect on performance — only the sample count (in [Performance](performance.md)) does. |
+| **Volumetric Fog Strength** | 0% – 400% | 60% | How thick the air that shows sunbeams and light shafts is. No effect on performance. |
 | **Fog Distance** | 48 – 192 blocks | 128 | How far volumetric fog and light shafts reach. |
 | **Water Waves** | 0% – 400% | 100% | How rough the water surface is. 0% is a flat, mirror-like surface. |
 | **Water Murkiness** | 0% – 400% | 15% | How quickly the view fades out underwater. Lower is clearer, and lets more light and colour reach the bottom. 100% is Bedrock's full extinction. |
@@ -56,7 +56,7 @@ With **Advanced** on, the Sun & Moon Path group sets the sky's path by hand. Eve
 follows it at once, without a rebuild: the sky and its glow, shadows, clouds, fog and light shafts, water and the
 Bedrock RTX lighting.
 
-| Control | Range | Default | What it does |
+| Control | Range / Values | Default | What it does |
 |---|---|---|---|
 | **Sun Path Tilt** | -45° – 45° | 0° | How far the sun's path leans from straight overhead: positive south, negative north. The sun still rises and sets at the same times. Tilted is 10°. |
 | **Sun Path Rotation** | -180° – 180° | 0° | Turns the path around the sky; positive turns it clockwise seen from above, moving sunrise from the east towards the south. |

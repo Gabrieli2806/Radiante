@@ -2,7 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 
 // The light meter: it reads the light on the surfaces seen in the middle of each of 16 by 16 cells, as the PC's does
-// (world/main/main_light_meter.glsl, there part of the ray generation). One invocation a cell, and one more for what it notes
+// (world/main/main_light_meter.glsl). One invocation a cell, and one more for what it notes
 // once a frame.
 #include "world/flux/flux_pass.glsl"
 #include "world/flux/flux_surface.glsl"
@@ -11,7 +11,7 @@
 #include "world/flux/flux_lit.glsl"
 
 void main() {
-    ivec2 size = imageSize(outputImage);
+    ivec2 size = fluxSize();
     ivec2 meterCell = max(size / 16, ivec2(1));
     ivec2 index = ivec2(gl_GlobalInvocationID.xy);
     bool once = index == ivec2(16, 0); // the pixel at the corner stands for the frame

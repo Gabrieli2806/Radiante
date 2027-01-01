@@ -11,6 +11,13 @@
 const int FLUX_AIR_SLICES = 16;
 const int FLUX_AIR_CELL = 12;
 
+#ifndef VPT_SUN_DUST
+#    define VPT_SUN_DUST 0
+#endif
+const float DUST_REACH = 20.0;
+const float DUST_STRENGTH = 2.4;
+const float DUST_SWIRL = 0.25;
+
 // The share of a cell in the sun, coloured by the glass it came through; a: over how many looks. This frame's slices and
 // last frame's, by turns.
 #ifdef FLUX_AIR_LIGHT_READ
@@ -25,7 +32,7 @@ layout(set = 5, binding = 60, rgba16f) uniform FLUX_AIR_LIGHT_ACCESS image3D flu
 #endif
 
 // With the camera under water the grid holds the sun in that: shafts through the waves (Underwater Light Rays; waterGodRays
-// in pt/pt_volumetric.glsl), as far as those reach.
+//), as far as those reach.
 const float FLUX_WATER_SHAFTS = 48.0;
 bool fluxAirWet() {
     return worldUBO.skyType == 1 && skyUBO.cameraSubmersionType == 1 && skyUBO.hasBlindnessOrDarkness == 0 &&
@@ -36,7 +43,8 @@ bool fluxAirLit() {
                              VPT_VOLUMETRIC_LIGHT_MODE != 0 && fogVolumeHasMedium());
 }
 float fluxAirReach() { return fluxAirWet() ? FLUX_WATER_SHAFTS : fogVolumeReach(); }
-ivec2 fluxAirCells() { return (imageSize(outputImage) + FLUX_AIR_CELL - 1) / FLUX_AIR_CELL; }
+ivec2 fluxAirCellsBefore() { return (fluxSizeBefore() + FLUX_AIR_CELL - 1) / FLUX_AIR_CELL; }
+ivec2 fluxAirCells() { return (fluxSize() + FLUX_AIR_CELL - 1) / FLUX_AIR_CELL; }
 int fluxAirTurn(uint frame) { return int(frame & 1u) * FLUX_AIR_SLICES; }
 
 // How far off a share of the grid's depth is, and back: the slices lie close together near the camera (fogMarchDistance).
@@ -80,7 +88,7 @@ vec2 fluxAirAcross(ivec2 pixel) {
 }
 
 // The air's own haze over the distance (aerialPerspective in common/biome_haze.glsl): far land fades towards the sky behind
-// it, in every fog mode, as at the end of world/main/main_fog.glsl.
+// it, in every fog mode.
 void fluxDistance(vec3 direction, float distance, inout vec3 through, inout vec3 added) {
     if (VPT_AERIAL_PERSPECTIVE <= 0.0 || distance >= INF_DISTANCE) { return; }
     // Radiante's own air, with Bedrock's fog off, hazes the distance already.
@@ -118,7 +126,6 @@ void fluxAir(vec3 direction, float distance, float open, vec2 across, out vec3 t
     bool sky = distance >= INF_DISTANCE;
     float fogDensity = 2.0 / max(worldUBO.fogEnd - worldUBO.fogStart, 0.01);
     if (skyUBO.hasBlindnessOrDarkness > 0) {
-        // As world/main/main_fog.glsl has it.
         float reach = 1.0 - 0.5 * skyUBO.fogControls.y;
         float from = worldUBO.fogStart * reach;
         float to = worldUBO.fogEnd * reach;
@@ -217,6 +224,63 @@ void fluxAir(vec3 direction, float distance, float open, vec2 across, out vec3 t
     }
     if (worldUBO.skyType == 1) { fluxDistance(direction, distance, through, added); }
 }
+
+#if VPT_SUN_DUST
+float dustNoise(vec3 at) {
+    ivec3 cell = ivec3(floor(at));
+    vec3 part = at - vec3(cell);
+    part = part * part * (3.0 - 2.0 * part);
+    vec4 near, far;
+    [[dont_unroll]] for (int i = 0; i < 4; i++) {
+        uvec3 corner = uvec3(cell + ivec3(i & 1, i >> 1, 0) + 65536);
+        near[i] = float(xxhash32(corner) >> 8u) / 16777216.0;
+        far[i] = float(xxhash32(corner + uvec3(0u, 0u, 1u)) >> 8u) / 16777216.0;
+    }
+    vec4 across = mix(near, far, part.z);
+    return mix(mix(across.x, across.y, part.x), mix(across.z, across.w, part.x), part.y);
+}
+
+// Dust in the sun that falls into a cave or a dark room: a fine grain in the light of the air, which drifts. Laid where most
+// of that light is along the way, so that it stays in the shaft; spread over the whole way the grains would even out. Seen
+// towards the sun above all, as dust throws the light on forwards, and only with the camera out of the open: by day, outside,
+// the air is bright all round it.
+vec3 fluxDust(vec3 direction, float distance, vec2 across) {
+    float gloom = 1.0 - smoothstep(0.25, 0.75, clamp(skyUBO.biomeFogHeights.z, 0.0, 1.0));
+    if (gloom <= 0.0 || worldUBO.skyType != 1 || VPT_VOLUMETRIC_LIGHT_MODE == 0 || fluxAirWet() || !fogVolumeHasMedium()) {
+        return vec3(0.0);
+    }
+    float reach = fluxAirReach();
+    float last = min(distance, DUST_REACH);
+    vec3 before = vec3(0.0);
+    vec3 light = vec3(0.0);
+    vec2 where = vec2(0.0);
+    [[dont_unroll]] for (int slice = 0; slice < FLUX_AIR_SLICES; slice++) {
+        float start = fluxAirDistance(float(slice) / float(FLUX_AIR_SLICES), reach);
+        if (start >= last) { break; }
+        float end = fluxAirDistance(float(slice + 1) / float(FLUX_AIR_SLICES), reach);
+        vec3 sum = textureLod(fluxAirTexture, vec3(across, (float(slice) + 0.5) / float(2 * FLUX_AIR_SLICES)), 0.0).rgb;
+        float share = min((last - start) / (end - start), 1.0);
+        vec3 here = max(sum - before, vec3(0.0)) * share;
+        before = sum;
+        light += here;
+        where += vec2(0.5 * (start + min(end, last)), 1.0) * luminance709(here);
+    }
+    if (where.y <= 1e-7) { return vec3(0.0); }
+    float at = where.x / where.y;
+    vec3 place = vec3(fract(worldUBO.cameraPos.xyz / 1024.0) * 1024.0) + direction * at;
+    float time = worldUBO.windTime;
+    place += vec3(sin(time * 0.11), -time * 0.03 + 0.2 * sin(time * 0.17), cos(time * 0.13)) * 0.35;
+    // Specks a fortieth of a block across, few of them, and faint swirls a block wide that carry them.
+    float swirl = dustNoise(place * 1.7 + 3.0);
+    float speck = dustNoise(place * 38.0) * 0.55 + dustNoise(place * 21.0 + 7.0) * 0.45;
+    float grain = smoothstep(0.68, 0.86, speck) * (0.4 + 1.2 * swirl) + DUST_SWIRL * max(swirl - 0.45, 0.0);
+    // Close to the eye a grain would be a blur as large as a hand, and far off it is smaller than a pixel.
+    grain *= smoothstep(0.6, 1.5, at) * (1.0 - smoothstep(0.6 * DUST_REACH, DUST_REACH, at));
+    float towards = max(dot(direction, g_sunDirection), 0.0);
+    return light * (gloom * grain * mix(0.25, 1.0, towards * towards) * DUST_STRENGTH);
+}
+#endif
+
 #endif // FLUX_AIR_READ
 
 #endif // VPT_FLUX_AIR_GLSL

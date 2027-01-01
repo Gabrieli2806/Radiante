@@ -1,5 +1,6 @@
 #include "prism/render/hdr_output.hpp"
 
+#include "prism/render/framegen/native_frame_generation.hpp"
 #include "prism/render/modules/world/tone_mapping/tone_mapping_module.hpp"
 #include "prism/render/pipeline.hpp"
 #include "prism/render/render_framework.hpp"
@@ -37,7 +38,7 @@ struct ComposeConstants {
     int32_t scaled; // the world was upscaled to Minecraft's image from a lower output resolution
     int32_t calibration;
     float testLevel; // scRGB units
-    float padding;   // the rectangles are vec4s, aligned to 16 bytes
+    int32_t hdr10;   // written for an HDR10 window, not an scRGB one
     glm::vec4 rectA;
     glm::vec4 rectB;
 };
@@ -230,15 +231,20 @@ bool HdrOutput::prepare(uint32_t width, uint32_t height) {
         }
     }
 
-    if (composed_ == nullptr || composed_->width() != width || composed_->height() != height) {
-        gpu::ImageDesc desc;
-        desc.width = width;
-        desc.height = height;
-        desc.format = VK_FORMAT_R16G16B16A16_SFLOAT;
-        desc.usage = VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
-        composed_ = gpu::DeviceLocalImage::create(device_, vma_, desc);
-    }
+    fit(composed_, width, height, VK_FORMAT_R16G16B16A16_SFLOAT);
     return true;
+}
+
+void HdrOutput::fit(std::shared_ptr<gpu::DeviceLocalImage> &image, uint32_t width, uint32_t height, VkFormat format) {
+    if (sameSize(image, width, height) && image->vkFormat() == format) return;
+    gpu::ImageDesc desc;
+    desc.width = width;
+    desc.height = height;
+    desc.format = format;
+    // Written here, copied to the window, and read by frame generation.
+    desc.usage = VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+                 VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    image = gpu::DeviceLocalImage::create(device_, vma_, desc);
 }
 
 bool HdrOutput::recordComposeDispatch(VkCommandBuffer commands,
@@ -251,11 +257,17 @@ bool HdrOutput::recordComposeDispatch(VkCommandBuffer commands,
                                       float peakNits,
                                       bool flipY,
                                       bool debugView,
-                                      bool consumeWorldFrame) {
+                                      Target target) {
     if (commands == VK_NULL_HANDLE || width == 0 || height == 0) return false;
     if (!prepare(width, height)) return false;
-    const std::shared_ptr<gpu::ExternalImage> minecraft = minecraftView(minecraftImage, minecraftFormat, width, height);
+    const bool worldOnly = target == Target::World;
+    if (worldOnly && (!worldFresh_ || !sameSize(world_.fused, width, height))) return false;
+    // What Minecraft shows; without what it drew over the world, that is the world as it was fused into it.
+    std::shared_ptr<gpu::Image> minecraft = world_.fused;
+    if (!worldOnly) minecraft = minecraftView(minecraftImage, minecraftFormat, width, height);
     if (minecraft == nullptr) return false;
+    if (worldOnly) fit(composedWorld_, width, height, VK_FORMAT_R16G16B16A16_SFLOAT);
+    const std::shared_ptr<gpu::DeviceLocalImage> &into = worldOnly ? composedWorld_ : composed_;
 
     const uint32_t outputWidth = world_.output != nullptr ? world_.output->width() : 0;
     const uint32_t outputHeight = world_.output != nullptr ? world_.output->height() : 0;
@@ -264,7 +276,7 @@ bool HdrOutput::recordComposeDispatch(VkCommandBuffer commands,
                             sameSize(world_.mapped, outputWidth, outputHeight) &&
                             sameSize(world_.output, outputWidth, outputHeight);
     const bool scaled = worldValid && (outputWidth != width || outputHeight != height);
-    if (consumeWorldFrame) worldFresh_ = false;
+    if (target == Target::Window) worldFresh_ = false;
     const std::array<gpu::DeviceLocalImage *, 3> worldImages = {world_.fused.get(), world_.mapped.get(),
                                                                 world_.output.get()};
 
@@ -285,11 +297,15 @@ bool HdrOutput::recordComposeDispatch(VkCommandBuffer commands,
                                              VK_ACCESS_2_SHADER_READ_BIT);
         restore[restoreCount++] = {image, layout};
     };
-    readInGeneral(minecraftImage, minecraftLayout);
+    if (worldOnly) {
+        readInGeneral(world_.fused->vkImage(), world_.fused->state().layout);
+    } else {
+        readInGeneral(minecraftImage, minecraftLayout);
+    }
     if (worldValid) {
         for (gpu::DeviceLocalImage *image : worldImages) readInGeneral(image->vkImage(), image->state().layout);
     }
-    before[beforeCount++] = layoutChange(composed_->vkImage(), VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
+    before[beforeCount++] = layoutChange(into->vkImage(), VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
                                          ANY_STAGE, ANY_ACCESS, COMPUTE, VK_ACCESS_2_SHADER_WRITE_BIT);
     VkMemoryBarrier2 written{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
     written.srcStageMask = ANY_STAGE;
@@ -301,13 +317,13 @@ bool HdrOutput::recordComposeDispatch(VkCommandBuffer commands,
     const std::shared_ptr<gpu::DescriptorTable> &table = tables_[nextTable_];
     nextTable_ = (nextTable_ + 1) % TABLE_RING;
     const auto worldOrMinecraft = [&](const std::shared_ptr<gpu::DeviceLocalImage> &image) {
-        return worldValid ? std::shared_ptr<gpu::Image>(image) : std::shared_ptr<gpu::Image>(minecraft);
+        return worldValid ? std::shared_ptr<gpu::Image>(image) : minecraft;
     };
     table->bindSamplerImage(sampler_, minecraft, VK_IMAGE_LAYOUT_GENERAL, 0, 0, 0);
     table->bindSamplerImage(sampler_, worldOrMinecraft(world_.fused), VK_IMAGE_LAYOUT_GENERAL, 0, 1, 0);
     table->bindSamplerImage(sampler_, worldOrMinecraft(world_.mapped), VK_IMAGE_LAYOUT_GENERAL, 0, 2, 0);
     table->bindSamplerImage(sampler_, worldOrMinecraft(world_.output), VK_IMAGE_LAYOUT_GENERAL, 0, 3, 0);
-    table->bindImage(composed_, VK_IMAGE_LAYOUT_GENERAL, 0, 4);
+    table->bindImage(into, VK_IMAGE_LAYOUT_GENERAL, 0, 4);
 
     const float clampedPaperWhite = std::clamp(paperWhiteNits, 40.0f, 1000.0f);
     const ComposeConstants constants{
@@ -318,7 +334,7 @@ bool HdrOutput::recordComposeDispatch(VkCommandBuffer commands,
         .scaled = scaled ? 1 : 0,
         .calibration = calibration_.mode,
         .testLevel = peakNits / 80.0f,
-        .padding = 0.0f,
+        .hdr10 = target != Target::Preview && hdr10_.load(std::memory_order_relaxed) ? 1 : 0,
         .rectA = inImage(calibration_.rectA, flipY),
         .rectB = inImage(calibration_.rectB, flipY),
     };
@@ -333,7 +349,7 @@ bool HdrOutput::recordComposeDispatch(VkCommandBuffer commands,
     std::array<VkImageMemoryBarrier2, 5> after{};
     size_t afterCount = 0;
     after[afterCount++] =
-        layoutChange(composed_->vkImage(), VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, COMPUTE,
+        layoutChange(into->vkImage(), VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, COMPUTE,
                      VK_ACCESS_2_SHADER_WRITE_BIT, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
     for (size_t i = 0; i < restoreCount; i++) {
         after[afterCount++] = layoutChange(restore[i].image, VK_IMAGE_LAYOUT_GENERAL, restore[i].layout, COMPUTE,
@@ -341,7 +357,7 @@ bool HdrOutput::recordComposeDispatch(VkCommandBuffer commands,
     }
     recordBarriers(commands, nullptr, after.data(), afterCount);
 
-    composed_->imageLayout() = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    into->imageLayout() = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
     if (worldValid) {
         for (gpu::DeviceLocalImage *image : worldImages) {
             const VkImageLayout layout = image->state().layout;
@@ -363,16 +379,26 @@ bool HdrOutput::compose(VkCommandBuffer commands,
                         float paperWhiteNits,
                         float peakNits,
                         bool flipY,
-                        bool debugView) {
+                        bool debugView,
+                        bool generate) {
     std::scoped_lock lock(mutex_);
+    // Before the window's own, which uses the world frame up. Not under the calibration screen, whose marks must stay
+    // where they are and as bright as they are.
+    const bool worldComposed = generate && calibration_.mode == 0 &&
+                               recordComposeDispatch(commands, minecraftImage, minecraftLayout, minecraftFormat, width,
+                                                     height, paperWhiteNits, peakNits, flipY, debugView, Target::World);
     // The tone mapping extends its highlights for HDR only while this composes them: had the set up failed and the
     // picture fallen back to SDR, the HDR curve went on and the SDR screen showed its highlights clipped.
     if (!recordComposeDispatch(commands, minecraftImage, minecraftLayout, minecraftFormat, width, height,
-                               paperWhiteNits, peakNits, flipY, debugView, /*consumeWorldFrame=*/true)) {
+                               paperWhiteNits, peakNits, flipY, debugView, Target::Window)) {
         setTarget(false, paperWhiteNits, peakNits);
         return false;
     }
     setTarget(true, paperWhiteNits, peakNits);
+    if (worldComposed && generateFrames(commands, width, height, swapchainImage, swapchainWidth, swapchainHeight,
+                                        std::max(peakNits, paperWhiteNits), flipY)) {
+        return true;
+    }
 
     const int32_t blitWidth = static_cast<int32_t>(std::min(width, swapchainWidth));
     const int32_t blitHeight = static_cast<int32_t>(std::min(height, swapchainHeight));
@@ -382,9 +408,54 @@ bool HdrOutput::compose(VkCommandBuffer commands,
     blit.srcOffsets[1] = {blitWidth, flipY ? 0 : blitHeight, 1};
     blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
     blit.dstOffsets[1] = {blitWidth, blitHeight, 1};
-    vkCmdBlitImage(commands, composed_->vkImage(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, swapchainImage,
+    vkCmdBlitImage(commands, composed_->vkImage(), composed_->imageLayout(), swapchainImage,
                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_NEAREST);
     return true;
+}
+
+bool HdrOutput::generateFrames(VkCommandBuffer commands,
+                               uint32_t width,
+                               uint32_t height,
+                               VkImage swapchainImage,
+                               uint32_t swapchainWidth,
+                               uint32_t swapchainHeight,
+                               float peakNits,
+                               bool flipY) {
+    using framegen::ColorCoding;
+    using framegen::NativeFrameGeneration;
+    const bool hdr10 = hdr10_.load(std::memory_order_relaxed);
+    std::shared_ptr<gpu::DeviceLocalImage> picture = composed_;
+    if (hdr10) {
+        // The curve's codes in ten bits, as the window has them: in floats the backends would take them for light.
+        fit(composedHdr10_, width, height, VK_FORMAT_A2B10G10R10_UNORM_PACK32);
+        const VkImageMemoryBarrier2 written =
+            layoutChange(composedHdr10_->vkImage(), VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                         ANY_STAGE, ANY_ACCESS, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+        recordBarriers(commands, nullptr, &written, 1);
+        VkImageBlit whole{};
+        whole.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        whole.srcOffsets[1] = {static_cast<int32_t>(width), static_cast<int32_t>(height), 1};
+        whole.dstSubresource = whole.srcSubresource;
+        whole.dstOffsets[1] = whole.srcOffsets[1];
+        vkCmdBlitImage(commands, composed_->vkImage(), composed_->imageLayout(), composedHdr10_->vkImage(),
+                       VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &whole, VK_FILTER_NEAREST);
+        composedHdr10_->imageLayout() = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+        picture = composedHdr10_;
+    }
+    const VkImageMemoryBarrier2 ready =
+        layoutChange(picture->vkImage(), picture->imageLayout(), VK_IMAGE_LAYOUT_GENERAL,
+                     VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, ANY_STAGE, ANY_ACCESS);
+    recordBarriers(commands, nullptr, &ready, 1);
+    picture->imageLayout() = VK_IMAGE_LAYOUT_GENERAL;
+
+    const NativeFrameGeneration::HdrPicture hdr{
+        .world = composedWorld_.get(),
+        .coding = hdr10 ? ColorCoding::Hdr10 : ColorCoding::ScRgb,
+        .peakNits = peakNits,
+    };
+    return NativeFrameGeneration::instance().evaluateAndBlit(commands, picture->vkImage(), picture->vkFormat(), width,
+                                                             height, swapchainImage, swapchainWidth, swapchainHeight,
+                                                             flipY, &hdr);
 }
 
 void HdrOutput::capturePreview(VkCommandBuffer commands,
@@ -400,7 +471,7 @@ void HdrOutput::capturePreview(VkCommandBuffer commands,
                                std::string path) {
     std::scoped_lock lock(mutex_);
     if (!recordComposeDispatch(commands, minecraftImage, minecraftLayout, minecraftFormat, width, height,
-                               paperWhiteNits, peakNits, flipY, debugView, /*consumeWorldFrame=*/false)) {
+                               paperWhiteNits, peakNits, flipY, debugView, Target::Preview)) {
         hdrErr() << "could not record HDR preview capture for " << path << std::endl;
         return;
     }
@@ -523,6 +594,8 @@ void HdrOutput::release() {
     world_ = WorldFrame{};
     worldFresh_ = false;
     composed_ = nullptr;
+    composedWorld_ = nullptr;
+    composedHdr10_ = nullptr;
     sampler_ = nullptr;
     pipeline_ = nullptr;
     tables_.clear();

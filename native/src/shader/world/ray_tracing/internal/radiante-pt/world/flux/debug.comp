@@ -1,9 +1,8 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
 
-// The debug view chosen (common/debug_view.glsl), as debug/debug_view.comp fills it from the path tracer's images: here from
-// what the passes of Flux's frame leave each other. Runs only while a view is chosen. The views of what Flux does not do (the
-// counts of rays, SHaRC) are not offered with it: FluxSettings.java, NO_DEBUG_VIEWS.
+// The debug view chosen (common/debug_view.glsl), from what the passes of the frame leave each other. Runs only while a view is
+// chosen.
 #include "world/flux/flux_pass.glsl"
 #include "world/flux/flux_surface.glsl"
 #include "world/flux/flux_light.glsl"
@@ -19,7 +18,6 @@
 
 layout(set = 5, binding = RADIANTE_DEBUG_VIEW_STORAGE_BINDING, rgba16f) uniform writeonly image2D radianteDebugViewImage;
 
-// As in debug/debug_view.comp.
 vec3 debugLight(vec3 light) {
     light = max(light, vec3(0.0));
     return radianteDebugDisplay(light / (1.0 + light));
@@ -27,7 +25,7 @@ vec3 debugLight(vec3 light) {
 
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 size = imageSize(outputImage);
+    ivec2 size = fluxSize();
     if (any(greaterThanEqual(pixel, size)) || any(greaterThanEqual(pixel, imageSize(radianteDebugViewImage)))) { return; }
     fluxLoadFrame();
     FluxView view = fluxLoadView(pixel);

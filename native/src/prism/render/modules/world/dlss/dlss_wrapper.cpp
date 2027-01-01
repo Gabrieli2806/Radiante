@@ -295,6 +295,15 @@ NVSDK_NGX_Result NgxContext::init(const NgxInitInfo &initInfo) {
 
     NVSDK_NGX_FeatureCommonInfo featureInfo = {};
     featureInfo.LoggingInfo.MinimumLoggingLevel = initInfo.loggingLevel;
+    // RADIANTE_NGX_LOG: what NVIDIA's libraries say goes to the game's log. They name what they refuse, where the
+    // result alone only says that something was refused.
+    if (std::getenv("RADIANTE_NGX_LOG") != nullptr) {
+        featureInfo.LoggingInfo.MinimumLoggingLevel = NVSDK_NGX_LOGGING_LEVEL_VERBOSE;
+        featureInfo.LoggingInfo.DisableOtherLoggingSinks = true;
+        featureInfo.LoggingInfo.LoggingCallback = [](const char *message, NVSDK_NGX_Logging_Level, NVSDK_NGX_Feature) {
+            radiante::out() << "[NGX] " << message << std::flush;
+        };
+    }
     featureInfo.PathListInfo.Path = searchPathList_.data();
     featureInfo.PathListInfo.Length = static_cast<unsigned int>(searchPathList_.size());
 
@@ -463,10 +472,10 @@ NVSDK_NGX_Result NgxContext::queryDlssFrameGenerationAvailable() {
 }
 
 uint32_t NgxContext::queryDlssFrameGenerationMaxFrames() {
-    if (ngxParams_ == nullptr) return 1;
+    if (ngxParams_ == nullptr) return 0;
     unsigned int maxFrames = 0;
     const NVSDK_NGX_Result maxRead = ngxParams_->Get(NVSDK_NGX_DLSSG_Parameter_MultiFrameCountMax, &maxFrames);
-    return NVSDK_NGX_FAILED(maxRead) || maxFrames == 0 ? 1u : maxFrames;
+    return NVSDK_NGX_FAILED(maxRead) ? 0u : maxFrames;
 }
 
 NVSDK_NGX_Parameter *NgxContext::parameters() {
@@ -567,10 +576,6 @@ void DlssRR::setResource(DlssResource resourceId, std::shared_ptr<gpu::DeviceLoc
         image == nullptr ? NVSDK_NGX_Resource_VK{} : resourceFor(*image, resourceId == RESOURCE_COLOR_OUT);
 }
 
-void DlssRR::resetResource(DlssResource resourceId) {
-    resources_[resourceId] = {};
-}
-
 NVSDK_NGX_Resource_VK *DlssRR::bound(DlssResource resourceId) {
     NVSDK_NGX_Resource_VK &resource = resources_[resourceId];
     return resource.Resource.ImageViewInfo.ImageView != VK_NULL_HANDLE ? &resource : nullptr;
@@ -581,7 +586,8 @@ NVSDK_NGX_Result DlssRR::denoise(std::shared_ptr<gpu::CommandBuffer> cmdBuffer,
                                  glm::vec2 jitter,
                                  const glm::mat4 &modelView,
                                  const glm::mat4 &projection,
-                                 bool reset) {
+                                 bool reset,
+                                 float motionScale) {
     if (!ready() || cmdBuffer == nullptr) return NVSDK_NGX_Result_FAIL_NotInitialized;
 
     NVSDK_NGX_VK_DLSSD_Eval_Params eval = {};
@@ -600,8 +606,8 @@ NVSDK_NGX_Result DlssRR::denoise(std::shared_ptr<gpu::CommandBuffer> cmdBuffer,
     // NGX counts the jitter with the opposite sign.
     eval.InJitterOffsetX = -jitter.x;
     eval.InJitterOffsetY = -jitter.y;
-    eval.InMVScaleX = 1.0f;
-    eval.InMVScaleY = 1.0f;
+    eval.InMVScaleX = motionScale;
+    eval.InMVScaleY = motionScale;
     eval.InRenderSubrectDimensions.Width = renderSize.x;
     eval.InRenderSubrectDimensions.Height = renderSize.y;
 
@@ -652,10 +658,6 @@ void DlssSR::setResource(DlssResource resourceId, std::shared_ptr<gpu::DeviceLoc
     assert(ready());
     resources_[resourceId] =
         image == nullptr ? NVSDK_NGX_Resource_VK{} : resourceFor(*image, resourceId == RESOURCE_COLOR_OUT);
-}
-
-void DlssSR::resetResource(DlssResource resourceId) {
-    resources_[resourceId] = {};
 }
 
 NVSDK_NGX_Resource_VK *DlssSR::bound(DlssResource resourceId) {

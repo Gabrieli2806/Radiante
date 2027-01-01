@@ -83,43 +83,75 @@
       }
     },
     {
-      "id": "download-offer",
-      "file": "ui/download-offer.png",
-      "alt": {
-        "en": "First-start offer to download DLSS",
-        "es": "Oferta de descargar DLSS en el primer inicio"
-      }
-    },
-    {
-      "id": "pipeline-install",
-      "file": "ui/pipeline-install.png",
-      "alt": {
-        "en": "Upscaler selector showing (Install) and the Install row",
-        "es": "Selector de escalador con (Instalar) y la fila para instalarlo"
-      }
-    },
-    {
-      "id": "download-progress",
-      "file": "ui/download-progress.png",
-      "alt": {
-        "en": "DLSS download with a progress bar",
-        "es": "Descarga de DLSS con barra de progreso"
-      }
-    },
-    {
-      "id": "download-restart",
-      "file": "ui/download-restart.png",
-      "alt": {
-        "en": "Forced restart screen after installing or deleting an upscaler",
-        "es": "Pantalla de reinicio obligatorio tras instalar o borrar un escalador"
-      }
-    },
-    {
       "id": "frame-generation-f3",
       "file": "ui/frame-generation-f3.png",
       "alt": {
         "en": "F3 screen with frame generation at 2x: the rendered and on-screen frame rates on the first line, Reflex's latency further down (1080p DLAA)",
         "es": "Pantalla F3 con generación de fotogramas a 2x: los FPS renderizados y en pantalla en la primera línea, la latencia de Reflex más abajo (1080p DLAA)"
+      }
+    },
+    {
+      "id": "resource-packs",
+      "file": "ui/resource-packs.png",
+      "alt": {
+        "en": "Minecraft's resource pack screen with a .mcpack selected",
+        "es": "La pantalla de paquetes de recursos de Minecraft con un .mcpack seleccionado"
+      }
+    },
+    {
+      "id": "unsupported",
+      "file": "ui/unsupported.png",
+      "alt": {
+        "en": "The \"ray tracing unavailable\" screen",
+        "es": "La pantalla «ray tracing unavailable»"
+      }
+    },
+    {
+      "id": "photo-camera",
+      "file": "ui/photo-camera.png",
+      "alt": {
+        "en": "Photo Mode's Camera tab",
+        "es": "La pestaña Cámara del modo foto"
+      }
+    },
+    {
+      "id": "photo-scene",
+      "file": "ui/photo-scene.png",
+      "alt": {
+        "en": "Photo Mode's Scene tab",
+        "es": "La pestaña Escena del modo foto"
+      }
+    },
+    {
+      "id": "photo-frame",
+      "file": "ui/photo-frame.png",
+      "alt": {
+        "en": "Photo Mode's Frame tab",
+        "es": "La pestaña Marco del modo foto"
+      }
+    },
+    {
+      "id": "photo-save",
+      "file": "ui/photo-save.png",
+      "alt": {
+        "en": "Photo Mode's Quality tab",
+        "es": "La pestaña Calidad del modo foto"
+      }
+    },
+    {
+      "id": "before-after",
+      "file": "ui/before-after.png",
+      "alt": {
+        "en": "Before / After: Minecraft without Radiante on the left, ray traced on the right",
+        "es": "Antes / Después: Minecraft sin Radiante a la izquierda, trazado a la derecha"
+      }
+    },
+    {
+      "id": "pack-settings",
+      "file": "ui/pack-settings.png",
+      "alt": {
+        "en": "A shader pack's section in the settings",
+        "es": "La sección de un paquete de shaders en los ajustes"
       }
     }
   ],
@@ -976,6 +1008,222 @@
           "file": "compare/rain-lanterns-on.webp"
         }
       ]
+    },
+    {
+      "id": "tracer-lush",
+      "title": {
+        "en": "A cave with each ray tracer",
+        "es": "Una cueva con cada trazador"
+      },
+      "caption": {
+        "en": "The same view with Radiante PT and with Radiante Flux.",
+        "es": "La misma vista con Radiante PT y con Radiante Flux."
+      },
+      "variants": [
+        {
+          "id": "pt",
+          "label": {
+            "en": "Radiante PT (deprecated)",
+            "es": "Radiante PT (obsoleto)"
+          },
+          "file": "compare/tracer-lush-pt.webp"
+        },
+        {
+          "id": "flux",
+          "label": {
+            "en": "Radiante Flux",
+            "es": "Radiante Flux"
+          },
+          "file": "compare/tracer-lush-flux.webp"
+        }
+      ]
+    },
+    {
+      "id": "tracer-lake",
+      "title": {
+        "en": "A lake with each ray tracer",
+        "es": "Un lago con cada trazador"
+      },
+      "caption": {
+        "en": "The same view with Radiante PT and with Radiante Flux.",
+        "es": "La misma vista con Radiante PT y con Radiante Flux."
+      },
+      "variants": [
+        {
+          "id": "pt",
+          "label": {
+            "en": "Radiante PT (deprecated)",
+            "es": "Radiante PT (obsoleto)"
+          },
+          "file": "compare/tracer-lake-pt.webp"
+        },
+        {
+          "id": "flux",
+          "label": {
+            "en": "Radiante Flux",
+            "es": "Radiante Flux"
+          },
+          "file": "compare/tracer-lake-flux.webp"
+        }
+      ]
+    },
+    {
+      "id": "tracer-metals",
+      "title": {
+        "en": "Metal with each ray tracer",
+        "es": "Metal con cada trazador"
+      },
+      "caption": {
+        "en": "The same view with Radiante PT and with Radiante Flux.",
+        "es": "La misma vista con Radiante PT y con Radiante Flux."
+      },
+      "variants": [
+        {
+          "id": "pt",
+          "label": {
+            "en": "Radiante PT (deprecated)",
+            "es": "Radiante PT (obsoleto)"
+          },
+          "file": "compare/tracer-metals-pt.webp"
+        },
+        {
+          "id": "flux",
+          "label": {
+            "en": "Radiante Flux",
+            "es": "Radiante Flux"
+          },
+          "file": "compare/tracer-metals-flux.webp"
+        }
+      ]
+    },
+    {
+      "id": "mcpack",
+      "title": {
+        "en": "A Bedrock pack off and on",
+        "es": "Un paquete de Bedrock apagado y encendido"
+      },
+      "caption": {
+        "en": "Minecraft's textures alone, and with Vanilla RTX.",
+        "es": "Solo las texturas de Minecraft, y con Vanilla RTX."
+      },
+      "variants": [
+        {
+          "id": "off",
+          "label": {
+            "en": "Without a pack",
+            "es": "Sin paquete"
+          },
+          "file": "compare/mcpack-off.webp"
+        },
+        {
+          "id": "on",
+          "label": {
+            "en": "Vanilla RTX",
+            "es": "Vanilla RTX"
+          },
+          "file": "compare/mcpack-on.webp"
+        }
+      ]
+    },
+    {
+      "id": "atmosphere",
+      "title": {
+        "en": "Atmosphere",
+        "es": "Atmósfera"
+      },
+      "caption": {
+        "en": "Radiante's own sky and Bedrock RTX's.",
+        "es": "El cielo propio de Radiante y el de Bedrock RTX."
+      },
+      "variants": [
+        {
+          "id": "java",
+          "label": {
+            "en": "Java",
+            "es": "Java"
+          },
+          "file": "compare/atmosphere-java.webp"
+        },
+        {
+          "id": "bedrock",
+          "label": {
+            "en": "Bedrock",
+            "es": "Bedrock"
+          },
+          "file": "compare/atmosphere-bedrock.webp"
+        }
+      ]
+    },
+    {
+      "id": "debug",
+      "title": {
+        "en": "Debug views",
+        "es": "Vistas de depuración"
+      },
+      "caption": {
+        "en": "Two of them, over the same lake.",
+        "es": "Dos de ellas, sobre el mismo lago."
+      },
+      "variants": [
+        {
+          "id": "albedo",
+          "label": {
+            "en": "Albedo",
+            "es": "Albedo"
+          },
+          "file": "compare/debug-albedo.webp"
+        },
+        {
+          "id": "normals",
+          "label": {
+            "en": "Normals",
+            "es": "Normales"
+          },
+          "file": "compare/debug-normals.webp"
+        }
+      ]
+    }
+  ],
+  "android": [
+    {
+      "id": "coast-sunset",
+      "file": "android/coast-sunset.webp"
+    },
+    {
+      "id": "hills-morning",
+      "file": "android/hills-morning.webp"
+    },
+    {
+      "id": "menu-other",
+      "file": "android/menu-other.webp"
+    },
+    {
+      "id": "menu-quality",
+      "file": "android/menu-quality.webp"
+    },
+    {
+      "id": "nether",
+      "file": "android/nether.webp"
+    },
+    {
+      "id": "rain",
+      "file": "android/rain.webp"
+    },
+    {
+      "id": "sea-noon",
+      "file": "android/sea-noon.webp"
+    },
+    {
+      "id": "torch-night",
+      "file": "android/torch-night.webp"
+    },
+    {
+      "id": "unfolded-morning",
+      "file": "android/unfolded-morning.webp"
+    },
+    {
+      "id": "unfolded-sunset",
+      "file": "android/unfolded-sunset.webp"
     }
   ]
 }

@@ -14,8 +14,8 @@
 // transport rays towards the light and upwards that are reused across several steps. The result is finally hazed
 // by the atmosphere between camera and cloud and blended into the horizon colour far away.
 //
-// Callers: pt_miss.glsl (sky rays), pt_direct/pt_froxel/pt_volumetric (cloud shadows via
-// volumetricCloudLightVisibility), biome_haze.glsl and water_medium.glsl (the cloud light colour).
+// Read by world_miss_eval.glsl (sky rays), world/flux/clouds.comp and cloud_shade.comp, biome_haze.glsl and
+// water_medium.glsl (the cloud light colour).
 
 #include "common/celestial.glsl"
 #include "common/bedrock_atmosphere.glsl"
@@ -231,19 +231,6 @@ float volumetricCloudSegmentLength(vec3 rayOrigin, vec3 rayDir) {
     return max(tExit - tEnter, 0.0);
 }
 
-// Where a ray enters the cloud shell and how far it travels inside; false when that is (almost) nothing.
-bool volumetricCloudTraceSegment(vec3 rayOrigin, vec3 rayDir, out vec3 segmentOrigin, out float segmentLength) {
-    float tEnter, tExit;
-    if (!intersectCloudLayer(rayOrigin, rayDir, tEnter, tExit)) {
-        segmentOrigin = rayOrigin;
-        segmentLength = 0.0;
-        return false;
-    }
-    segmentOrigin = rayOrigin + rayDir * tEnter;
-    segmentLength = max(tExit - tEnter, 0.0);
-    return segmentLength > 1e-3;
-}
-
 // ---- Atmosphere ----
 
 // The transmittance LUT's parameterisation (see trans_lut.frag).
@@ -336,7 +323,7 @@ vec3 volumetricCloudPrimaryLightRadiance() {
     float moonScale = volumetricCloudMoonDirectScale();
     float rainDimming = mix(1.0, 0.35, volumetricCloudRainBlend());
     if (bedrockAtmosphereActive()) {
-        // Bedrock RTX's sun or moon, the same light shadow.rmiss gives surfaces.
+        // Bedrock RTX's sun or moon, the same light surfaces get.
         float sunHeight = celestialSunDirection().y;
         float brightness = sunHeight >= 0.0 ? worldUBO.sunBrightness / 0.25
                                             : worldUBO.moonBrightness / 0.35 * celestialMoonLitFraction();
@@ -477,15 +464,20 @@ vec2 vclCoverageScroll(vec3 posMeter, float rainSlowdown) {
     return posMeter.xz + vec2(cloudTime() * VCL_WIND_SPEED * 50.0 * rainSlowdown);
 }
 
+#include "hooks/cloud_shape.glsl"
 void vclFinishContext(inout VolumetricCloudSampleContext context, float normalizedHeight, float layerHeight01,
                       int layerIndex) {
     context.normalizedHeight = normalizedHeight;
     context.layerHeight01 = layerHeight01;
     context.layerIndex = layerIndex;
+#ifndef RADIANTE_HOOK_CLOUD_SHAPE_DEFAULT
+    hookCloudCoverage(context.coverage, context.posKm * 1000.0, layerHeight01, layerIndex);
+    context.coverage = cloudSaturate(context.coverage);
+#endif
 }
 
 #ifdef VPT_COMPACT_CLOUDS
-// The three layers below in one, by the numbers that tell them apart: the path tracer has them written out one by one, which
+// The three layers below in one, by the numbers that tell them apart: they used to be written out one by one, which
 // is more than one of Flux's shaders may hold.
 VolumetricCloudSampleContext sampleCloudContext(vec3 sampleWorldPos) {
     float h = cloudHeight01(cloudPlanetPos(sampleWorldPos));
@@ -658,7 +650,7 @@ float vclBillowDensity(VolumetricCloudSampleContext context, float frequency, fl
 }
 
 // Extinction coefficient at a prepared point.
-float sampleCloudDensityFromContext(VolumetricCloudSampleContext context) {
+float vclOwnDensity(VolumetricCloudSampleContext context) {
     float overcast = volumetricCloudOvercastBlend();
 #ifdef VPT_COMPACT_CLOUDS
     if (context.layerIndex < 0) { return 0.0; }
@@ -684,6 +676,17 @@ float sampleCloudDensityFromContext(VolumetricCloudSampleContext context) {
         default:
             return 0.0;
     }
+}
+
+float sampleCloudDensityFromContext(VolumetricCloudSampleContext context) {
+    float density = vclOwnDensity(context);
+#ifndef RADIANTE_HOOK_CLOUD_SHAPE_DEFAULT
+    if (context.layerIndex >= 0 && density > 0.0) {
+        hookCloudDensity(density, context.posKm * 1000.0, context.layerHeight01, context.layerIndex);
+        density = max(density, 0.0);
+    }
+#endif
+    return density;
 }
 
 // How many steps to stride over when a point looks empty. Before the first cloud is met the march may stride
@@ -728,42 +731,6 @@ vec3 vclShadowOffsetDirection(vec3 lightDir) {
     vec3 tangent = cloudSafeNormalize(cross(lightDir, vec3(0.0, 1.0, 0.0)), vec3(1.0, 0.0, 0.0));
     vec3 bitangent = cloudSafeNormalize(cross(lightDir, tangent), vec3(0.0, 0.0, 1.0));
     return cloudSafeNormalize(tangent + bitangent * 0.5, tangent);
-}
-
-// Fraction of the light reaching a world position through the clouds (cloud shadows on the ground and in fog).
-// With softness, two extra rays offset to either side are blended in (half the steps each), which blurs the shadow
-// edge. Shadows fade out as the light approaches the horizon.
-float volumetricCloudLightVisibility(vec3 absoluteWorldPos, vec3 lightDir, int minimumSteps, float multiScatterExtinction) {
-    if (VPT_CLOUD_MODE != 2u || VPT_VOLUMETRIC_CLOUD_CAST_SHADOW == 0) { return 1.0; }
-
-    float shadowWeight = smoothstep(0.06, 0.24, max(lightDir.y, 0.0)) * clamp(VPT_VOLUMETRIC_CLOUD_SHADOW_STRENGTH, 0.0, 1.0);
-    float softness = clamp(VPT_VOLUMETRIC_CLOUD_SHADOW_SOFTNESS, 0.0, 1.0);
-    if (shadowWeight <= 1e-4) { return 1.0; }
-
-    vec3 start;
-    float distanceInCloud;
-    vec3 offsetOrigin = absoluteWorldPos - vec3(worldUBO.cameraPos.xyz) + lightDir * 5.0;
-    if (!volumetricCloudTraceSegment(offsetOrigin, lightDir, start, distanceInCloud)) { return 1.0; }
-
-    float visibility = marchCloudLightTransport(start, lightDir, distanceInCloud, max(minimumSteps, 1), multiScatterExtinction).x;
-    if (softness > 1e-4) {
-        vec3 offset = vclShadowOffsetDirection(lightDir) * (clamp(distanceInCloud * 0.04, 40.0, 450.0) * softness);
-        int tapSteps = max(minimumSteps / 2, 1);
-
-        float sideA = 1.0;
-        vec3 sideStart;
-        float sideDistance;
-        if (volumetricCloudTraceSegment(start + offset, lightDir, sideStart, sideDistance)) {
-            sideA = marchCloudLightTransport(sideStart, lightDir, sideDistance, tapSteps, multiScatterExtinction).x;
-        }
-        float sideB = 1.0;
-        if (volumetricCloudTraceSegment(start - offset, lightDir, sideStart, sideDistance)) {
-            sideB = marchCloudLightTransport(sideStart, lightDir, sideDistance, tapSteps, multiScatterExtinction).x;
-        }
-        float blurred = visibility * 0.50 + (sideA + sideB) * 0.25;
-        visibility = mix(visibility, blurred, softness);
-    }
-    return mix(1.0, visibility, shadowWeight);
 }
 
 vec3 volumetricCloudSkyFullHorizonBase(vec3 rayDir);
@@ -1103,13 +1070,6 @@ VolumetricCloudResult applyVolumetricCloudBudgeted(
     result.color = horizonBase * transmittance + scattering;
     vclBlendBelowHorizon(result, rayDir);
     return result;
-}
-
-VolumetricCloudResult applyVolumetricCloud(vec3 rayOrigin, vec3 rayDir, vec3 skyBackgroundRadiance) {
-    return applyVolumetricCloudBudgeted(rayOrigin, rayDir, skyBackgroundRadiance,
-                                        VPT_VOLUMETRIC_CLOUD_VIEW_STEPS,
-                                        VPT_VOLUMETRIC_CLOUD_LIGHT_STEPS,
-                                        VPT_VOLUMETRIC_CLOUD_AMBIENT_STEPS);
 }
 
 #endif

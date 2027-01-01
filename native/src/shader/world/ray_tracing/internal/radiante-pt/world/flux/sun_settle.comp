@@ -17,7 +17,7 @@ float keptAt(ivec2 pixel, ivec2 size) { return imageLoad(fluxLightImage, ivec3(c
 
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 size = imageSize(outputImage);
+    ivec2 size = fluxSize();
     if (any(greaterThanEqual(pixel, size))) { return; }
     int turn = fluxShadeTurn(worldUBO.frameCounter);
     float own = keptAt(pixel, size);
@@ -36,8 +36,9 @@ void main() {
         far = max(far, other);
         edge = edge || (other != FLUX_NO_SUN && any(greaterThan(abs(fluxSunShare(other) - share), vec3(0.02))));
     }
-    vec2 at = vec2(pixel) + worldUBO.cameraJitter + imageLoad(motionVectorImage, pixel).xy;
-    vec4 last = imageLoad(fluxShadeImage, ivec3(clamp(ivec2(round(at)), ivec2(0), size - 1), 1 - turn));
+    ivec2 sizeBefore = fluxSizeBefore();
+    vec2 at = fluxInLast(vec2(pixel) + 0.5 + worldUBO.cameraJitter + imageLoad(motionVectorImage, pixel).xy) - 0.5;
+    vec4 last = imageLoad(fluxShadeImage, ivec3(clamp(ivec2(round(at)), ivec2(0), sizeBefore - 1), 1 - turn));
     if (!edge && all(lessThan(abs(last.rgb - share), vec3(0.02)))) {
         // Dark is not known to be so at once: under leaves it may be chance, all round a pixel.
         bool dark = share.r + share.g + share.b <= 0.0;
@@ -57,7 +58,7 @@ void main() {
     [[dont_unroll]] for (int i = 0; i < 4; i++) {
         ivec2 step_ = ivec2(i & 1, i >> 1);
         ivec2 tap = corner + step_;
-        if (any(lessThan(tap, ivec2(0))) || any(greaterThanEqual(tap, size))) { continue; }
+        if (any(lessThan(tap, ivec2(0))) || any(greaterThanEqual(tap, sizeBefore))) { continue; }
         vec4 before = imageLoad(fluxSoftImage, ivec3(tap / FLUX_SOFT_SCALE, FLUX_SOFT_BEFORE_AT));
         before.xyz += moved;
         vec4 other = imageLoad(fluxShadeImage, ivec3(tap, 1 - turn));

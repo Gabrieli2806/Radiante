@@ -22,17 +22,17 @@ static_assert(offsetof(gpu::Data::WorldUBO, offHandLightPos) == 704);
 static_assert(offsetof(gpu::Data::WorldUBO, packParams) == 736);
 static_assert(offsetof(gpu::Data::WorldUBO, entityLightPad) == offsetof(gpu::Data::WorldUBO, entityLightCount) + 12);
 static_assert(offsetof(gpu::Data::WorldUBO, cameraPosFloat) == 736 + 16 * PRISM_PACK_PARAM_COUNT + 32);
-static_assert(sizeof(gpu::Data::WorldUBO) == 736 + 16 * PRISM_PACK_PARAM_COUNT + 48 + 64);
+static_assert(sizeof(gpu::Data::WorldUBO) == 736 + 16 * PRISM_PACK_PARAM_COUNT + 48 + 64 + 16);
 static_assert(offsetof(gpu::Data::SkyUBO, waterRippleControl) == 384);
 static_assert(offsetof(gpu::Data::SkyUBO, snowPrintControl) == 912);
-static_assert(sizeof(gpu::Data::SkyUBO) == 3536);
+static_assert(sizeof(gpu::Data::SkyUBO) == 3552);
 
 namespace {
 
 // The light meter holds 256 samples of a vec4 (the cube root of the incident light per channel, and the sample's
 // weight); one more with how much of a day it is (1 by day, 0 at night); one with the experimental Bedrock profile's
 // meter state (exposure.comp); then that profile's history of each sample: 256 of the light accumulated and 256 of
-// the surface it lies on (world.rgen).
+// the surface it lies on.
 constexpr size_t LIGHT_METER_BYTES = (256 + 1 + 1 + 256 + 256) * 4 * sizeof(float);
 
 // HostVisibleBuffer::uploadToBuffer only reads from its source.
@@ -285,6 +285,16 @@ void Buffers::setAndUploadWorldUniformBuffer(gpu::Data::WorldUBO &ubo) {
     lastWorld_ = ubo;
 }
 
+void Buffers::setTracedSize(const glm::vec4 &size) {
+    auto framework = this->framework();
+    const uint32_t frame = framework->safeAcquireCurrentContext()->frameIndex;
+    std::scoped_lock lock(mutex_);
+    lastWorld_.tracedSize = size;
+    if (frame < uniforms_.size() && uniforms_[frame].world != nullptr) {
+        write(*uniforms_[frame].world, &size, sizeof(size), offsetof(gpu::Data::WorldUBO, tracedSize));
+    }
+}
+
 gpu::Data::WorldUBO Buffers::lastWrittenWorldUniform() {
     std::scoped_lock lock(mutex_);
     return lastWorld_;
@@ -380,11 +390,6 @@ bool Buffers::heldLightHistoryReset() {
     std::scoped_lock lock(mutex_);
     // The time being set is a changed source too: the sun's light of the hour before is not this frame's.
     return uniforms_[frame].heldLightHistoryReset || framesSinceTimeSet_ == 0;
-}
-
-uint32_t Buffers::framesSinceTimeSet() {
-    std::scoped_lock lock(mutex_);
-    return framesSinceTimeSet_;
 }
 
 std::shared_ptr<gpu::HostVisibleBuffer> Buffers::skyUniformBuffer() {

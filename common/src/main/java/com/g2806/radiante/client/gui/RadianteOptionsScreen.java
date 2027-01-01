@@ -1,6 +1,5 @@
 package com.g2806.radiante.client.gui;
 
-import com.g2806.radiante.client.download.UpscalerDownloads;
 import com.g2806.radiante.client.render.RadianteRenderer;
 import com.g2806.radiante.client.RadianteClient;
 import com.g2806.radiante.client.option.Options;
@@ -32,7 +31,7 @@ public class RadianteOptionsScreen extends SettingsRows {
     /** The part of the settings shown; kept while the game runs, so the screen reopens where it was left. */
     enum Category {
         QUALITY, IMAGE, LIGHTING, SKY, EXTRAS, PERFORMANCE, OTHER,
-        /** The settings of the shader pack in use (PackSettingsPage), named after it; only with a pack other than Radiante PT. */
+        /** The settings of the shader pack in use (PackSettingsPage), named after it; only with a pack other than radiante-pt. */
         PACK,
         /** Other mods' options (RadianteAddons); only there when one registered. */
         ADDONS,
@@ -116,65 +115,8 @@ public class RadianteOptionsScreen extends SettingsRows {
             preset = Presets.RT_DLSSRR;
             screen.pendingRayReconstruction = false;
         }
-        screen.shownPreset = preset;
+        screen.pendingPreset = preset;
         return screen;
-    }
-
-    /**
-     * The row about the upscaler of the pipeline in the selector: Install when it is not downloaded, Restart when it
-     * is downloaded but not loaded yet, Update when this build has a newer version, all under the selector where they
-     * are looked for; Delete, among the advanced ones. None for FSR and the others.
-     */
-    @Override
-    Manage manageUpscaler() {
-        Presets shown = this.shownPreset != null ? this.shownPreset : this.pendingPreset;
-        UpscalerDownloads.Component component = shown == null ? null : downloadFor(shown);
-        if (component == null || !offersDownload(component)) {
-            return null;
-        }
-        String name = component == UpscalerDownloads.Component.DLSS ? "DLSS" : "XeSS";
-        Component tooltip = Component.translatable("options.radiante.download.tooltip");
-        Component open = Component.translatable("options.radiante.download.action");
-        Runnable manage = () -> openUpscalerScreen(component);
-        int megabytes = Math.round(component.downloadBytes / 1_000_000.0f);
-        if (UpscalerDownloads.isFromDriver(component)) {
-            // It works as it is; DLSS Version has the download of a newer one.
-            return null;
-        }
-        if (!UpscalerDownloads.isInstalled(component)) {
-            return new Manage(Component.translatable("options.radiante.download.button.install", name, megabytes),
-                tooltip, open, manage, true);
-        }
-        if (!entryAvailable(shown)) {
-            return new Manage(Component.translatable("options.radiante.download.button.restart", name), null, open,
-                () -> {
-                    this.applied = true;
-                    this.minecraft.gui.setScreen(new RestartRequiredScreen(new RadianteOptionsScreen(this),
-                        List.of(Component.literal(name))));
-                }, true);
-        }
-        if (UpscalerDownloads.usesDownload(component) && UpscalerDownloads.isOutdated(component)) {
-            // Skipping the start-up offer only hides that prompt: the way to update stays here.
-            return new Manage(Component.translatable("options.radiante.download.button.update", name, megabytes),
-                tooltip, open, manage, true);
-        }
-        return new Manage(Component.translatable("options.radiante.download.button.delete", name), tooltip, open,
-            manage, false);
-    }
-
-    @Override
-    void chooseDlssVersion(boolean driver) {
-        if (driver == UpscalerDownloads.prefersDriver() || this.minecraft == null) {
-            return;
-        }
-        if (!driver && !UpscalerDownloads.isInstalled(UpscalerDownloads.Component.DLSS)) {
-            openUpscalerScreen(UpscalerDownloads.Component.DLSS);
-            return;
-        }
-        UpscalerDownloads.setPrefersDriver(driver);
-        this.applied = true;
-        this.minecraft.gui.setScreen(new RestartRequiredScreen(new RadianteOptionsScreen(this),
-            List.of(Component.translatable("options.radiante.dlss_version"))));
     }
 
     /**
@@ -192,7 +134,7 @@ public class RadianteOptionsScreen extends SettingsRows {
      */
     private void readDefaults() {
         presetOption();
-        String of = this.pendingPreset + "|" + fluxPicked() + "|" + PipelineShaderPack.shaderPackPath();
+        String of = this.pendingPreset + "|" + PipelineShaderPack.shaderPackPath();
         if (of.equals(this.defaultsOf)) {
             return;
         }
@@ -203,8 +145,6 @@ public class RadianteOptionsScreen extends SettingsRows {
             fresh.buildPage();
             fresh.resetToDefaults();
             Presets preset = fresh.pendingPreset;
-            // The tracer chosen here stays as well: which rows there are hangs on it.
-            fresh.setTracer(fluxPicked());
             fresh.pendingPreset = this.pendingPreset;
             fresh.pendingUpscalerMode = fresh.upscalerModes() == null ? null : fresh.upscalerModes().get(0);
             fresh.pendingDebugView = Pipeline.DEBUG_VIEW_OFF;
@@ -222,7 +162,6 @@ public class RadianteOptionsScreen extends SettingsRows {
             fresh.buildPage();
             java.util.Map<String, Object> values = values(fresh);
             values.put(O + "preset", preset);
-            values.computeIfPresent(O + "tracer", (key, value) -> Tracer.FLUX);
             // Follows from the others, and which level is a machine's is not a default.
             values.remove(O + "quality");
             this.defaultValues = values;
@@ -243,10 +182,6 @@ public class RadianteOptionsScreen extends SettingsRows {
                 return false;
             }
             String key = SettingsLayout.focusKey(option);
-            if (shownPreset != null && key.equals(O + "preset")) {
-                // One that is not installed is only looked at: Apply has nothing to do with it.
-                return false;
-            }
             Object before = appliedValues.get(key);
             return before != null && !before.equals(option.get());
         }
@@ -286,29 +221,6 @@ public class RadianteOptionsScreen extends SettingsRows {
             }
         }
     };
-
-    /** Downloads, deletes or reports on an upscaler, coming back to these settings afterwards. */
-    private void openUpscalerScreen(UpscalerDownloads.Component component) {
-        if (this.minecraft == null) {
-            return;
-        }
-        this.applied = true;
-        Screen back = new RadianteOptionsScreen(this);
-        UpscalerDownloadScreen.Mode mode = !UpscalerDownloads.isInstalled(component)
-            ? UpscalerDownloadScreen.Mode.CONFIRM
-            : UpscalerDownloads.isOutdated(component) ? UpscalerDownloadScreen.Mode.UPDATE
-            : UpscalerDownloadScreen.Mode.DELETE;
-        this.minecraft.gui.setScreen(new UpscalerDownloadScreen(back, component, mode)
-            .whenUsed(() -> {
-                // As picking it in the selector and Apply: with whatever else was changed here.
-                RadianteOptionsScreen chosen = new RadianteOptionsScreen(this);
-                chosen.shownPreset = null;
-                chosen.pendingPreset = UpscalerDownloadScreen.presetOf(component);
-                chosen.pendingRayReconstruction = chosen.rayReconstructionByDefault();
-                chosen.applyAndOpen(() -> new RadianteOptionsScreen(this.lastScreen, this.options));
-            })
-            .whenDeleted(() -> this.minecraft.gui.setScreen(new RadianteOptionsScreen(this.lastScreen, this.options))));
-    }
 
     @Override
     protected void init() {
@@ -409,10 +321,7 @@ public class RadianteOptionsScreen extends SettingsRows {
                 }
                 List<Component> names = new ArrayList<>();
                 for (String key : keys) {
-                    // Flux's own settings are only there with it.
-                    if (flux() || !FLUX_ROWS.contains(key)) {
-                        names.add(Component.translatable(key));
-                    }
+                    names.add(Component.translatable(key));
                 }
                 return names;
             }
@@ -476,20 +385,15 @@ public class RadianteOptionsScreen extends SettingsRows {
     private static final String O = "options.radiante.";
     private static final String T = "options.radiante.tunable.";
 
-    private static final List<String> FLUX_ROWS = List.of(O + "flux_full_light", T + "flux_gather_rays",
-        T + "flux_cache_updates", O + "flux_sharp_reflections");
-
     /** What a phone is offered like any other GPU and starts without, as it soon gets hot with it. */
     private static final java.util.Set<String> HEAVY_FOR_A_PHONE = java.util.Set.of(O + "flux_full_light",
-        T + "flux_gather_rays", T + "flux_cache_updates", O + "flux_sharp_reflections", O + "upscaler_mode",
+        T + "flux_gather_rays", T + "flux_cache_updates", O + "flux_sharp_reflections", T + "mirror_reflections", O + "upscaler_mode",
         O + "render_scale", O + "output_resolution", O + "cloud_mode", O + "parallax", T + "water_god_rays");
 
     /** The options an option switches off or takes the place of, named under its description. */
     private static final java.util.Map<String, List<String>> AFFECTS = java.util.Map.ofEntries(
-        java.util.Map.entry(O + "volumetric_fog", List.of(O + "fog_style", O + "volumetric_fog_strength",
-            T + "fog_distance", T + "light_shafts", T + "fog_veil_dimming",
-            O + "volumetric_fog_samples")),
-        java.util.Map.entry(O + "fog_style", List.of(O + "volumetric_fog_samples")),
+        java.util.Map.entry(O + "volumetric_fog", List.of(O + "volumetric_fog_strength", O + "sun_dust",
+            T + "fog_distance", T + "light_shafts", T + "fog_veil_dimming")),
         java.util.Map.entry(O + "motion_blur", List.of(T + "motion_blur_strength")),
         java.util.Map.entry(O + "light_style", List.of(T + "exposure_bias", T + "local_tone_mapping",
             T + "tone_brightness", T + "contrast", T + "shadow_depth")),
@@ -497,10 +401,10 @@ public class RadianteOptionsScreen extends SettingsRows {
             T + "dof_focus_distance")),
         java.util.Map.entry(O + "dof_auto_focus", List.of(T + "dof_focus_distance")),
         java.util.Map.entry(O + "collect_chunk_emission", List.of(O + "block_light_sampling",
-            O + "adaptive_light_grid", O + "restir")),
-        java.util.Map.entry(O + "block_light_sampling", List.of(O + "adaptive_light_grid", O + "restir")),
+            O + "adaptive_light_grid")),
+        java.util.Map.entry(O + "block_light_sampling", List.of(O + "adaptive_light_grid")),
         java.util.Map.entry(O + "held_item_light", List.of(O + "held_light_brightness")),
-        java.util.Map.entry(O + "snow_accumulation", List.of(T + "snow_frost")),
+        java.util.Map.entry(O + "snow_accumulation", List.of(O + "snow_on_creatures", T + "snow_frost")),
         java.util.Map.entry(O + "rain_wetness", List.of(T + "puddles", T + "rain_wetness", T + "rain_wet_walls",
             T + "rain_wet_up_time", T + "rain_drying_time")),
         java.util.Map.entry(O + "wind", List.of(T + "wind_strength")),
@@ -509,13 +413,14 @@ public class RadianteOptionsScreen extends SettingsRows {
         java.util.Map.entry(O + "cloud_mode", List.of(O + "cloud_height", O + "cloud_thickness", O + "cloud_shadows", T + "cloud_coverage",
             T + "cloud_density", T + "cloud_quality")),
         java.util.Map.entry(O + "realistic_look", List.of(O + "cloud_mode", WATER_SURFACE)),
-        java.util.Map.entry(O + "parallax", List.of(O + "parallax_transparent_edges", T + "parallax_depth")),
+        java.util.Map.entry(O + "parallax", List.of(T + "parallax_depth")),
+        java.util.Map.entry(O + "automatic_resolution", List.of(O + "automatic_resolution_least")),
+        java.util.Map.entry(O + "dlss_mode", List.of(O + "automatic_resolution")),
+        java.util.Map.entry(O + "upscaler_mode", List.of(O + "automatic_resolution")),
         java.util.Map.entry(O + "preset", List.of(T + "fsr_sharpness")),
-        java.util.Map.entry(O + "tracer", List.of(O + "ray_bounces", O + "cache_deep_bounces",
-            O + "transparent_checkerboard", O + "restir", O + "restir_gi")),
         java.util.Map.entry(O + "ray_reconstruction", List.of(O + "flux_full_light")),
         java.util.Map.entry(O + "quality", List.of(O + "dlss_mode", O + "upscaler_mode", O + "block_light_sampling",
-            O + "volumetric_fog", O + "cloud_mode", O + "ray_bounces", O + "parallax", O + "volumetric_fog_samples",
+            O + "volumetric_fog", O + "cloud_mode", O + "parallax",
             O + "flux_full_light", T + "flux_gather_rays", T + "flux_cache_updates", O + "flux_sharp_reflections")));
 
     private static final String JITTER = "render_pipeline.module.ray_tracing.attribute.use_jitter";
@@ -579,6 +484,13 @@ public class RadianteOptionsScreen extends SettingsRows {
         }
     }
 
+    /** Why the upscaler's mode leaves Automatic Resolution no room, or null. */
+    private Component automaticResolutionRoom() {
+        return automaticResolutionHasRoom() ? null
+            : usingDlss() ? needsValue(O + "dlss_mode", PipelineSettings.DLSS_MODES.get(3))
+            : needsValue(O + "upscaler_mode", PipelineSettings.FSR_MODES.get(1));
+    }
+
     private static Component needs(String otherKey) {
         return Component.translatable("options.radiante.blocked.needs", Component.translatable(otherKey));
     }
@@ -604,10 +516,7 @@ public class RadianteOptionsScreen extends SettingsRows {
         if (RadianteRenderer.isActive() && !Options.rayTracingEnabled && !key.equals(O + "ray_tracing")) {
             return Component.translatable("options.radiante.blocked.ray_tracing");
         }
-        if (!counts(ShaderCompileRows.attributeOf(key))) {
-            return Component.translatable("options.radiante.blocked.flux");
-        }
-        if (key.equals(JITTER) && flux() && this.pendingPreset == Presets.RT_NRD) {
+        if (key.equals(JITTER) && this.pendingPreset == Presets.RT_NRD) {
             // Nothing gathers the moved camera's frames there, so it holds still (PipelineBuild.valueForBuild).
             return overriddenBy(O + "preset");
         }
@@ -615,8 +524,6 @@ public class RadianteOptionsScreen extends SettingsRows {
         boolean bedrock = bedrockFog();
         Component bedrockFogReason = Component.translatable("options.radiante.blocked.bedrock_fog");
         boolean fog = Boolean.TRUE.equals(this.pendingVolumetricFog);
-        boolean grid = bedrock || (this.pendingFroxelFog != null ? this.pendingFroxelFog
-            : packToggleOn(RtAttributes.FROXEL_FOG_ATTRIBUTE));
         boolean depthOfField = Boolean.TRUE.equals(this.pendingDepthOfField);
         boolean blockLights = staged("blockLightSampling", Options.blockLightSampling);
         String clouds = chosenClouds();
@@ -626,8 +533,6 @@ public class RadianteOptionsScreen extends SettingsRows {
         boolean bedrockMeter = METERING_BEDROCK.equals(advancedValue(Pipeline.TONE_MAPPING_MODULE_NAME, METERING_MODE));
         boolean exactTextures = "render_pipeline.true".equals(advancedValue(Pipeline.RAY_TRACING_MODULE_NAME,
             "render_pipeline.module.ray_tracing.attribute.albedo_srgb_exact"));
-        boolean radianceCache = !"render_pipeline.false".equals(advancedValue(Pipeline.RAY_TRACING_MODULE_NAME,
-            "render_pipeline.module.ray_tracing.attribute.use_sharc"));
         String volumetricCloudMode = PipelineSettings.CLOUD_MODES.get(PipelineSettings.CLOUD_MODES.size() - 1);
         if (key.equals(SEAMLESS_SCOPE)) {
             return Boolean.TRUE.equals(this.pendingSeamlessGlass) ? null : needs(O + "seamless_glass");
@@ -644,38 +549,40 @@ public class RadianteOptionsScreen extends SettingsRows {
         }
         return switch (key.substring(O.length())) {
             // Bedrock's fog volume lights the air's shafts too, but keeps its own fixed reach.
-            case "volumetric_fog_strength", "tunable.light_shafts", "tunable.fog_veil_dimming" -> !fog ? needs(O + "volumetric_fog") : null;
+            case "volumetric_fog_strength", "tunable.light_shafts", "tunable.fog_veil_dimming", "sun_dust" -> !fog ? needs(O + "volumetric_fog") : null;
             case "tunable.fog_distance" -> !fog ? needs(O + "volumetric_fog") : bedrock ? bedrockFogReason : null;
-            case "volumetric_fog_samples" ->
-                !fog ? needs(O + "volumetric_fog") : bedrock ? bedrockFogReason : grid ? overriddenBy(O + "fog_style") : null;
-            case "fog_style" -> !fog ? needs(O + "volumetric_fog") : bedrock ? bedrockFogReason : null;
             case "tunable.motion_blur_strength" ->
                 Boolean.TRUE.equals(this.pendingMotionBlur) ? null : needs(O + "motion_blur");
             case "tunable.dof_strength", "tunable.dof_range", "dof_auto_focus" ->
                 depthOfField ? null : needs(O + "depth_of_field");
             case "tunable.dof_focus_distance" -> !depthOfField ? needs(O + "depth_of_field")
                 : packToggleOn(RtAttributes.DOF_AUTO_FOCUS_ATTRIBUTE) ? overriddenBy(O + "dof_auto_focus") : null;
+            case "test_rooms", "test_blocks", "test_biomes" -> this.minecraft.level == null ? null
+                : Component.translatable("options.radiante.blocked.title_screen");
+            case "pack_reload" -> ShaderPackHotReload.canReload() ? null
+                : Component.translatable("options.radiante.blocked.pack_folder");
+            case "automatic_resolution" -> automaticResolutionRoom();
+            case "automatic_resolution_least" -> automaticResolutionRoom() != null ? automaticResolutionRoom()
+                : staged("automaticResolutionFps", Options.automaticResolutionFps) > 0 ? null : needs(O + "automatic_resolution");
             case "block_light_sampling" -> this.pendingCollectEmission ? null : needs(O + "collect_chunk_emission");
-            case "adaptive_light_grid", "restir" -> !this.pendingCollectEmission ? needs(O + "collect_chunk_emission")
+            case "adaptive_light_grid" -> !this.pendingCollectEmission ? needs(O + "collect_chunk_emission")
                 : blockLights ? null : needs(O + "block_light_sampling");
             case "held_light_brightness" ->
                 staged("heldItemLight", Options.heldItemLight) ? null : needs(O + "held_item_light");
-            case "tunable.snow_frost", "snow_on_paths" ->
+            case "tunable.snow_frost", "snow_on_paths", "snow_on_creatures" ->
                 staged("snowAccumulation", Options.snowAccumulation) ? null : needs(O + "snow_accumulation");
             case "tunable.puddles", "tunable.rain_wetness", "tunable.rain_wet_walls", "tunable.rain_wet_up_time",
                 "tunable.rain_drying_time" ->
                 staged("rainWetness", Options.rainWetness) ? null : needs(O + "rain_wetness");
             case "tunable.wind_strength" -> packToggleOn(RtAttributes.WIND_ATTRIBUTE) ? null : needs(O + "wind");
             case "biome_ambiance_strength" -> this.pendingBiomeAmbiance ? null : needs(O + "biome_ambiance");
-            case "tracer" -> fluxPicked() && !fluxCanDraw()
-                ? Component.translatable("options.radiante.blocked.pack_without_flux") : null;
             case "flux_full_light" -> cleansWithRayReconstruction() ? overriddenBy(O + "ray_reconstruction") : null;
             case "cloud_height", "cloud_thickness" -> clouds == null
                 || clouds.equals(PipelineSettings.CLOUD_MODES.get(1)) ? null
                 : needsValue(O + "cloud_mode", PipelineSettings.CLOUD_MODES.get(1));
             case "cloud_shadows", "tunable.cloud_coverage", "tunable.cloud_density", "tunable.cloud_quality" ->
                 volumetricClouds ? null : needsValue(O + "cloud_mode", volumetricCloudMode);
-            case "parallax_transparent_edges", "tunable.parallax_depth" ->
+            case "tunable.parallax_depth" ->
                 Boolean.FALSE.equals(this.pendingParallax) ? needs(O + "parallax") : null;
             // GSR 2 runs in FSR's module and has no such strength.
             case "tunable.fsr_sharpness" -> this.pendingPreset == Presets.RT_NRD_FSR ? null
@@ -693,8 +600,6 @@ public class RadianteOptionsScreen extends SettingsRows {
                 WATER_SURFACE)) ? null : needsValue(WATER_SURFACE, WATER_REALISTIC);
             case "tunable.texture_contrast" -> exactTextures
                 ? overriddenBy("render_pipeline.module.ray_tracing.attribute.albedo_srgb_exact") : null;
-            case "cache_deep_bounces" -> radianceCache ? null
-                : needs("render_pipeline.module.ray_tracing.attribute.use_sharc");
             default -> null;
         };
     }
@@ -860,7 +765,7 @@ public class RadianteOptionsScreen extends SettingsRows {
     public void tick() {
         super.tick();
         if (this.hdrRunning != com.g2806.radiante.client.hdr.HdrDisplay.isActive()) {
-            // The window went over to HDR, or back: the rows of HDR and frame generation follow.
+            // The window went over to HDR, or back: HDR's rows follow.
             this.hdrRunning = !this.hdrRunning;
             refreshQualityLater();
         }

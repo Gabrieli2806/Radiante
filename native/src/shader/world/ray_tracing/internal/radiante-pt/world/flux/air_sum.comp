@@ -29,7 +29,7 @@ void main() {
     ivec2 cells = fluxAirCells();
     if (any(greaterThanEqual(column, cells)) || !fluxAirLit()) { return; }
     fluxLoadFrame();
-    vec2 size = vec2(imageSize(outputImage));
+    vec2 size = vec2(fluxSize());
     vec3 direction = fluxCameraRay(min((vec2(column) + 0.5) * float(FLUX_AIR_CELL), size), size, false);
     FogMedium medium = fogMedium(direction);
     float reach = fluxAirReach();

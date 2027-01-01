@@ -2,7 +2,7 @@
 #define WIND_GLSL
 
 // Foliage wind. The pass that moves foliage (world/wind/wind_displace.comp, recorded by render/chunks.cpp) and the
-// path tracer's motion vectors both evaluate it, so the two always agree on where a leaf is and where it was.
+// ray tracer's motion vectors both evaluate it, so the two always agree on where a leaf is and where it was.
 //
 // Java marks every vertex of a swaying block with a wind code (ChunkManager, PBRVertexWriter.wind): 0 for a vertex
 // that stays put, else column * WIND_COLUMN_STRIDE + kind * WIND_KIND_STRIDE + weight. The weight, 0 to
@@ -35,7 +35,7 @@ float windFade(float distanceToCamera) {
     return 1.0 - smoothstep(WIND_FADE_START, WIND_FADE_END, distanceToCamera);
 }
 
-// Splits a wind code into its column, kind and weight. Each step is read with a margin: the path tracer's motion
+// Splits a wind code into its column, kind and weight. Each step is read with a margin: the ray tracer's motion
 // vectors interpolate the code across a triangle, which can leave it a hair under a step, where a bare floor would
 // read the column or kind below.
 void windDecode(float code, out float column, out float kind, out float weight) {
@@ -97,7 +97,7 @@ vec3 windSway(float kind, float weight, float phase, vec2 at, float t, float pac
 // How far a vertex is moved from its rest position, in blocks. p: the rest position with x and z wrapped into
 // [0, WIND_PERIOD); t: the wind time in seconds (game time, so it stops with the game); strength: the player's
 // slider, 0 for no wind; weather: 1 in clear weather, more in rain and thunder.
-vec3 windOffset(vec3 p, float code, float t, float strength, float weather) {
+vec3 windOwnOffset(vec3 p, float code, float t, float strength, float weather) {
     if (code <= 0.0 || strength <= 0.0) { return vec3(0.0); }
     float column, kind, weight;
     windDecode(code, column, kind, weight);
@@ -130,6 +130,27 @@ vec3 windOffset(vec3 p, float code, float t, float strength, float weather) {
     if (blend >= 1.0) { return windSway(kind, weight, phase, at.xz, t, pace + 0.25, strength, weather); }
     return mix(windSway(kind, weight, phase, at.xz, t, pace, strength, weather),
                windSway(kind, weight, phase, at.xz, t, pace + 0.25, strength, weather), blend);
+}
+
+const int RADIANTE_WIND_GROUND = 0;
+const int RADIANTE_WIND_LEAVES = 1;
+const int RADIANTE_WIND_WATER = 2;
+#include "hooks/wind.glsl"
+
+// As windOwnOffset, and as a pack's hooks/wind.glsl changes it.
+vec3 windOffset(vec3 p, float code, float t, float strength, float weather) {
+    vec3 offset = windOwnOffset(p, code, t, strength, weather);
+#ifndef RADIANTE_HOOK_WIND_DEFAULT
+    float column, kind, weight;
+    windDecode(code, column, kind, weight);
+    if (code > 0.0 && strength > 0.0 && weight > 0.0) {
+        hookWind(offset, windPoint(p, code), int(kind), weight, t, strength, weather);
+        // Further than this the sections' structures, which are only refit, would be stretched out of use.
+        offset = clamp(offset, vec3(-1.0), vec3(1.0));
+        if (any(isnan(offset))) { offset = vec3(0.0); }
+    }
+#endif
+    return offset;
 }
 
 #endif

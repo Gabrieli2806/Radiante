@@ -108,7 +108,7 @@ public abstract class GameRendererMixin {
         target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V"))
     private void radiante$renderLevel(GameRenderer gameRenderer, net.minecraft.client.DeltaTracker deltaTracker,
         Operation<Void> original) {
-        com.g2806.radiante.client.DevAutomation.frame();
+        com.g2806.radiante.client.DevHooks.frame();
         if (!RadianteRenderer.isRayTracingEnabled()) {
             original.call(gameRenderer, deltaTracker);
             // Before / After's Radiante Off / On takes the game's own picture from here.
@@ -134,7 +134,7 @@ public abstract class GameRendererMixin {
             radiante$debugCrosshair();
         }
         com.g2806.radiante.client.gui.BeforeAfterPreview.onWorldFrameRendered(this.mainRenderTarget);
-        com.g2806.radiante.client.DevAutomation.frameDrawn();
+        com.g2806.radiante.client.DevHooks.frameDrawn();
     }
 
     // 26.2 has no render3dHud: renderLevel draws the hand, the screen effects and the F3 crosshair inline, and

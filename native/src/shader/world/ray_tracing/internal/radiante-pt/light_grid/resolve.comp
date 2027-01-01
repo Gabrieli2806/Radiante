@@ -1,13 +1,13 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
 #extension GL_EXT_buffer_reference2 : require
-#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
 
-// Folds the shadowed block-light observations gathered during the world pass into each two-block world cell's top
+// Folds the shadowed block-light observations gathered during the frame into each two-block world cell's top
 // seven lights, evicts lights whose chunk section was rebuilt or whose block was broken, and clears the feedback
 // buckets for the next frame.
 
 #include "common/shared.hpp"
+#include "util/address.glsl"
 
 struct VptChunkLightData {
     int x;
@@ -16,7 +16,7 @@ struct VptChunkLightData {
     uint geometryCount;
     uint lightCount;
     uint lightNeighbours;
-    uint64_t lightBufferAddress;
+    GpuAddress lightBufferAddress;
 };
 
 struct VptPackedLight {
@@ -59,9 +59,9 @@ uint vptSlotLightCount(int slot) {
     return slot == VPT_ENTITY_LIGHT_SLOT ? worldUBO.entityLightCount : vptChunkLights[slot].lightCount;
 }
 
-uint64_t vptSlotLightAddress(int slot) {
+GpuAddress vptSlotLightAddress(int slot) {
     return slot == VPT_ENTITY_LIGHT_SLOT ?
-               packUint2x32(uvec2(worldUBO.entityLightAddressLo, worldUBO.entityLightAddressHi)) :
+               uvec2(worldUBO.entityLightAddressLo, worldUBO.entityLightAddressHi) :
                vptChunkLights[slot].lightBufferAddress;
 }
 
@@ -93,7 +93,7 @@ VptLightGridBucket emptyBucket() {
 int findMovedLight(int slot, uint id) {
     if (slot == VPT_ENTITY_LIGHT_SLOT || !vptValidLightSlot(slot)) { return -1; }
     uint count = min(vptSlotLightCount(slot), 1024u);
-    if (count == 0u || vptSlotLightAddress(slot) == 0ul) { return -1; }
+    if (count == 0u || isNoAddress(vptSlotLightAddress(slot))) { return -1; }
     for (uint i = 0u; i < count; i++) {
         if (vptLightGridValidEntry(slot, i, id)) { return int(i); }
     }

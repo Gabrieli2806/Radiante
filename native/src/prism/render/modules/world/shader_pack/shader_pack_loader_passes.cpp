@@ -28,93 +28,6 @@ Loader::ResourceList parseResources(const json &pass, std::string_view key, cons
     return resources;
 }
 
-Loader::RayTracingPassConfig parseRayTracingPass(const json &pass,
-                                                 const fs::path &root,
-                                                 const HitShadersByGroup &found,
-                                                 const std::string &context) {
-    Loader::RayTracingPassConfig config;
-    config.name = requireString(pass, Loader::KEY_NAME, context);
-    config.querySharc = optionalBool(pass, Loader::KEY_QUERY_SHARC, false, context);
-    config.inputs = parseResources(pass, Loader::KEY_INPUTS, context);
-    config.outputs = parseResources(pass, Loader::KEY_OUTPUTS, context);
-    readExpression(pass, Loader::KEY_WIDTH, context, config.width);
-    readExpression(pass, Loader::KEY_HEIGHT, context, config.height);
-    readExpression(pass, Loader::KEY_DEPTH, context, config.depth);
-    config.definitions = parseDefinitions(pass, context);
-    config.rayGenShaderPath = requireFile(pass, Loader::KEY_RGEN, root, context);
-    config.defaultHitGroupName = requireString(pass, Loader::KEY_DEFAULT_HIT_GROUP, context);
-
-    const json &groups = requireObject(pass, Loader::KEY_HIT_GROUPS, context);
-    const std::string groupsContext = at(context, Loader::KEY_HIT_GROUPS);
-    if (groups.empty()) fail(groupsContext + " must not be empty");
-    if (!groups.contains(config.defaultHitGroupName)) {
-        fail(at(context, Loader::KEY_DEFAULT_HIT_GROUP) + " is missing in hit_groups");
-    }
-
-    // The default group first (the fallback for every other), then the rest by name.
-    std::vector<std::string> names{config.defaultHitGroupName};
-    for (auto entry = groups.begin(); entry != groups.end(); ++entry) {
-        if (entry.key() != config.defaultHitGroupName) names.push_back(entry.key());
-    }
-    std::sort(names.begin() + 1, names.end());
-
-    auto parseGroup = [&](const std::string &name, const std::optional<fs::path> &fallbackClosestHit) {
-        const std::string groupContext = at(groupsContext, name);
-        const json &group = groups.at(name);
-        if (!group.is_object()) fail(groupContext + " must be an object");
-        const json &shaders = requireObject(group, Loader::KEY_SHADERS, groupContext);
-        const std::string shadersContext = at(groupContext, Loader::KEY_SHADERS);
-        const auto byName = found.find(name);
-        const HitShaderFiles *named = byName == found.end() ? nullptr : &byName->second;
-
-        // A shader the pack names, else the one found by the group's name; a group without its own closest hit or
-        // intersection shares the default group's closest hit.
-        Loader::HitGroupConfig hitGroup;
-        hitGroup.name = name;
-        hitGroup.closestHit = optionalFile(shaders, Loader::KEY_RCHIT, root, shadersContext);
-        if (!hitGroup.closestHit.has_value() && named != nullptr) hitGroup.closestHit = named->closestHit;
-        hitGroup.anyHit = optionalFile(shaders, Loader::KEY_RAHIT, root, shadersContext);
-        if (!hitGroup.anyHit.has_value() && named != nullptr) hitGroup.anyHit = named->anyHit;
-        hitGroup.intersection = optionalFile(shaders, Loader::KEY_RINT, root, shadersContext);
-        if (!hitGroup.intersection.has_value() && named != nullptr) hitGroup.intersection = named->intersection;
-        if (!hitGroup.closestHit.has_value() && !hitGroup.intersection.has_value()) {
-            hitGroup.closestHit = fallbackClosestHit;
-        }
-
-        const std::string type = requireString(group, Loader::KEY_TYPE, groupContext);
-        if (type != Loader::VALUE_TRIANGLE && type != Loader::VALUE_AABB) fail("unsupported hit group type: " + type);
-        if (hitGroup.intersection.has_value()) {
-            hitGroup.type = VK_RAY_TRACING_SHADER_GROUP_TYPE_PROCEDURAL_HIT_GROUP_KHR;
-        } else if (type == Loader::VALUE_AABB) {
-            fail("aabb hit group requires rint: " + name);
-        } else {
-            hitGroup.type = VK_RAY_TRACING_SHADER_GROUP_TYPE_TRIANGLES_HIT_GROUP_KHR;
-        }
-        if (!hitGroup.closestHit.has_value() && !hitGroup.intersection.has_value()) {
-            fail("hit group must provide rchit or rint: " + name);
-        }
-        return hitGroup;
-    };
-
-    config.hitGroups.push_back(parseGroup(names[0], std::nullopt));
-    const std::optional<fs::path> defaultClosestHit = config.hitGroups[0].closestHit;
-    for (size_t i = 1; i < names.size(); i++) config.hitGroups.push_back(parseGroup(names[i], defaultClosestHit));
-
-    const json &misses = requireArray(pass, Loader::KEY_MISS, context);
-    const std::string missesContext = at(context, Loader::KEY_MISS);
-    if (misses.empty()) fail(missesContext + " must not be empty");
-    for (size_t i = 0; i < misses.size(); i++) {
-        const std::string missContext = at(missesContext, i);
-        const json &miss = misses[i];
-        if (!miss.is_object()) fail(missContext + " must be an object");
-        Loader::MissShaderConfig shader;
-        shader.name = requireString(miss, Loader::KEY_NAME, missContext);
-        shader.shaderPath = requireFile(miss, Loader::KEY_SHADER, root, missContext);
-        config.missShaders.push_back(std::move(shader));
-    }
-    return config;
-}
-
 Loader::FullScreenPassConfig parseFullScreenPass(const json &pass, const fs::path &root, const std::string &context) {
     Loader::FullScreenPassConfig config;
     config.name = requireString(pass, Loader::KEY_NAME, context);
@@ -329,37 +242,8 @@ struct VariableCollector {
 
 } // namespace
 
-// world.rchit, world.rahit and world.rint make the shaders of hit group "world" unless the pack names others.
-HitShadersByGroup findHitShaders(const fs::path &root) {
-    std::vector<fs::path> files;
-    for (const auto &entry : fs::recursive_directory_iterator(root)) {
-        if (entry.is_regular_file()) files.push_back(entry.path());
-    }
-    // In path order, so the first of two same-named shaders is always the same one.
-    std::sort(files.begin(), files.end(),
-              [](const fs::path &lhs, const fs::path &rhs) { return lhs.generic_string() < rhs.generic_string(); });
-
-    HitShadersByGroup groups;
-    for (const auto &file : files) {
-        const std::string extension = Loader::toLower(file.extension().string());
-        std::optional<fs::path> HitShaderFiles::*slot = nullptr;
-        if (extension == ".rahit") {
-            slot = &HitShaderFiles::anyHit;
-        } else if (extension == ".rchit") {
-            slot = &HitShaderFiles::closestHit;
-        } else if (extension == ".rint") {
-            slot = &HitShaderFiles::intersection;
-        } else {
-            continue;
-        }
-        auto &shader = groups[file.stem().string()].*slot;
-        if (!shader.has_value()) shader = file;
-    }
-    return groups;
-}
-
 Loader::PassConfig
-parsePass(const json &pass, const fs::path &root, const HitShadersByGroup &hitShaders, const std::string &context) {
+parsePass(const json &pass, const fs::path &root, const std::string &context) {
     if (!pass.is_object()) fail(context + " must be an object");
 
     using Type = Loader::PassConfig::Type;
@@ -370,7 +254,8 @@ parsePass(const json &pass, const fs::path &root, const HitShadersByGroup &hitSh
     } else if (type == Loader::VALUE_RENDER) {
         config.type = Type::Render;
     } else if (type == Loader::VALUE_RAY_TRACING) {
-        config.type = Type::RayTracing;
+        fail(context + " is a ray_tracing pass, which only Radiante PT ran: Radiante no longer has it, and Radiante Flux "
+                       "traces with ray queries in compute passes");
     } else if (type == Loader::VALUE_COMPUTE) {
         config.type = Type::Compute;
     } else {
@@ -382,9 +267,6 @@ parsePass(const json &pass, const fs::path &root, const HitShadersByGroup &hitSh
     } else {
         config.stage = Loader::Stage::RayTracing;
     }
-    if (config.type == Type::RayTracing && config.stage != Loader::Stage::RayTracing) {
-        fail("ray_tracing pass must use ray_tracing stage: " + context);
-    }
     if (config.type == Type::Render && config.stage != Loader::Stage::PostRender) {
         fail("render pass must use post_render stage: " + context);
     }
@@ -392,7 +274,6 @@ parsePass(const json &pass, const fs::path &root, const HitShadersByGroup &hitSh
     switch (config.type) {
         case Type::FullScreen: config.fullScreen = parseFullScreenPass(pass, root, context); break;
         case Type::Render: config.render = parseRenderPass(pass, root, context); break;
-        case Type::RayTracing: config.rayTracing = parseRayTracingPass(pass, root, hitShaders, context); break;
         case Type::Compute: config.compute = parseComputePass(pass, root, context); break;
     }
     return config;
@@ -402,7 +283,6 @@ const std::string &passName(const Loader::PassConfig &pass) {
     switch (pass.type) {
         case Loader::PassConfig::Type::FullScreen: return pass.fullScreen.name;
         case Loader::PassConfig::Type::Render: return pass.render.name;
-        case Loader::PassConfig::Type::RayTracing: return pass.rayTracing.name;
         case Loader::PassConfig::Type::Compute: break;
     }
     return pass.compute.name;

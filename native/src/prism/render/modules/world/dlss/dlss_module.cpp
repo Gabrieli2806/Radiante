@@ -1,3 +1,4 @@
+#include "prism/render/traced_size.hpp"
 #include "prism/render/modules/world/dlss/dlss_module.hpp"
 #include "prism/render/modules/world/dlss/ngx_answers.hpp"
 
@@ -5,14 +6,15 @@
 #include "prism/render/pipeline.hpp"
 #include "prism/render/render_framework.hpp"
 #include "prism/render/renderer.hpp"
-#include "prism/render/tracer.hpp"
 #include "prism/util/logging.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <iterator>
 #include <span>
+#include <stdexcept>
 #include <system_error>
 
 #ifdef _WIN32
@@ -26,9 +28,10 @@
 std::shared_ptr<NgxContext> DLSSModule::ngxContext_ = nullptr;
 std::mutex DLSSModule::ngxStartMutex_;
 std::future<void> DLSSModule::ngxStart_;
-bool DLSSModule::rayReconstructionAvailable_ = false;
-bool DLSSModule::superResolutionAvailable_ = false;
-bool DLSSModule::useDriver_ = false;
+std::atomic<bool> DLSSModule::rayReconstructionAvailable_ = false;
+std::atomic<bool> DLSSModule::superResolutionAvailable_ = false;
+std::atomic<bool> DLSSModule::driverTooOld_ = false;
+std::atomic<bool> DLSSModule::customLibraries_ = false;
 
 namespace {
 
@@ -63,6 +66,9 @@ constexpr uint32_t kHistoryResetFrames = 3;
 
 constexpr VkImageUsageFlags kInputUsage =
     VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+
+// So many frames in a row without a picture, and DLSS is given up.
+constexpr uint32_t kMostEmptyFrames = 10;
 
 // The usage of each output the module makes itself. The processed image always comes from the module after it.
 constexpr std::array<VkImageUsageFlags, DLSSModule::outputImageNum> kOutputUsage = {
@@ -123,17 +129,49 @@ constexpr std::string_view kRayReconstruction = "ray_reconstruction";
 constexpr std::string_view kSuperResolution = "super_resolution";
 constexpr std::string_view kBoth = "ray_reconstruction super_resolution";
 constexpr std::string_view kNothing = "nothing";
+
+// What this driver is too old for, of the libraries in the custom folder and of its own. NGX offers them all the same and
+// only refuses when they are made.
+std::string tooOldQuestion(bool custom, bool rayReconstruction) {
+    return std::string(custom ? "custom " : "driver ") +
+           std::string(rayReconstruction ? kRayReconstruction : kSuperResolution) + " too old";
+}
+
+bool tooOld(bool custom, bool rayReconstruction) {
+    return ngx_answers::get(tooOldQuestion(custom, rayReconstruction)).has_value();
+}
 } // namespace
+
+void DLSSModule::withdraw(bool rayReconstruction, NVSDK_NGX_Result why) {
+    (rayReconstruction ? rayReconstructionAvailable_ : superResolutionAvailable_) = false;
+    // What the driver was already found too old for stays known: Ray Reconstruction goes first and plain DLSS after it.
+    std::vector<std::string> stillTooOld;
+    for (const bool custom : {false, true}) {
+        for (const bool feature : {false, true}) {
+            if (tooOld(custom, feature)) stillTooOld.push_back(tooOldQuestion(custom, feature));
+        }
+    }
+    ngx_answers::forget();
+    for (const std::string &question : stillTooOld) ngx_answers::put(question, "yes");
+    if (why != NVSDK_NGX_Result_FAIL_OutOfDate) return; // it may work at the next start
+    driverTooOld_ = true;
+    ngx_answers::put(tooOldQuestion(customLibraries_, rayReconstruction), "yes");
+    radiante::err() << "[DLSS] the graphics driver is too old for "
+                    << (rayReconstruction ? "this Ray Reconstruction" : "this DLSS")
+                    << "; it is not tried again until the driver or the files in radiante/dlss-custom change" << std::endl;
+}
 
 bool DLSSModule::initNGXContext() {
     waitForNgx();
     const auto kept = ngx_answers::get(kNgxQuestion);
     if (kept == kNothing) return false;
     if (!kept.has_value()) {
-        if (startNgx()) return true;
-        // Without its libraries there is nothing to find until they are downloaded. With them it is asked every time:
-        // whatever was wrong may not be at the next start.
-        if (!ngx_answers::librariesPresent()) ngx_answers::put(kNgxQuestion, kNothing);
+        bool lasting = false;
+        if (startNgx(lasting)) return true;
+        // A GPU or a driver without DLSS has none until it is another one. Whatever else went wrong may not at the next
+        // start, nor may files of the player's own: there it is asked again.
+        const bool known = tooOld(true, true) || tooOld(true, false);
+        if (lasting && (!ngx_answers::librariesPresent() || known)) ngx_answers::put(kNgxQuestion, kNothing);
         return false;
     }
 
@@ -142,9 +180,10 @@ bool DLSSModule::initNGXContext() {
     rayReconstructionAvailable_ = *kept == kRayReconstruction || *kept == kBoth;
     superResolutionAvailable_ = *kept == kSuperResolution || *kept == kBoth;
     ngxStart_ = std::async(std::launch::async, [expected = *kept] {
-        const bool started = startNgx();
+        bool lasting = false;
+        const bool started = startNgx(lasting);
         if (started && ngx_answers::get(kNgxQuestion) == expected) return;
-        radiante::err() << "[DLSS] NGX does not offer what it did at the last start; restart the game if DLSS is missing"
+        radiante::err() << "[DLSS] NGX does not offer what it did at the last start"
                         << std::endl;
         ngx_answers::forget();
     });
@@ -163,8 +202,6 @@ std::shared_ptr<NgxContext> DLSSModule::ngxContext() {
 
 std::string DLSSModule::driverVersion() {
 #ifdef _WIN32
-    // Loaded as NGX starts.
-    waitForNgx();
     // NGX itself is a library of the driver, in the driver's folder, with what comes with it in a folder beside it.
     const HMODULE ngx = GetModuleHandleW(L"_nvngx.dll");
     std::array<wchar_t, 1024> path{};
@@ -190,17 +227,31 @@ std::string DLSSModule::driverVersion() {
 #endif
 }
 
-bool DLSSModule::startNgx() {
+bool DLSSModule::startNgx(bool &lasting) {
     bool rayReconstruction = false;
     bool superResolution = false;
-    // NGX prefers a library in the folder it is given over the driver's: to have the driver's it is given one without.
-    bool started = useDriver_ && startNgx(Renderer::folderPath / "cache" / "ngx", rayReconstruction, superResolution);
-    if (started && !rayReconstruction) {
-        // Another driver than the one it was chosen with: the downloaded one, if there is any, still works.
-        closeNgx();
-        started = false;
+    // DLSS is the graphics driver's. A player may put other versions of NVIDIA's libraries in the custom folder (docs/en/
+    // upscalers.md), and NGX prefers a library in the folder it is given over the driver's: without any it is given an
+    // empty one.
+    bool started = false;
+    if (ngx_answers::librariesPresent()) {
+        customLibraries_ = true;
+        started = startNgx(ngx_answers::customFolder(), rayReconstruction, superResolution, lasting);
+        if (started) {
+            radiante::out() << "[DLSS] using the libraries in " << "radiante/dlss-custom" << std::endl;
+        } else {
+            radiante::err() << "[DLSS] the libraries in " << "radiante/dlss-custom"
+                            << " do not work here; the graphics driver's are used" << std::endl;
+        }
     }
-    if (!started) started = startNgx(Renderer::folderPath / "dlss", rayReconstruction, superResolution);
+    if (!started) {
+        customLibraries_ = false;
+        started = startNgx(Renderer::folderPath / "cache" / "ngx", rayReconstruction, superResolution, lasting);
+        if (started) {
+            const std::string version = driverVersion();
+            radiante::out() << "[DLSS] using the graphics driver's" << (version.empty() ? "" : " (" + version + ")") << std::endl;
+        }
+    }
     rayReconstructionAvailable_ = started && rayReconstruction;
     superResolutionAvailable_ = started && superResolution;
     if (!started) return false;
@@ -214,7 +265,11 @@ void DLSSModule::closeNgx() {
     ngxContext_ = nullptr;
 }
 
-bool DLSSModule::startNgx(const std::filesystem::path &dlssPath, bool &rayReconstruction, bool &superResolution) {
+bool DLSSModule::startNgx(const std::filesystem::path &dlssPath,
+                          bool &rayReconstruction,
+                          bool &superResolution,
+                          bool &lasting) {
+    lasting = false;
     std::error_code ec;
     std::filesystem::create_directories(dlssPath, ec);
     if (ec) {
@@ -232,15 +287,20 @@ bool DLSSModule::startNgx(const std::filesystem::path &dlssPath, bool &rayRecons
     initInfo.physicalDevice = framework->physicalDevice();
     initInfo.device = framework->device();
     initInfo.applicationPath = dlssPath;
-    if (ngxContext_->init(initInfo) != NVSDK_NGX_Result_Success) {
+    const NVSDK_NGX_Result result = ngxContext_->init(initInfo);
+    if (result != NVSDK_NGX_Result_Success) {
+        lasting = result == NVSDK_NGX_Result_FAIL_FeatureNotSupported || result == NVSDK_NGX_Result_FAIL_OutOfDate;
         ngxContext_ = nullptr;
         return false;
     }
 
     // Either feature is enough to keep NGX: a GPU may offer plain upscaling without Ray Reconstruction.
-    rayReconstruction = ngxContext_->queryDlssRRAvailable() == NVSDK_NGX_Result_Success;
-    superResolution = ngxContext_->queryDlssSRAvailable() == NVSDK_NGX_Result_Success;
+    rayReconstruction =
+        ngxContext_->queryDlssRRAvailable() == NVSDK_NGX_Result_Success && !tooOld(customLibraries_, true);
+    superResolution =
+        ngxContext_->queryDlssSRAvailable() == NVSDK_NGX_Result_Success && !tooOld(customLibraries_, false);
     if (!rayReconstruction && !superResolution) {
+        lasting = true;
         closeNgx();
         return false;
     }
@@ -283,8 +343,8 @@ bool DLSSModule::setOrCreateInputImages(std::vector<std::shared_ptr<gpu::DeviceL
     Frame &frame = frames_[frameIndex];
     for (uint32_t i = 0; i < inputImageNum; i++) {
         if (images[i] == nullptr) {
-            // Guides only Ray Reconstruction reads, which Flux does not connect to super resolution.
-            const bool unread = !rayReconstruction_ && tracer::flux() &&
+            // Guides only Ray Reconstruction reads, which nothing connects to super resolution.
+            const bool unread = !rayReconstruction_ &&
                                 (i == DiffuseAlbedo || i == SpecularAlbedo || i == SpecularHitDepth);
             images[i] = gpu::DeviceLocalImage::create(framework->device(), framework->vma(), false,
                                                       unread ? 1 : inputWidth_, unread ? 1 : inputHeight_, 1, formats[i],
@@ -368,6 +428,13 @@ void DLSSModule::chooseRenderSize() {
         radiante::out() << "[DLSS] custom render scale " << scale << ": " << inputWidth_ << "x" << inputHeight_
                         << std::endl;
     }
+
+    // The least NGX takes for this mode; as low as its floor for Ray Reconstruction, and no lower.
+    VkExtent2D least = supportedSizes_.minSize;
+    if (rayReconstruction_ && least.height > 0 && least.height < kMinRayReconstructionHeight) {
+        least = {inputWidth_ * kMinRayReconstructionHeight / std::max(inputHeight_, 1u), kMinRayReconstructionHeight};
+    }
+    traced_size::allow(least);
 }
 
 void DLSSModule::setAttributes(int attributeCount, std::vector<std::string> &attributeKVs) {
@@ -403,15 +470,31 @@ void DLSSModule::build() {
                     << " at " << inputWidth_ << "x" << inputHeight_ << " -> " << outputWidth_ << "x" << outputHeight_
                     << std::endl;
 
-    // A failed creation is logged by the wrapper; the frames then skip the evaluation.
     const VkExtent2D inputSize{inputWidth_, inputHeight_};
     const VkExtent2D outputSize{outputWidth_, outputHeight_};
-    if (rayReconstruction_) {
-        ngxContext_->initDlssRR({.inputSize = inputSize, .outputSize = outputSize, .quality = effectiveMode_},
-                                framework->mainCommandPool(), dlss_);
+    // RADIANTE_DLSS_FAILS: as if NGX refused, when it is made (create, or old for a driver too old for it, or old_rr for one
+    // too old for Ray Reconstruction alone) or every frame (frames).
+    const char *fails = std::getenv("RADIANTE_DLSS_FAILS");
+    const std::string_view failing = fails == nullptr ? "" : fails;
+    NVSDK_NGX_Result made = NVSDK_NGX_Result_Fail;
+    if (failing == "old" || (failing == "old_rr" && rayReconstruction_)) {
+        made = NVSDK_NGX_Result_FAIL_OutOfDate;
+    } else if (failing == "create") {
+        // Nothing is made.
+    } else if (rayReconstruction_) {
+        made = ngxContext_->initDlssRR({.inputSize = inputSize, .outputSize = outputSize, .quality = effectiveMode_},
+                                       framework->mainCommandPool(), dlss_);
     } else {
-        ngxContext_->initDlssSR({.inputSize = inputSize, .outputSize = outputSize, .quality = effectiveMode_},
-                                framework->mainCommandPool(), dlssSR_);
+        made = ngxContext_->initDlssSR({.inputSize = inputSize, .outputSize = outputSize, .quality = effectiveMode_},
+                                       framework->mainCommandPool(), dlssSR_);
+    }
+
+    if (!(rayReconstruction_ ? dlss_->ready() : dlssSR_->ready())) {
+        // NGX offered it and cannot make it (a driver older than the library, no memory left). A frame would show whatever
+        // was in the picture's memory, so the build fails, and as this is no longer offered the game goes on with the next
+        // best upscaler (PipelineBuild.leaveMissingUpscaler).
+        withdraw(rayReconstruction_, made);
+        throw std::runtime_error("DLSS could not be started");
     }
 
     std::array<std::shared_ptr<gpu::Shader>, kUpscaleShaders.size()> shaders;
@@ -510,6 +593,7 @@ void DLSSModuleContext::render() {
     auto module = dLSSModule.lock();
     if (context == nullptr || module == nullptr) return;
     const std::shared_ptr<gpu::CommandBuffer> &cmd = context->worldCommandBuffer;
+    const VkExtent2D traced = traced_size::now();
 
     // NGX records work of its own on these: the General use waits for whatever wrote them and makes the next use
     // wait for all of NGX's work. The specular hit distance, last, is a guide only Ray Reconstruction reads.
@@ -532,6 +616,9 @@ void DLSSModuleContext::render() {
 
     // Ray Reconstruction's bias mask, out of the specular albedo guide's alpha, and its motion vectors, before NGX
     // reads any of them.
+    const VkExtent2D last = module->lastTraced_.width > 0 ? module->lastTraced_ : traced;
+    const bool resized = last.width != traced.width || last.height != traced.height;
+    module->lastTraced_ = traced;
     if (module->rayReconstruction_ && biasMaskImage != nullptr && module->biasMaskPipeline_ != nullptr) {
         constexpr VkPipelineStageFlags2 compute = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
         cmd->sync({
@@ -551,11 +638,10 @@ void DLSSModuleContext::render() {
                 glm::dvec3(ubo->cameraPos.x, ubo->cameraPos.y, ubo->cameraPos.z) - module->lastCamera_));
         }
         const float pixelsPerBlock =
-            ubo == nullptr ? 0.0f : std::abs(ubo->cameraProjMat[1][1]) * 0.5f * static_cast<float>(module->inputHeight_);
-        const MotionUpscalePushConstants size{cameraTravel, pixelsPerBlock, module->inputWidth_, module->inputHeight_,
-                                              module->inputWidth_, module->inputHeight_};
-        upscaler::recordPass(*cmd, motionDescriptorTable, module->biasMaskPipeline_, size, module->inputWidth_,
-                             module->inputHeight_);
+            ubo == nullptr ? 0.0f : std::abs(ubo->cameraProjMat[1][1]) * 0.5f * static_cast<float>(traced.height);
+        const MotionUpscalePushConstants size{cameraTravel, pixelsPerBlock, traced.width, traced.height, last.width, last.height};
+        upscaler::recordPass(*cmd, motionDescriptorTable, module->biasMaskPipeline_, size, traced.width,
+                             traced.height);
         cmd->sync({
             {keptDepthImage, gpu::ImageUsage::TransferSrc},
             {module->lastDepth_, gpu::ImageUsage::TransferDst, 0, true},
@@ -563,7 +649,7 @@ void DLSSModuleContext::render() {
         const VkImageCopy whole{
             .srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
             .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
-            .extent = {module->inputWidth_, module->inputHeight_, 1},
+            .extent = {traced.width, traced.height, 1},
         };
         vkCmdCopyImage(cmd->vkCommandBuffer(), keptDepthImage->vkImage(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                        module->lastDepth_->vkImage(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &whole);
@@ -585,7 +671,8 @@ void DLSSModuleContext::render() {
         module->lastCamera_ = camera;
         module->lastCameraKnown_ = true;
         const bool reset = starting || teleported || Renderer::instance().buffers()->heldLightHistoryReset();
-        const glm::uvec2 renderSize{module->inputWidth_, module->inputHeight_};
+        const glm::uvec2 renderSize{traced.width, traced.height};
+        NVSDK_NGX_Result drawn = NVSDK_NGX_Result_Fail;
 
         if (module->rayReconstruction_) {
             DlssRR &dlss = *module->dlss_;
@@ -599,18 +686,45 @@ void DLSSModuleContext::render() {
                 dlss.setResource(DlssRR::RESOURCE_LINEARDEPTH, linearDepthImage);
                 dlss.setResource(DlssRR::RESOURCE_SPECULAR_HITDISTANCE, specularHitDepthImage);
                 dlss.setResource(DlssRR::RESOURCE_BIAS_MASK, biasMaskImage);
-                dlss.denoise(cmd, renderSize, ubo->cameraJitter, ubo->cameraEffectedViewMat, ubo->cameraProjMat, reset);
+                drawn = dlss.denoise(cmd, renderSize, ubo->cameraJitter, ubo->cameraEffectedViewMat, ubo->cameraProjMat,
+                                     reset);
+                if (resized && NVSDK_NGX_SUCCEED(drawn)) {
+                    // On the first frame at another size Ray Reconstruction comes out darker and unsteady, and on the next
+                    // it is itself again, with all its history. So that frame goes through it twice, the second time as
+                    // one in which nothing moved, and the first picture is never seen.
+                    cmd->sync(std::span(ngxImages).first(ngxImageCount));
+                    drawn = dlss.denoise(cmd, renderSize, ubo->cameraJitter, ubo->cameraEffectedViewMat,
+                                         ubo->cameraProjMat, false, 0.0f);
+                }
             }
         } else {
-            // Plain upscaling: the colour was already denoised by NRD, and the G-buffer is none of its inputs.
+            // Plain upscaling: the colour was already cleaned by Flux, and the G-buffer is none of its inputs.
             DlssSR &dlss = *module->dlssSR_;
             if (dlss.ready()) {
                 dlss.setResource(DlssSR::RESOURCE_COLOR_IN, hdrImage);
                 dlss.setResource(DlssSR::RESOURCE_COLOR_OUT, processedImage);
                 dlss.setResource(DlssSR::RESOURCE_MOTIONVECTOR, motionVectorImage);
                 dlss.setResource(DlssSR::RESOURCE_DEPTH, linearDepthImage);
-                dlss.upscale(cmd, renderSize, ubo->cameraJitter, reset);
+                drawn = dlss.upscale(cmd, renderSize, ubo->cameraJitter, reset);
             }
+        }
+        static const bool refused = [] {
+            const char *fails = std::getenv("RADIANTE_DLSS_FAILS");
+            return fails != nullptr && std::string_view(fails) == "frames";
+        }();
+        if (NVSDK_NGX_FAILED(drawn) || refused) {
+            // The traced picture stretched over the output: without it the frame shows what was in that memory before,
+            // coloured rubbish or black.
+            cmd->sync({{hdrImage, gpu::ImageUsage::TransferSrc}, {processedImage, gpu::ImageUsage::TransferDst, 0, true}});
+            upscaler::blitScaled(*cmd, *hdrImage, *processedImage, traced);
+            // Handed on as DLSS leaves them.
+            cmd->sync({{hdrImage, gpu::ImageUsage::General}, {processedImage, gpu::ImageUsage::General}});
+            if (++module->emptyFrames_ == kMostEmptyFrames) {
+                radiante::err() << "[DLSS] no picture for " << kMostEmptyFrames << " frames; going on without it" << std::endl;
+                DLSSModule::withdraw(module->rayReconstruction_, drawn);
+            }
+        } else {
+            module->emptyFrames_ = 0;
         }
     }
 
@@ -625,6 +739,6 @@ void DLSSModuleContext::render() {
         {upscaledNormalRoughnessImage, gpu::ImageUsage::StorageWrite, compute},
     });
     upscaler::recordGuideUpscales(*cmd, motionDescriptorTable, module->upscalePipelines_[0],
-                                  module->upscalePipelines_[1], module->upscalePipelines_[2], module->inputWidth_,
-                                  module->inputHeight_, module->outputWidth_, module->outputHeight_);
+                                  module->upscalePipelines_[1], module->upscalePipelines_[2], traced.width,
+                                  traced.height, module->outputWidth_, module->outputHeight_);
 }

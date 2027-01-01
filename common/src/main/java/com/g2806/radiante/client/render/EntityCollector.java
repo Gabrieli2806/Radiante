@@ -528,7 +528,7 @@ public class EntityCollector implements SubmitNodeCollector {
         writer.layerOffset(layer * LAYER_OFFSET);
         if (waterMask) {
             // A boat's water patch sits at the water line, level with the water surface around it. Rays have to
-            // meet the patch before the water to know they are inside the boat (see world/water_mask.rchit), so
+            // meet the patch before the water to know they are inside the boat, so
             // it is lifted a little; nothing of it is ever drawn.
             return new VertexConsumerWrapper(writer) {
                 @Override
@@ -1029,7 +1029,7 @@ public class EntityCollector implements SubmitNodeCollector {
     /**
      * Blocks other mods draw as custom geometry (Skin Deep's player turned into a block) come tesselated as Minecraft
      * draws them, with the face's shade and the ambient occlusion multiplied into the vertex colour: grey where the
-     * block has no tint. The path tracer shades them itself, and with that grey taken as their colour they came out
+     * block has no tint. The ray tracer shades them itself, and with that grey taken as their colour they came out
      * half as bright as the same block in the terrain, close to black on a face in shadow. A grey colour is taken
      * for white, as Radiante's own moving blocks are tesselated without either; a tint (grass, leaves) is kept.
      */
@@ -1066,7 +1066,7 @@ public class EntityCollector implements SubmitNodeCollector {
         PoseStack.Pose pose = poseStack.last();
 
         if (this.movingBlockRenderer == null) {
-            // Ambient occlusion off, as for terrain: the path tracer computes its own.
+            // Ambient occlusion off, as for terrain: the ray tracer computes its own.
             this.movingBlockRenderer = new ModelBlockRenderer(false, false, minecraft.getBlockColors());
         }
 
@@ -1169,7 +1169,7 @@ public class EntityCollector implements SubmitNodeCollector {
         }
 
         // Placed and turned to face the camera exactly as vanilla does it, then written as ordinary world text.
-        // The polygon offset layer is the one the shader packs give the text any-hit shader, which is what cuts
+        // The polygon offset layer is the one the ray tracer takes for text, which is what cuts
         // each letter out of its cell. Vanilla's see-through copy has no meaning to a ray tracer and is skipped.
         poseStack.pushPose();
         poseStack.translate(nameTagAttachment.x, nameTagAttachment.y + 0.5, nameTagAttachment.z);

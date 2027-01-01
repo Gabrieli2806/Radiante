@@ -3,7 +3,7 @@
 what it did, in seconds and not in a new start of the game each time.
 
     python dev/smoke/live.py start                      opens the client (NeoForge's game folder, a copy of the test world)
-    python dev/smoke/live.py ref room cave              keeps what the path tracer makes of these views, averaged, to compare with
+    python dev/smoke/live.py ref room cave              keeps what the shaders make of these views now, averaged, to compare with
     python dev/smoke/live.py load                       takes over the tree's shaders; says what does not compile
     python dev/smoke/live.py see room cave              the views, against the reference: light, colour, brightness
     python dev/smoke/live.py still room                 how much a still view moves
@@ -13,8 +13,7 @@ what it did, in seconds and not in a new start of the game each time.
     python dev/smoke/live.py do "pipe=..." "cmd=/..."   any order of DevAutomation
     python dev/smoke/live.py stop
 
---set module.attribute=value (rt, dlss, tone) before any of them that shows a view, --tracer pt, --exposure 4 for one held
-still (with the eye adapting a floor half as bright looks right). The views are in live.json; sheets and pictures in
+--set module.attribute=value (rt, dlss, tone) before any of them that shows a view, --exposure 4 for one held still (with the eye adapting a floor half as bright looks right). The views are in live.json; sheets and pictures in
 build/live/. It waits at ten frames a second between orders, and never touches a picture or a world that is not its own."""
 import argparse
 import json
@@ -127,6 +126,8 @@ def start(size):
         sys.exit("a client is open already, or was not stopped: live.py stop")
     OUT.mkdir(parents=True, exist_ok=True)
     saves = ROOT / "run-shared/saves"
+    # What is left of it where the last client still held some of its files as it was deleted does not open.
+    shutil.rmtree(saves / WORLD, ignore_errors=True)
     if not (saves / WORLD).exists():
         import gzip
         shutil.copytree(saves / "RadianteProbeTerrain", saves / WORLD, ignore=shutil.ignore_patterns("session.lock"))
@@ -233,22 +234,19 @@ def reference_name(view, exposure):
 
 
 def ref(views, exposure, samples):
-    load(["rt.tracer=pt", "dlss.mode=@performance", *exposure_settings(exposure)])
+    load(["dlss.mode=@performance", *exposure_settings(exposure)])
     for v in views:
         go(v, wait=6)
         name = reference_name(v, exposure)
-        shutil.move(shot("pt_" + name), OUT / f"pt_{name}.png")
-        order("photo=open", "photo=hideui", "photo=denoise:false", f"photo=samples:{samples}", "photo=lens:0,10")
+        order("photo=open", "photo=hideui", f"photo=samples:{samples}", "photo=lens:0,10")
         place = LOG.stat().st_size
         end = time.time() + 120
         while time.time() < end and f"samples={samples}/{samples}" not in log_from(place):
             order("photo=status")
             time.sleep(0.5)
         shutil.move(shot(name), OUT / f"{name}.png")
-        order("photo=close", "photo=denoise:true")
-        x = error(linear(OUT / f"pt_{name}.png"), linear(OUT / f"{name}.png"))
-        print(f"{v:10s} kept; the path tracer in play: light {x[0]:.1f}, detail {x[1]:.1f}")
-    load(["rt.tracer=flux", "rt.flux_full_light=true"])
+        order("photo=close")
+        print(f"{v:10s} kept")
 
 
 def see(views, exposure, settings):
@@ -263,20 +261,19 @@ def see(views, exposure, settings):
             r = linear(OUT / f"{name}.png")
             x = linear(now, r)
             light, detail = error(x, r, not exposure)
-            old = error(linear(OUT / f"pt_{name}.png"), r, not exposure)[0]
             m, q = x.mean((0, 1)), r.mean((0, 1))
-            line += (f"  light {light:.1f} (path tracer {old:.1f})  detail {detail:.1f}  brightness {x.mean() / r.mean():.2f}"
+            line += (f"  light {light:.1f}  detail {detail:.1f}  brightness {x.mean() / r.mean():.2f}"
                      f"  red/blue {m[0] / max(m[2], 1e-9):.2f} of {q[0] / max(q[2], 1e-9):.2f}")
-            sheet.append((v, OUT / f"{name}.png", OUT / f"pt_{name}.png", now, x * (1 if exposure else r.mean() / x.mean()), r))
+            sheet.append((v, OUT / f"{name}.png", now, x * (1 if exposure else r.mean() / x.mean()), r))
         print(line)
     if sheet:
         w, h = 640, 360
-        picture = Image.new("RGB", (4 * w, h * len(sheet)))
-        for i, (v, a, b, c, x, r) in enumerate(sheet):
+        picture = Image.new("RGB", (3 * w, h * len(sheet)))
+        for i, (v, a, c, x, r) in enumerate(sheet):
             apart = np.clip(128 + 8 * 255 * (np.sqrt(np.clip(coarse(x, 12), 0, 1)) - np.sqrt(np.clip(coarse(r, 12), 0, 1))), 0, 255)
-            for j, im in enumerate((Image.open(a), Image.open(b), Image.open(c), Image.fromarray(apart.astype(np.uint8)))):
+            for j, im in enumerate((Image.open(a), Image.open(c), Image.fromarray(apart.astype(np.uint8)))):
                 picture.paste(im.convert("RGB").resize((w, h)), (j * w, i * h))
-            ImageDraw.Draw(picture).text((6, i * h + 4), v + ": reference, path tracer, now, how far off (x8)", fill="white")
+            ImageDraw.Draw(picture).text((6, i * h + 4), v + ": reference, now, how far off (x8)", fill="white")
         picture.save(OUT / "sheet.jpg", quality=92)
         print(OUT / "sheet.jpg")
 

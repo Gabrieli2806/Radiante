@@ -163,11 +163,11 @@ void FSR3Upscaler::dispatch(const Frame &frame) {
 
     ffx::DispatchDescUpscale upscale{};
     upscale.commandList = frame.commandBuffer;
-    upscale.color = describe(frame.color, frame.renderWidth, frame.renderHeight,
+    upscale.color = describe(frame.color, frame.inputWidth, frame.inputHeight,
                              FFX_API_RESOURCE_STATE_PIXEL_COMPUTE_READ, FFX_API_RESOURCE_USAGE_READ_ONLY);
-    upscale.depth = describe(frame.depth, frame.renderWidth, frame.renderHeight,
+    upscale.depth = describe(frame.depth, frame.inputWidth, frame.inputHeight,
                              FFX_API_RESOURCE_STATE_PIXEL_COMPUTE_READ, FFX_API_RESOURCE_USAGE_READ_ONLY);
-    upscale.motionVectors = describe(frame.motionVectors, frame.renderWidth, frame.renderHeight,
+    upscale.motionVectors = describe(frame.motionVectors, frame.inputWidth, frame.inputHeight,
                                      FFX_API_RESOURCE_STATE_PIXEL_COMPUTE_READ, FFX_API_RESOURCE_USAGE_READ_ONLY);
     // No exposure, reactive or transparency-and-composition masks: those stay empty.
     upscale.output = describe(frame.output, frame.displayWidth, frame.displayHeight,

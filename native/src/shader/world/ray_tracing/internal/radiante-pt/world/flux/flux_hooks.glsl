@@ -1,13 +1,11 @@
 #ifndef VPT_FLUX_HOOKS_GLSL
 #define VPT_FLUX_HOOKS_GLSL
 
-// The hook points of shader packs that see a surface or the light on it (hooks/), with what the path tracer has at hand
-// where it calls them (pt/pt_shade_default.glsl, pt/pt_direct.glsl), so a pack's file serves both. With radiante-pt's own
-// empty hooks nothing of this is left in a shader. Included by flux_surface.glsl, after its FluxSurface.
+// The hook points of shader packs that see a surface or the light on it (hooks/), with what they need at hand. With
+// radiante-pt's own empty hooks nothing of this is left in a shader. Included by flux_surface.glsl, after its FluxSurface.
 //
-// The path tracer shades a hit in one shader, and what a pack's hookSurface keeps in globals is still there when
-// hookDirectLight and the hooks of hooks/ray_origins.glsl run. Here the light has shaders of its own: fluxSun runs
-// hookSurface again on the surface it loads, for what the pack tells from the surface's flags, and how far the pack moves
+// What a pack's hookSurface keeps in globals has to be there when hookDirectLight and the hooks of hooks/ray_origins.glsl
+// run, and the light has shaders of its own: fluxSun runs hookSurface again on the surface it loads, for what the pack tells from the surface's flags, and how far the pack moves
 // the shadow rays, which it tells from the texture, is kept with the surface (g_fluxShadowOffset).
 
 // Which bounce of the path the surfaces of this pass are on: 0 for what the camera sees, through glass and water too.
@@ -33,7 +31,7 @@ float g_fluxOpen = 0.0;
 #ifndef RADIANTE_HOOK_WATER_WAVES_DEFAULT
 #    include "common/fft_water_shaped.glsl"
 #endif
-// In the path tracer's order: a pack's later files read what its earlier ones declare.
+// In this order: a pack's later files read what its earlier ones declare.
 #include "hooks/weather_surface.glsl"
 #include "hooks/footprints.glsl"
 #include "common/player_shadows.glsl"
@@ -152,7 +150,7 @@ void fluxMoveRay(bool sun, vec3 middle, inout vec3 origin, inout vec3 direction,
 }
 
 // A reflection, started where the pack has it start: turned by as much as the view of that point reflects differently from
-// the view of the surface, so that all that share a point show the same (ptHookMoveReflection in pt/pt_shade_default.glsl).
+// the view of the surface, so that all that share a point show the same .
 // Only right after fluxPlaceSurface, which has run hookSurface.
 void fluxMoveReflection(vec3 eye, vec3 incident, vec3 normal, vec3 shaded, inout vec3 origin, inout vec3 direction) {
 #ifndef RADIANTE_HOOK_RAY_ORIGINS_DEFAULT

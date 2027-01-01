@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <shaderc/shaderc.hpp>
@@ -66,6 +67,8 @@ class Shader : public SharedObject<Shader> {
         bool cacheReadFailed = false;
         // Empty when the compile could not be cached.
         std::string cacheFilePath;
+        // Compiles it again without optimizing it, on Android only (Shader::unoptimized).
+        std::function<std::vector<uint32_t>()> compileUnoptimized;
 
         CompileResult clone() const { return *this; }
     };
@@ -129,6 +132,9 @@ class Shader : public SharedObject<Shader> {
     static void setPointerForm(PointerForm form);
     // This shader with its pointers in another form; null when it makes none, or off Android, where no SPIR-V is kept.
     std::shared_ptr<Shader> withPointers(PointerForm form) const;
+    // This shader compiled again as it was written, not optimized; null off Android or when that fails. The Adreno 740's
+    // driver says nothing but "Failed to link shaders" to a few of the optimized ones, and takes these.
+    std::shared_ptr<Shader> unoptimized() const;
     // Whether the driver being played (above) would refuse this shader.
     bool playedRefusal() const;
 
@@ -140,6 +146,7 @@ class Shader : public SharedObject<Shader> {
     std::string label_;
     // The SPIR-V and its name, kept on Android where the module has pointers a driver may refuse (withPointers).
     std::vector<uint32_t> pointerSpirv_;
+    std::function<std::vector<uint32_t>()> compileUnoptimized_;
     std::string name_;
 };
 } // namespace gpu

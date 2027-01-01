@@ -20,7 +20,7 @@ import org.joml.Vector3fc;
  * <p>The frost comes and goes with the snow, as the snow on the ground does: while it snows it creeps in from the
  * edges a pixel at a time, and once the snow stops it goes back the way it came. Each pixel is laid down here with
  * the share of the frost at which it shows (its rank: the edge's pixels first, the deeper ones later), and the shaders
- * show it once the snow's wetness has grown that far (default.rahit, ALPHA_MODE_GLASS_FROST). Near a light (a torch,
+ * show it once the snow's wetness has grown that far (ALPHA_MODE_GLASS_FROST). Near a light (a torch,
  * a furnace, a campfire, a lantern) the frost stays thinner the brighter the light, and none forms in its full glow:
  * the block light in front of the glass, read at each pixel, sets how far the frost there can grow.
  *

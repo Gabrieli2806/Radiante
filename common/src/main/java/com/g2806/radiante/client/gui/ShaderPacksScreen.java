@@ -1,7 +1,6 @@
 package com.g2806.radiante.client.gui;
 
 import com.g2806.radiante.client.RadianteClient;
-import com.g2806.radiante.client.pipeline.Pipeline;
 import com.g2806.radiante.client.pipeline.PipelineShaderPack;
 import com.g2806.radiante.client.pipeline.ShaderPackInfo;
 import com.g2806.radiante.client.pipeline.ShaderPackLibrary;
@@ -30,7 +29,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * Lists the built-in Radiante PT and the shader packs in {@code radiante/shaderpacks/} (see
+ * Lists the built-in radiante-pt and the shader packs in {@code radiante/shaderpacks/} (see
  * {@link ShaderPackLibrary}), and switches the pipeline to the one chosen: the pipeline is rebuilt as for any other
  * setting that changes shaders ({@link BackgroundRebuild}), and {@link ShaderPackTrial} watches the new pack until it
  * runs, going back to the built-in one when it fails. What the renderer said then (the compiler's messages, or why
@@ -233,16 +232,8 @@ public final class ShaderPacksScreen extends PanelScreen {
             say(failure.lines().isEmpty() ? Component.translatable("screen.radiante.shader_packs.failed.no_detail")
                 : Component.literal(String.join("\n", failure.lines())), TEXT_DIM);
         }
-        if (entry.problem() == null && Pipeline.fluxChosen() && Pipeline.fluxAvailable()
-            && !Pipeline.fluxDraws(true, entry.path())) {
-            say(Component.translatable("screen.radiante.shader_packs.drawn_by_pt"), ACCENT);
-        }
-        // Said before the pack is used and while it is: with Ray Reconstruction on, DLSS denoises in place of the
-        // pack's own denoiser.
-        if (entry.problem() == null && entry.ownDenoiser()
-            && (Pipeline.usesRayReconstruction() || Pipeline.usesFlux())) {
-            say(Component.translatable(Pipeline.usesFlux() ? "screen.radiante.shader_packs.own_denoiser.flux"
-                : "screen.radiante.shader_packs.own_denoiser"), ACCENT);
+        if (entry.problem() == null && entry.partlyDrawn()) {
+            say(Component.translatable("screen.radiante.shader_packs.partly_drawn"), ACCENT);
         }
         ShaderPackInfo info = entry.info();
         List<Component> names = new ArrayList<>();
@@ -367,6 +358,9 @@ public final class ShaderPacksScreen extends PanelScreen {
                         VersionCompat.openFolder(folder);
                     }
                 }, true, false),
+            new Button("screen.radiante.shader_packs.find", "screen.radiante.shader_packs.find.tooltip",
+                () -> net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLinkNow(this, java.net.URI.create(
+                    Component.translatable("screen.radiante.shader_packs.find.link").getString()), false), true, false),
             new Button("screen.radiante.shader_packs.refresh", null, this::rebuildWidgets, true, false));
     }
 

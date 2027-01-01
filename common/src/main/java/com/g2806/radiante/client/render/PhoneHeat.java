@@ -1,6 +1,6 @@
 package com.g2806.radiante.client.render;
 
-import com.g2806.radiante.client.DevAutomation;
+import com.g2806.radiante.client.DevHooks;
 import com.g2806.radiante.client.RadianteClient;
 import com.g2806.radiante.client.option.Options;
 import com.g2806.radiante.client.pipeline.Pipeline;
@@ -107,7 +107,7 @@ public final class PhoneHeat {
 
     private static boolean applies() {
         return RadianteRenderer.isPhone() && Options.phoneStaysCool
-            && RadianteRenderer.isRayTracingEnabled() && (!DevAutomation.isScripted() || ALSO_SCRIPTED);
+            && RadianteRenderer.isRayTracingEnabled() && (!DevHooks.isScripted() || ALSO_SCRIPTED);
     }
 
     /**

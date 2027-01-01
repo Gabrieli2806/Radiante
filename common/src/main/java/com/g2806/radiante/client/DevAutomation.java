@@ -16,7 +16,35 @@ import net.minecraft.client.Screenshot;
  * For controller support: {@code key=up} (a key pressed on the open screen), {@code nav=down} (a focus move, the way
  * Controlify moves) and {@code pad=...} (a virtual gamepad through Controlify's SDL, see {@link DevGamepad}).
  */
-public final class DevAutomation {
+final class DevAutomation {
+
+    /** Found by name ({@link DevHooks}), so that a jar without this class works. */
+    static final class Hooks implements DevHooks.Script {
+        @Override
+        public void register() {
+            DevAutomation.register();
+        }
+
+        @Override
+        public void tick(Minecraft minecraft) {
+            DevAutomation.tick(minecraft);
+        }
+
+        @Override
+        public void frame() {
+            DevAutomation.frame();
+        }
+
+        @Override
+        public void frameDrawn() {
+            DevAutomation.frameDrawn();
+        }
+
+        @Override
+        public boolean isScripted() {
+            return active;
+        }
+    }
 
     private record Step(int tick, String action) {
     }
@@ -38,10 +66,6 @@ public final class DevAutomation {
     private static int next;
     private static boolean active;
 
-    /** Whether a development script is driving the game, which must run as fast unfocused as focused. */
-    public static boolean isScripted() {
-        return active;
-    }
     /** A test world is being opened: its experimental-settings backup prompt is answered here, not by a person. */
     private static boolean openingTestWorld;
     /** On the server connect= joined, one of this machine's own: a script runs there as in a test world. */
@@ -85,7 +109,7 @@ public final class DevAutomation {
      * be compared with a still, converged one from there. That frame shows the pose one step short of the last: the
      * camera of a frame is placed before this runs.
      */
-    public static void frame() {
+    static void frame() {
         if (recordedFrames >= 0) {
             levelStartNs = System.nanoTime();
         }
@@ -184,7 +208,7 @@ public final class DevAutomation {
     }
 
     /** Takes a glide's screenshot once the frame drawn at its last step is in the target. */
-    public static void frameDrawn() {
+    static void frameDrawn() {
         if (!active) {
             return;
         }
@@ -239,7 +263,7 @@ public final class DevAutomation {
         com.g2806.radiante.client.hdr.HdrDisplay.requestPreviewCapture(outPath.toAbsolutePath().toString());
     }
 
-    public static void register() {
+    static void register() {
         if (System.getenv("RADIANTE_DEV_ADDON") != null || Boolean.getBoolean("radiante.devAddon")) {
             registerFakeAddon();
         }
@@ -309,6 +333,9 @@ public final class DevAutomation {
         com.g2806.radiante.api.RadianteAddons.register("radiante_dev_empty", title.apply("Empty Dev Addon"))
             .icon(net.minecraft.resources.Identifier.fromNamespaceAndPath("radiante", "textures/missing_icon.png"));
     }
+
+    /** Where the gallery the script had built starts. */
+    private static net.minecraft.core.BlockPos showcaseOrigin = Showcase.ORIGIN;
 
     /** Opens a test world, creating it as a flat creative world first if needed; only names with the test prefix. */
     private static void openOrCreateTestWorld(Minecraft minecraft, String name) {
@@ -661,30 +688,6 @@ public final class DevAutomation {
                 minecraft.options, com.g2806.radiante.client.pipeline.Presets.valueOf(action.substring(9))));
             return;
         }
-        if (action.startsWith("delete=")) {
-            com.g2806.radiante.client.download.UpscalerDownloads.delete(
-                com.g2806.radiante.client.download.UpscalerDownloads.Component.valueOf(
-                    action.substring(7).toUpperCase(java.util.Locale.ROOT)));
-            return;
-        }
-        if (action.startsWith("upscaler=")) {
-            // upscaler=offer:dlss: the download screen in one of its modes (offer, update, confirm, delete, switch...).
-            String[] what = action.substring(9).toUpperCase(java.util.Locale.ROOT).split(":");
-            minecraft.gui.setScreen(new com.g2806.radiante.client.gui.UpscalerDownloadScreen(minecraft.gui.screen(),
-                com.g2806.radiante.client.download.UpscalerDownloads.Component.valueOf(what[1]),
-                com.g2806.radiante.client.gui.UpscalerDownloadScreen.Mode.valueOf(what[0])));
-            return;
-        }
-        if (action.startsWith("download=")) {
-            // download=dlss / download=xess: what the download button does, for testing the downloader.
-            var component = com.g2806.radiante.client.download.UpscalerDownloads.Component.valueOf(
-                action.substring(9).toUpperCase(java.util.Locale.ROOT));
-            com.g2806.radiante.client.download.UpscalerDownloads.start(component);
-            minecraft.gui.setScreen(new com.g2806.radiante.client.gui.UpscalerDownloadScreen(minecraft.gui.screen(),
-                component, com.g2806.radiante.client.gui.UpscalerDownloadScreen.Mode.CONFIRM));
-            RadianteClient.LOGGER.info("[dev] download {} started", component.id);
-            return;
-        }
         if (action.startsWith("hdrmode=")) {
             com.g2806.radiante.client.hdr.HdrDisplay.devOverrideActive = Boolean.parseBoolean(action.substring(8));
             com.g2806.radiante.client.hdr.HdrDisplay.syncTarget();
@@ -792,17 +795,25 @@ public final class DevAutomation {
             String[] size = action.substring(7).split("x");
             minecraft.getWindow().setWindowed(Integer.parseInt(size[0]), Integer.parseInt(size[1]));
             RadianteClient.LOGGER.info("[dev] window {}", action.substring(7));
-        } else if (action.startsWith("ccmd=/")) {
-            // A client command (/radiante ...), which cmd= sends past to the server; on Fabric, by its dispatcher.
-            try {
-                var dispatcher = (com.mojang.brigadier.CommandDispatcher<Object>) Class.forName(
-                    "net.fabricmc.fabric.api.client.command.v2.ClientCommands").getMethod("getActiveDispatcher")
-                    .invoke(null);
-                int result = dispatcher.execute(action.substring(6), minecraft.getConnection().getSuggestionsProvider());
-                RadianteClient.LOGGER.info("[dev] client command {}: {}", action.substring(5), result);
-            } catch (ReflectiveOperationException | com.mojang.brigadier.exceptions.CommandSyntaxException e) {
-                RadianteClient.LOGGER.warn("[dev] client command {} failed", action.substring(5), e);
+        } else if (action.startsWith("showcase=")) {
+            // showcase=rooms or showcase=blocks: that gallery, from where the player stands; showcase=<1-14>: a room
+            // of the one just built. In the test worlds of the scripts, beside what else stands in them.
+            String what = action.substring(9);
+            var server = minecraft.getSingleplayerServer();
+            if (what.equals("rooms") || what.equals("blocks")) {
+                showcaseOrigin = minecraft.player.blockPosition();
+                Showcase.build(minecraft, server, what.equals("blocks"), showcaseOrigin, () -> { });
+            } else {
+                Showcase.visit(minecraft, server, showcaseOrigin, Integer.parseInt(what));
             }
+            RadianteClient.LOGGER.info("[dev] showcase {}", what);
+        } else if (action.startsWith("biome=")) {
+            BiomeTour.visit(minecraft, action.substring(6));
+            RadianteClient.LOGGER.info("[dev] biome {}", action.substring(6));
+        } else if (action.startsWith("debugworld=")) {
+            // debugworld=ROOMS, BLOCKS or BIOMES: what the Debug section's rows do on the title screen.
+            TestWorlds.open(minecraft, TestWorlds.Kind.valueOf(action.substring(11)));
+            RadianteClient.LOGGER.info("[dev] debug world {}", action.substring(11));
         } else if (action.startsWith("break=")) {
             String[] v = action.substring(6).split(",");
             minecraft.level.destroyBlockProgress(-4242, new net.minecraft.core.BlockPos(Integer.parseInt(v[0]),
@@ -811,8 +822,9 @@ public final class DevAutomation {
             // Frames drawn in the last second, for comparing settings from a fixed camera.
             // The GPU's own time per pass (timestamps) as well, which does not move with what the CPU is doing.
             // And the renderer's video memory, for what a setting or a resource pack costs there.
-            RadianteClient.LOGGER.info("[dev] fps {} {} presented {} gpu {} vram {} MB", action.substring(4),
-                minecraft.getFps(), com.g2806.radiante.client.render.FrameGeneration.presentedFrameRate(),
+            RadianteClient.LOGGER.info("[dev] fps {} {} traced {} % presented {} gpu {} vram {} MB", action.substring(4),
+                minecraft.getFps(), com.g2806.radiante.client.option.Options.nativeTracedPercent(),
+                com.g2806.radiante.client.render.FrameGeneration.presentedFrameRate(),
                 com.g2806.radiante.client.pipeline.Pipeline.gpuStats(),
                 com.g2806.radiante.client.pipeline.Pipeline.sceneStats()[2]);
         } else if (action.startsWith("frames=")) {
@@ -991,6 +1003,9 @@ public final class DevAutomation {
             minecraft.options.renderDistance().set(Integer.parseInt(action.substring(3)));
             RadianteClient.LOGGER.info("[dev] render distance {} ({} ms)", action.substring(3),
                 String.format(java.util.Locale.ROOT, "%.2f", (System.nanoTime() - startNs) / 1_000_000.0));
+        } else if (action.startsWith("traced=")) {
+            // traced=<percent>: that share of the render size, without anything built again; 0 gives it back.
+            com.g2806.radiante.client.option.Options.nativeSetTracedSize(0, 1, Integer.parseInt(action.substring(7)));
         } else if (action.startsWith("pipe=")) {
             // pipe=dlss:<index> | fog:<bool> | clouds:<index> - shader pack settings, applied at once (see
             // applyPipelineChange), for benchmarks.
@@ -1001,7 +1016,7 @@ public final class DevAutomation {
                 case "fog" -> com.g2806.radiante.client.pipeline.PipelineSettings.setVolumetricFog(Boolean.parseBoolean(parts[1]));
                 // view:<debug view>, or view:off.
                 case "view" -> com.g2806.radiante.client.pipeline.Pipeline.setDebugView(parts[1]);
-                // preset:<preset key>, e.g. the NRD + FSR pipeline.
+                // preset:<preset key>, e.g. the FSR pipeline.
                 case "preset" -> {
                     com.g2806.radiante.client.pipeline.Pipeline.switchToPresetMode(parts[1]);
                     yield true;
@@ -1100,6 +1115,10 @@ public final class DevAutomation {
         } else if (action.equals("reload")) {
             minecraft.reloadResourcePacks();
             RadianteClient.LOGGER.info("[dev] reload");
+        } else if (action.equals("totitle")) {
+            // Out of the world to the title screen, where live orders go on (RADIANTE_DEV_LIVE_TITLE).
+            minecraft.disconnectFromWorld(net.minecraft.client.multiplayer.ClientLevel.DEFAULT_QUIT_MESSAGE);
+            RadianteClient.LOGGER.info("[dev] left the world");
         } else if (action.startsWith("rejoin=")) {
             // Leave to the title screen and open the test world again; world ticks pause meanwhile.
             minecraft.disconnectFromWorld(net.minecraft.client.multiplayer.ClientLevel.DEFAULT_QUIT_MESSAGE);
@@ -1286,11 +1305,6 @@ public final class DevAutomation {
             com.g2806.radiante.client.photo.PhotoMode.setDetail(
                 com.g2806.radiante.client.photo.PhotoMode.Detail.valueOf(spec.substring(7)));
             RadianteClient.LOGGER.info("[dev] photo detail {}", spec.substring(7));
-            return;
-        }
-        if (spec.startsWith("denoise:")) {
-            com.g2806.radiante.client.photo.PhotoMode.setDenoise(Boolean.parseBoolean(spec.substring(8)));
-            RadianteClient.LOGGER.info("[dev] photo denoise {}", spec.substring(8));
             return;
         }
         if (spec.startsWith("focusclick:")) {

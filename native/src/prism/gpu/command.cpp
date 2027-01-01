@@ -10,7 +10,6 @@
 #include "prism/gpu/pipeline.hpp"
 #include "prism/gpu/render_pass.hpp"
 #include "prism/gpu/retire.hpp"
-#include "prism/gpu/sbt.hpp"
 #include "prism/gpu/sync.hpp"
 
 #include <stdexcept>
@@ -126,7 +125,7 @@ void CommandBuffer::sync(std::span<const ImageUse> uses) {
     for (const ImageUse &use : uses) {
         if (use.image == nullptr) continue;
         UsageInfo next = describe(use.usage);
-        if (use.stages != 0) next.stages = Device::stagesHere(use.stages);
+        if (use.stages != 0) next.stages = use.stages;
         ImageState &state = use.image->state();
 
         const bool reading = (next.access & kWrites) == 0;
@@ -165,9 +164,9 @@ void CommandBuffer::memoryBarrier(VkPipelineStageFlags2 srcStages,
                                   VkPipelineStageFlags2 dstStages,
                                   VkAccessFlags2 dstAccess) {
     VkMemoryBarrier2 barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
-    barrier.srcStageMask = Device::stagesHere(srcStages);
+    barrier.srcStageMask = srcStages;
     barrier.srcAccessMask = srcAccess;
-    barrier.dstStageMask = Device::stagesHere(dstStages);
+    barrier.dstStageMask = dstStages;
     barrier.dstAccessMask = dstAccess;
     VkDependencyInfo dependency{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
     dependency.memoryBarrierCount = 1;
@@ -181,9 +180,9 @@ std::shared_ptr<CommandBuffer> CommandBuffer::barriersBufferImage(const std::vec
     buffers.reserve(bufferBarriers.size());
     for (const auto &b : bufferBarriers) {
         VkBufferMemoryBarrier2 &barrier = buffers.emplace_back(VkBufferMemoryBarrier2{VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2});
-        barrier.srcStageMask = Device::stagesHere(b.srcStageMask);
+        barrier.srcStageMask = b.srcStageMask;
         barrier.srcAccessMask = b.srcAccessMask;
-        barrier.dstStageMask = Device::stagesHere(b.dstStageMask);
+        barrier.dstStageMask = b.dstStageMask;
         barrier.dstAccessMask = b.dstAccessMask;
         barrier.srcQueueFamilyIndex = b.srcQueueFamilyIndex;
         barrier.dstQueueFamilyIndex = b.dstQueueFamilyIndex;
@@ -196,9 +195,9 @@ std::shared_ptr<CommandBuffer> CommandBuffer::barriersBufferImage(const std::vec
     images.reserve(imageBarriers.size());
     for (const auto &b : imageBarriers) {
         VkImageMemoryBarrier2 &barrier = images.emplace_back(VkImageMemoryBarrier2{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2});
-        barrier.srcStageMask = Device::stagesHere(b.srcStageMask);
+        barrier.srcStageMask = b.srcStageMask;
         barrier.srcAccessMask = b.srcAccessMask;
-        barrier.dstStageMask = Device::stagesHere(b.dstStageMask);
+        barrier.dstStageMask = b.dstStageMask;
         barrier.dstAccessMask = b.dstAccessMask;
         barrier.oldLayout = b.oldLayout;
         barrier.newLayout = b.newLayout;
@@ -254,11 +253,6 @@ std::shared_ptr<CommandBuffer> CommandBuffer::bindGraphicsPipeline(std::shared_p
     return shared_from_this();
 }
 
-std::shared_ptr<CommandBuffer> CommandBuffer::bindRTPipeline(std::shared_ptr<RayTracingPipeline> pipeline) {
-    vkCmdBindPipeline(commandBuffer_, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR, pipeline->vkPipeline());
-    return shared_from_this();
-}
-
 std::shared_ptr<CommandBuffer> CommandBuffer::bindComputePipeline(std::shared_ptr<ComputePipeline> pipeline) {
     vkCmdBindPipeline(commandBuffer_, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline->vkPipeline());
     return shared_from_this();
@@ -270,28 +264,9 @@ std::shared_ptr<CommandBuffer> CommandBuffer::bindVertexBuffers(std::shared_ptr<
     return shared_from_this();
 }
 
-std::shared_ptr<CommandBuffer> CommandBuffer::bindIndexBuffer(std::shared_ptr<DeviceLocalBuffer> buffer,
-                                                              VkIndexType indexType) {
-    vkCmdBindIndexBuffer(commandBuffer_, buffer->vkBuffer(), 0, indexType);
-    return shared_from_this();
-}
-
 std::shared_ptr<CommandBuffer>
 CommandBuffer::draw(uint32_t vertexCount, uint32_t instanceCount, uint32_t firstVertex, uint32_t firstInstance) {
     vkCmdDraw(commandBuffer_, vertexCount, instanceCount, firstVertex, firstInstance);
-    return shared_from_this();
-}
-
-std::shared_ptr<CommandBuffer> CommandBuffer::drawIndexed(
-    uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex, int32_t vertexOffset, uint32_t firstInstance) {
-    vkCmdDrawIndexed(commandBuffer_, indexCount, instanceCount, firstIndex, vertexOffset, firstInstance);
-    return shared_from_this();
-}
-
-std::shared_ptr<CommandBuffer>
-CommandBuffer::raytracing(std::shared_ptr<SBT> sbt, uint32_t width, uint32_t height, uint32_t depth) {
-    vkCmdTraceRaysKHR(commandBuffer_, &sbt->raygenRegion(), &sbt->missRegion(), &sbt->hitRegion(),
-                      &sbt->callableRegion(), width, height, depth);
     return shared_from_this();
 }
 

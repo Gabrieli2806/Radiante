@@ -34,7 +34,6 @@ final class AdvancedOptions {
         Pipeline.RAY_TRACING_MODULE_NAME,
         Pipeline.TONE_MAPPING_MODULE_NAME,
         Pipeline.POST_RENDER_MODULE_NAME,
-        "render_pipeline.module.nrd.name",
         PipelineSettings.FSR_MODULE_NAME,
         PipelineSettings.XESS_MODULE_NAME};
 
@@ -138,9 +137,6 @@ final class AdvancedOptions {
         if (module.equals(Pipeline.POST_RENDER_MODULE_NAME)) {
             return new String[] {"SKY", "stars"};
         }
-        if (module.equals("render_pipeline.module.nrd.name")) {
-            return new String[] {"PERFORMANCE", "denoiser"};
-        }
         if (module.equals(PipelineSettings.FSR_MODULE_NAME) || module.equals(PipelineSettings.XESS_MODULE_NAME)) {
             return new String[] {"QUALITY", "upscaler"};
         }
@@ -166,7 +162,7 @@ final class AdvancedOptions {
         if (name.contains("light") || name.contains("radiance") || name.contains("emission")) {
             return new String[] {"LIGHTING", "light"};
         }
-        if (name.contains("sharc") || name.contains("jitter") || name.contains("pbr") || name.contains("transparent")
+        if (name.contains("jitter") || name.contains("pbr") || name.contains("transparent")
             || name.contains("bounce") || name.contains("sample")) {
             return new String[] {"PERFORMANCE", "renderer"};
         }

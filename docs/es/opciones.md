@@ -28,6 +28,9 @@ Se abren con `F6` dentro de un mundo, o desde Opciones → Ajustes de vídeo →
   El divisor se arrastra, se mueve con la rueda o con Izquierda / Derecha (Inicio / Fin para los bordes), el icono del
   marco partido de arriba lo centra y manteniendo **Espacio** se ve el lado izquierdo en toda la pantalla. **Esc** o
   el icono de la flecha vuelve.
+
+  ![Antes / Después: la mitad izquierda es Minecraft sin Radiante y la derecha está trazada](../images/ui/before-after.png)
+
 - **Buscar** encuentra un ajuste en cualquier sección, también los avanzados: por su nombre, o por su descripción si
   ningún nombre lleva esas palabras. No importan las mayúsculas ni los acentos.
 - **Avanzado** (abajo) muestra los controles finos de cada sección en grupos plegables, y añade la sección
@@ -47,16 +50,17 @@ qué una fila en gris no hace nada ahora mismo, y qué otros ajustes reemplaza.
 |---|---|
 | [Calidad](opciones/calidad-y-escalado.md) | Trazado de rayos sí/no, nivel de calidad, ajuste automático, escalador, resolución, generación de fotogramas, Reflex |
 | [Imagen](opciones/imagen.md) | Estilo de imagen, mapeo de tonos, exposición, nitidez, HDR, desenfoque de movimiento, profundidad de campo |
-| [Iluminación](opciones/iluminacion.md) | Brillos, translucidez, muestreo de luces de bloque, ReSTIR, luz en la mano, alcance de luz de entidades |
+| [Iluminación](opciones/iluminacion.md) | Brillos, translucidez, muestreo de luces de bloque, luz en la mano, alcance de luz de entidades |
 | [Cielo y Agua](opciones/cielo-niebla-agua.md) | Atmósfera, trayectoria del sol, estrellas, nubes, niebla, agua |
 | [Extras](opciones/extras.md) | Lo que Radiante añade aparte del trazado de rayos: suelo mojado, charcos, nieve, viento, ambiente de bioma, espuma y ondas del agua, vidrio sin bordes, luz en la mano |
-| [Rendimiento](opciones/rendimiento.md) | Rebotes de luz, reflejos, caché, parallax, construcción de chunks |
+| [Rendimiento](opciones/rendimiento.md) | Espejos, parallax, detalle de texturas, construcción de chunks |
 | [Otros y Depuración](opciones/otros-y-depuracion.md) | Contorno de bloque, overlays de otros mods; vistas de depuración y logs (Avanzado) |
-| *El nombre de un paquete de shaders* | Los ajustes propios de ese paquete, cuando se usa uno que no es Radiante PT |
+| [Referencia avanzada](opciones/referencia-avanzada.md) | Los ajustes finos que solo aparecen con **Avanzado** activado, con rangos y valores por defecto |
+| *El nombre de un paquete de shaders* | Los ajustes propios de ese paquete, cuando se usa uno que no es Radiante Flux |
 | Complementos | Opciones de mods hechos sobre Radiante ([API](api.md#radianteaddons)) |
 
 Un ajuste solo aparece cuando el pipeline, la GPU o el paquete de shaders lo soportan: Modo DLSS solo con DLSS,
-Reflex solo en NVIDIA, generación de fotogramas no con HDR. Si algo de aquí no está en tu pantalla, es por eso.
+Reflex solo en NVIDIA. Si algo de aquí no está en tu pantalla, es por eso.
 
 ## Presets
 
@@ -77,22 +81,25 @@ HDR se quedan como están. Dice con qué paquete de shaders se hizo cuando no es
 
 ![La pantalla Paquetes de shaders](../images/ui/shader-packs.png)
 
-**Paquetes de shaders**, junto a Presets, elige el trazador:
+**Paquetes de shaders**, junto a Presets, elige cómo se dibuja el mundo:
 
-- **Radiante PT** (por defecto): el aspecto de Bedrock RTX.
+- **Radiante Flux** (por defecto): el aspecto de Bedrock RTX.
 - **Pixelated Lighting** (incluido): sombras y reflejos en los píxeles de la textura.
 - Los que añadas: suelta el `.zip` en esta pantalla o ponlo en `radiante/shaderpacks/` (**Abrir carpeta**), como `.zip` o como carpeta. Es la carpeta
   propia de Radiante, no la carpeta `shaderpacks/` que usan Iris y OptiFine.
 
-Radiante se queda apagado mientras Sodium esté instalado, y por tanto también con Iris, que lo necesita:
-un aviso lo dice al abrir el juego. Quita Sodium y reinicia para usar Radiante.
+Radiante se queda apagado mientras Sodium esté instalado, y por tanto también con Iris, que lo necesita: mira las
+[preguntas](preguntas-frecuentes.md#puedo-usarlo-con-sodium-iris-u-optifine).
 
-Selecciona un paquete y pulsa **Usar**. Si no carga o no compila, Radiante vuelve a Radiante PT y muestra el error
+Selecciona un paquete y pulsa **Usar**. Si no carga o no compila, Radiante vuelve a Radiante Flux y muestra el error
 (**Copiar error** para el autor del paquete). Cada paquete guarda sus propios ajustes, y un paquete que no sea
-Radiante PT añade una sección con su nombre, con sus presets y ajustes. **Ajustes**, en el paquete en uso,
+Radiante Flux añade una sección con su nombre, con sus presets y ajustes. **Ajustes**, en el paquete en uso,
 la abre.
 
-<!-- Captura pendiente: la pantalla de Paquetes de shaders y la página de ajustes de un paquete -->
+Un paquete hecho para Radiante PT, el trazador que Radiante tuvo hasta la 1.5.0, lo dice en esta pantalla: si solo lo es una
+parte, el resto se sigue dibujando; si lo es entero, no se puede usar.
+
+![La sección propia de un paquete de shaders en los ajustes: la de Aether](../images/ui/pack-settings.png)
 
 Para hacer el tuyo: [Crear un paquete de shaders](paquetes-de-shaders.md).
 

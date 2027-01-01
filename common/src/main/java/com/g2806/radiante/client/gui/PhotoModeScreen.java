@@ -313,7 +313,7 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
 
     private String layoutKey() {
         return tab + " " + (PhotoMode.apertureRadius() > SHARP) + " " + (PhotoMode.blades() >= 3) + " "
-            + PhotoMode.isFrozen() + " " + PhotoMode.isCapturePending() + " " + PhotoMode.denoise();
+            + PhotoMode.isFrozen() + " " + PhotoMode.isCapturePending();
     }
 
     private void layOut() {
@@ -463,18 +463,11 @@ public final class PhotoModeScreen extends VersionCompat.DrawnScreen {
                 () -> PhotoMode.setTargetSamples(count)));
         }
         y = chips(x, y, w, 4, samples);
-        if (PhotoMode.denoise()) {
-            // Without the denoiser there is no upscaler either: every pixel is traced already.
-            this.controls.add(new Choice(x, y, w, "detail",
-                () -> Component.translatable(K + "detail." + PhotoMode.detail().name().toLowerCase(Locale.ROOT)), step -> {
-                    PhotoMode.Detail[] all = PhotoMode.Detail.values();
-                    PhotoMode.setDetail(all[Math.floorMod(PhotoMode.detail().ordinal() + step, all.length)]);
-                }));
-            y += CHOICE_H;
-        }
-        this.controls.add(new Choice(x, y, w, "denoiser",
-            () -> Component.translatable(K + (PhotoMode.denoise() ? "denoiser.on" : "denoiser.off")),
-            step -> PhotoMode.setDenoise(!PhotoMode.denoise())));
+        this.controls.add(new Choice(x, y, w, "detail",
+            () -> Component.translatable(K + "detail." + PhotoMode.detail().name().toLowerCase(Locale.ROOT)), step -> {
+                PhotoMode.Detail[] all = PhotoMode.Detail.values();
+                PhotoMode.setDetail(all[Math.floorMod(PhotoMode.detail().ordinal() + step, all.length)]);
+            }));
         y += CHOICE_H;
         this.controls.add(new Choice(x, y, w, "format",
             () -> Component.translatable(K + "format." + PhotoMode.format().name().toLowerCase(Locale.ROOT)), step -> {

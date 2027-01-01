@@ -2,9 +2,6 @@ This project is primarily licensed under the GNU General Public License v3.0.
 
 However, the following files / directories are licensed under the Apache License v2.0:
 
-* NRD wrapper is modified based on https://github.com/nvpro-samples/vk_denoise_nrd/tree/main
-  * src/prism/render/modules/world/nrd/nrd_wrapper.hpp
-  * src/prism/render/modules/world/nrd/nrd_wrapper.cpp
 * DLSS wrapper is modified based on https://github.com/nvpro-samples/vk_denoise_dlssrr/tree/main
   * src/prism/render/modules/world/dlss/dlss_wrapper.hpp
   * src/prism/render/modules/world/dlss/dlss_wrapper.cpp

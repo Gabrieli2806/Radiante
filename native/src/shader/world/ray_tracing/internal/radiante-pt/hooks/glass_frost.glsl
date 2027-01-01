@@ -13,7 +13,7 @@
 //             on: the rim is meshed there and nowhere else
 //   position  the point of the glass hit, camera-relative (worldUBO.cameraPos makes it absolute): growth may vary
 //             across a window, or from one window to the next
-// Called by the any-hit shaders (world/default.rahit, world/shadow.rahit), so it decides where the frost is seen and
+// Called where a ray meets the frost, so it decides where the frost is seen and
 // where it casts its shadow alike; keep it cheap. The weather and the time of day (common/pack_world.glsl) read
 // skyUBO, which both declare. The frost's look (its colour, how it shines) is hookSurface's: a frost pixel is told by
 // radianteIsGlassFrost(surfaceFlags).

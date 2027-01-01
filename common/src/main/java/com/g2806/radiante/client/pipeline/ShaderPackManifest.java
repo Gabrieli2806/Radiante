@@ -21,14 +21,14 @@ public final class ShaderPackManifest {
     /** The major version of radiante-pt's pack interface (its hook points): {@code "extends": "radiante-pt@1"}. */
     public static final int BASE_MAJOR = 1;
     /**
-     * The newest {@code api_version} this Radiante offers. 0 is "built on Radiante PT's files"; 1 is a pack that
+     * The newest {@code api_version} this Radiante offers. 0 is "built on radiante-pt's files"; 1 is a pack that
      * uses the versioned {@code radiante/v1} headers, which ship with the mod. A pack declaring 1 was refused as
      * written for a newer Radiante while every example already used those headers under a declared 0.
      */
     public static final int API_VERSION = 1;
 
-    /** The feature a pack with a denoiser of its own asks for. */
-    private static final String OWN_DENOISER = "denoiser_signals";
+    /** Features of Radiante PT, the ray tracer before Radiante Flux: a pack that needs one was made for it alone. */
+    private static final java.util.Set<String> RETIRED = java.util.Set.of("denoiser_signals");
     private static final String FLUX = "flux";
 
     /**
@@ -61,23 +61,18 @@ public final class ShaderPackManifest {
         "changes_every_frame",
         // hookPlayerShadow and hookHeldLightPosition in hooks/ray_origins.glsl.
         "player_shadows",
-        // Written for Radiante Flux too, although it replaces files of Radiante PT's; see writtenForFlux.
-        FLUX,
-        // The noisy light apart, for a denoiser of the pack's own; see ownDenoiser.
-        OWN_DENOISER);
+        // hooks/cloud_shape.glsl.
+        "cloud_shape",
+        // hooks/wind.glsl.
+        "wind_hook",
+        // radiante/v1/material.glsl.
+        "material",
+        // Written for Radiante Flux, whatever else it brings; see writtenForFlux.
+        FLUX);
 
     /**
-     * Whether the pack cleans the noise itself: it names {@code denoiser_signals}, as something it needs or as one it
-     * can do without ({@code "denoiser_signals?"}). DLSS Ray Reconstruction takes that denoiser's place, so the
-     * player is told so, and how to use the pack's.
-     */
-    public static boolean ownDenoiser(JsonObject manifest) {
-        return namesFeature(manifest, OWN_DENOISER);
-    }
-
-    /**
-     * Whether the pack says it is written for Radiante Flux as well: it names {@code flux} ({@code "flux?"} for a Radiante
-     * that does not know the word). Without it a pack that replaces files only Radiante PT reads is drawn by Radiante PT.
+     * Whether the pack says it is written for Radiante Flux: it names {@code flux} ({@code "flux?"} for a Radiante that
+     * does not know the word). Files of Radiante PT's it brings as well are for older versions of Radiante then.
      */
     static boolean writtenForFlux(JsonObject manifest) {
         return namesFeature(manifest, FLUX);
@@ -100,6 +95,9 @@ public final class ShaderPackManifest {
         }
         return false;
     }
+
+    /** Why a pack made for Radiante PT alone cannot be used. */
+    static final String MADE_FOR_PATH_TRACER = "screen.radiante.shader_packs.problem.path_tracer";
 
     /** Why a pack cannot be used: a translation key and its argument. */
     public record Problem(String key, String detail) {
@@ -217,6 +215,9 @@ public final class ShaderPackManifest {
             // "name?": used where this Radiante has it (#ifdef RADIANTE_FEATURE_NAME), and no reason to refuse it.
             if (name.endsWith("?")) {
                 continue;
+            }
+            if (RETIRED.contains(name)) {
+                return new Problem(MADE_FOR_PATH_TRACER, null);
             }
             if (!name.isEmpty() && !FEATURES.contains(name)) {
                 return new Problem("screen.radiante.shader_packs.problem.feature", feature.getAsString().trim());

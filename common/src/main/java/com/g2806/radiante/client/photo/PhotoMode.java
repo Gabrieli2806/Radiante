@@ -28,7 +28,6 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
-import org.joml.Vector4f;
 
 /**
  * Client-side controller for Photo Mode: free-fly camera pose, FOV, camera roll, physical thin-lens aperture
@@ -66,11 +65,6 @@ public final class PhotoMode {
     private static float initialExposureBias = 0.0f;
     private static int targetSamples = 256;
     private static boolean hideHands = true;
-    /**
-     * The denoiser in Photo Mode, on by default: averaging the raw paths needs thousands of samples before the noise
-     * goes, and at the default 256 the picture still looked like the game with its denoiser off.
-     */
-    private static boolean denoise = true;
     /**
      * The resolution the photo is traced at: the upscaler's, as in the game, which is quick enough to frame by; every
      * pixel of the screen, finer and several times slower; or the first while framing and the second to save.
@@ -155,7 +149,6 @@ public final class PhotoMode {
 
         active = true;
         PhotoProxy.setTargetSamples(targetSamples);
-        PhotoProxy.setDenoise(denoise);
         fullNow = detail == Detail.FULL;
         PhotoProxy.setFullDetail(fullNow);
         PhotoProxy.setTargetSamples(progressTarget());
@@ -566,18 +559,6 @@ public final class PhotoMode {
         return targetSamples;
     }
 
-    public static boolean denoise() {
-        return denoise;
-    }
-
-    public static void setDenoise(boolean enabled) {
-        denoise = enabled;
-        if (active) {
-            PhotoProxy.setDenoise(denoise);
-            PhotoProxy.setTargetSamples(progressTarget());
-        }
-    }
-
     public static Detail detail() {
         return detail;
     }
@@ -592,7 +573,7 @@ public final class PhotoMode {
         if (!active) {
             return;
         }
-        boolean full = detail == Detail.FULL || detail == Detail.ON_SAVE && isCapturePending() && denoise && hasRoomForFull();
+        boolean full = detail == Detail.FULL || detail == Detail.ON_SAVE && isCapturePending() && hasRoomForFull();
         if (full != fullNow) {
             fullNow = full;
             PhotoProxy.setFullDetail(full);
@@ -616,7 +597,7 @@ public final class PhotoMode {
      * traced pixels, and a quarter of them comes out as clean.
      */
     public static int progressTarget() {
-        return fullNow && denoise ? Math.max(32, targetSamples / 4) : targetSamples;
+        return fullNow ? Math.max(32, targetSamples / 4) : targetSamples;
     }
 
     /** Calls a photo off that has not been taken yet. */

@@ -1,9 +1,7 @@
 #ifndef VPT_FOG_MEDIUM_GLSL
 #define VPT_FOG_MEDIUM_GLSL
 
-// The air's medium as the volumetric fog sees it, without any ray tracing: the per-pixel march
-// (pt/pt_volumetric.glsl) and the world grids' march (froxel/march.comp) both read it. Moved out of
-// pt_volumetric.glsl as it was.
+// The air's medium as the volumetric fog sees it, without any ray tracing.
 //
 // Needs worldUBO, skyUBO, skyFull, common/celestial.glsl and hooks/fog.glsl.
 

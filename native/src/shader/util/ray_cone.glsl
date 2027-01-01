@@ -4,31 +4,6 @@
 // Ray cones for texture level-of-detail. Each camera ray is treated as a thin cone one pixel wide; how wide it has
 // grown where it hits a surface, compared with how much surface one texel covers, gives the mip level to read.
 
-// Horizontal field of view of a projection matrix: P[0][0] is 1 / tan(fovX / 2).
-float fovXFromProj(mat4 P) {
-    float xScale = P[0][0];
-    return 2.0 * atan(1.0 / abs(xScale));
-}
-
-// Vertical field of view of a projection matrix: P[1][1] is 1 / tan(fovY / 2).
-float fovYFromProj(mat4 P) {
-    float yScale = P[1][1];
-    return 2.0 * atan(1.0 / abs(yScale));
-}
-
-// The spread of a one-pixel cone: the tangent of the angle one pixel subtends, taking the wider of the two axes so
-// that non-square pixels never under-filter.
-float coneSpreadFromFov(float fovY, float fovX, vec2 screenSize) {
-    float pixelsDown = screenSize.y;
-    float pixelsAcross = screenSize.x;
-
-    float anglePerPixelY = atan(tan(fovY * 0.5) / pixelsDown);
-    float anglePerPixelX = atan(tan(fovX * 0.5) / pixelsAcross);
-
-    float widest = max(anglePerPixelX, anglePerPixelY);
-    return tan(widest);
-}
-
 // How far a triangle's surface moves per unit of u and per unit of v, from its three corners. Solves the 2x2 system
 // that maps the corners' UV differences onto their position differences. A triangle whose UVs are degenerate (no
 // area in texture space) falls back to its two edge directions.
@@ -77,11 +52,4 @@ float lodWithCone(sampler2D tex, vec2 uv, float coneRadiusWorld, vec3 dposdu, ve
 #ifndef RAY_CONE_DIFFUSE_SPREAD
 #    define RAY_CONE_DIFFUSE_SPREAD 0.25
 #endif
-float coneSpreadAfterScatter(float spread, float roughness, uint lobeType) {
-    float alpha = clamp(roughness, 0.0, 1.0);
-    alpha *= alpha;
-    float widen = lobeType == 0u ? RAY_CONE_DIFFUSE_SPREAD : 2.0 * alpha;
-    return min(spread + widen, 1.0);
-}
-
 #endif

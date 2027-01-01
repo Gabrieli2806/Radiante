@@ -16,7 +16,7 @@ bool enabled();
 // RADIANTE_GPU_PROFILE is set: the per-stage averages are also logged.
 bool verbose();
 
-// The last averages, "13.14 ms (world 11.35, sharc_paths 0.32, DLSS 0.56)", or empty before the first.
+// The last averages, "3.98 ms (prepare 0.26, flux_lamps 0.51, DLSS 1.74)", or empty before the first.
 std::string summary();
 // A step within a module, timed only when the marks are exact (RADIANTE_GPU_EXACT).
 void detail(VkCommandBuffer commandBuffer, std::string_view name);
@@ -28,6 +28,15 @@ bool everyPass();
 // Frames averaged into a summary, 60 unless set; and what was measured so far forgotten, where something else starts.
 void setReportFrames(uint32_t frames);
 void restart();
+
+// What the last frame that came out of the GPU took, and the share it was noted with (noteShare, for the frame being
+// recorded); ms is 0 where beginFrame found none new.
+struct LastFrame {
+    double ms = 0.0;
+    double share = 1.0;
+};
+void noteShare(double share);
+LastFrame lastFrame();
 
 // Short-window GPU timing probe for "Optimize for my GPU": clears recorded probe samples, reports how many completed
 // frames were timed since resetProbe(), and computes their outlier-trimmed mean in milliseconds.

@@ -4,7 +4,7 @@
 // Hook point (shader packs that extend radiante-pt replace this file). Part of the pack interface: the signature
 // stays as it is within radiante-pt@1.
 //
-// A pack's night sky (stars), called in the overworld miss shader only for the sky the camera sees (also through
+// A pack's night sky (stars), called in the Overworld only for the sky the camera sees (also through
 // glass or water), after rain has greyed the sky and the sun, moon and halos are added, and before
 // hookCloudLayer, so a pack's clouds cover it. Not called under water. What should also light the world (an aurora)
 // goes in hooks/sky_emission.glsl instead.

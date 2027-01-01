@@ -28,8 +28,6 @@ public final class BedrockRtxValues {
 
     /** The Bedrock RTX values, grouped by the part of the renderer they belong to. */
     public static final List<CompatParameter> PARAMETERS = List.of(
-        new CompatParameter("hands", null, RT + "hand_samples", "3", ParameterStatus.APPROXIMATE,
-            "Radiante's existing hand-lighting sample count; not a measured Bedrock RTX value"),
         // ---- mode
         new CompatParameter("mode", null, RtAttributes.BEDROCK_MATERIALS_ATTRIBUTE, TRUE,
             ParameterStatus.MATCHES_BEDROCK,
@@ -37,10 +35,6 @@ public final class BedrockRtxValues {
         new CompatParameter("mode", null, RtAttributes.BEDROCK_ATMOSPHERE_ATTRIBUTE, TRUE,
             ParameterStatus.MATCHES_BEDROCK,
             "a sky and sunlight looked up by the hour, as Bedrock does; the colours are Radiante's own"),
-        new CompatParameter("mode", null, RtAttributes.TRANSPARENT_CHECKERBOARD_ATTRIBUTE, FALSE,
-            ParameterStatus.INFERRED,
-            "both branches of water and glass traced: full-resolution DLSS guides do not describe alternating "
-                + "missing lobes"),
         new CompatParameter("mode", null, RtAttributes.SEAMLESS_GLASS_ATTRIBUTE, FALSE, ParameterStatus.MATCHES_BEDROCK,
             "glass as the pack draws it, each block in its frame"),
         new CompatParameter("mode", null, RtAttributes.FACE_SHADING_ATTRIBUTE, FALSE, ParameterStatus.MATCHES_BEDROCK,
@@ -124,8 +118,6 @@ public final class BedrockRtxValues {
         // ---- fog: Bedrock's volumetric fog in place of every other fog of the air
         new CompatParameter("fog", null, RT + "volumetric_light_mode", RT + "volumetric_light_mode.volumetric",
             ParameterStatus.MATCHES_BEDROCK, "Bedrock fogs the air with a froxel volume"),
-        new CompatParameter("fog", null, RT + "froxel_fog", TRUE, ParameterStatus.MATCHES_BEDROCK,
-            "Bedrock lights a froxel grid; Radiante lights grids fixed to the world, and marches them per pixel"),
         new CompatParameter("fog", null, RT + "bedrock_volumetric_fog", TRUE, ParameterStatus.MATCHES_BEDROCK,
             "50-block volume with 5 (11^w - 1) slices, the pack's air medium and height profile, sun through shadow "
                 + "rays with 1/pi Henyey-Greenstein, sky light; replaces the biome haze, light shafts and Radiante's "

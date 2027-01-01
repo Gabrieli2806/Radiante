@@ -28,7 +28,7 @@
 
 // How thick the water is to look through, against its coefficients: Bedrock RTX's water is clear up close and
 // only fogs out far away, while the light through it still takes on its colour. Only the camera's own stretch of
-// water is thinned; the light's paths (bounces, and the sun in shadow.rahit) cross it at full strength.
+// water is thinned; the light's paths (bounces, and the sun) cross it at full strength.
 vec3 waterMediumExtinction(float density) {
     vec3 extinction = max(skyUBO.waterExtinction.rgb, vec3(0.0));
     hookWaterAbsorption(extinction); // a pack's water colour (hooks/water.glsl); nothing in radiante-pt
@@ -88,53 +88,11 @@ vec3 waterMediumSky(vec3 direction) {
     return mix(sky, rainy, clamp(skyUBO.rainGradient, 0.0, 1.0));
 }
 
-// Light the water scatters towards the viewer: the sky above and the sun or moon, both taken as they reach the surface.
-// How deep the scattering happens is not known here, so light that has already crossed some water is not dimmed for it.
-vec3 waterMediumIncomingLight() {
-    vec3 zenith = waterMediumSky(vec3(0.0, 1.0, 0.0));
-    vec3 horizon = waterMediumSky(normalize(vec3(0.7, 0.35, 0.6)));
-    // Isotropic phase: the sky fills about half the sphere, the sun is one direction of it.
-    vec3 sky = (zenith + horizon) * 0.25;
-    vec3 celestial = volumetricCloudPrimaryLightRadiance() * 0.0795775 * (1.0 - skyUBO.rainGradient * 0.65);
-    // Under water, the light reaching the water around the camera has crossed the water above it: near the surface
-    // the water glows as bright as daylight, and it darkens the deeper the camera goes, as in Bedrock RTX. Before,
-    // the water at the bottom of a sea glowed as brightly as at its top.
-    vec3 overhead = exp(-waterLightExtinction() * waterCameraDepth());
-    return max(sky + celestial, vec3(0.0)) * overhead;
-}
-
-// The colour the scattered light takes: white light after this many blocks of the water. Scattering alone (its
-// albedo, bluest of all) left Bedrock packs' water a deep navy, where Bedrock RTX shows it turquoise: most of the
-// light the water glows with has crossed some of it first, off the bottom and the walls.
-const float WATER_MEDIUM_HUE_DEPTH = 8.0;
-
 // What a stretch of water of the given length lets through, and the light it scatters into it on the way; density
 // scales the water (VPT_WATER_DENSITY for the camera's view, 1 for light).
 #ifndef VPT_MEDIUM_DISTANCE_CLAMP
 #    define VPT_MEDIUM_DISTANCE_CLAMP 0
 #endif
-
-// As below without the distance clamp: water with no far side (a ray that left the loaded world still under water)
-// lets nothing through, whatever the clamp makes of a finite stretch.
-void waterMediumSegmentUnclamped(float distance, float density, out vec3 transmittance, out vec3 inScatter) {
-    vec3 sigmaT = waterMediumExtinction(density);
-    transmittance = exp(-sigmaT * max(distance, 0.0));
-    const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
-    vec3 hue = exp(-max(skyUBO.waterExtinction.rgb, vec3(0.0)) * WATER_MEDIUM_HUE_DEPTH);
-    hue /= max(dot(hue, LUMA), 1e-4);
-    float albedo = clamp(dot(skyUBO.waterAlbedo.rgb, LUMA) * max(VPT_WATER_SCATTERING, 0.0), 0.0, 1.0);
-    float light = dot(waterMediumIncomingLight(), LUMA);
-    inScatter = hue * albedo * light * (vec3(1.0) - transmittance);
-}
-
-void waterMediumSegment(float distance, float density, out vec3 transmittance, out vec3 inScatter) {
-#if VPT_MEDIUM_DISTANCE_CLAMP != 0
-    // Bedrock compatibility - observed behaviour. The distance a
-    // ray is attenuated over inside a medium stops counting at 50 blocks.
-    distance = min(distance, 50.0);
-#endif
-    waterMediumSegmentUnclamped(distance, density, transmittance, inScatter);
-}
 
 // How much brighter Bedrock RTX's water glows than single scattering of the sun and sky with an even phase would
 // make it, with the pack's coefficients as they stand (matched against Bedrock RTX side by side: Vanilla RTX, plains,
@@ -203,11 +161,6 @@ void waterMediumSegmentTinted(float distance, float density, vec3 origin, vec3 d
                      (1.0 - skyUBO.rainGradient * 0.65);
     inScatter = VPT_BEDROCK_WATER_SCATTER_GAIN * sigmaS * max(light, vec3(0.0)) * exp(-sigmaLight * startDepth) *
                 along;
-}
-
-void waterMediumSegmentBedrock(float distance, float density, vec3 origin, vec3 direction, out vec3 transmittance,
-                               out vec3 inScatter) {
-    waterMediumSegmentTinted(distance, density, origin, direction, 0u, transmittance, inScatter);
 }
 
 #endif

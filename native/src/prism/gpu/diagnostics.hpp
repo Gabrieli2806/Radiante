@@ -29,7 +29,6 @@ void setLostDeviceMarker(const std::filesystem::path &file);
 // (page fault or hang, the faulting address, the shaders that were running) and the driver's shader debug
 // information in RADIANTE_AFTERMATH_DIR, or aftermath/ under the game folder. Called before the device is created.
 bool enableAftermath();
-bool aftermathEnabled();
 
 // On a device that traces with ray queries only (a phone), a line before the driver compiles something and one after, with
 // the memory left: such a driver may end the process over it, and then the last line of the log says over what.

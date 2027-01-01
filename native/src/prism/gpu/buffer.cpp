@@ -240,10 +240,6 @@ size_t DeviceLocalBuffer::size() {
     return size_;
 }
 
-VkBuffer &DeviceLocalBuffer::vkStagingBuffer() {
-    return staging_.buffer;
-}
-
 VkBuffer &DeviceLocalBuffer::vkBuffer() {
     return memory_.buffer;
 }

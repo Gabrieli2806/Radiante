@@ -219,6 +219,10 @@ class Chunks : public SharedObject<Chunks> {
     void recordWind(const std::shared_ptr<gpu::CommandBuffer> &commandBuffer,
                     const glm::dvec3 &cameraPos,
                     const WindParams &wind);
+    // The wind pass of a shader pack that changes how the plants move (hooks/wind.glsl), compiled with the pack's other
+    // shaders; null for the renderer's own. Set as a pipeline is built and let go of as it closes, with nothing on the GPU;
+    // the next recordWind takes it over.
+    static void setPackWindShader(std::shared_ptr<gpu::Shader> shader);
 
     // Bumped whenever any slot's geometry is replaced or dropped, so per-frame work can cache what depends on it.
     static uint64_t contentVersion();
@@ -311,6 +315,7 @@ class Chunks : public SharedObject<Chunks> {
     uint64_t windPassCount_ = 0;
     std::shared_ptr<gpu::DescriptorTable> windTable_;
     std::shared_ptr<gpu::ComputePipeline> windPipeline_;
+    std::shared_ptr<gpu::Shader> windShader_; // what windPipeline_ was made with: the pack's, or null
     std::vector<std::shared_ptr<gpu::HostVisibleBuffer>> windJobBuffers_;
     std::shared_ptr<gpu::DeviceLocalBuffer> windScratch_;
 

@@ -2,6 +2,7 @@
 
 #include <vulkan/vulkan.h>
 
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -12,13 +13,17 @@
 // still for them before its window. An answer holds for the same GPU, driver, Radiante and DLSS libraries.
 namespace ngx_answers {
 
-// Ties the answers to this GPU and driver and to the libraries in the DLSS folder. Before anything else; what is on disk
+// Where a player may put NVIDIA's DLSS libraries, to use them in place of the graphics driver's: radiante/dlss-custom.
+// Radiante itself never puts any there.
+std::filesystem::path customFolder();
+
+// Ties the answers to this GPU and driver and to the libraries in the custom folder. Before anything else; what is on disk
 // for another key is forgotten.
 void open(VkPhysicalDevice physicalDevice);
 
 std::optional<std::string> get(std::string_view question);
 void put(std::string_view question, std::string_view answer);
-// Whether the DLSS folder has any library, as of open.
+// Whether the custom folder has any library, as of open.
 bool librariesPresent();
 // NGX did not live up to an answer: all of them go.
 void forget();

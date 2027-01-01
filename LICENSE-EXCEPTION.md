@@ -16,14 +16,14 @@ Those libraries remain under their own licences and are not made subject to the 
 ## Shader packs
 
 As an additional permission under section 7 of the GPL-3.0, the copyright holders of Radiante grant you permission
-to convey a shader pack under terms of your choice, and to combine it with Radiante and Radiante PT when they load
+to convey a shader pack under terms of your choice, and to combine it with Radiante and radiante-pt when they load
 it, if the pack uses them only through their pack interface: the headers under `radiante/v1/`
 (`native/src/shader/include/radiante/v1/` in Radiante's source), included as `#include <radiante/v1/...>`, and
-Radiante PT's hook interface version 1 (`radiante-pt@1`): its hook files under `hooks/`, which a pack replaces with
+radiante-pt's hook interface version 1 (`radiante-pt@1`): its hook files under `hooks/`, which a pack replaces with
 its own, and `common/pack_*.glsl`. In the spirit of the GCC Runtime Library Exception, this lets packs keep their own
 licence.
 
-Radiante, Radiante PT and the pack interface itself stay under the GPL-3.0. Files a pack copies from them, other than
+Radiante, radiante-pt and the pack interface itself stay under the GPL-3.0. Files a pack copies from them, other than
 the hook files it replaces, stay under the GPL-3.0 too, and a pack that uses other parts of Radiante is not covered
 by this permission.
 

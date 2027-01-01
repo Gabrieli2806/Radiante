@@ -8,7 +8,8 @@ quedarse en un blanco plano.
 ## Activarlo
 
 1. Activa HDR en Windows: Configuración → Sistema → Pantalla → HDR, para tu monitor. Que el monitor soporte HDR no
-   basta: Windows tiene que estar usándolo.
+   basta: Windows tiene que estar usándolo. En Linux, actívalo en los ajustes de pantalla de un escritorio con HDR, como
+   GNOME; ahí todavía no se ha probado.
 2. En Radiante, activa **Salida HDR** (sección Imagen).
 3. Pulsa **Aplicar**: la ventana pasa a HDR al momento. Si el ajuste dice que está activado pero no funciona, el HDR
    está apagado en Windows para la pantalla donde está el juego.
@@ -26,8 +27,7 @@ quedarse en un blanco plano.
   la Salida HDR apagada, iguálalo al **brillo del contenido SDR** de Windows (Configuración → Sistema → Pantalla →
   HDR): su barra en N son 80 + 4 × N nits, así que 40 son 240.
 
-> [!NOTE]
-> La generación de fotogramas no está disponible con Salida HDR activada.
+La ventana usa scRGB, o HDR10 con la generación de fotogramas de DLSS y donde el sistema solo ofrece ese. La pantalla F3 dice cuál.
 
 ## Calibrar HDR
 

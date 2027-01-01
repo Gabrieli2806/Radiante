@@ -1,8 +1,6 @@
 package com.g2806.radiante.client.pipeline;
 
-import static com.g2806.radiante.client.pipeline.Pipeline.BUILT_IN_SHADER_PACK_PATH;
 import static com.g2806.radiante.client.pipeline.Pipeline.RAY_TRACING_MODULE_NAME;
-import static com.g2806.radiante.client.pipeline.Pipeline.RAY_TRACING_SHADER_PACK_PATH_ATTRIBUTE;
 import static com.g2806.radiante.client.pipeline.Pipeline.getAttributes;
 import static com.g2806.radiante.client.pipeline.Pipeline.shaderPackDebugViews;
 
@@ -133,7 +131,7 @@ final class ModuleAttributes {
                             Object defaultValue = attributeMap.containsKey("default_value")
                                     ? attributeMap.get("default_value")
                                     : attributeMap.get("value");
-                            String onAPhone = FluxSettings.phoneDefault(attributeConfig.name);
+                            String onAPhone = PhoneDefaults.of(attributeConfig.name);
                             attributeConfig.value = onAPhone != null ? onAPhone : Objects.toString(defaultValue, "");
                             attributeConfig.runtime =
                                     Boolean.parseBoolean(Objects.toString(attributeMap.get("runtime"), "false"));

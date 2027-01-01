@@ -19,3 +19,8 @@ example.desc.transmission=Cuánta luz del sol atraviesa una hoja. Cambia sin rec
 example.desc.grade_strength=Cuánto etalonaje se aplica. Cambia sin recompilar.
 example.desc.bloom=Un resplandor alrededor de lo brillante, de la pirámide de bloom de Radiante. Más alto, más resplandor. Cambia sin recompilar.
 example.desc.lens=Reflejos de luces brillantes reflejados por el centro y franjas de color hacia los bordes. Cambia sin recompilar.
+
+render_pipeline.module.ray_tracing.attribute.example_cloud_streets=Calles de Nubes
+render_pipeline.module.ray_tracing.attribute.example_waving_grass=Hierba en Oleadas
+example.desc.cloud_streets=Las nubes volumétricas bajas se juntan en calles, con cielo limpio entre ellas. Se ve con Nubes: Volumétricas.
+example.desc.waving_grass=Oleadas de viento recorren la hierba y las hojas se mueven menos. Se ve con el Viento activado.

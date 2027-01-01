@@ -275,5 +275,92 @@
       "/fill 4010 230 4004 4010 230 4006 minecraft:oak_fence",
       "/setblock 4005 230 4005 minecraft:oak_log"
     ]
+  },
+  "walled_lamp": {
+    "at": "3204.6 231.3 3238.5 -90 14",
+    "time": 15000,
+    "packs": "vanilla",
+    "wait": 6,
+    "build": [
+      "/fill 3190 229 3225 3225 229 3255 minecraft:white_concrete",
+      "/fill 3190 230 3225 3225 236 3255 minecraft:air",
+      "/fill 3207 230 3237 3209 230 3240 minecraft:white_concrete",
+      "/fill 3208 230 3237 3208 230 3238 minecraft:air",
+      "/setblock 3208 230 3239 minecraft:red_stained_glass",
+      "/setblock 3208 230 3240 minecraft:sea_lantern",
+      "/setblock 3208 230 3241 minecraft:white_concrete",
+      "/fill 3208 231 3237 3208 231 3240 minecraft:white_concrete"
+    ]
+  },
+  "iron_room": {
+    "at": "3305 231.2 3345 25 6",
+    "time": 18000,
+    "packs": "vanilla,file/Vanilla-RTX-1.26.310.mcpack",
+    "wait": 6,
+    "build": [
+      "/fill 3300 229 3340 3310 236 3350 minecraft:iron_block",
+      "/fill 3301 230 3341 3309 235 3349 minecraft:air",
+      "/setblock 3303 230 3348 minecraft:sea_lantern",
+      "/setblock 3307 230 3348 minecraft:gold_block",
+      "/setblock 3303 231 3347 minecraft:poppy"
+    ]
+  },
+  "dark_lamps": {
+    "at": "3405 233 3443 0 16",
+    "time": 18000,
+    "packs": "vanilla",
+    "wait": 8,
+    "build": [
+      "/fill 3385 229 3440 3425 229 3465 minecraft:blackstone",
+      "/fill 3385 230 3440 3425 236 3465 minecraft:air",
+      "/setblock 3398 230 3452 minecraft:sea_lantern",
+      "/setblock 3402 230 3452 minecraft:glowstone",
+      "/setblock 3406 230 3452 minecraft:redstone_lamp[lit=true]",
+      "/setblock 3410 230 3452 minecraft:ochre_froglight"
+    ]
+  },
+  "trims": {
+    "at": "3502.9 230.4 3445.4 0 6",
+    "time": 6000,
+    "packs": "vanilla,file/RadianteArmadura",
+    "wait": 7,
+    "build": [
+      "/fill 3490 229 3440 3515 229 3465 minecraft:smooth_quartz",
+      "/fill 3490 230 3440 3515 236 3465 minecraft:air",
+      "/fill 3490 230 3456 3515 234 3456 minecraft:sea_lantern",
+      "/kill @e[type=armor_stand]",
+      "/summon armor_stand 3500.5 230 3448.5 {Rotation:[160f,0f],NoGravity:1b,equipment:{head:{id:\"minecraft:netherite_helmet\",components:{\"minecraft:trim\":{material:\"minecraft:gold\",pattern:\"minecraft:silence\"}}},chest:{id:\"minecraft:netherite_chestplate\",components:{\"minecraft:trim\":{material:\"minecraft:gold\",pattern:\"minecraft:silence\"}}},legs:{id:\"minecraft:netherite_leggings\",components:{\"minecraft:trim\":{material:\"minecraft:gold\",pattern:\"minecraft:silence\"}}},feet:{id:\"minecraft:netherite_boots\",components:{\"minecraft:trim\":{material:\"minecraft:gold\",pattern:\"minecraft:silence\"}}}}}",
+      "/summon armor_stand 3502.1 230 3448.5 {Rotation:[160f,0f],NoGravity:1b,equipment:{head:{id:\"minecraft:diamond_helmet\",components:{\"minecraft:trim\":{material:\"minecraft:copper\",pattern:\"minecraft:ward\"}}},chest:{id:\"minecraft:diamond_chestplate\",components:{\"minecraft:trim\":{material:\"minecraft:copper\",pattern:\"minecraft:ward\"}}},legs:{id:\"minecraft:diamond_leggings\",components:{\"minecraft:trim\":{material:\"minecraft:copper\",pattern:\"minecraft:ward\"}}},feet:{id:\"minecraft:diamond_boots\",components:{\"minecraft:trim\":{material:\"minecraft:copper\",pattern:\"minecraft:ward\"}}}}}",
+      "/summon armor_stand 3503.7 230 3448.5 {Rotation:[160f,0f],NoGravity:1b,equipment:{head:{id:\"minecraft:netherite_helmet\",components:{\"minecraft:trim\":{material:\"minecraft:emerald\",pattern:\"minecraft:eye\"}}},chest:{id:\"minecraft:netherite_chestplate\",components:{\"minecraft:trim\":{material:\"minecraft:emerald\",pattern:\"minecraft:eye\"}}},legs:{id:\"minecraft:netherite_leggings\",components:{\"minecraft:trim\":{material:\"minecraft:emerald\",pattern:\"minecraft:eye\"}}},feet:{id:\"minecraft:netherite_boots\",components:{\"minecraft:trim\":{material:\"minecraft:emerald\",pattern:\"minecraft:eye\"}}}}}",
+      "/summon armor_stand 3505.3 230 3448.5 {Rotation:[160f,0f],NoGravity:1b,equipment:{head:{id:\"minecraft:iron_helmet\",components:{\"minecraft:trim\":{material:\"minecraft:redstone\",pattern:\"minecraft:spire\"}}},chest:{id:\"minecraft:iron_chestplate\",components:{\"minecraft:trim\":{material:\"minecraft:redstone\",pattern:\"minecraft:spire\"}}},legs:{id:\"minecraft:iron_leggings\",components:{\"minecraft:trim\":{material:\"minecraft:redstone\",pattern:\"minecraft:spire\"}}},feet:{id:\"minecraft:iron_boots\",components:{\"minecraft:trim\":{material:\"minecraft:redstone\",pattern:\"minecraft:spire\"}}}}}"
+    ]
+  },
+  "dust": {
+    "at": "3402.5 230.4 3409.5 -115 -8",
+    "time": 1900,
+    "packs": "vanilla",
+    "wait": 8,
+    "build": [
+      "/fill 3399 228 3399 3413 239 3413 minecraft:dark_oak_planks hollow",
+      "/fill 3400 228 3400 3412 228 3412 minecraft:stone_bricks",
+      "/fill 3413 234 3403 3413 236 3404 minecraft:air",
+      "/fill 3413 234 3407 3413 236 3408 minecraft:air",
+      "/fill 3409 229 3410 3411 230 3412 minecraft:bookshelf",
+      "/fill 3401 229 3401 3402 229 3402 minecraft:barrel"
+    ]
+  },
+  "dust_side": {
+    "at": "3406.5 230.4 3401.5 -20 -4",
+    "time": 1900,
+    "packs": "vanilla",
+    "wait": 8,
+    "build": [
+      "/fill 3399 228 3399 3413 239 3413 minecraft:dark_oak_planks hollow",
+      "/fill 3400 228 3400 3412 228 3412 minecraft:stone_bricks",
+      "/fill 3413 234 3403 3413 236 3404 minecraft:air",
+      "/fill 3413 234 3407 3413 236 3408 minecraft:air",
+      "/fill 3409 229 3410 3411 230 3412 minecraft:bookshelf",
+      "/fill 3401 229 3401 3402 229 3402 minecraft:barrel"
+    ]
   }
 }

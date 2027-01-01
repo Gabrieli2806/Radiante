@@ -79,27 +79,4 @@ vec2 seamlessGlassUniformUV(vec2 uv0, vec2 uv1, vec2 uv2) {
     return 0.5 * (min(uv0, min(uv1, uv2)) + max(uv0, max(uv1, uv2)));
 }
 
-// The thin tops and bottoms of panes: between two panes stacked they stay inside the glass, and through its clear
-// front they showed as a line along every join. With seamless glass they are left out, so a wall of panes is one
-// clear sheet. A pane's upright thin faces stay: a pane standing on its own is only those.
-// Told apart by their size in the world (under 3/16 of a block across), not in texels: a pack whose pane texture is
-// finer than 16 px (Bedrock RTX packs, upscaled for their detail maps) made the strip too many texels wide, and every
-// join between stacked panes showed as a dark line.
-bool seamlessGlassHidesFace(vec3 p0, vec3 p1, vec3 p2, uint packedData) {
-#if VPT_SEAMLESS_GLASS != 0
-    if (!seamlessGlassApplies(packedData)) { return false; }
-    vec3 faceNormal = cross(p1 - p0, p2 - p0);
-    float normalLength = length(faceNormal);
-    bool horizontal = normalLength > 0.0 && abs(faceNormal.y) > 0.9 * normalLength;
-    vec2 extent = max(p0.xz, max(p1.xz, p2.xz)) - min(p0.xz, min(p1.xz, p2.xz));
-    if (!horizontal || min(extent.x, extent.y) >= 3.0 / 16.0) { return false; }
-    // Only a cap with glass on the other side: the top of the highest pane and the bottom of the lowest stay, or a
-    // window seen from above or below had a hollow edge. (Vanilla winds faces outward, so the normal says which.)
-    bool up = faceNormal.y > 0.0;
-    return up ? !radiantePaneTopOpen(packedData) : !radiantePaneBottomOpen(packedData);
-#else
-    return false;
-#endif
-}
-
 #endif

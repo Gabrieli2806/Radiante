@@ -3,7 +3,7 @@
 #define VPT_END_PORTAL_GLSL
 
 // How densely the star sheet repeats across a block. Vanilla projects the stars from the camera, so they slide over
-// the block as the view turns; a path tracer also sees the portal in reflections, where a screen projection makes
+// the block as the view turns; a ray tracer also sees the portal in reflections, where a screen projection makes
 // no sense, so the sheet is pinned to world space instead. 0.25 made the stars about half their vanilla size at
 // typical viewing distances, hence the smaller value.
 const float END_PORTAL_WORLD_SCALE = 0.125;

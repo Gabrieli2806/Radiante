@@ -9,8 +9,8 @@
 //   Heitz, "Sampling the GGX Distribution of Visible Normals" (JCGT 2018)
 //
 // Everything is evaluated in a local frame where the shading normal is +Z. The lobe sampling order and the number
-// of random draws per call are part of the renderer's contract (the denoisers and caches see the same sequence
-// every frame), so they must stay as they are.
+// of random draws per call are part of the renderer's contract (what gathers the light over frames sees the same
+// sequence every time), so they must stay as they are.
 
 #include "common/shared.hpp"
 #include "labpbr.glsl"
@@ -68,22 +68,6 @@ vec3 SampleGGXVNDF(vec3 V, float ax, float ay, float r1, float r2) {
     return normalize(vec3(ax * normalStretched.x, ay * normalStretched.y, max(0.0, normalStretched.z)));
 }
 
-// The anisotropic GGX (GTR with gamma 2) normal distribution, given the half vector's local components.
-float GTR2Aniso(float NDotH, float HDotX, float HDotY, float ax, float ay) {
-    float xTerm = HDotX / ax;
-    float yTerm = HDotY / ay;
-    float sum = xTerm * xTerm + yTerm * yTerm + NDotH * NDotH;
-    return 1.0 / (PI * ax * ay * sum * sum);
-}
-
-// Smith's masking term for one direction under anisotropic GGX.
-float SmithGAniso(float NDotV, float VDotX, float VDotY, float ax, float ay) {
-    float xTerm = VDotX * ax;
-    float yTerm = VDotY * ay;
-    float zTerm = NDotV;
-    return (2.0 * NDotV) / (NDotV + sqrt(xTerm * xTerm + yTerm * yTerm + zTerm * zTerm));
-}
-
 // A direction from the von Mises-Fisher distribution around mu with concentration kappa (used to jitter towards the
 // sun disc), from two uniform numbers: xi.x picks the cosine to mu (inverted CDF), xi.y the angle around it.
 vec3 SampleVMFXi(vec2 xi, vec3 mu, float kappa) {
@@ -108,13 +92,6 @@ vec3 SampleVMFXi(vec2 xi, vec3 mu, float kappa) {
     return normalize(cosToMu * mu + sinToMu * (alongA * perpA + alongB * perpB));
 }
 
-// The same, drawing exactly two numbers from seed: first the cosine to mu, then the angle around it.
-vec3 SampleVMF(inout uint seed, vec3 mu, float kappa) {
-    float xiCos = rand(seed);
-    float xiAngle = rand(seed);
-    return SampleVMFXi(vec2(xiCos, xiAngle), mu, kappa);
-}
-
 // How bright a glowing texel of a Bedrock pack appears, on top of the Emission Brightness setting.
 // Bedrock RTX shows it at 5 x (MER green)^2 x its emissive multiplier x the texel's colour, with the multiplier
 // at 1, as Bedrock RTX has it. The setting defaults to 12, which reaches the shaders as 0.12; 100 / 12 cancels
@@ -133,11 +110,6 @@ float vptReflectionAlpha(float roughness) {
 // Bedrock RTX was observed to use itself.
 float vptReflectionMasking(float viewMask, float lightMask) {
     return viewMask * lightMask / max(viewMask + lightMask - viewMask * lightMask, 1e-8);
-}
-
-// Relative luminance with Rec. 709 weights.
-float Luminance(vec3 c) {
-    return 0.212671 * c.x + 0.715160 * c.y + 0.072169 * c.z;
 }
 
 // Exact unpolarised Fresnel reflectance of a dielectric interface. eta is n_incident / n_transmitted.
@@ -172,232 +144,6 @@ float DielectricFresnel(float cosThetaI, float eta) {
 
 float vptInterfaceFresnel(float cosThetaI, float eta) {
     return bedrockInterfaceFresnel(cosThetaI, eta);
-}
-
-// Cosine-weighted direction on the +Z hemisphere: a uniform disc point lifted straight up.
-vec3 CosineSampleHemisphere(float r1, float r2) {
-    vec3 dir;
-    float radius = sqrt(r1);
-    float angle = TWO_PI * r2;
-    dir.x = radius * cos(angle);
-    dir.y = radius * sin(angle);
-    dir.z = sqrt(max(0.0, 1.0 - dir.x * dir.x - dir.y * dir.y));
-    return dir;
-}
-
-// Value (times |cos| of L) and sampling pdf of the whole BSDF for view V and light L around shading normal N. The pdf
-// matches DisneySample's lobe selection, so the two can be combined with MIS.
-vec3 DisneyEval(LabPBRMat mat, vec3 V, vec3 N, vec3 L, out float pdf) {
-    pdf = 0.0;
-    vec3 result = vec3(0.0);
-
-    vec3 tangent, bitangent;
-    Onb(N, tangent, bitangent);
-
-    vec3 wo = ToLocal(tangent, bitangent, N, V);
-    vec3 wi = ToLocal(tangent, bitangent, N, L);
-
-    // Relative index across the surface, depending on which side the view is on.
-    float eta = (dot(V, N) > 0.0) ? (1.0 / mat.ior) : mat.ior;
-
-    // Reflection uses the plain half vector; transmission the generalised one of Walter et al.
-    vec3 wh;
-    if (wi.z > 0.0)
-        wh = normalize(wi + wo);
-    else
-        wh = normalize(wi + wo * eta);
-
-    if (wh.z < 0.0) wh = -wh;
-
-    // How much of the surface each kind of material is.
-    float dielectricShare = (1.0 - mat.metallic) * (1.0 - mat.transmission);
-    float metalShare = mat.metallic;
-    float glassShare = (1.0 - mat.metallic) * mat.transmission;
-
-    // Lobe selection probabilities, by each lobe's expected contribution.
-    float viewFresnel = SchlickWeight(abs(wo.z));
-
-    float diffuseShare = dielectricShare;
-    diffuseShare *= max(1.0 - mat.emission, 0.0);
-    float pDiffuse = diffuseShare * Luminance(mat.albedo);
-    float pDielectric = dielectricShare * Luminance(mix(mat.f0, vec3(1.0), viewFresnel));
-    float pMetal = metalShare * Luminance(mix(mat.albedo, vec3(1.0), viewFresnel));
-    float pGlass = glassShare;
-
-    float normaliser = 1.0 / (pDiffuse + pDielectric + pMetal + pGlass + 1e-5);
-    pDiffuse *= normaliser;
-    pDielectric *= normaliser;
-    pMetal *= normaliser;
-    pGlass *= normaliser;
-
-    bool sameSide = wi.z * wo.z > 0.0;
-    float lobePdf = 0.0;
-    float cosViewHalf = abs(dot(wo, wh));
-
-    // Burley diffuse with retro-reflection, blended towards the fake subsurface term by mat.subSurface.
-    if (pDiffuse > 0.0 && sameSide) {
-        float cosLightHalf = dot(wi, wh);
-        float retroRough = 2.0 * mat.roughness * cosLightHalf * cosLightHalf;
-        float fresnelL = SchlickWeight(wi.z);
-        float fresnelV = SchlickWeight(wo.z);
-        float retro = retroRough * (fresnelL + fresnelV + fresnelL * fresnelV * (retroRough - 1.0));
-        float lambertFalloff = (1.0 - 0.5 * fresnelL) * (1.0 - 0.5 * fresnelV);
-
-        // Hanrahan-Krueger-like flattening for thin subsurface.
-        float subsurface90 = 0.5 * retroRough;
-        float subsurfaceFresnel = mix(1.0, subsurface90, fresnelL) * mix(1.0, subsurface90, fresnelV);
-        float subsurface = 1.25 * (subsurfaceFresnel * (1.0 / (wi.z + wo.z) - 0.5) + 0.5);
-
-        vec3 diffuse = INV_PI * mat.albedo * mix(lambertFalloff + retro, subsurface, mat.subSurface);
-
-        result += diffuse * diffuseShare;
-        pdf += (wi.z * INV_PI) * pDiffuse; // cosine-weighted hemisphere
-    }
-
-    // Specular reflection off a dielectric coat.
-    if (pDielectric > 0.0 && sameSide) {
-        float fresnel = DielectricFresnel(cosViewHalf, 1.0 / mat.ior);
-
-        float alpha = vptReflectionAlpha(mat.roughness); // isotropic
-        float distribution = GTR2Aniso(wh.z, wh.x, wh.y, alpha, alpha);
-        float maskView = SmithGAniso(abs(wo.z), wo.x, wo.y, alpha, alpha);
-        float maskBoth = vptReflectionMasking(maskView, SmithGAniso(abs(wi.z), wi.x, wi.y, alpha, alpha));
-
-        lobePdf = maskView * distribution / (4.0 * wo.z);
-        vec3 specular = vec3(fresnel) * distribution * maskBoth / (4.0 * wi.z * wo.z);
-
-        result += specular * dielectricShare;
-        pdf += lobePdf * pDielectric;
-    }
-
-    // Specular reflection off metal, tinted by the albedo with a Schlick edge.
-    if (pMetal > 0.0 && sameSide) {
-        vec3 metalFresnel = mix(mat.albedo, vec3(1.0), SchlickWeight(cosViewHalf));
-
-        float alpha = vptReflectionAlpha(mat.roughness);
-        float distribution = GTR2Aniso(wh.z, wh.x, wh.y, alpha, alpha);
-        float maskView = SmithGAniso(abs(wo.z), wo.x, wo.y, alpha, alpha);
-        float maskBoth = vptReflectionMasking(maskView, SmithGAniso(abs(wi.z), wi.x, wi.y, alpha, alpha));
-
-        lobePdf = maskView * distribution / (4.0 * wo.z);
-        vec3 specular = metalFresnel * distribution * maskBoth / (4.0 * wi.z * wo.z);
-
-        result += specular * metalShare;
-        pdf += lobePdf * pMetal;
-    }
-
-    // Rough glass: reflects with probability F, transmits otherwise.
-    if (pGlass > 0.0) {
-        float fresnel = DielectricFresnel(cosViewHalf, eta);
-        float alpha = vptReflectionAlpha(mat.roughness);
-        float distribution = GTR2Aniso(wh.z, wh.x, wh.y, alpha, alpha);
-        float maskView = SmithGAniso(abs(wo.z), wo.x, wo.y, alpha, alpha);
-        float maskBoth = maskView * SmithGAniso(abs(wi.z), wi.x, wi.y, alpha, alpha);
-
-        if (sameSide) {
-            lobePdf = maskView * distribution / (4.0 * wo.z);
-            result += vec3(fresnel) * distribution * maskBoth / (4.0 * wi.z * wo.z) * glassShare;
-            pdf += lobePdf * pGlass * fresnel;
-        } else {
-            // Change of variables from half vector to refracted direction.
-            float halfDenom = dot(wi, wh) + dot(wo, wh) * eta;
-            halfDenom *= halfDenom;
-            float dwhDwi = abs(dot(wi, wh)) / halfDenom;
-
-            lobePdf = maskView * max(0.0, cosViewHalf) * distribution * dwhDwi / wo.z;
-
-            // The square root of the albedo, since light usually crosses two faces of a see-through block.
-            vec3 transmitted = pow(mat.albedo, vec3(0.5)) * (1.0 - fresnel) * distribution * maskBoth *
-                               abs(dot(wo, wh)) * dwhDwi * (eta * eta) / abs(wi.z * wo.z);
-
-            result += transmitted * glassShare;
-            pdf += lobePdf * pGlass * (1.0 - fresnel);
-        }
-    }
-
-    return result * abs(wi.z); // include the cosine term
-}
-
-// Picks a lobe and a direction L for view V, then evaluates the full BSDF there (value and pdf from DisneyEval), from
-// three uniform numbers: xi.x and xi.y for the direction, xi.z for the lobe. lobeType reports 0 diffuse, 1 reflection,
-// 2 transmission.
-vec3 DisneySampleXi(LabPBRMat mat, vec3 V, vec3 N, out vec3 L, out float pdf, vec3 xi, out uint lobeType) {
-    pdf = 0.0;
-    vec3 tangent, bitangent;
-    Onb(N, tangent, bitangent);
-
-    vec3 wo = ToLocal(tangent, bitangent, N, V);
-    float xiA = xi.x;
-    float xiB = xi.y;
-    float xiLobe = xi.z;
-
-    // The same lobe probabilities as DisneyEval.
-    float dielectricShare = (1.0 - mat.metallic) * (1.0 - mat.transmission);
-    float metalShare = mat.metallic;
-    float glassShare = (1.0 - mat.metallic) * mat.transmission;
-    float viewFresnel = SchlickWeight(abs(wo.z));
-
-    float diffuseShare = dielectricShare;
-    diffuseShare *= max(1.0 - mat.emission, 0.0);
-    float pDiffuse = diffuseShare * Luminance(mat.albedo);
-    float pDielectric = dielectricShare * Luminance(mix(mat.f0, vec3(1.0), viewFresnel));
-    float pMetal = metalShare * Luminance(mix(mat.albedo, vec3(1.0), viewFresnel));
-    float pGlass = glassShare;
-
-    float normaliser = 1.0 / (pDiffuse + pDielectric + pMetal + pGlass + 1e-5);
-    pDiffuse *= normaliser;
-    pDielectric *= normaliser;
-    pMetal *= normaliser;
-    pGlass *= normaliser;
-
-    float upToDiffuse = pDiffuse;
-    float upToDielectric = upToDiffuse + pDielectric;
-    float upToMetal = upToDielectric + pMetal;
-
-    vec3 wi;
-
-    if (xiLobe < upToDiffuse) {
-        lobeType = 0;
-        wi = CosineSampleHemisphere(xiA, xiB);
-    } else if (xiLobe < upToMetal) {
-        // Dielectric and metal reflection share the same GGX sampling.
-        lobeType = 1;
-        float alpha = vptReflectionAlpha(mat.roughness); // isotropic
-        vec3 wh = SampleGGXVNDF(wo, alpha, alpha, xiA, xiB);
-        if (wh.z < 0.0) wh = -wh;
-        wi = normalize(reflect(-wo, wh));
-    } else {
-        float alpha = vptReflectionAlpha(mat.roughness); // isotropic
-        vec3 wh = SampleGGXVNDF(wo, alpha, alpha, xiA, xiB);
-        if (wh.z < 0.0) wh = -wh;
-
-        float eta = (wo.z > 0.0) ? (1.0 / mat.ior) : mat.ior;
-        float fresnel = DielectricFresnel(abs(dot(wo, wh)), eta);
-
-        // Reuse the lobe number, stretched over the glass interval, to choose reflection or refraction.
-        float xiGlass = (xiLobe - upToMetal) / (1.0 - upToMetal + 1e-5);
-
-        if (xiGlass < fresnel) {
-            lobeType = 1;
-            wi = normalize(reflect(-wo, wh));
-        } else {
-            lobeType = 2;
-            wi = normalize(refract(-wo, wh, eta));
-        }
-    }
-
-    L = ToWorld(tangent, bitangent, N, wi);
-    V = ToWorld(tangent, bitangent, N, wo);
-
-    return DisneyEval(mat, V, N, L, pdf);
-}
-
-// The same, always drawing three numbers from seed, in this order: two for the direction, one for the lobe.
-vec3 DisneySample(LabPBRMat mat, vec3 V, vec3 N, out vec3 L, out float pdf, inout uint seed, out uint lobeType) {
-    float xiA = rand(seed);
-    float xiB = rand(seed);
-    float xiLobe = rand(seed);
-    return DisneySampleXi(mat, V, N, L, pdf, vec3(xiA, xiB, xiLobe), lobeType);
 }
 
 #endif

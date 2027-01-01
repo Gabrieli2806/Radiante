@@ -117,7 +117,7 @@ final class EntityUpload {
      */
     static final class Scratch {
 
-        private static final int SLOTS = 17;
+        private static final int SLOTS = 18;
 
         private final long[] addresses = new long[SLOTS];
         private final long[] sizes = new long[SLOTS];
@@ -195,6 +195,7 @@ final class EntityUpload {
         long vertices = SCRATCH.longs(14, layerCount);
         long hasLocalTransforms = SCRATCH.bytes(15, entityCount);
         long localTransforms = SCRATCH.floats(16, entityCount * 12);
+        long snow = SCRATCH.floats(17, entityCount);
 
         try {
             int layerIndex = 0;
@@ -208,6 +209,7 @@ final class EntityUpload {
                 MemoryUtil.memPutInt(rayTracingFlags + (long) i * Integer.BYTES, entity.rayTracingFlag());
                 // A negative id means the renderer has to build the acceleration structure itself.
                 MemoryUtil.memPutInt(prebuiltBlas + (long) i * Integer.BYTES, entity.prebuiltBlas());
+                MemoryUtil.memPutFloat(snow + (long) i * Float.BYTES, entity.snow());
                 int transformIdx = entity.localTransformIndex();
                 if (transformIdx >= 0) {
                     MemoryUtil.memPutByte(hasLocalTransforms + i, (byte) 1);
@@ -240,7 +242,7 @@ final class EntityUpload {
 
             EntityProxy.queue(0.0125f, coordinate, false, entityCount, hashCodes, posXs,
                 posYs, posZs, rayTracingFlags, prebuiltBlas, layerCounts, hasLocalTransforms, localTransforms,
-                geometryTypes, geometryGroupNames, geometryContentNames, geometryTextures, vertexFormats,
+                snow, geometryTypes, geometryGroupNames, geometryContentNames, geometryTextures, vertexFormats,
                 indexFormats, vertexCounts, vertices);
         } finally {
             PENDING.clear();

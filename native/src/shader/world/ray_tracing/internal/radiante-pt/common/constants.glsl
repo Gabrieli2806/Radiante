@@ -7,26 +7,10 @@
 #    define VPT_INDIRECT_VOLUMETRIC_CLOUD_REFLECTION_MAX_ROUGHNESS 0.12
 #endif
 
-// The primary ray may cross several surfaces before it settles (stacked glass, a translucent cloud entered and
-// left again); each crossing costs one step and this caps them.
-const int VPT_PRIMARY_TRACE_STEP_LIMIT = 8;
-// Camera and bounce rays read the micromaps of cut-out terrain in two states, as shadow rays do (util/ray.glsl): the
-// solid parts are stored "unknown opaque" for a pack's rays that let light through foliage, and these read them as
-// opaque.
-// 0x400 is gl_RayFlagsForceOpacityMicromap2StateEXT, given by its value as in util/ray.glsl.
-#if defined(VPT_OMM_SUPPORTED) && VPT_OMM_SUPPORTED != 0
-const uint VPT_RAY_FLAGS = 0x400u;
-#else
-const uint VPT_RAY_FLAGS = gl_RayFlagsNoneEXT;
-#endif
-const uint VPT_TRANSPARENT_SPLIT_MODE_DETERMINISTIC = 0u;
-// Lifts a ray leaving the displaced water surface just off it, so it does not hit the same wave again.
-const float VPT_FFT_WATER_ORIGIN_BIAS = 0.0006;
 // Parallax mapping: grazing views below this cosine are skipped; close surfaces get the larger step budget.
 const float VPT_PARALLAX_MIN_VIEW_DOT = 0.001;
 const float VPT_PARALLAX_CLOSE_DISTANCE = 48.0;
 const int VPT_PARALLAX_PRIMARY_MAX_STEPS = 16;
-const int VPT_PARALLAX_SECONDARY_MAX_STEPS = 4;
 
 // Tint of each End portal star layer, deepest first (index 0 also tints the sky layer underneath).
 const vec3[] VPT_COLORS = vec3[](

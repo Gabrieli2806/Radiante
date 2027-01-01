@@ -1,3 +1,4 @@
+#include "prism/render/traced_size.hpp"
 #include "prism/render/modules/world/ray_tracing/ray_tracing_internal.hpp"
 
 // ---- RayTracingModule: frames
@@ -16,10 +17,22 @@ void RayTracingModule::render(RayTracingModuleContext &context) {
     const VkCommandBuffer commandBuffer = frame.commandBuffer->vkCommandBuffer();
     const auto &table = context.rayTracingDescriptorTable;
 
+    if (const auto &radiance = targets_[frame.index][0]; radiance != nullptr) {
+        const VkExtent2D traced = traced_size::begin({radiance->width(), radiance->height()});
+        const glm::vec2 size(traced.width, traced.height);
+        Renderer::instance().buffers()->setTracedSize(
+            glm::vec4(size, size / glm::vec2(radiance->width(), radiance->height())));
+    }
+
     // The pack's buffers may be sized by the scene (CHUNK_NUM), so they are looked at every frame.
     shaderPack_->setRuntimeResourceExpressionVariables(updateExpressionVariables());
     shaderPack_->refreshRuntimeBuffers();
     shaderPack_->bindRuntimeResources(table, kRuntimeResourceSet, frame.index);
+    // What the pack makes is as large as the images; its passes run over what is traced of them.
+    if (const VkExtent2D traced = traced_size::now(); traced.width > 0) {
+        expressionVariables_[0].value = static_cast<double>(traced.width);
+        expressionVariables_[1].value = static_cast<double>(traced.height);
+    }
 
     auto buffers = Renderer::instance().buffers();
     table->bindBuffer(buffers->worldUniformBuffer(), kUniformSet, 0);
@@ -33,18 +46,10 @@ void RayTracingModule::render(RayTracingModuleContext &context) {
     if (auto packSky = Renderer::instance().packSky(); packSky != nullptr) packSky->record(frame.commandBuffer);
     bindScene(context);
 
-    // Flux's passes trace for themselves, and have nothing to trace yet.
-    if (tracer::flux() && context.worldPrepareContext->tlas == nullptr) return;
+    // The passes have nothing to trace yet.
+    if (context.worldPrepareContext->tlas == nullptr) return;
 
     ExecutionVariables variables = frameVariables();
-    if (hasSharcRuntime_ && settings_.sharc && sharcUpdatePass_.has_value()) {
-        Pass &entry = passes_[*sharcUpdatePass_];
-        RayTracingPass &pass = *std::get<std::shared_ptr<RayTracingPass>>(entry.pass);
-        if (pass.executionBuffer != nullptr) uploadExecution(pass.executionBuffer, variables, frame);
-        renderSharcUpdate(entry, pass, frame, variables);
-        GpuProfiler::mark(commandBuffer, "rt:sharc_resolve");
-    }
-
     shaderPack_->executeCommands(
         ShaderPackLoader::Stage::RayTracing, shaderPack_->execution(ShaderPackLoader::Stage::RayTracing).commands,
         variables, expressionVariables_, true, executionLoopLimit,
@@ -61,7 +66,7 @@ void RayTracingModule::render(RayTracingModuleContext &context) {
             GpuProfiler::pass(commandBuffer, entry.profilerMark);
         });
 
-    if (tracer::flux()) logRayQueryFrames();
+    logRayQueryFrames();
 
     // What the script leaves in its global variables is where the next frame starts.
     for (auto &[name, value] : globalVariables_) {
@@ -139,11 +144,6 @@ void RayTracingModule::bindScene(RayTracingModuleContext &context) {
     for (const auto &[sceneTable, binding] : kSceneTables) {
         table->bindBuffer(scene.table(sceneTable), kSceneSet, binding);
     }
-    if (tracer::flux()) {
-        table->bindBuffer(scene.table(WorldPrepareContext::Table::RayQueryGroups), kSceneSet, kRayQueryGroupsBinding);
-        table->bindBuffer(scene.table(WorldPrepareContext::Table::EntityObjectToWorld), kSceneSet,
-                          kEntityTransformsBinding);
-    }
     table->bindBuffer(Renderer::instance().buffers()->textureMappingBuffer(), kSceneSet, kTextureMappingBinding);
 }
 
@@ -167,58 +167,6 @@ void RayTracingModule::uploadExecution(const std::shared_ptr<gpu::DeviceLocalBuf
     shaderPack_->uploadExecutionBuffer(ShaderPackLoader::Stage::RayTracing, buffer, variables, frame.commandBuffer,
                                        frame.context.rayTracingDescriptorTable,
                                        shaderPack_->executionSet(kRuntimeResourceSet), frame.queueIndex, kPassStages);
-}
-
-void RayTracingModule::updateSharcConfig(uint32_t frameIndex) {
-    const auto *world =
-        static_cast<const gpu::Data::WorldUBO *>(Renderer::instance().buffers()->worldUniformBuffer()->mappedPtr());
-    if (world == nullptr) return;
-
-    const glm::dvec3 camera(world->cameraPos.x, world->cameraPos.y, world->cameraPos.z);
-    if (!sharcCameraKnown_) {
-        sharcPreviousCamera_ = camera;
-        sharcCameraKnown_ = true;
-    }
-
-    // Shaders take the 64-bit buffer addresses as two 32-bit halves, low first.
-    const auto split = [](VkDeviceAddress address, uint32_t (&halves)[2]) {
-        halves[0] = static_cast<uint32_t>(address & 0xFFFFFFFFu);
-        halves[1] = static_cast<uint32_t>(address >> 32);
-    };
-    SharcConfigData config{};
-    split(sharcHashEntriesBuffer_->bufferAddress(), config.hashEntriesAddress);
-    split(sharcLockBuffer_->bufferAddress(), config.lockAddress);
-    split(sharcAccumulationBuffer_->bufferAddress(), config.accumulationAddress);
-    split(sharcResolvedBuffer_->bufferAddress(), config.resolvedAddress);
-    config.cameraPosition = glm::vec4(glm::vec3(camera), 0.0f);
-    config.cameraPositionPrev = glm::vec4(glm::vec3(sharcPreviousCamera_), 0.0f);
-    config.sceneScale = settings_.sharcSceneScale;
-    config.radianceScale = 1000.0f;
-    config.accumulationFrameNum = settings_.sharcAccumulationFrameNum;
-    // After the time is set the cache holds the light of the hour before, and at its usual pace gave it up over
-    // seconds: with /time set night by day, sand and other pale blocks stayed lit by a sun that was gone and faded
-    // slowly. For half a second each entry is averaged over a few frames only, so the old light is replaced as soon
-    // as the entry is met again; then the pace returns to the setting step by step.
-    constexpr uint32_t kFastFrames = 30;
-    constexpr uint32_t kFastAccumulation = 4;
-    const uint32_t sinceTimeSet = Renderer::instance().buffers()->framesSinceTimeSet();
-    if (sinceTimeSet < kFastFrames) {
-        config.accumulationFrameNum = std::min(config.accumulationFrameNum, kFastAccumulation);
-    } else if (sinceTimeSet - kFastFrames < settings_.sharcAccumulationFrameNum) {
-        config.accumulationFrameNum =
-            std::min(config.accumulationFrameNum, kFastAccumulation + (sinceTimeSet - kFastFrames));
-    }
-    config.staleFrameNumMax = settings_.sharcStaleFrameNumMax;
-    config.capacity = sharcCapacity;
-    config.frameIndex = sharcFrameIndex_;
-    config.responsiveFrameNum = config.accumulationFrameNum;
-    config.useLockBuffer = 0;
-    config.debugMode = settings_.sharcDebugMode;
-    config.updateDownsampleFactor = sharcDownsample_;
-    sharcConfigBuffers_[frameIndex]->uploadToBuffer(&config);
-
-    sharcPreviousCamera_ = camera;
-    sharcFrameIndex_++;
 }
 
 std::shared_ptr<gpu::DeviceLocalImage> RayTracingModule::findImage(const ImageResource &resource,
@@ -359,84 +307,6 @@ void RayTracingModule::renderPass(Pass &entry, FullScreenPass &pass, const Frame
             ->bindDescriptorTable(frame.context.rayTracingDescriptorTable, VK_PIPELINE_BIND_POINT_GRAPHICS);
         frame.commandBuffer->draw(3, 1)->endRenderPass();
     }
-}
-
-void RayTracingModule::renderPass(Pass &entry,
-                                  RayTracingPass &pass,
-                                  const Frame &frame,
-                                  const ExecutionVariables &variables) {
-    WorldPrepareContext &scene = *frame.context.worldPrepareContext;
-    if (scene.tlas == nullptr) return;
-    scene.setupHitGroupSbt(pass.hitGroupNameToIndex, pass.fallbackHitGroupIndex, pass.shadowHitGroupIndex,
-                           frame.commandBuffer, nullptr, pass.querySbts[frame.index]);
-
-    addPassBarriers(entry, pass.config.inputs, pass.config.outputs, frame);
-    recordBarriers(frame);
-
-    const uint32_t width = dispatchSize(pass.config.width, variables, "ray tracing dispatch width", pass.config.name);
-    const uint32_t height =
-        dispatchSize(pass.config.height, variables, "ray tracing dispatch height", pass.config.name);
-    const uint32_t depth = dispatchSize(pass.config.depth, variables, "ray tracing dispatch depth", pass.config.name);
-
-    if (pass.querySharcEnabled) {
-        // Waits for SHaRC's update and resolve before the cache is read.
-        frame.commandBuffer->memoryBarrier(
-            VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, kShaderReadWrite,
-            VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR, kShaderReadWrite);
-    }
-
-    frame.commandBuffer
-        ->bindDescriptorTable(frame.context.rayTracingDescriptorTable, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR)
-        ->bindRTPipeline(pass.pipeline)
-        ->raytracing(pass.querySbts[frame.index], width, height, depth);
-}
-
-void RayTracingModule::renderSharcUpdate(Pass &entry,
-                                         RayTracingPass &pass,
-                                         const Frame &frame,
-                                         const ExecutionVariables &variables) {
-    WorldPrepareContext &scene = *frame.context.worldPrepareContext;
-    if (scene.tlas == nullptr) return;
-    if (!pass.isSharcUpdatePass || pass.pipeline == nullptr || pass.sharcResolvePipeline == nullptr ||
-        pass.updateSbts.empty()) {
-        throw std::runtime_error("invalid sharc update pass state: " + pass.config.name);
-    }
-    scene.setupHitGroupSbt(pass.hitGroupNameToIndex, pass.fallbackHitGroupIndex, pass.shadowHitGroupIndex,
-                           frame.commandBuffer, pass.updateSbts[frame.index], nullptr);
-
-    // The update traces a sparse grid of the pass's rays: one per downsample factor squared. The cache is a grid in
-    // the world, whose cells do not get smaller with the render size, so above 1280x720 the factor grows with it and
-    // the cache gets as many paths a frame as at 1280x720 (where DLSS Ultra Performance renders a 4K picture): at
-    // 2560x1440 four times as many paths had cost a millisecond more for a cache no different to look at.
-    const uint32_t width = dispatchSize(pass.config.width, variables, "ray tracing dispatch width", pass.config.name);
-    const uint32_t height =
-        dispatchSize(pass.config.height, variables, "ray tracing dispatch height", pass.config.name);
-    const uint32_t baseDownsample = std::max(1u, settings_.sharcUpdateDownsampleFactor);
-    const double sizeRatio = std::sqrt(static_cast<double>(width) * height / (1280.0 * 720.0));
-    sharcDownsample_ = std::max(baseDownsample,
-                                static_cast<uint32_t>(std::lround(static_cast<double>(baseDownsample) * sizeRatio)));
-    const uint32_t downsample = sharcDownsample_;
-    updateSharcConfig(frame.index);
-
-    addPassBarriers(entry, pass.config.inputs, pass.config.outputs, frame);
-    recordBarriers(frame);
-
-    const uint32_t updateWidth = (width + downsample - 1) / downsample;
-    const uint32_t updateHeight = (height + downsample - 1) / downsample;
-
-    const auto &table = frame.context.rayTracingDescriptorTable;
-    frame.commandBuffer->bindDescriptorTable(table, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR)
-        ->bindRTPipeline(pass.pipeline)
-        ->raytracing(pass.updateSbts[frame.index], updateWidth, updateHeight, 1);
-    // The paths and the resolve apart: the paths cost with the render size, the resolve with the cache's capacity.
-    GpuProfiler::mark(frame.commandBuffer->vkCommandBuffer(), "rt:sharc_paths");
-
-    frame.commandBuffer->memoryBarrier(VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR, kShaderReadWrite,
-                                       VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, kShaderReadWrite);
-    frame.commandBuffer->bindDescriptorTable(table, VK_PIPELINE_BIND_POINT_COMPUTE)
-        ->bindComputePipeline(pass.sharcResolvePipeline);
-    vkCmdDispatch(frame.commandBuffer->vkCommandBuffer(),
-                  (sharcCapacity + sharcResolveWorkgroupSize - 1) / sharcResolveWorkgroupSize, 1, 1);
 }
 
 void RayTracingModule::renderPass(Pass &entry,

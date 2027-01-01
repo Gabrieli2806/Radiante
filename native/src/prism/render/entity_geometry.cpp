@@ -122,6 +122,7 @@ EntityInput readEntity(const EntitiesBuildTask &task, int entity, size_t firstGe
         .firstGeometry = firstGeometry,
         .geometryCount = std::max(task.entityGeometryCounts[entity], 0),
     };
+    if (task.entitySnow != nullptr) input.snow = task.entitySnow[entity];
     if (task.entityHasLocalTransforms != nullptr && task.entityLocalTransforms != nullptr &&
         task.entityHasLocalTransforms[entity] != 0) {
         input.hasLocalTransform = true;

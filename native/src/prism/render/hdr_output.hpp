@@ -29,6 +29,11 @@ class HdrOutput {
     // Updates whether the window presents in HDR and its peak/paper-white ratio, read by ToneMappingModule each frame.
     void setTarget(bool active, float paperWhiteNits, float peakNits);
 
+    // Whether the window takes HDR10 in place of scRGB: compose() then writes that.
+    void setHdr10(bool hdr10) {
+        hdr10_.store(hdr10, std::memory_order_relaxed);
+    }
+
     // Whether a menu darkens or blurs the world in the frame composed next. All of it is then shown as Minecraft drew it: what
     // is world and what is menu cannot be told by the colours there (greyShade in hdr_compose.comp).
     void setWorldDimmed(bool dimmed) {
@@ -48,6 +53,7 @@ class HdrOutput {
     // buffer, in place of its own blit. The swapchain image is in TRANSFER_DST_OPTIMAL, Minecraft's image in
     // `minecraftLayout`. `flipY` presents it upside down, as Minecraft's own blit does. `debugView` tints everything
     // shown as SDR blue. Returns false when it could not compose (the caller then blits as usual).
+    // `generate` hands the composed picture to frame generation, which then shows it with frames of its own between.
     bool compose(VkCommandBuffer commandBuffer,
                  VkImage minecraftImage,
                  VkImageLayout minecraftLayout,
@@ -60,7 +66,8 @@ class HdrOutput {
                  float paperWhiteNits,
                  float peakNits,
                  bool flipY,
-                 bool debugView);
+                 bool debugView,
+                 bool generate);
 
     // Development: records an HDR composition on `commandBuffer` into a readback buffer and writes a preview PNG and
     // scRGB luminance stats on the next frame once the present submit has completed.
@@ -112,7 +119,16 @@ class HdrOutput {
         std::string path;
     };
 
+    // What a composition is for.
+    enum class Target {
+        Window,  // the picture the window shows
+        World,   // the same without what Minecraft drew over the world: frame generation tells the two apart by it
+        Preview, // a development capture, always in scRGB
+    };
+
     bool prepare(uint32_t width, uint32_t height);
+    // Makes an image anew when it is not of this size and format.
+    void fit(std::shared_ptr<gpu::DeviceLocalImage> &image, uint32_t width, uint32_t height, VkFormat format);
     std::shared_ptr<gpu::ExternalImage> minecraftView(VkImage image, VkFormat format, uint32_t width, uint32_t height);
     bool recordComposeDispatch(VkCommandBuffer commandBuffer,
                                VkImage minecraftImage,
@@ -124,14 +140,24 @@ class HdrOutput {
                                float peakNits,
                                bool flipY,
                                bool debugView,
-                               bool consumeWorldFrame);
+                               Target target);
+    // Has frame generation show the picture just composed for the window; false when there is nothing for it to go by.
+    bool generateFrames(VkCommandBuffer commandBuffer,
+                        uint32_t width,
+                        uint32_t height,
+                        VkImage swapchainImage,
+                        uint32_t swapchainWidth,
+                        uint32_t swapchainHeight,
+                        float peakNits,
+                        bool flipY);
     void flushPendingReadback();
 
-    static constexpr uint32_t TABLE_RING = 4;
+    static constexpr uint32_t TABLE_RING = 8; // two compositions a frame, with frame generation
     static constexpr uint32_t VIEW_RETIREMENT = 8;
 
     std::atomic<float> targetPeakRatio_{1.0f};
     std::atomic<bool> worldDimmed_{false};
+    std::atomic<bool> hdr10_{false};
     std::mutex mutex_;
     bool ready_ = false;
     bool failed_ = false;
@@ -142,6 +168,10 @@ class HdrOutput {
     std::shared_ptr<gpu::ComputePipeline> pipeline_;
     std::shared_ptr<gpu::Sampler> sampler_;
     std::shared_ptr<gpu::DeviceLocalImage> composed_;
+    // For frame generation: the world alone, and the window's picture in HDR10's own format, which the backends tell
+    // the coding by.
+    std::shared_ptr<gpu::DeviceLocalImage> composedWorld_;
+    std::shared_ptr<gpu::DeviceLocalImage> composedHdr10_;
 
     std::shared_ptr<gpu::ExternalImage> view_;
     VkImage viewedImage_ = VK_NULL_HANDLE;

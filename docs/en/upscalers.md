@@ -2,62 +2,69 @@
 
 # Upscalers, frame generation and Reflex
 
-Radiante traces the world below screen resolution and an upscaler brings it to full size. FSR is built in. Newer
-NVIDIA drivers bring DLSS; otherwise DLSS and XeSS are downloaded in game only if you want them, so the jar stays
-small.
+Radiante traces the world below screen resolution and an upscaler brings it to full size. FSR is built in, and DLSS comes
+with the NVIDIA graphics driver. Radiante downloads nothing.
 
 | | FSR | DLSS | XeSS |
 |---|---|---|---|
-| Included | Built in | In newer NVIDIA drivers; otherwise downloaded, ~115 MB | Downloaded, ~73 MB |
-| GPU | Any | NVIDIA | Intel Arc recommended; others if the driver passes XeSS's check |
-| System | Windows, Linux | Windows, Linux | Windows |
+| Where it comes from | Built in | Your NVIDIA driver | A file you add ([how](#adding-xess)) |
+| GPU | Any | NVIDIA RTX | Intel Arc recommended; others if the driver passes XeSS's check |
+| System | Windows, Linux | Windows; on Linux if the driver brings it, or [with NVIDIA's files](#advanced-a-newer-dlss) | Windows |
 | Upscaler setting | FSR | DLSS | XeSS |
-| Frame generation | 2x | Up to 4x on RTX 50 | — |
+| Frame generation | 2x | With [NVIDIA's files](#advanced-a-newer-dlss): 2x on RTX 40, more on RTX 50 | — |
 
-The choices themselves (and Native, without an upscaler) are described in the
-[Quality section](settings/quality-and-upscaling.md#the-upscalers).
+The **Upscaler** list only shows what works on your computer. The choices themselves (and Native, without an upscaler)
+are described in the [Quality section](settings/quality-and-upscaling.md#the-upscalers).
 
-## Installing DLSS or XeSS
+## DLSS from the driver
 
-**With a recent NVIDIA driver there is nothing to install:** DLSS with Ray Reconstruction works from the first start with
-the driver's own files. **DLSS Version**, under the Upscaler, chooses where it comes from:
+There is nothing to install or choose: with a recent NVIDIA driver, DLSS with Ray Reconstruction works from the first start.
+If DLSS is not in the list on an RTX card, update the driver first.
 
-| DLSS Version | | |
-|---|---|---|
-| **Driver** (default) | Nothing to download | Ray Reconstruction, and frame generation as far as the driver's own goes (2x with driver 621.47) |
-| **Newest** | Downloaded once, ~115 MB | NVIDIA's latest: more frame generation on RTX 50, and DLSS without Ray Reconstruction |
-
-A change is used from the next start, and going back to Driver keeps the downloaded files. Whoever had already
-downloaded DLSS stays on that one.
-
-**On first start**, NVIDIA GPUs whose driver does not bring it are offered DLSS and Intel GPUs XeSS: **Download**, **Not now** or **Don't ask
-again**. The window shows how much has come, how fast and how long is left; **Cancel** stops it and leaves nothing
-behind. When it is done, **Use it now** switches to it, without starting the game again.
-
-| Offer | Download |
+| What the driver brings | |
 |---|---|
-| ![First-start offer to download DLSS](../images/ui/download-offer.png) | ![DLSS download with a progress bar](../images/ui/download-progress.png) |
+| Ray Reconstruction | Yes |
+| Frame generation | Not yet: what driver 621.47 brings is too old to be used. FSR's takes its place |
+| DLSS without Ray Reconstruction | No: **Ray Reconstruction** is not in the settings then |
 
-**Later, from the settings:** the **Upscaler** list shows what your GPU can use even when it is not installed, as
-`DLSS (Install)`. Picking one shows **Install** or **Update** right under it; **Delete** is there with Advanced on,
-and switches to another upscaler if the one deleted was in use. All of it works in a world too.
+## Advanced: a newer DLSS
 
-![Upscaler selector showing (Install) and the Install row](../images/ui/pipeline-install.png)
+You can have Radiante use DLSS files of your own in place of the driver's: a newer version, more frame generation on RTX 50,
+or DLSS without Ray Reconstruction.
+
+1. Get the files from [NVIDIA's DLSS repository](https://github.com/NVIDIA/DLSS), folder `lib/Windows_x86_64/rel` (Linux:
+   `lib/Linux_x86_64/rel`).
+2. Close the game and make the folder `radiante/dlss-custom` inside the game's folder.
+3. Copy the files there:
+
+   | File (Windows) | File (Linux) | What it is |
+   |---|---|---|
+   | `nvngx_dlssd.dll` | `libnvidia-ngx-dlssd.so.*` | Ray Reconstruction |
+   | `nvngx_dlss.dll` | `libnvidia-ngx-dlss.so.*` | DLSS without Ray Reconstruction |
+   | `nvngx_dlssg.dll` | `libnvidia-ngx-dlssg.so.*` | Frame generation |
+
+4. Start the game. The log (`logs/latest.log`) says which DLSS is in use and its version.
+
+Put all three there: while the folder has NVIDIA's files, the driver's are not used. To go back to the driver's, delete the
+folder. These files are NVIDIA's and under its licence; Radiante does not check or update them, so if DLSS stops working after
+a change, delete the folder first.
 
 > [!NOTE]
-> Some graphics drivers only start XeSS together with the game. It then shows as `(Restart required)`, and the next
-> start asks whether to use it.
+> Radiante 1.5.0 and older could download DLSS into `radiante/dlss`. That folder is not used any more: delete it, or rename
+> it to `dlss-custom` to go on using those files.
 
-When a Radiante update brings a newer DLSS or XeSS, the same window offers the update. The one you have is loaded, so
-the new one goes in at the next start.
+## Adding XeSS
 
-Files live in the game's `radiante/` folder and are checked against their SHA-256 before use. If a download fails
-(usually a firewall, proxy or no connection), FSR keeps working: retry from the settings.
+XeSS is Intel's, for Windows, and Radiante does not come with it. To use it, take `libxess.dll` from
+[Intel's XeSS SDK](https://github.com/intel/xess/releases) (folder `bin`), put it in the game's `radiante` folder and start the
+game again. **XeSS** is then in the Upscaler list, if your graphics driver can run it. A `libxess.dll` that an older Radiante
+downloaded goes on working.
 
 ## Comparison
 
 The same view with each upscaler: look at the leaves, the lines of the iron block and its reflections.
 
+<!-- compare -->
 | DLSS Quality | DLSS Ultra Performance |
 |---|---|
 | ![DLSS Quality](../images/compare/upscalers-dlss-quality.webp) | ![DLSS Ultra Performance](../images/compare/upscalers-dlss-ultra-performance.webp) |
@@ -71,11 +78,11 @@ latency. It is in the Quality section and applies without a restart.
 
 | Type | GPU | Up to |
 |---|---|---|
-| **DLSS** | NVIDIA, with DLSS from the driver or installed | 4x on RTX 50, less on older cards |
+| **DLSS** | NVIDIA RTX 40 or newer, with [NVIDIA's files](#advanced-a-newer-dlss) | 2x; 4x and more on RTX 50 |
 | **FSR** | Any, with any upscaler | 2x |
 | **Auto** (default) | DLSS when the GPU supports it, FSR otherwise | |
 
-It does not force V-Sync. It is not available while **HDR Output** is on.
+It does not force V-Sync, and works with **HDR Output** too.
 
 The F3 screen shows both frame rates on its first line: Minecraft's count is the rendered frames, followed by the
 frames on screen and the multiplier (`35 fps (71 on screen, frame generation 2x)`). Each step up costs a little of the

@@ -134,7 +134,7 @@ public final class EntityManager {
     static final double BLOCK_ENTITY_RANGE = 80.0;
     /**
      * How far the writing on signs is traced. Past this a letter is smaller than a pixel of the traced picture,
-     * and every sign's text is an instance of its own whose letters are cut out by an any-hit shader: around a
+     * and every sign's text is an instance of its own whose letters are cut out by the shader, texel by texel: around a
      * spawn with hundreds of signs that was a large share of the frame for nothing anyone could read.
      */
     static final double BLOCK_TEXT_RANGE = 40.0;
@@ -216,9 +216,16 @@ public final class EntityManager {
      * {@code cacheable}: geometry that usually stays the same from frame to frame (block entities). The native
      * side keeps the acceleration structure of such an entity while its content is unchanged instead of
      * rebuilding it every frame.
+     *
+     * <p>{@code snow}: how much lies on it, or {@link EntitySnow#AS_BLOCK}; that of what is being collected.
      */
     record PendingEntity(int id, double x, double y, double z, int rayTracingFlag,
-        List<PendingLayer> layers, int prebuiltBlas, int localTransformIndex) {
+        List<PendingLayer> layers, int prebuiltBlas, int localTransformIndex, float snow) {
+
+        PendingEntity(int id, double x, double y, double z, int rayTracingFlag, List<PendingLayer> layers,
+            int prebuiltBlas, int localTransformIndex) {
+            this(id, x, y, z, rayTracingFlag, layers, prebuiltBlas, localTransformIndex, snowNow);
+        }
 
         PendingEntity(int id, double x, double y, double z, int rayTracingFlag, List<PendingLayer> layers,
             int prebuiltBlas) {
@@ -242,6 +249,9 @@ public final class EntityManager {
     static final int PREBUILT_BLAS_KEYED = -3;
     /** Shared across every entity using the same ModelPart geometry, posed by a 3x4 local transform. */
     static final int PREBUILT_BLAS_RIGID_SHARED = -4;
+
+    /** The snow of what is being collected (EntitySnow). */
+    static float snowNow;
 
     static float[] frameTransforms = new float[12 * 256];
     static int frameTransformCount;
@@ -284,6 +294,7 @@ public final class EntityManager {
 
         collectBlockBreaking(minecraft, levelRenderState);
         collectParticles(levelRenderState, cameraState);
+        Fireflies.collect(minecraft, PlayerFrame.worldPartialTicks());
         collectExternal(levelRenderState, cameraState);
         collectModSubmits();
         collectWeather(levelRenderState, cameraState);
@@ -408,6 +419,16 @@ public final class EntityManager {
         if (still && BlockEntityCache.reuseEntity(historyId(state), state.x, state.y, state.z, PENDING)) {
             return;
         }
+        snowNow = EntitySnow.on(((EntityIdHolder) state).radiante$entityId());
+        try {
+            collectBody(minecraft, cameraState, state, still);
+        } finally {
+            snowNow = 0.0f;
+        }
+    }
+
+    private static void collectBody(Minecraft minecraft, CameraRenderState cameraState, EntityRenderState state,
+        boolean still) {
 
         COLLECTOR.reset();
         if (!still) {
@@ -468,7 +489,7 @@ public final class EntityManager {
         if (state.appearsGlowing()) {
             // Vanilla's glowing effect is an outline of the entity in its team colour, seen through walls. A copy of
             // the entity painted in that colour goes under a mask of its own that only the outline rays in
-            // world.rgen look for; they draw the rim wherever a pixel misses the copy but a neighbour hits it.
+            // the renderer looks for; they draw the rim wherever a pixel misses the copy but a neighbour hits it.
             COLLECTOR.reset();
             if (!still) {
                 COLLECTOR.rigidInstancing(true);

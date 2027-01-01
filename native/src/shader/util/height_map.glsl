@@ -12,7 +12,7 @@
 //    height gradient.
 
 // Turned on around a primary ray's height map trace, so the trace reports where it leaves the tile below the
-// surface and the hit shader decides what that edge is. All other traces (shadows, bounces) simply leave the height
+// surface and the shader that asked decides what that edge is. All other traces (shadows, bounces) simply leave the height
 // map there.
 bool gParallaxDetectEdges = false;
 
@@ -25,8 +25,6 @@ const float heightMapMinWorldDepth = 1e-5;
 const float heightMapDepthScaleInTexture = 0.25;
 // Tolerance used for every depth and boundary comparison in the traces.
 const float heightMapTraceBias = 2e-4;
-// See shouldFallbackNearestSecondaryToBilinear.
-const float heightMapNearestSecondaryBilinearFallbackDepthRate = 0.02;
 const int heightMapNearestMaxSteps = 1024;
 const int heightMapBilinearMaxSteps = 24;
 const int heightMapBilinearBinarySteps = 5;
@@ -162,13 +160,6 @@ int heightMapRemainingSteps(int texelCoord, int minCoord, int maxCoord, float ra
     return 0;
 }
 
-// A ray rising out of the layer at an extremely flat angle crosses many columns per unit of height and resolves
-// poorly as columns; callers trace such secondary rays with the bilinear surface instead.
-bool shouldFallbackNearestSecondaryToBilinear(vec3 worldDir, vec3 baseNormal) {
-    float descent = dot(worldDir, -baseNormal);
-    return descent < 0.0 && -descent <= heightMapNearestSecondaryBilinearFallbackDepthRate;
-}
-
 // Depth of a column's top. Texels outside the tile count as being at the face (depth 0).
 float sampleHeightDepthNearest(
     sampler2D tex, ivec2 texel, ivec2 atlasTexelMin, ivec2 atlasTexelMax, vec2 uv, float maxDepth) {
@@ -177,17 +168,6 @@ float sampleHeightDepthNearest(
         return 0.0;
     }
     return (1.0 - clamp(sampleTexture(tex, texel, 0, false).w, 0.0, 1.0)) * maxDepth;
-}
-
-// The UV lies within one texel of the tile's border.
-bool isEdgeUV(vec2 uv, vec2 minUV, vec2 maxUV, ivec2 size) {
-    if (size.x <= 0 || size.y <= 0) { return false; }
-
-    vec2 rectLo = min(minUV, maxUV);
-    vec2 rectHi = max(minUV, maxUV);
-    vec2 texelUv = 1.0 / vec2(size);
-    return uv.x <= rectLo.x + texelUv.x || uv.x >= rectHi.x - texelUv.x || uv.y <= rectLo.y + texelUv.y ||
-           uv.y >= rectHi.y - texelUv.y;
 }
 
 vec2 heightMapMinUV(vec2 minUV, vec2 maxUV, ivec2 size) {
@@ -605,30 +585,6 @@ bool traceBilinearHeightMap(sampler2D tex,
     }
 
     return false;
-}
-
-// Traces the height map with the tracer matching the texture's sampling mode (0 = columns, otherwise smooth).
-bool traceHeightMap(sampler2D tex,
-                    vec2 minUV,
-                    vec2 maxUV,
-                    vec2 uv,
-                    float depth,
-                    vec3 worldDir,
-                    vec3 dPdu,
-                    vec3 dPdv,
-                    vec3 baseNormal,
-                    float maxDepth,
-                    int maxSteps,
-                    float maxDistance,
-                    uint samplingMode,
-                    out HeightMapHit hit) {
-    if (samplingMode == 0u) {
-        return traceNearestHeightMap(tex, minUV, maxUV, uv, depth, worldDir, dPdu, dPdv, baseNormal, maxDepth,
-                                     maxSteps, maxDistance, hit);
-    }
-
-    return traceBilinearHeightMap(tex, minUV, maxUV, uv, depth, worldDir, dPdu, dPdv, baseNormal, maxDepth,
-                                  maxSteps, maxDistance, hit);
 }
 
 #endif

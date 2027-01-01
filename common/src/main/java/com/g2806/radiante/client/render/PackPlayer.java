@@ -6,7 +6,7 @@ import org.joml.Vector4f;
 
 /**
  * How the player is doing, for shader packs (radiante-pt's {@code common/pack_world.glsl}): what a pack needs for a
- * red flash when hurt, a picture that drains of colour with little health, or a blur at a sprint. Radiante PT itself
+ * red flash when hurt, a picture that drains of colour with little health, or a blur at a sprint. radiante-pt itself
  * reads none of it.
  *
  * <p>{@link #state()}: x health, y the flash of a hit, z food, w air, each 0 to 1. {@link #motion()}: x the speed in

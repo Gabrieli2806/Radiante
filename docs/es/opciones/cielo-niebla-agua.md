@@ -11,6 +11,7 @@ de cada bioma están en [Extras](extras.md).
 
 **Niebla volumétrica.** Niebla apagada y encendida al amanecer.
 
+<!-- compare -->
 | Apagada | Encendida |
 |---|---|
 | ![Apagada](../../images/compare/volumetric-fog-off.webp) | ![Encendida](../../images/compare/volumetric-fog-on.webp) |
@@ -38,8 +39,7 @@ Los valores por defecto son los de radiante-pt, el aspecto Bedrock RTX ([bedrock
 | **Rotación Vanilla del Sol/Luna** | Activado / Desactivado | Activado | Mantiene los cuadrados del sol y la luna alineados con su trayectoria como en vanilla, en vez de girar al cruzar el cielo. |
 | **Cielos de Paquetes de Recursos** | Activado / Desactivado | Activado | Muestra el cielo que dibuja un paquete de recursos, casi siempre el de un servidor, donde sea distinto del de Minecraft: arriba, en los reflejos y en la luz. Desactivado, queda siempre el cielo de Radiante. |
 | **Niebla Volumétrica** | Activado / Desactivado | Activado | Marcha por el aire con rayos: la luz del sol y la luna se dispersan en él, y árboles y terreno proyectan haces de luz a través de él. Cuesta notablemente más tiempo de GPU que la neblina simple. Por defecto es el volumen de niebla propio de Bedrock. |
-| **Estilo de Niebla** | Froxel · Radiante | Froxel | Froxel: rejilla 3D de luz fija al mundo alrededor de la cámara, iluminada por celda y conservada entre fotogramas, así la niebla no se mueve al mirar alrededor; haces más nítidos, las luces de bloque brillan en la niebla, y cuesta menos. Radiante: cada píxel recorre el aire; sigue las superficies exacto pero cuesta más. Oculto mientras la Niebla Volumétrica de Bedrock (Avanzado, activa por defecto) nubla el aire con su propio volumen. |
-| **Intensidad de Niebla Volumétrica** | 0% – 400% | 60% | Qué tan denso es el aire que muestra los rayos de sol y de luz. No afecta al rendimiento — solo el número de muestras (en [Rendimiento](rendimiento.md)) lo hace. |
+| **Intensidad de Niebla Volumétrica** | 0% – 400% | 60% | Qué tan denso es el aire que muestra los rayos de sol y de luz. No afecta al rendimiento. |
 | **Distancia de Niebla** | 48 – 192 bloques | 128 | Hasta dónde llegan la niebla volumétrica y los rayos de luz. |
 | **Olas del Agua** | 0% – 400% | 100% | Qué tan agitada es la superficie del agua. 0% es plana como un espejo. |
 | **Turbidez del Agua** | 0% – 400% | 15% | Qué tan rápido se desvanece la vista bajo el agua. Menos es más claro, y deja llegar más luz y color al fondo. 100% es la extinción completa de Bedrock. |
@@ -58,7 +58,7 @@ cielo. Todo lo que usa el sol o la luna lo sigue al instante, sin reconstruir: e
 resplandor, las sombras, las nubes, la niebla y los rayos de luz, el agua y la iluminación de
 Bedrock RTX.
 
-| Control | Rango | Por defecto | Qué hace |
+| Control | Rango / Valores | Por defecto | Qué hace |
 |---|---|---|---|
 | **Inclinación del Sol** | -45° – 45° | 0° | Cuánto se inclina la trayectoria del sol respecto a la vertical: positivo al sur, negativo al norte. El sol sigue saliendo y poniéndose a la misma hora. Inclinada es 10°. |
 | **Rotación de la Trayectoria del Sol** | -180° – 180° | 0° | Gira la trayectoria por el cielo; positivo la gira en sentido horario visto desde arriba, moviendo la salida del sol del este hacia el sur. |

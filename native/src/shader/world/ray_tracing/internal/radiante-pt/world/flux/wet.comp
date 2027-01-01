@@ -10,7 +10,7 @@
 
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 size = imageSize(outputImage);
+    ivec2 size = fluxSize();
     if (any(greaterThanEqual(pixel, size))) { return; }
     FluxView view = fluxLoadView(pixel);
     if ((view.flags & FLUX_IN_WATER) == 0u) { return; }

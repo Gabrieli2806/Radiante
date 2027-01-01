@@ -75,7 +75,7 @@ class XeSSWrapper {
     XeSSWrapper(const XeSSWrapper &) = delete;
     XeSSWrapper &operator=(const XeSSWrapper &) = delete;
 
-    // Whether libxess.dll is loaded. It is downloaded on demand, and no XeSS function may be called without it.
+    // Whether libxess.dll is loaded. A player puts it there by hand, and no XeSS function may be called without it.
     static bool runtimePresent();
 
     static bool getRequiredInstanceExtensions(std::vector<const char *> &extensions, uint32_t *minVkApiVersion);
@@ -83,7 +83,7 @@ class XeSSWrapper {
                                             VkPhysicalDevice physicalDevice,
                                             std::vector<const char *> &extensions);
     static bool getRequiredDeviceFeatures(VkInstance instance, VkPhysicalDevice physicalDevice, void **features);
-    // The input size XeSS asks for at this output size and preset.
+    // The input size XeSS asks for at this output size and preset, and the least it takes there (0 x 0: not said).
     static bool queryOptimalInputResolution(VkInstance instance,
                                             VkPhysicalDevice physicalDevice,
                                             VkDevice device,
@@ -91,7 +91,8 @@ class XeSSWrapper {
                                             uint32_t outputHeight,
                                             XeSSQualityMode qualityMode,
                                             uint32_t *outInputWidth,
-                                            uint32_t *outInputHeight);
+                                            uint32_t *outInputHeight,
+                                            VkExtent2D *outLeast = nullptr);
 
     // Sets up a context, replacing any earlier one. False, and logged, when XeSS could not be set up.
     bool initialize(const XeSSConfig &config);

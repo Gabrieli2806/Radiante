@@ -140,7 +140,7 @@
 #    define AETHER_HIGHLIGHT_TONE vec3(1.05, 1.0, 0.92)
 #endif
 
-// The pack's debug view (configs.json "debug_views", /radiante debug view aether_wetness): 1 while chosen.
+// The pack's debug view (configs.json "debug_views", Debug View, aether_wetness): 1 while chosen.
 #ifndef AETHER_DEBUG_WETNESS
 #    define AETHER_DEBUG_WETNESS 0
 #endif

@@ -1,7 +1,7 @@
 {
   "also": ["settings-rain.json"],
   "world": "RadianteSmokeSuite",
-  "setup": ["hud=false", "cmd=/gamerule advance_time false", "cmd=/time set 1000", "cmd=/weather clear", "cmd=/tp @s ~ ~ ~ -90 -10", "cmd=/radiante showcase"],
+  "setup": ["hud=false", "cmd=/gamerule advance_time false", "cmd=/time set 1000", "cmd=/weather clear", "cmd=/tp @s ~ ~ ~ -90 -10", "showcase=rooms"],
   "setup_ticks": 320,
   "settle_ticks": 80,
   "structural_settle_ticks": 110,
@@ -42,16 +42,9 @@
         {"attr": "cloud_mode", "to": "off"},
         "face_shading",
         "translucency",
-        {"attr": "num_ray_bounces", "to": "1"},
-        "cache_deep_bounces",
-        "restir_gi",
-        "transparent_split_mode",
-        "transparent_checkerboard",
         "pbr_sampling_mode",
-        "nrd_signals",
         {"module": "tone_mapping"},
         {"mattr": "ray_tracing.use_jitter"},
-        {"mattr": "ray_tracing.use_sharc"},
         {"mattr": "dlss.mode", "to": "quality"},
         {"mattr": "dlss.render_scale", "to": "100.0"}
       ]
@@ -173,7 +166,7 @@
     {
       "name": "lights",
       "what": "The light blocks' room at night.",
-      "actions": ["cmd=/time set 18000", "cmd=/radiante showcase 8", "cmd=/tp @s ^2 ^1.5 ^1.5"],
+      "actions": ["cmd=/time set 18000", "showcase=8", "cmd=/tp @s ^2 ^1.5 ^1.5"],
       "after": ["cmd=/time set 1000"],
       "settle_ticks": 220,
       "tests": [
@@ -182,41 +175,26 @@
         {"opt": "glowingPixelLight", "to": "true", "settle": 200},
         {"opt": "unlitBlockLight", "to": "false", "settle": 200},
         {"opt": "collectChunkEmission", "to": "false", "settle": 260},
-        "restir",
         "bedrock_emission",
-        "indirect_light_strength",
-        {"attr": "num_ray_bounces", "to": "1"},
-        "cache_deep_bounces",
-        "restir_gi"
-      ]
-    },
-    {
-      "name": "lights_restir",
-      "what": "The same room without block light sampling: ReSTIR hangs on it.",
-      "actions": ["cmd=/time set 18000", "cmd=/radiante showcase 8", "cmd=/tp @s ^2 ^1.5 ^1.5", "opt=blockLightSampling=false"],
-      "after": ["opt=blockLightSampling=true", "cmd=/time set 1000"],
-      "settle_ticks": 220,
-      "tests": [
-        {"attr": "restir", "expect": "none", "why": "needs Block Light Sampling"}
+        "indirect_light_strength"
       ]
     },
     {
       "name": "held_light",
       "what": "The shapes' room at night with a torch in hand.",
-      "actions": ["cmd=/time set 18000", "cmd=/radiante showcase 6", "cmd=/tp @s ^2 ^1.5 ^1.5", "cmd=/item replace entity @s weapon.mainhand with minecraft:torch"],
+      "actions": ["cmd=/time set 18000", "showcase=6", "cmd=/tp @s ^2 ^1.5 ^1.5", "cmd=/item replace entity @s weapon.mainhand with minecraft:torch"],
       "after": ["cmd=/item replace entity @s weapon.mainhand with minecraft:air", "cmd=/time set 1000"],
       "settle_ticks": 220,
       "tests": [
         {"opt": "heldItemLight", "to": "false"},
         {"opt": "heldLightBrightness", "to": "100"},
-        {"opt": "emissionBrightness", "to": "100", "expect": "none", "why": "held lights have their own brightness"},
-        "hand_samples"
+        {"opt": "emissionBrightness", "to": "100", "expect": "none", "why": "held lights have their own brightness"}
       ]
     },
     {
       "name": "entity_lights",
       "what": "The entity lights' room: dropped glowing items, an end crystal, a glow item frame.",
-      "actions": ["cmd=/time set 18000", "cmd=/radiante showcase 5", "cmd=/tp @s ^2 ^1.5 ^1.5"],
+      "actions": ["cmd=/time set 18000", "showcase=5", "cmd=/tp @s ^2 ^1.5 ^1.5"],
       "after": ["cmd=/time set 1000"],
       "settle_ticks": 220,
       "tests": [
@@ -227,7 +205,7 @@
     {
       "name": "water",
       "what": "The water room at noon, under water.",
-      "actions": ["cmd=/time set 6000", "cmd=/radiante showcase 9", "cmd=/tp @s ^2 ^1.5 ^6", "cmd=/tp @s ~ ~ ~ ~ 20"],
+      "actions": ["cmd=/time set 6000", "showcase=9", "cmd=/tp @s ^2 ^1.5 ^6", "cmd=/tp @s ~ ~ ~ ~ 20"],
       "tests": [
         "water_wave_strength",
         "water_density",
@@ -246,22 +224,20 @@
     {
       "name": "glass",
       "what": "The glass room at noon.",
-      "actions": ["cmd=/time set 6000", "cmd=/radiante showcase 1", "cmd=/tp @s ^2 ^1.5 ^1.5"],
+      "actions": ["cmd=/time set 6000", "showcase=1", "cmd=/tp @s ^2 ^1.5 ^1.5"],
       "tests": [
         "seamless_glass",
         "bedrock_glass_tint",
         "bedrock_shadow_tint",
         "bedrock_fresnel",
         "bedrock_medium_clamp",
-        "transparent_checkerboard",
-        "transparent_split_mode",
         {"attr": "seamless_glass_scope", "to": "panes", "expect": "none", "why": "needs Seamless Glass"}
       ]
     },
     {
       "name": "glass_seamless",
       "what": "The glass room with seamless glass.",
-      "actions": ["cmd=/radiante showcase 1", "cmd=/tp @s ^2 ^1.5 ^1.5", "pipe=attr:render_pipeline.module.ray_tracing.attribute.seamless_glass:render_pipeline.true"],
+      "actions": ["showcase=1", "cmd=/tp @s ^2 ^1.5 ^1.5", "pipe=attr:render_pipeline.module.ray_tracing.attribute.seamless_glass:render_pipeline.true"],
       "after": ["pipe=attr:render_pipeline.module.ray_tracing.attribute.seamless_glass:render_pipeline.false"],
       "tests": [
         {"attr": "seamless_glass_scope", "to": "panes"},
@@ -271,14 +247,12 @@
     {
       "name": "materials",
       "what": "The materials room: metals, gems, polished stone.",
-      "actions": ["cmd=/radiante showcase 13", "cmd=/tp @s ^2 ^1.5 ^1.5"],
+      "actions": ["showcase=13", "cmd=/tp @s ^2 ^1.5 ^1.5"],
       "tests": [
-        {"attr": "mirror_extra_bounces", "to": "0"},
         "mirror_max_roughness",
         "bedrock_materials",
         "pbr_sampling_mode",
         {"attr": "enable_parallax", "expect": "none", "why": "needs a resource pack with height maps"},
-        {"opt": "parallaxTransparentEdges", "to": "true", "expect": "none", "why": "needs a resource pack with height maps"},
         "albedo_gamma",
         "face_shading"
       ]
@@ -286,19 +260,17 @@
     {
       "name": "translucent",
       "what": "The translucent room: slime, honey, ice, stained glass, a nether portal.",
-      "actions": ["cmd=/radiante showcase 4", "cmd=/tp @s ^2 ^1.5 ^1.5"],
+      "actions": ["showcase=4", "cmd=/tp @s ^2 ^1.5 ^1.5"],
       "tests": [
         {"attr": "portal_transparency", "to": "0.0"},
         {"attr": "portal_transparency", "to": "1.0", "name": "portal_transparency_full"},
-        "translucency",
-        "transparent_checkerboard",
-        "transparent_split_mode"
+        "translucency"
       ]
     },
     {
       "name": "foliage",
       "what": "The foliage room: leaves, plants, cobweb, bars.",
-      "actions": ["cmd=/radiante showcase 10", "cmd=/tp @s ^2 ^1.5 ^1.5"],
+      "actions": ["showcase=10", "cmd=/tp @s ^2 ^1.5 ^1.5"],
       "tests": [
         "wind",
         "translucency",
@@ -308,7 +280,7 @@
     {
       "name": "foliage_wind",
       "what": "The foliage room with wind.",
-      "actions": ["cmd=/radiante showcase 10", "cmd=/tp @s ^2 ^1.5 ^1.5", "pipe=attr:render_pipeline.module.ray_tracing.attribute.wind:render_pipeline.true"],
+      "actions": ["showcase=10", "cmd=/tp @s ^2 ^1.5 ^1.5", "pipe=attr:render_pipeline.module.ray_tracing.attribute.wind:render_pipeline.true"],
       "after": ["pipe=attr:render_pipeline.module.ray_tracing.attribute.wind:render_pipeline.false"],
       "tests": [
         {"attr": "wind_strength", "to": "0.0"}
@@ -317,15 +289,13 @@
     {
       "name": "fog",
       "what": "The glass room looking up into the air, with the fog as it is by default (Bedrock's fog volume).",
-      "actions": ["cmd=/time set 1000", "cmd=/radiante showcase 1", "cmd=/tp @s ~ ~ ~ -90 -15"],
+      "actions": ["cmd=/time set 1000", "showcase=1", "cmd=/tp @s ~ ~ ~ -90 -15"],
       "tests": [
         {"attr": "volumetric_light_mode", "to": "vanilla"},
         {"opt": "volumetricFogStrength", "to": "400"},
         "light_shafts",
         "fog_veil_dimming",
         "volumetric_light_max_distance",
-        "volumetric_light_samples",
-        "froxel_fog",
         "bedrock_volumetric_fog",
         "bedrock_fog_anisotropy",
         "volumetric_light_scattering_strength",
@@ -333,33 +303,16 @@
       ]
     },
     {
-      "name": "fog_grid",
-      "what": "The same with Bedrock's fog volume off: the air's own fog, on the grid.",
-      "actions": ["cmd=/radiante showcase 1", "cmd=/tp @s ~ ~ ~ -90 -15", "pipe=attr:render_pipeline.module.ray_tracing.attribute.bedrock_volumetric_fog:render_pipeline.false"],
+      "name": "fog_air",
+      "what": "The same with Bedrock's fog volume off: the air's own fog.",
+      "actions": ["showcase=1", "cmd=/tp @s ~ ~ ~ -90 -15", "pipe=attr:render_pipeline.module.ray_tracing.attribute.bedrock_volumetric_fog:render_pipeline.false"],
       "after": ["pipe=attr:render_pipeline.module.ray_tracing.attribute.bedrock_volumetric_fog:render_pipeline.true"],
       "tests": [
         {"opt": "volumetricFogStrength", "to": "400"},
         "light_shafts",
         "fog_veil_dimming",
         "volumetric_light_max_distance",
-        "volumetric_light_samples",
-        "froxel_fog",
         "bedrock_fog_anisotropy",
-        "volumetric_light_scattering_strength",
-        "volumetric_light_luminance_limit"
-      ]
-    },
-    {
-      "name": "fog_march",
-      "what": "The same with the grid off too: the fog marched along each ray.",
-      "actions": ["cmd=/radiante showcase 1", "cmd=/tp @s ~ ~ ~ -90 -15", "pipe=attr:render_pipeline.module.ray_tracing.attribute.bedrock_volumetric_fog:render_pipeline.false", "pipe=attr:render_pipeline.module.ray_tracing.attribute.froxel_fog:render_pipeline.false"],
-      "after": ["pipe=attr:render_pipeline.module.ray_tracing.attribute.froxel_fog:render_pipeline.true", "pipe=attr:render_pipeline.module.ray_tracing.attribute.bedrock_volumetric_fog:render_pipeline.true"],
-      "tests": [
-        {"opt": "volumetricFogStrength", "to": "400"},
-        "light_shafts",
-        "fog_veil_dimming",
-        "volumetric_light_max_distance",
-        "volumetric_light_samples",
         "volumetric_light_scattering_strength",
         "volumetric_light_luminance_limit"
       ]
@@ -367,7 +320,7 @@
     {
       "name": "dof_off",
       "what": "The entities room; the camera effects are off.",
-      "actions": ["cmd=/time set 6000", "cmd=/radiante showcase 11", "cmd=/tp @s ^2 ^1.5 ^1.5"],
+      "actions": ["cmd=/time set 6000", "showcase=11", "cmd=/tp @s ^2 ^1.5 ^1.5"],
       "tests": [
         "post_enable_dof",
         {"attr": "post_enable_motion_blur", "expect": "none", "why": "the camera stands still"},
@@ -378,7 +331,7 @@
     {
       "name": "dof_on",
       "what": "The entities room with depth of field.",
-      "actions": ["cmd=/radiante showcase 11", "cmd=/tp @s ^2 ^1.5 ^1.5", "pipe=attr:render_pipeline.module.ray_tracing.attribute.post_enable_dof:render_pipeline.true"],
+      "actions": ["showcase=11", "cmd=/tp @s ^2 ^1.5 ^1.5", "pipe=attr:render_pipeline.module.ray_tracing.attribute.post_enable_dof:render_pipeline.true"],
       "after": ["pipe=attr:render_pipeline.module.ray_tracing.attribute.post_enable_dof:render_pipeline.false"],
       "tests": [
         "post_dof_max_radius",
@@ -390,7 +343,7 @@
     {
       "name": "dof_manual",
       "what": "The entities room with depth of field focused by hand.",
-      "actions": ["cmd=/radiante showcase 11", "cmd=/tp @s ^2 ^1.5 ^1.5", "pipe=attr:render_pipeline.module.ray_tracing.attribute.post_enable_dof:render_pipeline.true", "pipe=attr:render_pipeline.module.ray_tracing.attribute.post_dof_auto_focus:render_pipeline.false"],
+      "actions": ["showcase=11", "cmd=/tp @s ^2 ^1.5 ^1.5", "pipe=attr:render_pipeline.module.ray_tracing.attribute.post_enable_dof:render_pipeline.true", "pipe=attr:render_pipeline.module.ray_tracing.attribute.post_dof_auto_focus:render_pipeline.false"],
       "after": ["pipe=attr:render_pipeline.module.ray_tracing.attribute.post_dof_auto_focus:render_pipeline.true", "pipe=attr:render_pipeline.module.ray_tracing.attribute.post_enable_dof:render_pipeline.false"],
       "tests": [
         {"attr": "post_dof_focus_distance", "to": "200.0"}
@@ -399,7 +352,7 @@
     {
       "name": "motion_blur",
       "what": "The entities room with motion blur on, the camera still.",
-      "actions": ["cmd=/radiante showcase 11", "cmd=/tp @s ^2 ^1.5 ^1.5", "pipe=attr:render_pipeline.module.ray_tracing.attribute.post_enable_motion_blur:render_pipeline.true"],
+      "actions": ["showcase=11", "cmd=/tp @s ^2 ^1.5 ^1.5", "pipe=attr:render_pipeline.module.ray_tracing.attribute.post_enable_motion_blur:render_pipeline.true"],
       "after": ["pipe=attr:render_pipeline.module.ray_tracing.attribute.post_enable_motion_blur:render_pipeline.false"],
       "tests": [
         {"attr": "post_motion_blur_strength", "expect": "none", "why": "the camera stands still"},
@@ -409,7 +362,7 @@
     {
       "name": "stars",
       "what": "Midnight, looking high into the sky.",
-      "actions": ["cmd=/time set 18000", "cmd=/radiante showcase 7", "cmd=/tp @s ~ ~ ~ ~ -65"],
+      "actions": ["cmd=/time set 18000", "showcase=7", "cmd=/tp @s ~ ~ ~ ~ -65"],
       "after": ["cmd=/time set 1000"],
       "settle_ticks": 260,
       "tests": [
@@ -424,7 +377,7 @@
     {
       "name": "clouds_thin",
       "what": "The volumetric clouds from the start of the gallery, for the settings that take cloud away.",
-      "actions": ["cmd=/time set 1000", "cmd=/radiante showcase 7", "cmd=/tp @s ~ ~ ~ ~ -35", "pipe=clouds:2"],
+      "actions": ["cmd=/time set 1000", "showcase=7", "cmd=/tp @s ~ ~ ~ ~ -35", "pipe=clouds:2"],
       "after": ["pipe=clouds:1"],
       "settle_ticks": 200,
       "tests": [
@@ -438,7 +391,7 @@
     {
       "name": "water_close",
       "what": "The water room from above the pool.",
-      "actions": ["cmd=/time set 6000", "cmd=/radiante showcase 9", "cmd=/tp @s ^2 ^4 ^5", "cmd=/tp @s ~ ~ ~ ~ 45"],
+      "actions": ["cmd=/time set 6000", "showcase=9", "cmd=/tp @s ^2 ^4 ^5", "cmd=/tp @s ~ ~ ~ ~ 45"],
       "tests": [
         {"attr": "water_clear_teal", "to": "1.0"},
         {"attr": "water_density", "to": "4.0"},
@@ -447,23 +400,21 @@
         {"attr": "water_surface_mode", "to": "vanilla"},
         {"attr": "water_surface_mode", "to": "realistic", "name": "water_surface_mode_realistic"},
         {"attr": "water_wave_strength", "to": "0.0", "expect": "none", "why": "only the Realistic surface has waves of its own"},
-        {"attr": "transparent_checkerboard"},
         {"attr": "bedrock_fresnel"},
         {"attr": "bedrock_medium_clamp"}
       ]
     },
     {
       "name": "fsr",
-      "what": "The materials room on the NRD + FSR pipeline.",
-      "actions": ["cmd=/time set 6000", "cmd=/radiante showcase 13", "cmd=/tp @s ^2 ^1.5 ^1.5", "pipe=preset:render_pipeline.preset.rt_nrd_fsr"],
+      "what": "The materials room on the FSR pipeline.",
+      "actions": ["cmd=/time set 6000", "showcase=13", "cmd=/tp @s ^2 ^1.5 ^1.5", "pipe=preset:render_pipeline.preset.rt_nrd_fsr"],
       "after": ["pipe=preset:render_pipeline.preset.rt_dlss"],
       "settle_ticks": 260,
       "tests": [
         {"mattr": "fsr_upscaler.sharpness", "to": "0.0"},
         {"mattr": "fsr_upscaler.quality_mode", "to": "quality"},
         {"mattr": "fsr_upscaler.render_scale", "to": "100.0"},
-        {"mattr": "fsr_upscaler.enable"},
-        {"module": "nrd"}
+        {"mattr": "fsr_upscaler.enable"}
       ]
     }
   ]

@@ -1,6 +1,5 @@
 package com.g2806.radiante.client.gui;
 
-import com.g2806.radiante.client.pipeline.Pipeline;
 import com.g2806.radiante.client.pipeline.PipelineBuild;
 import com.g2806.radiante.client.proxy.vulkan.RendererProxy;
 import com.g2806.radiante.compat.VersionCompat;

@@ -12,7 +12,6 @@
 #include "prism/render/pipeline.hpp"
 #include "prism/render/render_framework.hpp"
 #include "prism/render/scene_stats.hpp"
-#include "prism/render/tracer.hpp"
 
 #include <cstdint>
 #include <mutex>
@@ -47,16 +46,6 @@ JNIEXPORT void JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_collectN
     jni::guard("[Radiante] collectNativeModules", [] { Pipeline::collectWorldModules(); });
 }
 
-// An upscaler downloaded while the game runs. False: it can be used from the next start on.
-JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_enableUpscalerNative(JNIEnv *env,
-                                                                                                 jclass,
-                                                                                                 jstring name) {
-    return jni::boolean(jni::guard("[Radiante] enableUpscalerNative", false, [&] {
-        auto module = jni::utf8(env, name);
-        return module.has_value() && Pipeline::enableUpscaler(*module);
-    }));
-}
-
 JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isNativeModuleAvailable(JNIEnv *env,
                                                                                                     jclass,
                                                                                                     jstring name) {
@@ -76,7 +65,7 @@ JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isRa
     }));
 }
 
-// Whether DLSS can only upscale here, with NRD denoising: the driver may bring Ray Reconstruction alone. False without
+// Whether DLSS can upscale here without Ray Reconstruction: the driver may bring Ray Reconstruction alone. False without
 // DLSS.
 JNIEXPORT jboolean JNICALL
 Java_com_g2806_radiante_client_pipeline_Pipeline_isDlssSuperResolutionAvailable(JNIEnv *, jclass) {
@@ -86,21 +75,10 @@ Java_com_g2806_radiante_client_pipeline_Pipeline_isDlssSuperResolutionAvailable(
     }));
 }
 
-// Whether the device can run Radiante Flux: where it can, the player chooses between it and the path tracer.
-JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isFluxAvailable(JNIEnv *, jclass) {
-    return jni::boolean(jni::guard("[Radiante] isFluxAvailable", false, [] { return tracer::fluxAvailable(); }));
-}
-
-// Which DLSS to start, the graphics driver's or the downloaded one; for the next time it starts.
-JNIEXPORT void JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_useDriverDlss(JNIEnv *, jclass, jboolean use) {
-    DLSSModule::useDriver(use == JNI_TRUE);
-}
-
-// The version of the DLSS that came with the graphics driver; empty without one.
-JNIEXPORT jstring JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_driverDlssVersion(JNIEnv *env, jclass) {
-    const std::string version =
-        jni::guard("[Radiante] driverDlssVersion", std::string(), [] { return DLSSModule::driverVersion(); });
-    return env->NewStringUTF(version.c_str());
+// Whether DLSS was given up because the graphics driver is older than its library asks for.
+JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_isDlssDriverTooOld(JNIEnv *, jclass) {
+    return jni::boolean(
+        jni::guard("[Radiante] isDlssDriverTooOld", false, [] { return DLSSModule::driverTooOld(); }));
 }
 
 // The attributes a module offers and their translations, as JSON for the settings screen; "{}" for a module without
@@ -117,7 +95,7 @@ JNIEXPORT jstring JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_getAt
 }
 
 // Applies an attribute without rebuilding anything: a shader pack attribute the pack marks "runtime" (the shaders read
-// it from the world uniform from the next frame on), or one a built module takes live (tone mapping, NRD, the post
+// it from the world uniform from the next frame on), or one a built module takes live (tone mapping, the post
 // render stars). False (an unknown attribute, one only a build applies, a value that does not read, or nothing built
 // yet) tells Java to rebuild the pipeline for it instead.
 JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_setRuntimeAttribute(JNIEnv *env,
@@ -187,22 +165,19 @@ JNIEXPORT jboolean JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_prew
 }
 
 // The newest prewarm's state and counts into out: state (0 idle, 1 running, 2 done, 3 failed, 4 cancelled), shaders
-// compiled, shaders to compile, pipelines built, pipelines to build. Takes no frame lock: Java polls it every tick.
+// compiled, shaders to compile. Takes no frame lock: Java polls it every tick.
 JNIEXPORT void JNICALL Java_com_g2806_radiante_client_pipeline_Pipeline_prewarmStatus(JNIEnv *env,
                                                                                       jclass,
                                                                                       jintArray out) {
     jni::guard("[Radiante] prewarmStatus", [&] {
-        if (out == nullptr || env->GetArrayLength(out) < 5) return;
+        if (out == nullptr || env->GetArrayLength(out) < 3) return;
         auto framework = jni::framework();
         auto pipeline = framework != nullptr ? framework->pipeline() : nullptr;
         const ShaderPrewarm::Status status =
             pipeline != nullptr ? pipeline->shaderPrewarm().status() : ShaderPrewarm::Status{};
-        const jint values[5] = {
-            static_cast<jint>(status.state),         static_cast<jint>(status.shadersDone),
-            static_cast<jint>(status.shadersTotal),  static_cast<jint>(status.pipelinesDone),
-            static_cast<jint>(status.pipelinesTotal),
-        };
-        env->SetIntArrayRegion(out, 0, 5, values);
+        const jint values[3] = {static_cast<jint>(status.state), static_cast<jint>(status.shadersDone),
+                                static_cast<jint>(status.shadersTotal)};
+        env->SetIntArrayRegion(out, 0, 3, values);
     });
 }
 

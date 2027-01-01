@@ -43,9 +43,9 @@ public final class ShaderPackHotReload {
     private static boolean changeSettling;
     private static int ticks;
     private static CompletableFuture<ShaderPackValidation> check;
-    /** Where the result of the running check goes besides the reload: the command's chat report. */
+    /** Where the result of the running check goes besides the reload: the Debug section's popup. */
     private static Consumer<ShaderPackValidation> listener;
-    /** Whether the running check reloads the pack when it passes ({@code /radiante pack validate} does not). */
+    /** Whether the running check reloads the pack when it passes (Check the Pack does not). */
     private static boolean reloadOnSuccess;
 
     private ShaderPackHotReload() {

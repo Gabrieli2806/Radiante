@@ -2,43 +2,10 @@
 #include "util/ray.glsl"
 #include "util/util.glsl"
 
-#ifndef PT_RAY_QUERY // Flux's sky.comp has them already
-layout(set = 0, binding = 0) uniform sampler2D textures[];
-layout(set = 5, binding = 0) uniform sampler2D transLUT;
-layout(set = 5, binding = 2) uniform samplerCube skyFull;
-
-layout(set = 2, binding = 0) uniform WorldUniform {
-    WorldUBO worldUBO;
-};
-
-layout(set = 2, binding = 1) uniform LastWorldUniform {
-    WorldUBO lastWorldUbo;
-};
-
-layout(set = 2, binding = 2) uniform SkyUniform {
-    SkyUBO skyUBO;
-};
-
-// As pt/pt_shade_default.glsl declares it, for the exposure.
-layout(set = 2, binding = 3) readonly buffer LightMeterBuffer {
-    vec4 samples[256];
-    vec4 daylight;
-    vec4 bedrockMeter;
-    vec4 sampleHistory[256];
-    vec4 sampleSurface[256];
-}
-lightMeter;
-
-layout(location = 0) rayPayloadInEXT MainRay mainRay;
-#endif
-
 #include "common/volumetric_cloud.glsl"
 #include "common/biome_fog_light.glsl"
 #include "common/bedrock_atmosphere.glsl"
 #include "common/biome_haze.glsl"
-#ifndef PT_RAY_QUERY
-#    define VPT_PACK_SKY_SEEN 1
-#endif
 #include "common/pack_sky_drawn.glsl"
 
 bool missIntersectSphere(vec3 rayOrigin, vec3 rayDir, float radius, out float tNear, out float tFar) {
@@ -196,16 +163,16 @@ vec4 evalMoonBillboard(vec3 rayDir) {
 }
 
 #ifndef END_VOID_TINT
-// Violet of about the brightness of white (luminance near 1); also in world.rgen.
+// Violet of about the brightness of white (luminance near 1).
 #    define END_VOID_TINT vec3(1.3, 0.8, 1.85)
 #endif
-// How bright the void looks to the camera against the light it casts; also in world.rgen (the islands' fog).
+// How bright the void looks to the camera against the light it casts.
 
 #ifndef END_VOID_SEEN
 #    define END_VOID_SEEN 0.15
 #endif
 
-// The End's sky (see main). Its colour is the dimension's fog colour turned violet, as world.rgen fogs the islands,
+// The End's sky (see main). Its colour is the dimension's fog colour turned violet, as the islands are fogged,
 // so distant ones fade into it seamlessly.
 vec3 endSkyRadiance(vec3 dir, bool seen) {
     // Vanilla's End fog is nearly grey; the void reads as violet, as in Bedrock, at the same brightness.
@@ -214,7 +181,7 @@ vec3 endSkyRadiance(vec3 dir, bool seen) {
     // Brightest along the horizon, a third of that straight up and down.
     vec3 sky = fog * mix(0.35, 1.0, pow(1.0 - abs(up), 3.0));
     // The End flash: a violet glare round its direction and a faint glow over the whole sky while it lasts, seen
-    // and lighting the islands alike (they also take its direct light, with shadows: shadow.rmiss).
+    // and lighting the islands alike (they also take its direct light, with shadows).
     float flash = endFlashIntensity();
     if (flash > 0.0) {
         float towards = max(dot(dir, celestialSunDirection()), 0.0);
@@ -288,37 +255,14 @@ bool missIsSeen() {
     return rayBounce(mainRay) == 0u || rayCameraPath(mainRay) || mainRay.pad0 == RAY_VIEW_BOUNCE_MARK;
 }
 
-// The sky a ray reaches while still in water. Hit shaders fog each stretch of water a ray crosses up to the surface it
-// hits; a ray that leaves the loaded world under water (a sea running past the render distance, water held up by
-// invisible blocks) hits nothing, and showed the open sky, unfogged, as bright patches deep under water. Its water
-// has no far side: it lets nothing through and only glows with the light scattered in it. The camera's own stretch
-// (bounce zero) is the ray generation's to fog.
-vec3 waterMissRadiance(vec3 backgroundRadiance) {
-#ifdef PT_RAY_QUERY
-    return backgroundRadiance; // the passes before have taken the water (world/flux/wet.comp)
-#endif
-    uint bounce = rayBounce(mainRay);
-    if (!waterMediumActive() || !rayInWater(mainRay) || bounce == 0u) {
-        return backgroundRadiance;
-    }
-    uint mediumBounce = mainRay.pad0 == RAY_VIEW_BOUNCE_MARK || rayCameraPath(mainRay) ? min(bounce, 1u) : bounce;
-    vec3 transmittance;
-    vec3 scatter;
-    waterMediumSegmentBedrock(INF_DISTANCE, waterMediumBounceDensity(mediumBounce), mainRay.origin, mainRay.direction,
-                              transmittance, scatter);
-    return backgroundRadiance * transmittance + scatter * max(waterMediumBounceAmbient(mediumBounce), 0.0);
-}
-
 void main() {
     mainRay.directLightRadiance.x = 1.0;
     // Stars are drawn over the sky afterwards; they cannot be seen through water.
-    if (rayInWater(mainRay) || skyUBO.cameraSubmersionType == 1) {
+    if (skyUBO.cameraSubmersionType == 1) {
         mainRay.directLightRadiance.x = 0.0;
     }
 
     if (skyUBO.cameraSubmersionType == 0 || skyUBO.cameraSubmersionType == 2 || skyUBO.fogControls.x >= 0.999) {
-        raySetStop(mainRay, true);
-        mainRay.hitT = INF_DISTANCE;
         return;
     }
 
@@ -327,10 +271,7 @@ void main() {
             // Seen as it was drawn; to the world, the light it casts (common/pack_sky.glsl).
             vec3 packDir = normalize(gl_WorldRayDirectionEXT);
             mainRay.directLightRadiance.x = 0.0;
-            mainRay.radiance += waterMissRadiance(missIsSeen() ? packSkySeen(packDir) : texture(skyFull, packDir).rgb) *
-                                mainRay.throughput;
-            raySetStop(mainRay, true);
-            mainRay.hitT = INF_DISTANCE;
+            mainRay.radiance += (missIsSeen() ? packSkySeen(packDir) : texture(skyFull, packDir).rgb) * mainRay.throughput;
             return;
         }
         case 2:
@@ -338,9 +279,7 @@ void main() {
             // where the camera looks. Rays bouncing off the islands gather it as a dim, cool ambient light, so the
             // end stone is softly lit from above instead of flat.
 #ifdef RADIANTE_HOOK_DIMENSION_SKY_DEFAULT
-            mainRay.radiance += waterMissRadiance(endSkyRadiance(normalize(gl_WorldRayDirectionEXT),
-                                               missIsSeen())) *
-                                mainRay.throughput;
+            mainRay.radiance += endSkyRadiance(normalize(gl_WorldRayDirectionEXT), missIsSeen()) * mainRay.throughput;
 #else
         {
             // A pack's End sky (hooks/dimension_sky.glsl), over radiante-pt's.
@@ -348,11 +287,9 @@ void main() {
             bool endSeen = missIsSeen();
             vec3 endSky = endSkyRadiance(endDir, endSeen);
             hookEndSky(endSky, endDir, endSeen);
-            mainRay.radiance += waterMissRadiance(endSky) * mainRay.throughput;
+            mainRay.radiance += endSky * mainRay.throughput;
         }
 #endif
-            raySetStop(mainRay, true);
-            mainRay.hitT = INF_DISTANCE;
             return;
         case 0:
 #ifndef RADIANTE_HOOK_DIMENSION_SKY_DEFAULT
@@ -360,11 +297,9 @@ void main() {
             // The Nether has no sky of its own; a pack can give it one (hooks/dimension_sky.glsl).
             vec3 netherSky = vec3(0.0);
             hookNetherSky(netherSky, normalize(gl_WorldRayDirectionEXT));
-            mainRay.radiance += waterMissRadiance(netherSky) * mainRay.throughput;
+            mainRay.radiance += netherSky * mainRay.throughput;
         }
 #endif
-            raySetStop(mainRay, true);
-            mainRay.hitT = INF_DISTANCE;
             return;
         case 1:
         default: break;
@@ -503,33 +438,11 @@ void main() {
         backgroundRadiance = backgroundRadiance * hazeTransmittance + hazeAdditive;
     }
 
-#if VPT_ALLOW_VOLUMETRIC_CLOUD_MISS
-    if (VPT_CLOUD_MODE == 2u) {
-        VolumetricCloudResult cloudResult =
-            rayUseIndirectVolumetricCloud(mainRay) ?
-                applyVolumetricCloudBudgeted(gl_WorldRayOriginEXT, rayDir, backgroundRadiance,
-                                             VPT_INDIRECT_VOLUMETRIC_CLOUD_VIEW_STEPS,
-                                             VPT_INDIRECT_VOLUMETRIC_CLOUD_LIGHT_STEPS,
-                                             VPT_INDIRECT_VOLUMETRIC_CLOUD_AMBIENT_STEPS) :
-                applyVolumetricCloud(gl_WorldRayOriginEXT, rayDir, backgroundRadiance);
-        backgroundRadiance = cloudResult.color;
-        vec3 clampedBackground = max(backgroundRadiance, vec3(0.0));
-        vec3 cloudOnly = max(cloudResult.color - clampedBackground * cloudResult.transmittance, vec3(0.0));
-        float backgroundLum = volumetricCloudLuminance(clampedBackground);
-        float cloudLum = volumetricCloudLuminance(cloudOnly);
-        float cloudPresence = cloudLum / max(backgroundLum + cloudLum, 1e-4);
-        float starVisibility = min(cloudResult.transmittance, 1.0 - cloudPresence * 1.35);
-        mainRay.directLightRadiance.x = cloudSaturate(starVisibility);
-    }
-#endif
-
     // The sky lighting the world (every bounce after the first): Bedrock RTX's shade under a building is lit well
     // by the open sky around it, not left in deep shadow.
     // The camera's own ray, seen through glass or a sheet of water, is still the sky the camera sees, not light.
     // Nor is the sky mirrored in a window or on water: boosted like the light, every pane facing the open sky
     // showed it nearly twice as bright as the sky itself, a pale band over whatever was behind the glass.
-    // Radiante PT lights the world with the sky as Bedrock RTX does, unboosted.
-    mainRay.radiance += waterMissRadiance(backgroundRadiance) * mainRay.throughput;
-    raySetStop(mainRay, true);
-    mainRay.hitT = INF_DISTANCE;
+    // radiante-pt lights the world with the sky as Bedrock RTX does, unboosted.
+    mainRay.radiance += backgroundRadiance * mainRay.throughput;
 }

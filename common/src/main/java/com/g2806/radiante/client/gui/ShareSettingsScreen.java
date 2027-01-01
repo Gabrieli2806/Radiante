@@ -4,7 +4,6 @@ import com.g2806.radiante.client.option.PresetLibrary;
 import com.g2806.radiante.client.option.SettingsCode;
 import com.g2806.radiante.client.pipeline.PipelineShaderPack;
 import com.g2806.radiante.client.pipeline.ShaderPackLibrary;
-import com.g2806.radiante.compat.VersionCompat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;

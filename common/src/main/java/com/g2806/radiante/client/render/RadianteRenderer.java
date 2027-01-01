@@ -106,9 +106,8 @@ public final class RadianteRenderer {
     private static boolean phone;
 
     /**
-     * Whether this is a phone: a GPU that traces with ray queries only, inside compute shaders, or a PC made to pass for
-     * one (RADIANTE_NO_RT_PIPELINE). About heat, memory and where the settings start; which tracer draws is
-     * Pipeline.usesFlux's to say, as other GPUs can run a phone's too.
+     * Whether this is a phone, or a PC made to pass for one (RADIANTE_AS_PHONE): about heat, memory, the upscaler and
+     * where the settings start.
      */
     public static boolean isPhone() {
         return phone;
@@ -460,6 +459,7 @@ public final class RadianteRenderer {
             return false;
         }
         GpuCrashGuard.onWorldFrame(LEVEL_FRAMES.incrementAndGet());
+        AutomaticResolution.beforeFrame();
         DevProfiler.begin();
         Vec3 savedPos = cameraState.pos;
         net.minecraft.core.BlockPos savedBlockPos = cameraState.blockPos;
@@ -630,8 +630,8 @@ public final class RadianteRenderer {
             heldLightColor(minecraft, net.minecraft.world.InteractionHand.MAIN_HAND),
             heldLightPosition(minecraft, cameraState, net.minecraft.world.InteractionHand.OFF_HAND),
             heldLightColor(minecraft, net.minecraft.world.InteractionHand.OFF_HAND),
-            Options.parallaxTransparentEdges, Options.dayBrightness / 100.0f, Options.nightBrightness / 100.0f,
-            Options.emissionBrightness / 100.0f, false,
+            Options.dayBrightness / 100.0f, Options.nightBrightness / 100.0f,
+            Options.emissionBrightness / 100.0f,
             photo ? 0.0f : EntityWeather.rainFallPerFrame(levelRenderState), farReach, Options.heldLightBrightness / 100.0f,
             currentWindTime, com.g2806.radiante.client.pipeline.PipelineSettings.windStrength(),
             windWeather(minecraft, PlayerFrame.worldPartialTicks())));
@@ -695,11 +695,15 @@ public final class RadianteRenderer {
         float[] ripplesAndPrints = java.util.Arrays.copyOf(waterRipples, waterRipples.length + snowPrints.length);
         System.arraycopy(snowPrints, 0, ripplesAndPrints, waterRipples.length, snowPrints.length);
         waterRipples = ripplesAndPrints;
-        // The sky a pack draws ends the sky uniform.
+        // The sky a pack draws and the hot air end the sky uniform.
+        int ripples = waterRipples.length;
+        waterRipples = java.util.Arrays.copyOf(waterRipples, ripples + PackSky.VALUES + 4);
         if (packSky != null) {
-            int ripples = waterRipples.length;
-            waterRipples = java.util.Arrays.copyOf(waterRipples, ripples + packSky.values().length);
-            System.arraycopy(packSky.values(), 0, waterRipples, ripples, packSky.values().length);
+            System.arraycopy(packSky.values(), 0, waterRipples, ripples, PackSky.VALUES);
+        }
+        Vector4f hotAir = HotAir.update(minecraft, cameraState.pos);
+        for (int i = 0; i < 4; i++) {
+            waterRipples[ripples + PackSky.VALUES + i] = hotAir.get(i);
         }
         // The ripples' control vec4 carries the camera's vanilla water colour in yzw (water_medium.glsl).
         Vector3f waterTint = BiomeAmbiance.waterTint();
@@ -777,7 +781,7 @@ public final class RadianteRenderer {
     /**
      * How much wider or narrower the hand's field of view is than the world's. Minecraft draws the first person
      * hand in a pass of its own with a fixed 70 degrees ({@code Camera.calculateHudFov}), so changing the FOV
-     * setting opens up the world without touching the hand; a path tracer that shoots one ray per pixel has to
+     * setting opens up the world without touching the hand; a ray tracer that shoots one ray per pixel has to
      * widen the hand's ray instead. {@code projection.m11()} is {@code 1 / tan(fov / 2)}, so this is the ratio of
      * the two half angle tangents and comes out at 1 when the setting is left at 70.
      */

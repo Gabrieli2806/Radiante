@@ -135,10 +135,12 @@ public class Options {
      * mods draw into the world shows: schematics, selection boxes, waypoint beams, guides.
      */
     public static volatile boolean modOverlays = true;
+    /** Snow settles on animals, monsters and players that stand in the snowfall (EntitySnow). */
+    public static volatile boolean snowOnCreatures = true;
+    /** Fireflies at night in forests and swamps, each with a light of its own (Fireflies). */
+    public static volatile boolean fireflies = false;
     /** The translucent plate behind text displays (leaderboards, holograms), as Minecraft draws it. */
     public static volatile boolean textBackgrounds = true;
-    /** Carved (parallax) resource pack faces are see-through at the outer edges of their block. */
-    public static volatile boolean parallaxTransparentEdges = false;
     /** The Pipeline.SETTINGS_DEFAULTS_VERSION the stored pipeline settings were written under; 0 for none. */
     public static volatile int settingsDefaultsVersion = 0;
     /** The Pipeline.STORED_DEFAULT_CHANGES the shader packs' stored settings have been brought up to; 0 for none. */
@@ -179,6 +181,10 @@ public class Options {
     public static volatile int hdrPaperWhiteNits = 200;
     /** HDR: tints blue what is shown as SDR (menus, text), to check the world is in HDR. Not saved. */
     public static volatile boolean hdrDebugView = false;
+    /** Automatic Resolution (AutomaticResolution): the frames a second the render resolution gives way for, 0 for off. */
+    public static volatile int automaticResolutionFps = 0;
+    /** The smallest share of the upscaler's render resolution that may be used for them, in percent. */
+    public static volatile int automaticResolutionLeast = 65;
     /** Frame generation (FrameGeneration), off until the player turns it on; generatedFrames says how many. */
     public static volatile boolean frameGeneration = false;
     /** Frames DLSS generates per rendered frame: 0 is off, 1 is 2x, up to 5 for 6x. */
@@ -318,6 +324,8 @@ public class Options {
         bool("snowOnPaths", () -> snowOnPaths, v -> snowOnPaths = v),
         number("cloudThickness", () -> cloudThickness,
             v -> cloudThickness = Math.max(MIN_CLOUD_THICKNESS, Math.min(MAX_CLOUD_THICKNESS, v))),
+        bool("snowOnCreatures", () -> snowOnCreatures, v -> snowOnCreatures = v),
+        bool("fireflies", () -> fireflies, v -> fireflies = v),
         bool("blockOutline", () -> blockOutline, v -> blockOutline = v),
         number("backgroundFrameRate", () -> backgroundFrameRate,
             v -> backgroundFrameRate = Math.max(0, Math.min(MAX_BACKGROUND_FRAME_RATE, v))),
@@ -326,7 +334,6 @@ public class Options {
         bool("phoneStarted", () -> phoneStarted, v -> phoneStarted = v),
         bool("modOverlays", () -> modOverlays, v -> modOverlays = v),
         bool("textBackgrounds", () -> textBackgrounds, v -> textBackgrounds = v),
-        bool("parallaxTransparentEdges", () -> parallaxTransparentEdges, v -> parallaxTransparentEdges = v),
         number("dayBrightness", () -> dayBrightness, v -> dayBrightness = v),
         number("nightBrightness", () -> nightBrightness, v -> nightBrightness = v),
         number("emissionBrightness", () -> emissionBrightness, v -> emissionBrightness = v),
@@ -349,6 +356,10 @@ public class Options {
         new Entry("blockEmissionOverrides", () -> blockEmissionOverrides,
             v -> blockEmissionOverrides = EmissionOverrides.serialize(EmissionOverrides.parse(v))),
         bool("useOpenGl", () -> useOpenGl, v -> useOpenGl = v),
+        number("automaticResolutionFps", () -> automaticResolutionFps,
+            v -> automaticResolutionFps = Math.max(0, Math.min(1000, v))),
+        number("automaticResolutionLeast", () -> automaticResolutionLeast,
+            v -> automaticResolutionLeast = Math.max(50, Math.min(95, v))),
         bool("frameGeneration", () -> frameGeneration, v -> frameGeneration = v),
         number("generatedFrames", () -> generatedFrames, v -> generatedFrames = v),
         number("frameGenerationBackend", () -> frameGenerationBackend, v -> frameGenerationBackend = v),
@@ -554,6 +565,16 @@ public class Options {
     }
 
     public native static void nativeSetEntityLightReach(int reach, boolean write);
+
+    /**
+     * How much of its images the world is traced in from frame to frame (traced_size.hpp): as much as leaves that many
+     * frames a second, 0 for always all of it, and at least that share of the width and height, in percent. {@code
+     * fixedPercent} above 0 is that share and no other, for the development scripts.
+     */
+    public native static void nativeSetTracedSize(int framesPerSecond, int leastPercent, int fixedPercent);
+
+    /** The share of the width and height the last frame was traced at, in percent. */
+    public native static int nativeTracedPercent();
 
     public static void setEntityLightReach(int reach, boolean write) {
         Options.entityLightReach = Math.max(8, Math.min(256, reach));

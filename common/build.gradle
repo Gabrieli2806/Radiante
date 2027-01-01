@@ -12,7 +12,6 @@ dependencies {
 	compileOnly "org.spongepowered:mixin:${rootProject.mixin_version}"
 	compileOnly "io.github.llamalad7:mixinextras-common:${rootProject.mixinextras_version}"
 	implementation "org.yaml:snakeyaml:${rootProject.snakeyaml_version}"
-	implementation "org.tukaani:xz:${rootProject.xz_version}"
 
 	// Unit tests of the code that needs no running game (the Bedrock pack reader).
 	testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"

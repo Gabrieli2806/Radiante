@@ -7,7 +7,7 @@
 
 /**
  * The place of each light in a list made anew every frame, kept while the light is there. What the shaders remember of
- * a light (ReSTIR's reservoirs, the light grid) is its place in the list and its id, and they drop it when another
+ * a light (the light grid) is its place in the list and its id, and they drop it when another
  * light stands there: with the lights listed as they came, one entity more or less moved every light after it, and the
  * whole picture lost what it had gathered of them. The list has no holes: a light that goes leaves its place to a new
  * one, or to the last of the list.

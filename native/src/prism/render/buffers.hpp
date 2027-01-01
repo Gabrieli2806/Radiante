@@ -48,6 +48,9 @@ class Buffers : public SharedObject<Buffers> {
     // because the shader pack is recreated by every rebuild and Buffers is not.
     void setPackParams(const std::array<glm::vec4, PRISM_PACK_PARAM_COUNT> &params);
     void setPackParam(uint32_t slot, const glm::vec4 &value);
+    // WorldUBO.tracedSize of the frame being recorded, known only once the ray tracing module starts it; the next frame
+    // finds it among last frame's uniforms.
+    void setTracedSize(const glm::vec4 &size);
     // Whether the camera moves by a sub-pixel jitter from frame to frame, for the temporal passes and upscalers.
     void setUseJitter(bool useJitter);
     // Photo Mode's thin-lens camera parameters (WorldUBO.cameraLens) and unbounded R2 sub-pixel jitter sequence.
@@ -62,12 +65,9 @@ class Buffers : public SharedObject<Buffers> {
     std::shared_ptr<gpu::HostVisibleBuffer> lastWorldUniformBuffer();
     // Drops obsolete illumination after a held source changes, without resetting for hand or camera movement.
     bool heldLightHistoryReset();
-    // Frames drawn since the time was set and the sun jumped (0 on that frame); large when it never was. Light kept
-    // from frame to frame belongs to the hour before: see the radiance cache (RayTracingModule::updateSharcConfig).
-    uint32_t framesSinceTimeSet();
     std::shared_ptr<gpu::HostVisibleBuffer> skyUniformBuffer();
     std::shared_ptr<gpu::HostVisibleBuffer> textureMappingBuffer();
-    // The incident light meter: the ray generation shader writes one sample per cell of a 16 x 16 grid each frame,
+    // The incident light meter: world/flux/meter.comp writes one sample per cell of a 16 x 16 grid each frame,
     // tone mapping's exposure pass reads them (metering mode "incident"). Shared by both modules, made on first use.
     std::shared_ptr<gpu::DeviceLocalBuffer> lightMeterBuffer();
 

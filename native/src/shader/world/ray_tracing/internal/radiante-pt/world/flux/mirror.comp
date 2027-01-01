@@ -1,18 +1,21 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
 
-// What water, glass and metal show reflected: the ray to it.
+// What water, glass and metal show reflected: the ray to it. FLUX_AGAIN: the ray on from a mirror that one met.
+#ifndef FLUX_AGAIN
+#    define FLUX_AGAIN 0
+#endif
 #include "world/flux/flux_pass.glsl"
 #include "world/flux/flux_trace.glsl"
 
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
-    if (any(greaterThanEqual(pixel, imageSize(outputImage)))) { return; }
+    if (any(greaterThanEqual(pixel, fluxSize()))) { return; }
     uint flags = imageLoad(fluxStateImage, ivec3(pixel, FLUX_VIEW)).w;
-    if ((flags & FLUX_MIRRORS) == 0u) { return; }
+    if ((flags & (FLUX_AGAIN != 0 ? FLUX_MIRROR_AGAIN : FLUX_MIRRORS)) == 0u) { return; }
     uvec4 ray = imageLoad(fluxStateImage, ivec3(pixel, FLUX_MIRROR));
     vec3 passed;
-    // The player sees themselves in it in first person too, as in pt/pt_bounce.glsl: the body is there while First Person Shadow
+    // The player sees themselves in it in first person too: the body is there while First Person Shadow
     // is on.
     uvec4 record = fluxTrace(FLUX_FOR_LIGHT, WORLD_MASK | ((flags & FLUX_ON_HAND) == 0u ? PLAYER_MASK : 0u),
                               uintBitsToFloat(ray.xyz), fluxUnpackNormal(ray.w), 512.0, passed);

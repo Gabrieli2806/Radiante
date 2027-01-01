@@ -4,7 +4,7 @@
 // Hook point (shader packs that extend radiante-pt replace this file). Part of the pack interface: the signature
 // stays as it is within radiante-pt@1.
 //
-// Called in the default closest-hit shader for every face of water a ray hits, after the water's material and its
+// Called for every face of water a ray hits, after the water's material and its
 // waves are worked out and before hookSurface, which sees the result. For a pack's own water normals, foam or tint.
 //   surface    the water as radiante-pt shades it: shadingNormal (bent by the waves), albedoValue and mat.albedo
 //              (the biome's water colour), mat.roughness. Setting mat.transmission to 0 makes that point an opaque

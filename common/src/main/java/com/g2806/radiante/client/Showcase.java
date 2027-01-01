@@ -3,29 +3,33 @@ package com.g2806.radiante.client;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.Marker;
-import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
- * {@code /radiante showcase}: builds a gallery of small rooms, each exercising one part of the renderer (glass, light
- * sources, water, foliage, entities, text...), so a new Minecraft version or a renderer change can be checked by
- * walking one corridor instead of hunting for each case in a world. Singleplayer only: the rooms are built by running
- * ordinary commands on the integrated server.
+ * A gallery of small rooms, each exercising one part of the renderer (glass, light sources, water, foliage, entities,
+ * text...), so a new Minecraft version or a renderer change can be checked by walking one corridor instead of hunting
+ * for each case in a world; and the gallery of every block ({@link BlockGallery}). Both stand in worlds of their own,
+ * which the settings' Debug section makes ({@link TestWorlds}), and are built by running ordinary commands on the
+ * integrated server.
  *
- * <p>The gallery runs east from where the player stands: a walkway with seven rooms on each side. Every room is
- * 9 x 9 with a sign at its entrance saying what to look at.
+ * <p>The gallery runs east from its start: a walkway with seven rooms on each side. Every room is 9 x 9 with a sign at
+ * its entrance saying what to look at.
  */
 public final class Showcase {
 
-    private static final String TAG = "radiante_showcase";
-    private static final String ORIGIN_TAG = "radiante_showcase_origin";
+    /** Where a gallery starts in its own world: on the grass of a flat one. */
+    static final BlockPos ORIGIN = new BlockPos(0, -60, 0);
+
     private static final int ROOMS_PER_SIDE = 7;
+    /** How many rooms there are, numbered from 1. */
+    public static final int ROOMS = ROOMS_PER_SIDE * 2;
     private static final int PITCH = 11;
     private static final int FIRST = 4;
 
@@ -37,129 +41,69 @@ public final class Showcase {
     private Showcase() {
     }
 
-    /** Handles a {@code radiante ...} command typed by the player; true when it was one of ours. */
-    public static boolean handle(String command) {
-        String[] parts = command.trim().toLowerCase(Locale.ROOT).split("\\s+");
-        if (parts.length == 0 || !parts[0].equals("radiante")) {
-            return false;
-        }
-        Minecraft minecraft = Minecraft.getInstance();
-        if (parts.length >= 2 && parts[1].equals("biome")) {
-            MinecraftServer server = minecraft.getSingleplayerServer();
-            if (server == null || minecraft.player == null) {
-                say(minecraft, "message.radiante.showcase.singleplayer");
-                return true;
-            }
-            if (!commandsAllowed(server)) {
-                say(minecraft, "message.radiante.showcase.cheats");
-                return true;
-            }
-            BiomeTour.handle(minecraft, server, java.util.Arrays.copyOfRange(parts, 2, parts.length));
-            return true;
-        }
-        if (parts.length < 2 || !parts[1].equals("showcase")) {
-            say(minecraft, "message.radiante.showcase.usage");
-            return true;
-        }
-        MinecraftServer server = minecraft.getSingleplayerServer();
-        if (server == null || minecraft.player == null) {
-            say(minecraft, "message.radiante.showcase.singleplayer");
-            return true;
-        }
-        if (!commandsAllowed(server)) {
-            say(minecraft, "message.radiante.showcase.cheats");
-            return true;
-        }
-        String action = parts.length > 2 ? parts[2] : "build";
-        BlockPos playerPos = minecraft.player.blockPosition();
+    /**
+     * Builds the gallery of rooms, or of blocks, in the player's dimension, and stands them at its start. Whatever is
+     * in the way is taken away, an earlier gallery too, so it is only for a world made for it. {@code done} runs on the
+     * server thread once it stands.
+     */
+    static void build(Minecraft minecraft, MinecraftServer server, boolean blocks, BlockPos origin, Runnable done) {
+        UUID player = minecraft.player.getUUID();
         var dimension = minecraft.player.level().dimension();
-        if (action.equals("blocks")) {
-            var categories = BlockGallery.collect(minecraft);
-            server.execute(() -> {
-                ServerLevel level = server.getLevel(dimension);
-                if (level != null) {
-                    run(server, level, BlockGallery.build(level, playerPos, categories));
-                    minecraft.execute(() -> say(minecraft, "message.radiante.showcase.blocks"));
-                }
-            });
-            return true;
-        }
+        // Read here: the creative tabs the blocks are grouped by are the client's.
+        var categories = blocks ? BlockGallery.collect(minecraft) : null;
         server.execute(() -> {
             ServerLevel level = server.getLevel(dimension);
-            if (level != null) {
-                String reply = perform(server, level, action, playerPos);
-                if (reply != null) {
-                    minecraft.execute(() -> say(minecraft, reply));
+            if (level == null) {
+                return;
+            }
+            String reply = blocks ? "message.radiante.showcase.blocks" : "message.radiante.showcase.built";
+            try {
+                Builder rooms = new Builder(origin);
+                BoundingBox box = blocks ? BlockGallery.box(origin, categories) : rooms.box();
+                ShowcaseGround.loaded(level, box.inflatedBy(1), () -> {
+                    ShowcaseGround.clear(level, box);
+                    run(server, level, blocks ? BlockGallery.build(level, origin, categories) : rooms.build());
+                    List<String> loose = ShowcaseGround.settle(level, box);
+                    RadianteClient.LOGGER.info("[showcase] {} built, {} blocks with nothing to hold on to{}",
+                        blocks ? "blocks" : "rooms", loose.size(),
+                        loose.isEmpty() ? "" : ": " + String.join(", ", loose));
+                });
+                teleport(server, level, player, origin, -90);
+                done.run();
+            } catch (RuntimeException e) {
+                RadianteClient.LOGGER.error("The showcase could not be built", e);
+                reply = "message.radiante.showcase.failed";
+            }
+            String key = reply;
+            minecraft.execute(() -> {
+                if (minecraft.player != null) {
+                    minecraft.player.sendSystemMessage(Component.translatable(key));
                 }
-            }
+            });
         });
-        return true;
     }
 
-    /**
-     * The gallery and the biome tour run fill, setblock and tp with the server's own permission, so they are only
-     * for a world whose owner allowed commands: in a survival world without them they would be a way around that
-     * choice, and the gallery clears the ground it is built on. A development script runs in its own test worlds.
-     */
-    private static boolean commandsAllowed(MinecraftServer server) {
-        return server.getWorldData().isAllowCommands() || System.getenv("RADIANTE_DEV_SCRIPT") != null
-            || System.getenv("RADIANTE_DEV_PRESCRIPT") != null;
-    }
-
-    /** Runs on the server thread; returns the message to show the player, if any. */
-    private static String perform(MinecraftServer server, ServerLevel level, String action, BlockPos playerPos) {
-        if (action.equals("build")) {
-            run(server, level, new Builder(playerPos).build());
-            return "message.radiante.showcase.built";
-        }
-        BlockPos origin = findOrigin(level, playerPos);
-        if (origin == null) {
-            return "message.radiante.showcase.none";
-        }
-        if (action.equals("clear")) {
-            run(server, level, new Builder(origin).clear());
-            return "message.radiante.showcase.cleared";
-        }
-        // A room number: 1-7 on the north side, 8-14 on the south side.
-        int room;
-        try {
-            room = Integer.parseInt(action);
-        } catch (NumberFormatException e) {
-            room = 0;
-        }
-        if (room < 1 || room > ROOMS_PER_SIDE * 2) {
-            return "message.radiante.showcase.usage";
-        }
-        int index = (room - 1) % ROOMS_PER_SIDE;
-        boolean south = room > ROOMS_PER_SIDE;
-        run(server, level, List.of(String.format(Locale.ROOT, "tp @p %d %d %d %d 0",
-            origin.getX() + FIRST + index * PITCH + 4, origin.getY(), origin.getZ(), south ? 0 : 180)));
-        return null;
-    }
-
-    /**
-     * The gallery nearest to the player. Its start is remembered by a marker entity in the world, so a gallery built
-     * in an earlier session can still be cleared or walked by room number.
-     */
-    private static BlockPos findOrigin(ServerLevel level, BlockPos near) {
-        BlockPos best = null;
-        for (Marker marker : level.getEntities(EntityTypeTest.forClass(Marker.class),
-            entity -> entity.entityTags().contains(ORIGIN_TAG))) {
-            BlockPos pos = marker.blockPosition();
-            if (best == null || pos.distSqr(near) < best.distSqr(near)) {
-                best = pos;
-            }
-        }
-        return best;
-    }
-
-    private static void say(Minecraft minecraft, String key) {
-        if (minecraft.player != null) {
-            minecraft.player.sendSystemMessage(Component.translatable(key));
+    /** Stands the player at the entrance of a room (1 to {@link #ROOMS}) of the gallery in its own world. */
+    public static void visit(Minecraft minecraft, int room) {
+        MinecraftServer server = minecraft.getSingleplayerServer();
+        if (server != null && minecraft.player != null) {
+            visit(minecraft, server, ORIGIN, room);
         }
     }
 
-    private static void run(MinecraftServer server, ServerLevel level, List<String> commands) {
+    static void visit(Minecraft minecraft, MinecraftServer server, BlockPos origin, int room) {
+        UUID player = minecraft.player.getUUID();
+        // 1-7 are on the north side of the walkway, 8-14 on the south side.
+        BlockPos entrance = origin.offset(FIRST + (room - 1) % ROOMS_PER_SIDE * PITCH + 4, 0, 0);
+        server.execute(() -> teleport(server, server.overworld(), player, entrance, room > ROOMS_PER_SIDE ? 0 : 180));
+    }
+
+    private static void teleport(MinecraftServer server, ServerLevel level, UUID player, BlockPos to, int yaw) {
+        run(server, level, List.of(String.format(Locale.ROOT, "tp %s %d %d %d %d 0", player, to.getX(), to.getY(),
+            to.getZ(), yaw)));
+    }
+
+    static void run(MinecraftServer server, ServerLevel level, List<String> commands) {
         CommandSourceStack source = server.createCommandSourceStack().withLevel(level);
         // The output of hundreds of fills would bury the chat; a development run keeps it for checking.
         if (System.getenv("RADIANTE_DEV_SCRIPT") == null) {
@@ -170,7 +114,7 @@ public final class Showcase {
         }
     }
 
-    /** Collects the commands of the gallery; coordinates are absolute, from the player's position at build time. */
+    /** Collects the commands of the gallery; coordinates are absolute, from where it starts. */
     private static final class Builder {
 
         private final int ox;
@@ -191,55 +135,49 @@ public final class Showcase {
             return FIRST + ROOMS_PER_SIDE * PITCH;
         }
 
-        List<String> clear() {
-            this.out.add("kill @e[tag=" + TAG + "]");
-            cmd("kill @e[tag=%s,x=%d,y=%d,z=%d,distance=..2]", ORIGIN_TAG, this.ox, this.oy, this.oz);
-            for (int x = this.ox - 2; x <= this.ox + length() + 1; x += 8) {
-                int x2 = Math.min(x + 7, this.ox + length() + 1);
-                cmd("fill %d %d %d %d %d %d air", x, this.oy - 4, this.oz - 14, x2, this.oy + 9, this.oz + 14);
-            }
-            return this.out;
+        /** All the gallery covers: from the bottom of the pool to the air over the tower. */
+        BoundingBox box() {
+            return new BoundingBox(this.ox - 2, this.oy - 4, this.oz - 14, this.ox + length() + 1, this.oy + 10,
+                this.oz + 14);
         }
 
         List<String> build() {
-            clear();
-            cmd("summon marker %d.5 %d %d.5 {Tags:[\"%s\"]}", this.ox, this.oy, this.oz, ORIGIN_TAG);
             // Ground and walkway.
             for (int x = this.ox - 2; x <= this.ox + length() + 1; x += 16) {
                 int x2 = Math.min(x + 15, this.ox + length() + 1);
-                cmd("fill %d %d %d %d %d %d %s", x, this.oy - 1, this.oz - 14, x2, this.oy - 1, this.oz + 14, FLOOR);
-                cmd("fill %d %d %d %d %d %d %s", x, this.oy - 1, this.oz - 3, x2, this.oy - 1, this.oz + 3, WALK);
-                cmd("fill %d %d %d %d %d %d %s", x, this.oy - 1, this.oz - 3, x2, this.oy - 1, this.oz - 3, TRIM);
-                cmd("fill %d %d %d %d %d %d %s", x, this.oy - 1, this.oz + 3, x2, this.oy - 1, this.oz + 3, TRIM);
+                cmd("fill %d %d %d %d %d %d %s strict", x, this.oy - 1, this.oz - 14, x2, this.oy - 1, this.oz + 14, FLOOR);
+                cmd("fill %d %d %d %d %d %d %s strict", x, this.oy - 1, this.oz - 3, x2, this.oy - 1, this.oz + 3, WALK);
+                cmd("fill %d %d %d %d %d %d %s strict", x, this.oy - 1, this.oz - 3, x2, this.oy - 1, this.oz - 3, TRIM);
+                cmd("fill %d %d %d %d %d %d %s strict", x, this.oy - 1, this.oz + 3, x2, this.oy - 1, this.oz + 3, TRIM);
             }
 
-            room(0, false, WALL, false, "Glass", "Clear, stained,", "tinted, panes", "See through both ways");
+            room(0, false, WALL, false, "Glass", "Clear, stained,", "tinted, panes.", "Look both ways");
             glass();
-            room(0, true, WALL, false, "Light blocks", "Each one lights", "the wall behind", "Check colours");
+            room(0, true, WALL, false, "Light blocks", "Each one lights", "what is round", "it: its colour");
             lightBlocks();
-            room(1, false, "black_concrete", true, "Dark room", "Coloured lights", "Shadows of pillars", "Noise settles?");
+            room(1, false, "black_concrete", true, "Dark room", "Coloured lights,", "pillar shadows.", "Does it settle?");
             darkRoom();
-            room(1, true, WALL, false, "Water", "Depth colour,", "caustics, reflection", "Waterfall, kelp");
+            room(1, true, WALL, false, "Water", "Depth, caustics,", "reflections,", "waterfall, kelp");
             water();
-            room(2, false, "deepslate_bricks", false, "Lava and fire", "Glow on walls", "Fire, campfires", "Magma");
+            room(2, false, "deepslate_bricks", false, "Lava and fire", "Glow on walls,", "fire, campfires,", "magma");
             lava();
-            room(2, true, WALL, false, "Foliage", "Leaves, plants,", "cobweb, bars", "Cutout edges");
+            room(2, true, WALL, false, "Foliage", "Leaves, plants,", "cobweb, bars:", "clean edges?");
             foliage();
-            room(3, false, WALL, false, "Translucent", "Slime, honey, ice", "Stained rainbow", "Nether portal");
+            room(3, false, WALL, false, "Translucent", "Slime, honey,", "ice, a rainbow,", "Nether portal");
             translucent();
-            room(3, true, WALL, false, "Entities", "Mobs, armour,", "item frames", "Shadows + motion");
+            room(3, true, WALL, false, "Entities", "Mobs, armour,", "fur and wool:", "their shadows");
             entities();
-            room(4, false, "black_concrete", true, "Entity lights", "Dropped glowing", "items, end crystal", "Glow item frame");
+            room(4, false, "black_concrete", true, "Entity lights", "Glowing items,", "end crystal,", "item frames");
             entityLights();
-            room(4, true, WALL, false, "Block entities", "Chest, bed, banner", "Signs, skull, bell", "End portal");
+            room(4, true, WALL, false, "Block entities", "Chest, bed, bell,", "signs, skull,", "End portal");
             blockEntities();
-            room(5, false, WALL, false, "Shapes", "Stairs, slabs,", "fences, walls", "Sun shadows");
+            room(5, false, WALL, false, "Shapes", "Stairs, slabs,", "fences, walls:", "sun shadows");
             shapes();
-            room(5, true, WALL, false, "Materials", "Metals, gems,", "polished stone", "PBR packs show here");
+            room(5, true, WALL, false, "Materials", "Metals, gems,", "polished stone.", "PBR shows here");
             materials();
-            room(6, false, WALL, false, "Smoke and rain", "Campfire smoke", "/weather rain", "Wet ground");
+            room(6, false, WALL, false, "Smoke and rain", "Campfire smoke.", "/weather rain", "for wet ground");
             particles();
-            room(6, true, WALL, false, "Sky and fog", "Climb the tower", "/time set 0..24000", "Sun, moon, haze");
+            room(6, true, WALL, false, "Sky and fog", "Climb the tower.", "/time set noon", "or midnight");
             vista();
             return this.out;
         }
@@ -263,17 +201,17 @@ public final class Showcase {
         }
 
         private void set(int lx, int ly, int lz, String block) {
-            cmd("setblock %d %d %d %s", x(lx), y(ly), z(lz), block);
+            cmd("setblock %d %d %d %s strict", x(lx), y(ly), z(lz), block);
         }
 
         private void fill(int lx1, int ly1, int lz1, int lx2, int ly2, int lz2, String block) {
-            cmd("fill %d %d %d %d %d %d %s", x(lx1), y(ly1), z(lz1), x(lx2), y(ly2), z(lz2), block);
+            cmd("fill %d %d %d %d %d %d %s strict", x(lx1), y(ly1), z(lz1), x(lx2), y(ly2), z(lz2), block);
         }
 
         private void summon(String entity, double lx, double ly, double lz, String nbt) {
             double wz = this.south ? this.oz + 4 + lz + 0.5 : this.oz - 4 - lz + 0.5;
-            String tagged = nbt.isEmpty() ? "{Tags:[\"" + TAG + "\"]}"
-                : "{Tags:[\"" + TAG + "\"]," + nbt.substring(1);
+            String tagged = nbt.isEmpty() ? "{Tags:[\"" + ShowcaseGround.TAG + "\"]}"
+                : "{Tags:[\"" + ShowcaseGround.TAG + "\"]," + nbt.substring(1);
             cmd("summon %s %.2f %.2f %.2f %s", entity, this.bx + lx + 0.5, (double) this.oy + ly, wz, tagged);
         }
 
@@ -299,10 +237,11 @@ public final class Showcase {
             } else {
                 fill(0, 5, 0, 8, 5, 8, "air");
             }
+            // Beside the entrance, turned to whoever stands in the middle of the walkway: the way in and the view stay free.
             int signZ = this.south ? this.oz + 2 : this.oz - 2;
-            cmd("setblock %d %d %d %s", x(4), this.oy, signZ, "quartz_pillar");
-            cmd("setblock %d %d %d oak_sign[rotation=%d]{front_text:{messages:[\"%s\",\"%s\",\"%s\",\"%s\"]}}",
-                x(4), this.oy + 1, signZ, this.south ? 8 : 0, (index + 1 + (southSide ? ROOMS_PER_SIDE : 0)) + ". " + title,
+            cmd("setblock %d %d %d %s strict", x(0), this.oy, signZ, "quartz_pillar");
+            cmd("setblock %d %d %d oak_sign[rotation=%d]{front_text:{messages:[\"%s\",\"%s\",\"%s\",\"%s\"]}} strict",
+                x(0), this.oy + 1, signZ, this.south ? 10 : 14, (index + 1 + (southSide ? ROOMS_PER_SIDE : 0)) + ". " + title,
                 lines[0], lines[1], lines[2]);
         }
 
@@ -330,22 +269,33 @@ public final class Showcase {
             String[] lights = {"torch", "lantern", "soul_lantern", "glowstone", "sea_lantern", "shroomlight",
                 "redstone_lamp[lit=true]", "ochre_froglight", "verdant_froglight", "pearlescent_froglight",
                 "end_rod", "jack_o_lantern[facing=" + front() + "]", "magma_block", "crying_obsidian",
-                "copper_bulb[lit=true]", "soul_torch", "candle[candles=4,lit=true]", "amethyst_cluster"};
+                "copper_bulb[lit=true]", "soul_torch", "candle[candles=4,lit=true]", "amethyst_cluster",
+                "copper_torch", "copper_lantern", "waxed_oxidized_copper_bulb[lit=true]", "redstone_torch",
+                "respawn_anchor[charges=4]", "lava_cauldron", "enchanting_table", "ender_chest[facing=" + front() + "]",
+                "brewing_stand"};
             for (int i = 0; i < lights.length; i++) {
                 int lx = i % 9;
-                int lz = 3 + (i / 9) * 3;
-                set(lx, 0, lz, "polished_andesite");
-                set(lx, 1, lz, lights[i]);
+                // Three rows, each a step higher than the one before it, to be seen over it.
+                int row = i / 9;
+                int lz = 2 + row * 2;
+                fill(lx, 0, lz, lx, row, lz, "polished_andesite");
+                if (lights[i].startsWith("redstone_lamp")) {
+                    // It stays lit over a block of redstone; over any other it goes out at the first change beside it.
+                    set(lx, row, lz, "redstone_block");
+                }
+                set(lx, row + 1, lz, lights[i]);
             }
-            fill(0, 0, 8, 8, 3, 8, "white_concrete");
+            fill(0, 0, 8, 8, 4, 8, "white_concrete");
         }
 
         private void darkRoom() {
             set(1, 0, 7, "ochre_froglight");
             set(7, 0, 7, "verdant_froglight");
             set(4, 3, 4, "pearlescent_froglight");
+            set(1, -1, 2, "redstone_block");
             set(1, 0, 2, "redstone_lamp[lit=true]");
-            set(7, 2, 2, "soul_lantern[hanging=false]");
+            fill(7, 0, 2, 7, 1, 2, "quartz_pillar");
+            set(7, 2, 2, "soul_lantern");
             for (int[] p : new int[][] {{3, 5}, {5, 5}, {3, 3}, {5, 3}}) {
                 fill(p[0], 0, p[1], p[0], 2, p[1], "quartz_pillar");
             }
@@ -361,8 +311,9 @@ public final class Showcase {
             set(3, -1, 5, "kelp");
             set(5, -3, 3, "seagrass");
             set(5, 0, 5, "lily_pad");
-            // A waterfall down the back wall.
-            fill(3, 0, 8, 5, 3, 8, "stone_bricks");
+            // A waterfall down the back wall. A block on each side of the spring sends all of it forward, into the pool:
+            // it would spread along the wall otherwise, and over the rim to the walkway.
+            fill(3, 0, 8, 5, 4, 8, "stone_bricks");
             set(4, 4, 8, "water");
             fill(0, -1, 0, 8, -1, 0, "smooth_stone");
         }
@@ -420,15 +371,15 @@ public final class Showcase {
 
         private void entities() {
             fill(0, -1, 0, 8, -1, 8, "grass_block");
-            String still = "{NoAI:1b,PersistenceRequired:1b,Silent:1b}";
+            String still = "{NoAI:1b,PersistenceRequired:1b,Silent:1b,Invulnerable:1b}";
             summon("cow", 1, 0, 6, still);
             summon("sheep", 3, 0, 6, still);
             summon("villager", 5, 0, 6, still);
             summon("iron_golem", 7, 0, 6, still);
-            summon("creeper", 1, 0, 3, "{NoAI:1b,PersistenceRequired:1b,Silent:1b,powered:1b}");
+            summon("creeper", 1, 0, 3, "{NoAI:1b,PersistenceRequired:1b,Silent:1b,Invulnerable:1b,powered:1b}");
             summon("husk", 3, 0, 3, still);
             summon("enderman", 5, 0, 3, still);
-            summon("armor_stand", 7, 0, 3, "{ShowArms:1b,equipment:{head:{id:\"minecraft:diamond_helmet\"},"
+            summon("armor_stand", 7, 0, 3, "{ShowArms:1b,Invulnerable:1b,equipment:{head:{id:\"minecraft:diamond_helmet\"},"
                 + "chest:{id:\"minecraft:golden_chestplate\"},legs:{id:\"minecraft:iron_leggings\"},"
                 + "feet:{id:\"minecraft:netherite_boots\"},mainhand:{id:\"minecraft:diamond_sword\"}}}");
             summon("allay", 4, 2, 5, still);
@@ -444,10 +395,15 @@ public final class Showcase {
             set(4, 0, 4, "bedrock");
             summon("end_crystal", 4, 1, 4, "{ShowBottom:0b}");
             fill(0, 0, 8, 8, 3, 8, "smooth_quartz");
-            cmd("summon glow_item_frame %d %d %d {Tags:[\"%s\"],Facing:%d,Item:{id:\"minecraft:shroomlight\",count:1}}",
-                x(1), y(1), z(7), TAG, this.south ? 2 : 3);
-            cmd("summon item_frame %d %d %d {Tags:[\"%s\"],Facing:%d,Item:{id:\"minecraft:glowstone\",count:1}}",
-                x(7), y(1), z(7), TAG, this.south ? 2 : 3);
+            frame("glow_item_frame", 1, "shroomlight");
+            frame("item_frame", 7, "glowstone");
+        }
+
+        /** A frame on the back wall. It wants to be told where it stands and what it hangs at, or it is refused. */
+        private void frame(String entity, int lx, String item) {
+            cmd("summon %1$s %2$d %3$d %4$d {Pos:[%2$d.5d,%3$d.5d,%4$d.5d],block_pos:[I;%2$d,%3$d,%4$d],"
+                + "Tags:[\"%5$s\"],Facing:%6$d,Item:{id:\"minecraft:%7$s\",count:1}}", entity, x(lx), y(1), z(7),
+                ShowcaseGround.TAG, this.south ? 2 : 3, item);
         }
 
         private void blockEntities() {
@@ -465,14 +421,19 @@ public final class Showcase {
             set(7, 0, 7, "decorated_pot");
             set(8, 0, 7, "red_banner[rotation=" + (this.south ? 8 : 0) + "]");
             cmd("setblock %d %d %d oak_sign[rotation=%d]{front_text:{has_glowing_text:1b,color:\"yellow\","
-                + "messages:[\"Glowing text\",\"0123456789\",\"AaBbCc\",\"\"]}}", x(1), y(0), z(4), this.south ? 8 : 0);
+                + "messages:[\"Glowing text\",\"0123456789\",\"AaBbCc\",\"\"]}} strict", x(1), y(0), z(4), this.south ? 8 : 0);
             cmd("setblock %d %d %d birch_sign[rotation=%d]{front_text:{messages:[\"Plain text\",\"0123456789\","
-                + "\"AaBbCc\",\"\"]}}", x(3), y(0), z(4), this.south ? 8 : 0);
+                + "\"AaBbCc\",\"\"]}} strict", x(3), y(0), z(4), this.south ? 8 : 0);
             // End portal and gateway blocks, framed.
             fill(5, -1, 3, 7, -1, 5, "end_stone_bricks");
+            // Behind glass, or a step into the room ends in the End.
             set(6, -1, 4, "end_portal");
-            set(8, 1, 3, "end_gateway");
+            set(6, 0, 4, "glass");
             set(8, 0, 3, "end_stone_bricks");
+            set(7, 1, 3, "glass");
+            fill(8, 1, 2, 8, 1, 4, "glass");
+            set(8, 1, 3, "end_gateway");
+            set(8, 2, 3, "glass");
             // A beacon with its beam.
             fill(0, -2, 0, 2, -2, 2, "iron_block");
             set(1, -1, 1, "beacon");

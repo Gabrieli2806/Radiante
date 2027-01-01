@@ -154,7 +154,9 @@ FluxLight fluxLight(FluxSurface s, vec2 xi, uint turn) {
         if (!fluxReaches(cell, level)) { continue; }
         uint key = fluxKey(cell);
         uint index = fluxIndex(cell, way, level);
-        fluxAsk(index, key, s.position, axis, cell, level, turn);
+        // Not of the back of a solid block's face, which a ray meets that slipped in at an edge: the cell before it is inside the
+        // block, where nothing hides the lamp walled in beside it, and that light was lent to the face next to it outside (#105).
+        if (!s.behind || s.mode != ALPHA_MODE_OPAQUE) { fluxAsk(index, key, s.position, axis, cell, level, turn); }
         FluxLight here = fluxLoad(index, key);
         // One beside it, as often as it is near, where there is a face that is as well known.
         vec3 aside = (axis.x != 0.0 ? vec3(0.0, xi - 0.5) : axis.y != 0.0 ? vec3(xi.x - 0.5, 0.0, xi.y - 0.5) : vec3(xi - 0.5, 0.0)) *

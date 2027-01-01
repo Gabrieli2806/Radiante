@@ -1,8 +1,8 @@
-// The start of every compute shader of Flux's frame (configs.json, "ray_query").
+// The start of every compute shader that traces or shades in Radiante Flux.
 //
 // Some GPUs have ray queries and no ray tracing pipelines, so the frame is made of compute shaders that trace for
-// themselves. They are many and small on purpose. The whole of world.rgen in one shader came to 180 000 instructions, and
-// Adreno's compiler (Snapdragon 8 Elite) could not take it: a loop of eight steps counted to thousands. A path tracer
+// themselves. They are many and small on purpose. A path tracer in one shader came to 180 000 instructions, and
+// Adreno's compiler (Snapdragon 8 Elite) could not take it: a loop of eight steps counted to thousands. One
 // of 30 000 written for it came out right and took 320 ms a frame at 840x360: it used every register there is and spilled
 // the rest to memory, thousands of times a pixel. The same work in passes that leave each other what they found in images
 // needs a third of the registers, spills nothing but the ray query itself, and takes a twentieth of the time.
@@ -12,20 +12,16 @@
 #extension GL_EXT_nonuniform_qualifier : require
 #extension GL_EXT_buffer_reference2 : require
 #extension GL_EXT_buffer_reference_uvec2 : require
-#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
 #extension GL_EXT_control_flow_attributes : require
 #extension GL_EXT_ray_query : require
 
-#define PT_RAY_QUERY 1
 #define RADIANTE_LINEAR_TEXTURES 1
-#define USE_SHARC 0
-#define SHARC_UPDATE 0
-#define SHARC_QUERY 0
 
 layout(set = 3, binding = 0, rgba16f) uniform image2D outputImage;
 // The launch grid is the dispatch's: a pixel each.
 #define gl_LaunchIDEXT gl_GlobalInvocationID
-#define gl_LaunchSizeEXT uvec3(uvec2(imageSize(outputImage)), 1u)
+ivec2 fluxSize(); // flux_common.glsl
+#define gl_LaunchSizeEXT uvec3(uvec2(fluxSize()), 1u)
 
 #ifndef FLUX_GROUP_SIZE
 #    define FLUX_GROUP_SIZE 8

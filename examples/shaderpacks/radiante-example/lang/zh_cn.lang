@@ -19,3 +19,8 @@ example.desc.transmission=穿过树叶的阳光有多少。无需重新编译即
 example.desc.grade_strength=调色应用的程度。无需重新编译即可生效。
 example.desc.bloom=来自 Radiante 泛光金字塔的明亮物体周围的光晕。数值越高光晕越强。无需重新编译即可生效。
 example.desc.lens=明亮光源经画面中心镜像形成的光斑，以及靠近边缘的色散。无需重新编译即可生效。
+
+render_pipeline.module.ray_tracing.attribute.example_cloud_streets=云街
+render_pipeline.module.ray_tracing.attribute.example_waving_grass=草浪
+example.desc.cloud_streets=低层体积云排列成一条条云街，其间是晴空。需要将云设为体积云。
+example.desc.waving_grass=风在草地上掀起波浪，树叶则更平静。需要开启风。

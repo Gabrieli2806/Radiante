@@ -2,7 +2,7 @@
 #define VPT_FLUX_CAUSTICS_GLSL
 
 // The moving net of light the waves throw on what lies under water, for a ray to the sun or moon that was just traced
-// (waterSurfaceLight in world/shadow.rahit): 1 where that met no water, or a side of it. Needs flux_trace.glsl.
+// : 1 where that met no water, or a side of it. Needs flux_trace.glsl.
 #ifndef RADIANTE_HOOK_WATER_WAVES_DEFAULT
 #    include "common/fft_water_shaped.glsl"
 #endif

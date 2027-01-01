@@ -13,7 +13,7 @@
 // The Nether: no sky to paint (radiante-pt has none there); Nether Haze thickens its fog (1 is Radiante PT's) and
 // warms it a little as it thickens.
 //
-// Included by the miss shader (the skies) and by world/world.rgen (the fogs), so only the world and sky uniforms
+// Included by the miss shader (the skies) and by the fog's passes, so only the world and sky uniforms
 // and the pack's noise image are used here.
 #include "aether/aether_noise.glsl"
 #include "aether/aether_stars.glsl"

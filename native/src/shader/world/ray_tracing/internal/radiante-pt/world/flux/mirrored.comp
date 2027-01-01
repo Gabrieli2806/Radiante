@@ -3,6 +3,19 @@
 
 // What the mirror ray met, in the light that is known of there (flux_faces.glsl); the sky is left to sky.comp, and the sun on
 // it to mirror_sun.comp, where the player has that.
+//
+// Metal it meets is a mirror too: the ray goes on from there, by the same two passes again (FLUX_MIRROR_BOUNCES), and what is
+// left of its light with it. The last one is painted in its own colour. A pass for each keeps one ray query to a shader, and one
+// where no mirror faces another costs next to nothing.
+#ifndef FLUX_MIRROR_BOUNCES
+#    define FLUX_MIRROR_BOUNCES 0
+#endif
+#ifndef FLUX_AGAIN
+#    define FLUX_AGAIN 0
+#endif
+#ifndef FLUX_GOES_ON
+#    define FLUX_GOES_ON FLUX_MIRROR_BOUNCES > 0
+#endif
 #include "world/flux/flux_pass.glsl"
 #include "world/flux/flux_surface.glsl"
 #include "world/flux/flux_light.glsl"
@@ -11,10 +24,11 @@
 
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 size = imageSize(outputImage);
+    ivec2 size = fluxSize();
     if (any(greaterThanEqual(pixel, size))) { return; }
     uvec4 view = imageLoad(fluxStateImage, ivec3(pixel, FLUX_VIEW));
-    if ((view.w & FLUX_MIRRORS) == 0u) { return; }
+    if ((view.w & (FLUX_AGAIN != 0 ? FLUX_MIRROR_AGAIN : FLUX_MIRRORS)) == 0u) { return; }
+    view.w &= ~FLUX_MIRROR_AGAIN;
     uvec4 record = imageLoad(fluxStateImage, ivec3(pixel, FLUX_HIT));
     if (record.x == 0u) {
         view.w |= FLUX_MIRROR_SKY;
@@ -29,31 +43,53 @@ void main() {
     float wide = 0.0;
     bool looked = true;
     bool lamps = true;
-    if ((view.w & FLUX_SEEN) != 0u && (view.w >> FLUX_PASSES_SHIFT) == 0u) {
+    vec4 weight = imageLoad(fluxLightImage, ivec3(pixel, FLUX_WEIGHT));
+    float before = FLUX_AGAIN != 0 ? weight.a : 0.0;
+    if (FLUX_AGAIN == 0 && (view.w & FLUX_SEEN) != 0u && (view.w >> FLUX_PASSES_SHIFT) == 0u) {
         float rough = unpackUnorm4x8(imageLoad(fluxStateImage, ivec3(pixel, FLUX_MATERIAL)).z).y;
         wide = 2.0 * rough * rough * hit.t;
         looked = rough < FLUX_SEEN_UNTIL;
         // What it gets of a lamp near it lamps.comp has worked out already.
         lamps = worldUBO.blockLightSampling == 0u || !fluxLampShines(rough);
     }
-    FluxSurface s = fluxPlaceSurface(hit, direction, (unpackHalf2x16(view.y).x + hit.t) * fluxConeSpread(vec2(size)) + wide);
+    FluxSurface s = fluxPlaceSurface(hit, direction, (unpackHalf2x16(view.y).x + before + hit.t) * fluxConeSpread(vec2(size)) + wide);
     if (!lamps) {
         vec3 from = uintBitsToFloat(imageLoad(fluxStateImage, ivec3(pixel, FLUX_MIRROR)).xyz);
         lamps = !FLUX_LAMP_REACHES(from, s.position);
     }
-    vec3 weight = imageLoad(fluxLightImage, ivec3(pixel, FLUX_WEIGHT)).rgb;
     vec4 shown = imageLoad(fluxLightImage, ivec3(pixel, FLUX_SHOWN));
     vec3 light;
+#if FLUX_AGAIN || FLUX_GOES_ON
+    // How far off what is seen is, all the way there: by that the upscaler moves it (guides.comp).
+    record.x = floatBitsToUint(before + hit.t);
+    imageStore(fluxStateImage, ivec3(pixel, FLUX_HIT), record);
+#endif
+#if FLUX_GOES_ON
+    if (s.mat.metallic > 0.5 && !fluxSheen(s) && s.mat.emission <= EPS) {
+        vec3 leaning;
+        vec3 on = fluxReflected(s, direction, fluxNoise(pixel, 25u), leaning);
+        if (s.mat.roughness <= VPT_MIRROR_MAX_ROUGHNESS) { on = reflect(direction, s.face); }
+        weight.rgb *= reflectionAlbedoGuide(s.mat.f0, s.mat.roughness, abs(dot(direction, s.normal)));
+        view.w |= FLUX_MIRROR_AGAIN;
+        imageStore(fluxStateImage, ivec3(pixel, FLUX_VIEW), view);
+        imageStore(fluxStateImage, ivec3(pixel, FLUX_MIRROR), uvec4(floatBitsToUint(s.position + s.face * 0.002), fluxPackNormal(on)));
+        imageStore(fluxLightImage, ivec3(pixel, FLUX_WEIGHT), vec4(weight.rgb, before + hit.t));
+        return;
+    }
+#endif
+#if FLUX_AGAIN
+    imageStore(fluxStateImage, ivec3(pixel, FLUX_VIEW), view);
+#endif
 #if FLUX_SHARP_REFLECTIONS
     FluxLight known = fluxLight(s, fluxNoise(pixel, 21u), fluxTurn());
     light = s.mat.albedo * known.soft;
     // Where it is and what the sun gives there, for the ray that finds what stands in it.
     // In place of the mirror ray, which is done with; the view's own is still needed where it goes on to the sky.
     imageStore(fluxStateImage, ivec3(pixel, FLUX_MIRROR), uvec4(floatBitsToUint(s.position + s.face * 0.002), 0u));
-    imageStore(fluxLightImage, ivec3(pixel, FLUX_WEIGHT), vec4(weight * fluxSunSentBack(s, -direction, g_sunDirection, g_sunLight), 0.0));
+    imageStore(fluxLightImage, ivec3(pixel, FLUX_WEIGHT), vec4(weight.rgb * fluxSunSentBack(s, -direction, g_sunDirection, g_sunLight), 0.0));
 #else
     light = fluxSentBack(s, direction, fluxNoise(pixel, 21u), fluxTurn());
 #endif
-    shown.rgb += weight * (light + (lamps ? fluxGlow(s, looked) : vec3(0.0)));
+    shown.rgb += weight.rgb * (light + (lamps ? fluxGlow(s, looked) : vec3(0.0)));
     imageStore(fluxLightImage, ivec3(pixel, FLUX_SHOWN), shown);
 }

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cctype>
 #include <fstream>
+#include <iterator>
 #include <functional>
 #include <initializer_list>
 #include <mutex>
@@ -644,19 +645,15 @@ void passesRun(const json &commands, std::unordered_set<std::string> &names) {
     }
 }
 
-// What a pack lists under "ray_query" is Radiante Flux's frame, the only one a phone can draw: the passes it
-// has there, their textures, and the script that runs them in place of the one for ray tracing pipelines. Of the other
-// passes those the script names stay, and those drawn after the upscaler. Anywhere else it is left out unread.
-// Returns whether that is what was read.
-bool takeRayQueryFrame(json &config, bool here) {
+// What a pack lists under "ray_query" is a frame of its own for Radiante Flux, from when there was a second ray tracer
+// that drew the passes outside it: the passes it has there, their textures, and the script that runs them in place of
+// the other. Of the other passes those the script names stay, and those drawn after the upscaler. A new pack lists its
+// passes at the top, as radiante-pt does.
+void takeRayQueryFrame(json &config) {
     const auto found = config.find(Loader::KEY_RAY_QUERY);
-    if (found == config.end()) {
-        if (here && gpu::Device::mobile()) fail("the shader pack has no passes for Radiante Flux (ray_query)");
-        return false;
-    }
+    if (found == config.end()) return;
     const json frame = std::move(*found);
     config.erase(found);
-    if (!here) return false;
     if (!frame.is_object()) fail("root.ray_query must be an object");
 
     std::unordered_set<std::string> run;
@@ -671,10 +668,9 @@ bool takeRayQueryFrame(json &config, bool here) {
     for (const json &pass : requireArray(frame, Loader::KEY_PASSES, "root.ray_query")) passes.push_back(pass);
     config[Loader::KEY_PASSES] = std::move(passes);
     config[Loader::KEY_EXECUTION] = script;
-    config.erase(Loader::KEY_SHARC);
 
     json &textures = config[Loader::KEY_TEXTURES];
-    // The images only the path tracer's passes use stay bound, as small as an image can be.
+    // The images only the passes left out use stay bound, as small as an image can be.
     std::unordered_set<std::string> used;
     for (const json &pass : config[Loader::KEY_PASSES]) {
         for (const std::string_view side : {Loader::KEY_INPUTS, Loader::KEY_OUTPUTS}) {
@@ -709,10 +705,9 @@ bool takeRayQueryFrame(json &config, bool here) {
     json &buffers = config[Loader::KEY_BUFFERS];
     if (!buffers.is_array()) buffers = json::array();
     for (const json &buffer : frame.value(Loader::KEY_BUFFERS, json::array())) buffers.push_back(buffer);
-    return true;
 }
 
-PackConfig parseConfigFile(const fs::path &root, const std::string &language, bool flux) {
+PackConfig parseConfigFile(const fs::path &root, const std::string &language) {
     const fs::path configPath = root / "configs.json";
     if (!fs::exists(configPath)) fail("missing shader config: " + configPath.string());
     std::ifstream stream(configPath);
@@ -720,15 +715,13 @@ PackConfig parseConfigFile(const fs::path &root, const std::string &language, bo
     json config;
     stream >> config;
     if (!config.is_object()) fail("shader config root must be an object");
-    flux = takeRayQueryFrame(config, flux);
+    takeRayQueryFrame(config);
 
     PackConfig pack;
-    pack.flux = flux;
     pack.rootPath = root;
     pack.requiresEmission = optionalBool(config, Loader::KEY_REQUIRES_EMISSION, false, "root");
     pack.includeDirectories = {(Renderer::folderPath / "shaders/include").string(), root.string()};
     pack.translations = loadLanguage(root, language);
-    const HitShadersByGroup hitShaders = findHitShaders(root);
 
     pack.attributes = parseList<Loader::AttributeConfig>(config, Loader::KEY_ATTRIBUTES, parseAttribute);
     assignRuntimeSlots(pack.attributes);
@@ -741,21 +734,8 @@ PackConfig parseConfigFile(const fs::path &root, const std::string &language, bo
     if (passes == nullptr || !passes->is_array() || passes->empty()) fail("root.passes must be a non-empty array");
     pack.passes = parseList<Loader::PassConfig>(config, Loader::KEY_PASSES,
                                                 [&](const json &pass, const std::string &context) {
-                                                    return parsePass(pass, root, hitShaders, context);
+                                                    return parsePass(pass, root, context);
                                                 });
-
-    if (const json *sharc = field(config, Loader::KEY_SHARC)) {
-        const std::string context = at("root", Loader::KEY_SHARC);
-        if (!sharc->is_object()) fail(context + " must be an object");
-        Loader::SharcConfig settings;
-        settings.updatePassName = requireString(*sharc, Loader::KEY_UPDATE_PASS, context);
-        settings.resolveCompShaderPath = requireFile(*sharc, Loader::KEY_RESOLVE_COMP, root, context);
-        const bool updatesRayTracingPass = std::any_of(pack.passes.begin(), pack.passes.end(), [&](const auto &pass) {
-            return pass.type == Loader::PassConfig::Type::RayTracing && pass.rayTracing.name == settings.updatePassName;
-        });
-        if (!updatesRayTracingPass) fail(at(context, Loader::KEY_UPDATE_PASS) + " must reference a ray_tracing pass");
-        pack.sharc = std::move(settings);
-    }
 
     if (const json *execution = field(config, Loader::KEY_EXECUTION)) {
         if (!execution->is_object()) fail(at("root", Loader::KEY_EXECUTION) + " must be an object");
@@ -836,7 +816,7 @@ PackConfig parseConfigFile(const fs::path &root, const std::string &language, bo
         const auto [existing, inserted] = bindingOwners.emplace(binding, owner);
         if (!inserted) {
             fail("duplicate runtime binding " + std::to_string(binding) + ": " + existing->second + " and " + owner +
-                 " (a pack that extends Radiante PT puts its own textures and buffers on 64 to 119)");
+                 " (a pack that extends radiante-pt puts its own textures and buffers on 64 to 119)");
         }
     };
     for (const auto &texture : pack.textures) {
@@ -861,6 +841,26 @@ PackConfig parseConfigFile(const fs::path &root, const std::string &language, bo
     }
 
     return pack;
+}
+
+std::string contentOf(const fs::path &file) {
+    std::ifstream stream(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+}
+
+// The passes of the ray tracing stage are compute shaders, and the files they include; the post stage's, drawn over the whole
+// picture, are fragment shaders.
+bool ownShadersAskForImageSizes(const fs::path &pack, const fs::path &builtIn) {
+    std::error_code error;
+    const fs::recursive_directory_iterator end;
+    for (fs::recursive_directory_iterator at(pack, error); !error && at != end; at.increment(error)) {
+        const auto extension = at->path().extension();
+        if (extension != ".comp" && extension != ".glsl") continue;
+        const std::string own = contentOf(at->path());
+        if (own.find("imageSize(") == std::string::npos) continue;
+        if (own != contentOf(builtIn / at->path().lexically_relative(pack))) return true;
+    }
+    return false;
 }
 
 } // namespace
@@ -919,7 +919,11 @@ ShaderPackLoader::LoadResult ShaderPackLoader::load(const fs::path &path,
             return false;
         }
         try {
-            result.shaderPack = parseConfigFile(stageIfExtending(root, packPath), language, options.flux);
+            result.shaderPack = parseConfigFile(stageIfExtending(root, packPath), language);
+            if (packPath != fallbackPath) {
+                result.shaderPack.asksForImageSizes =
+                    ownShadersAskForImageSizes(root, packRoot(fallbackPath, error, options.tempFolder));
+            }
         } catch (const std::exception &exception) {
             result.error = exception.what();
             return false;
@@ -950,11 +954,10 @@ void ShaderPackLoader::addResourceDefinitions(const ShaderPack &pack,
     };
     definitions.try_emplace("RADIANTE_PACK_SET_RAY_TRACING", "5");
     definitions.try_emplace("RADIANTE_PACK_SET_POST", "4");
-    if (pack.flux) {
-        definitions.try_emplace("RADIANTE_FLUX", "1");
-        // A phone's GPU has no 64 bit floats in shaders: Flux's take what they need of the world's uniforms in 32.
-        definitions.try_emplace("RADIANTE_NO_FLOAT64", "1");
-    }
+    // Packs tested for Radiante Flux while there was another ray tracer beside it.
+    definitions.try_emplace("RADIANTE_FLUX", "1");
+    // A phone's GPU has no 64 bit floats in shaders: they take what they need of the world's uniforms in 32.
+    definitions.try_emplace("RADIANTE_NO_FLOAT64", "1");
     // What this Radiante offers, for a pack that uses a feature only where it is there ("glass_frost?").
     for (const std::string_view feature : kShaderPackFeatures) {
         definitions.try_emplace(macro("RADIANTE_FEATURE_", std::string(feature)), "1");

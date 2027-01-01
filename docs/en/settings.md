@@ -25,6 +25,9 @@ Open them with `F6` in a world, or from Options → Video Settings → Radiante 
   again), the right one the live picture's shader pack, which stays chosen. Drag the divider, move it with the mouse
   wheel or Left / Right (Home / End for the edges), the split-frame icon at the top centres it, and holding **Space**
   shows the left side on the whole screen. **Esc** or the arrow icon returns.
+
+  ![Before / After: the left half is Minecraft without Radiante, the right half is ray traced](../images/ui/before-after.png)
+
 - **Search** finds a setting in any section, the advanced ones too: by name, or by its description when no name
   has the words. Capitals and accents do not matter.
 - **Advanced** (bottom) shows the fine-tuning controls of each section in folding groups, and adds the Debug section.
@@ -44,16 +47,17 @@ Each section starts with the few settings most players want, then groups under h
 |---|---|
 | [Quality](settings/quality-and-upscaling.md) | Ray tracing on/off, quality level, automatic setup, upscaler, resolution, frame generation, Reflex |
 | [Image](settings/image.md) | Picture style, tone mapping, exposure, sharpness, HDR, motion blur, depth of field |
-| [Lighting](settings/lighting.md) | Brightness, translucency, block light sampling, ReSTIR, held light, entity light reach |
+| [Lighting](settings/lighting.md) | Brightness, translucency, block light sampling, held light, entity light reach |
 | [Sky & Water](settings/sky-fog-water.md) | Atmosphere, sun path, stars, clouds, fog, water |
 | [Extras](settings/extras.md) | What Radiante adds beyond ray tracing: wet ground, puddles, snow, wind, biome ambiance, water foam and ripples, seamless glass, held light |
-| [Performance](settings/performance.md) | Light bounces, reflections, cache, parallax, chunk building |
+| [Performance](settings/performance.md) | Mirrors, parallax, texture detail, chunk building |
 | [Other and Debug](settings/other-and-debug.md) | Block outline, other mods' overlays; debug views and logs (Advanced) |
-| *A shader pack's name* | That pack's own settings, when one other than Radiante PT is in use |
+| [Advanced reference](settings/advanced-reference.md) | The fine-tuning settings that only show with **Advanced** on, with ranges and defaults |
+| *A shader pack's name* | That pack's own settings, when one other than Radiante Flux is in use |
 | Addons | Options of mods built on Radiante ([API](api.md#radianteaddons)) |
 
 A setting only shows when the pipeline, GPU or shader pack supports it: DLSS Mode only with DLSS, Reflex only on
-NVIDIA, frame generation not with HDR. If something here is missing from your screen, that is why.
+NVIDIA. If something here is missing from your screen, that is why.
 
 ## Presets
 
@@ -74,22 +78,24 @@ are. It says which shader pack it was made with when that is not the one in use.
 
 ![The Shader Packs screen](../images/ui/shader-packs.png)
 
-**Shader Packs**, beside Presets, chooses the path tracer:
+**Shader Packs**, beside Presets, chooses how the world is drawn:
 
-- **Radiante PT** (default): the Bedrock RTX look.
+- **Radiante Flux** (default): the Bedrock RTX look.
 - **Pixelated Lighting** (built in): shadows and reflections in the texture's pixels.
 - Packs you add: drop the `.zip` on this screen, or put it in `radiante/shaderpacks/` (**Open Folder**), as a `.zip` or a folder. This is Radiante's own
   folder, not the `shaderpacks/` folder Iris and OptiFine use.
 
-Radiante stays off while Sodium is installed, and so with Iris, which needs it:
-a notice says so when the game opens. Remove Sodium and restart to use Radiante.
+Radiante stays off while Sodium is installed, and so with Iris, which needs it: see the [questions](faq.md#can-i-use-it-with-sodium-iris-or-optifine).
 
-Select a pack and press **Use**. If it fails to load or compile, Radiante goes back to Radiante PT and shows the
-error (**Copy Error** for the pack's author). Each pack keeps its own settings, and a pack other than Radiante PT
+Select a pack and press **Use**. If it fails to load or compile, Radiante goes back to Radiante Flux and shows the
+error (**Copy Error** for the pack's author). Each pack keeps its own settings, and a pack other than Radiante Flux
 adds a section named after it, with its presets and settings. **Settings**, on the pack in use, opens
 it.
 
-<!-- Screenshot pending: the Shader Packs screen and a pack's settings page -->
+A pack made for Radiante PT, the ray tracer Radiante had up to 1.5.0, says so on this screen: if only part of it was, the rest is
+still drawn; if all of it was, it cannot be used.
+
+![A shader pack's own section in the settings: Aether's](../images/ui/pack-settings.png)
 
 Making your own: [Making a shader pack](shader-packs.md).
 

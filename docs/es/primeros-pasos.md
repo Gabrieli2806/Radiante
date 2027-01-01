@@ -17,15 +17,15 @@ Java de 32 bits no están soportados: ahí el juego arranca con el renderizador 
 
 ### GPU
 
-Hace falta trazado de rayos en Vulkan (`VK_KHR_ray_tracing_pipeline` y `VK_KHR_acceleration_structure`). No hay modo
+Hace falta trazado de rayos en Vulkan (`VK_KHR_ray_query` y `VK_KHR_acceleration_structure`). No hay modo
 por software.
 
 | | NVIDIA | AMD | Intel |
 |---|---|---|---|
 | Tarjetas | RTX 20 o más nueva | RX 6000 o más nueva | Arc |
 | FSR (escalado, generación de fotogramas) | Incluido | Incluido | Incluido |
-| DLSS (escalado, Reconstrucción de Rayos, generación de fotogramas) | En los controladores NVIDIA recientes, o se descarga en el juego | — | — |
-| XeSS (solo Windows) | Si el driver pasa la comprobación de XeSS | Igual | Recomendado |
+| DLSS (escalado, Reconstrucción de Rayos, generación de fotogramas) | En los controladores NVIDIA recientes | — | — |
+| XeSS (solo Windows) | Con [un archivo que añades tú](escaladores.md#añadir-xess), si el driver pasa la comprobación de XeSS | Igual | Igual, recomendado |
 | NVIDIA Reflex | Con un driver reciente | — | — |
 
 NVIDIA es el objetivo principal: DLSS con Reconstrucción de Rayos da la imagen más limpia. AMD e Intel funcionan,
@@ -33,25 +33,11 @@ pero están menos probados.
 
 ### Android (experimental)
 
-Radiante también funciona en teléfonos que trazan rayos por hardware, con una imagen hecha para ellos. Se ha probado en un
-solo teléfono, un Galaxy Z Fold 7 (Snapdragon 8 Elite); en otro puede ir o no. Hace falta:
+![Minecraft con Radiante en un teléfono: unas colinas por la mañana](../images/android/hills-morning.webp)
 
-- Un teléfono cuyo driver de Vulkan tenga ray queries (`VK_KHR_ray_query`): en general, Snapdragon 8 Gen 2, Dimensity 9200
-  o Exynos 2200, o más nuevo.
-- Un launcher que ejecute esta versión de Minecraft con Java 25 y el driver de Vulkan del propio teléfono. Uno que pase por
-  OpenGL no sirve.
-
-Los teléfonos dibujan con [Radiante Flux](opciones/calidad-y-escalado.md#los-trazadores) y escalan con Snapdragon GSR 2.
-Empiezan ligeros: se traza poco tamaño, con menos píxeles que la pantalla
-([Resolución de Salida](opciones/calidad-y-escalado.md)) y 6 chunks. Todo lo que Flux ofrece en un ordenador se puede elegir
-también en un teléfono; lo que allí pesa lo dice. Cuando el teléfono
-se calienta, el juego va a 30 fotogramas por segundo en vez de 60, y después con una imagen más pequeña, para poder
-seguir ([Mantener Fresco el Teléfono](opciones/rendimiento.md)). Se calienta antes si está cargando.
-
-En el Fold 7, con estos ajustes y con la batería, eso mantuvo 30 fotogramas por segundo, plegado y abierto, con el teléfono fresco
-o templado. Tras jugar mucho rato, ya caliente al tacto, bajó a entre 14 y 29. La luz es un rayo por píxel, así que hay más ruido que en un ordenador, sobre todo en movimiento y en interiores. Un paquete de shaders construido
-sobre Radiante PT cambia también lo que la imagen del teléfono tiene; uno con un pipeline propio no carga si su autor no lo
-hizo para teléfonos.
+Radiante también funciona en teléfonos que trazan rayos por hardware (en general un Snapdragon 8 Gen 2, Dimensity 9200 o Exynos
+2200, o posterior), con un launcher que ejecute este Minecraft sobre el driver de Vulkan del propio teléfono. Qué necesitas, qué
+teléfonos se han probado, a qué velocidad va y qué hacer si falla está en [Radiante en Android](android.md).
 
 ### Minecraft y loader
 
@@ -98,9 +84,8 @@ o [GitHub](https://github.com/Gabrieli2806/Radiante/releases).
 2. **Los shaders se compilan en segundo plano.** Un aviso arriba a la derecha muestra el progreso, unos segundos
    después del menú principal. Solo vuelve a pasar tras una actualización o un driver nuevo. Puedes usar los menús
    mientras tanto.
-3. **Se ofrece DLSS o XeSS.** FSR viene incluido. En NVIDIA una ventana ofrece DLSS (~115 MB); en Intel (Windows),
-   XeSS (~73 MB). Descárgalo, déjalo para luego o que no vuelva a preguntar. Ver [Escaladores](escaladores.md).
-4. **Entra en un mundo.** Radiante se activa con el aspecto de Bedrock RTX.
+3. **Entra en un mundo.** Radiante se activa con el aspecto de Bedrock RTX, y con DLSS si tu controlador de NVIDIA lo trae o
+   con FSR si no. No se descarga nada. Ver [Escaladores](escaladores.md).
 
 Si en vez de eso aparece otra pantalla:
 
@@ -109,7 +94,7 @@ Si en vez de eso aparece otra pantalla:
 | "Radiante: se necesita Vulkan" | El juego está en OpenGL. Pulsa **Cambiar a Vulkan** y reinicia. |
 | "Radiante: trazado de rayos no disponible" | La GPU o el driver no tienen trazado de rayos, o el juego usa Vulkan por software. Ver [Solución de problemas](solucion-de-problemas.md#mi-gpu-no-soporta-trazado-de-rayos). |
 
-<!-- Captura pendiente: la pantalla completa "Radiante: trazado de rayos no disponible" -->
+![La pantalla «ray tracing unavailable» de Radiante, con botones para seguir sin trazado o pasar a OpenGL](../images/ui/unsupported.png)
 
 ## Teclas
 
@@ -119,6 +104,8 @@ Si en vez de eso aparece otra pantalla:
 | Sin asignar | Abre el [modo foto](modo-foto.md) dentro de un mundo; asígnala en Controles, bajo Radiante. |
 | Alternar Trazado de Rayos (sin asignar) | Activa o desactiva el trazado de rayos al instante. Asígnale una tecla en los controles de Minecraft. |
 | Alternar Luz del Objeto en Mano (sin asignar) | Enciende o apaga la luz de la antorcha o el farol que llevas en la mano. |
+
+El resto de las teclas están en [Teclas](comandos-y-teclas.md).
 
 ## Siguiente
 

@@ -1,6 +1,8 @@
 package com.g2806.radiante.client.gui;
 
 import com.g2806.radiante.client.RadianteClient;
+import com.g2806.radiante.client.pipeline.Pipeline;
+import com.g2806.radiante.client.pipeline.PipelineBuild;
 import com.g2806.radiante.client.proxy.vulkan.RendererProxy;
 import com.g2806.radiante.client.proxy.vulkan.TextureProxy;
 import com.g2806.radiante.compat.VersionCompat;
@@ -11,10 +13,9 @@ import net.minecraft.network.chat.Component;
 /**
  * Builds the world pipeline on a worker thread, never on the render thread.
  *
- * <p>The first build after an install, an update of the shaders or a new graphics driver compiles the ray tracing
- * pipelines from nothing, and the driver alone takes minutes over them (about 220 s on an RTX 5070). That build used
- * to run inside the first world frame, which held the render thread for all of it: the window stopped answering, the
- * system offered to close a game that was "not responding", and many players did. Now every build a frame would start
+ * <p>The first build after an install, an update of the shaders or a new graphics driver compiles every pass from
+ * nothing, which can take from seconds to minutes. Run inside a world frame it would hold the render thread for all of
+ * it, and the system offer to close a game that is "not responding". So every build a frame would start
  * runs on a worker (the renderer's own lock keeps frames out meanwhile), and Minecraft's texture calls, which need
  * that lock too, are kept in {@link TextureProxy} until it is done. The frame waits a few seconds for it, answering
  * the window, so the quick builds of an ordinary settings change or a resize still show nothing; a longer one hands the
@@ -30,7 +31,7 @@ public final class PipelineCompile {
     private static final long WAIT_NANOS = 3_000_000_000L;
     /** Shares of the progress line: the driver's pipeline compile takes most of the time. */
     private static final float SHADER_SHARE = 0.3f;
-    /** The pipeline compile has no count of its own; the line moves on a curve that nears its end at this pace. */
+    /** Between one pass and the next the line moves on a curve that nears its end at this pace. */
     private static final float PIPELINE_SECONDS = 90.0f;
 
     /** One build on the worker; its outcome is null while it runs, then "" or the reason it failed. */
@@ -39,6 +40,9 @@ public final class PipelineCompile {
         private final long startedAt = System.nanoTime();
         private final boolean ownPopup;
         private Thread thread;
+        /** The build failed and another pipeline, one that this machine has, takes its place. */
+        private boolean replaced;
+        private int[] size;
 
         private Run(boolean ownPopup) {
             this.ownPopup = ownPopup;
@@ -47,6 +51,10 @@ public final class PipelineCompile {
         /** Null while the build runs, then "" when it succeeded or the reason it failed. */
         String outcome() {
             return outcome.get();
+        }
+
+        boolean replaced() {
+            return replaced;
         }
 
         long millis() {
@@ -65,9 +73,23 @@ public final class PipelineCompile {
     private PipelineCompile() {
     }
 
-    /** Whether the world is drawn without ray tracing because its pipeline is still being built. */
+    /** The size of the build that failed, while nothing has been built since: there is no picture to trace then. */
+    private static int[] failedAt;
+
+    /**
+     * Whether the world is drawn without ray tracing because its pipeline is still being built, or could not be: the
+     * renderer has nothing to draw it with, and the player would look at nothing.
+     */
     public static boolean handsWorldToVanilla() {
-        return vanillaMeanwhile;
+        return vanillaMeanwhile || failedAt != null;
+    }
+
+    /** Another pipeline was described: whatever failed before is worth another try. */
+    public static void anotherDescribed() {
+        if (failedAt != null) {
+            failedAt = null;
+            sectionsChanged = true;
+        }
     }
 
     /** Whether a build runs on the worker now. */
@@ -86,6 +108,7 @@ public final class PipelineCompile {
         // One that ended since the last tick hands its kept texture calls over first.
         finishIfDone(Minecraft.getInstance());
         Run run = new Run(ownPopup);
+        run.size = new int[] {traceWidth, traceHeight};
         TextureProxy.startDeferring();
         // The renderer compiles shaders recursively, so the thread gets the same large stack its start-up has.
         run.thread = new Thread(null, () -> {
@@ -198,6 +221,15 @@ public final class PipelineCompile {
     /** Every client tick: ends a finished build and keeps the popup of a running one. */
     public static void tick(Minecraft minecraft) {
         finishIfDone(minecraft);
+        // Once a second: an upscaler that was built and then drew nothing is no longer offered (dlss_module.cpp).
+        if (++upscalerLook >= 20 && !running() && failedAt == null) {
+            upscalerLook = 0;
+            goOnWithoutUpscaler(minecraft);
+        }
+        if (failedAt != null && !java.util.Arrays.equals(failedAt, PipelineWarmUp.traceSize(minecraft))) {
+            // Another size of the window may have room where this one had none.
+            anotherDescribed();
+        }
         if (sectionsChanged && minecraft.level != null && minecraft.levelExtractor != null) {
             sectionsChanged = false;
             minecraft.levelExtractor.allChanged();
@@ -209,7 +241,7 @@ public final class PipelineCompile {
     }
 
     /** On the render thread: hands the kept texture calls over and gives the world back to ray tracing. */
-    private static void finishIfDone(Minecraft minecraft) {
+    static void finishIfDone(Minecraft minecraft) {
         Run run = current;
         if (run == null || run.outcome() == null || run.thread == null) {
             return;
@@ -223,7 +255,18 @@ public final class PipelineCompile {
             vanillaMeanwhile = false;
             sectionsChanged = true;
         }
+        if (!result.isEmpty()) {
+            run.replaced = goOnWithoutUpscaler(minecraft);
+            if (run.replaced) {
+                return;
+            }
+            failedAt = run.size;
+            sectionsChanged = true;
+        }
         if (run.ownPopup) {
+            if (result.isEmpty() && System.nanoTime() < noticeUntil) {
+                return;
+            }
             if (result.isEmpty()) {
                 RebuildToast.done(minecraft, Component.translatable("toast.radiante.warmup.done"),
                     Component.translatable("toast.radiante.warmup.done.detail"));
@@ -233,10 +276,28 @@ public final class PipelineCompile {
         }
     }
 
+    private static int upscalerLook;
+    /** Until when the popup of an upscaler that is gone stays: the one of the build in its place would take it away. */
+    private static long noticeUntil;
+
+    /** Describes the best pipeline without the upscaler in use when that is not there any more, and tells the player. */
+    private static boolean goOnWithoutUpscaler(Minecraft minecraft) {
+        String wanted = Pipeline.INSTANCE.getActivePresetName();
+        if (!PipelineBuild.leaveMissingUpscaler()) {
+            return false;
+        }
+        noticeUntil = System.nanoTime() + 12_000_000_000L;
+        String detail = Pipeline.isDlssDriverTooOld() ? "toast.radiante.upscaler_missing.driver"
+            : "toast.radiante.upscaler_missing.detail";
+        RebuildToast.failed(minecraft, Component.translatable("toast.radiante.upscaler_missing"),
+            Component.translatable(detail, Component.translatable(wanted),
+                Component.translatable(Pipeline.INSTANCE.getActivePresetName())).getString());
+        return true;
+    }
+
     /**
-     * The popup of a running build: the shaders' count, then the pipelines'. The driver's compile of the ray tracing
-     * pipelines is one call with no count of its own and takes most of the time on a first start, so that part
-     * shows the time spent and a line that keeps moving.
+     * The popup of a running build: the shaders' count, then the passes the driver has compiled. One pass may take it
+     * long on a first start, so that part shows the time spent and a line that keeps moving.
      */
     static void showProgress(Minecraft minecraft, Run run, Component title) {
         int raw = RendererProxy.rebuildProgress();
@@ -253,6 +314,9 @@ public final class PipelineCompile {
             progress = SHADER_SHARE * raw / 100.0f;
             status = raw > 0 ? Component.translatable("toast.radiante.compiling", raw)
                 : Component.translatable("toast.radiante.starting");
+        }
+        if (System.nanoTime() < noticeUntil) {
+            return;
         }
         int shown = (int) (progress * 1000.0f) * 1000 + (int) Math.min(seconds, 999L);
         if (shown == shownProgress) {

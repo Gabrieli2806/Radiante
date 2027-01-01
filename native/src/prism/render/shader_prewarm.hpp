@@ -10,13 +10,11 @@
 #include <vector>
 
 // Compiles, on a background thread while the game keeps drawing with its current pipeline, what a pipeline built with
-// new settings will need: the shaders (into the SPIR-V cache) and the ray tracing pipelines (into the driver's
-// pipeline cache). The rebuild that follows finds both warm and takes a fraction of a second instead of many. Nothing
+// new settings will need: the shaders, into the SPIR-V cache. The rebuild that follows finds them there and takes a fraction of a second instead of many. Nothing
 // it makes is used: it only fills the caches, so a prewarm that is cancelled, fails or warms the wrong thing costs
 // time, never correctness.
 //
-// One job runs at a time. Starting another cancels the running one, which stops at its next step (a pipeline the
-// driver is compiling finishes first) and is joined later, so starting never waits for it.
+// One job runs at a time. Starting another cancels the running one, which stops at its next step and is joined later, so starting never waits for it.
 class ShaderPrewarm {
   public:
     enum class State : int32_t {
@@ -32,8 +30,6 @@ class ShaderPrewarm {
         std::atomic<bool> cancel{false};
         std::atomic<uint32_t> shadersDone{0};
         std::atomic<uint32_t> shadersTotal{0};
-        std::atomic<uint32_t> pipelinesDone{0};
-        std::atomic<uint32_t> pipelinesTotal{0};
     };
 
     // Runs on the job's thread; checks progress.cancel between steps and returns early when it is set. Must not take
@@ -44,8 +40,6 @@ class ShaderPrewarm {
         State state = State::Idle;
         uint32_t shadersDone = 0;
         uint32_t shadersTotal = 0;
-        uint32_t pipelinesDone = 0;
-        uint32_t pipelinesTotal = 0;
     };
 
     ShaderPrewarm() = default;

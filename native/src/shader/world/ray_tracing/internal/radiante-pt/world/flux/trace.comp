@@ -11,7 +11,7 @@
 
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
-    if (any(greaterThanEqual(pixel, imageSize(outputImage)))) { return; }
+    if (any(greaterThanEqual(pixel, fluxSize()))) { return; }
     uvec4 view = imageLoad(fluxStateImage, ivec3(pixel, FLUX_VIEW));
     if ((view.w & FLUX_RAY_WAITS) == 0u) { return; }
     view.w &= ~FLUX_RAY_WAITS;

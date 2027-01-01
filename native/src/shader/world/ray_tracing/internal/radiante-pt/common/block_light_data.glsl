@@ -1,6 +1,8 @@
 #ifndef VPT_BLOCK_LIGHT_DATA_GLSL
 #define VPT_BLOCK_LIGHT_DATA_GLSL
 
+#include "util/address.glsl"
+
 // The block light list (see block_light.glsl): one entry per emissive triangle, grouped by chunk section. Shared with
 // the froxel fog, which lights the air with the same lights.
 
@@ -13,7 +15,7 @@ struct VptChunkLightData {
     // Which of the 27 sections around this one hold lights (bit (dz + 1) * 9 + (dy + 1) * 3 + (dx + 1)), and
     // VPT_LIGHT_NEIGHBOURS_KNOWN once the renderer has worked that out (Chunks::updateLightNeighbours).
     uint lightNeighbours;
-    uint64_t lightBufferAddress;
+    GpuAddress lightBufferAddress;
 };
 const uint VPT_LIGHT_NEIGHBOURS_KNOWN = 1u << 31;
 
@@ -117,7 +119,7 @@ float vptPointLightFalloff(VptPackedLight light, vec3 scenePos) {
     return (light.normal.y > 0.5 ? 1.0 / max(d2, 0.25) : vptFlameFalloff(d2)) * vptLightRangeFade(d);
 }
 
-// The exposure the picture is shown at, as Radiante PT's meter tells it (exposure.comp), or a negative value where
+// The exposure the picture is shown at, as radiante-pt's meter tells it (exposure.comp), or a negative value where
 // that meter is not the one in use.
 float vptMeteredExposure() {
     if (lightMeter.bedrockMeter.w != 1.0) { return -1.0; }
@@ -184,9 +186,14 @@ float vptSeenGlowFloor(float emission) {
 // in its texture (the square of its luminance against LUMINANCE_FULL), down to the floor above. In the dark the eye
 // opens and a glow went far over white: glowstone and shroomlight came out a pale salmon, the froglights and a lit
 // redstone lamp near white, their texture gone and the block flat, like lit plastic, next to the coloured light
-// they cast. Held here, as lava is (pt_material.glsl), the bright specks of glowstone stand out gold on its amber.
+// they cast. Held here, as lava is, the bright specks of glowstone stand out gold on its amber.
 #ifndef VPT_GLOW_DISPLAY_MAX
 #    define VPT_GLOW_DISPLAY_MAX 2.4
+#endif
+// What the player makes of that hold: up to so many times as bright, with the bloom that goes with it. Only what is seen of
+// the lamp: the light it casts, and the meter, know nothing of it.
+#ifndef VPT_SEEN_GLOW
+#    define VPT_SEEN_GLOW 1.0
 #endif
 /** How brightly a model's glowing element is seen: as a lamp's texels are at least, at any exposure. */
 float vptModelGlow(float vertexGlow) {
@@ -201,7 +208,7 @@ float vptSeenGlow(float emission, vec3 tint) {
     float floorEmission = vptSeenGlowFloor(emission);
     if (floorEmission <= 0.0) { return emission; }
     float shape = clamp(dot(tint, vec3(0.2126, 0.7152, 0.0722)) / LUMINANCE_FULL, 0.05, 1.0);
-    float ceilingEmission = floorEmission * (VPT_GLOW_DISPLAY_MAX / VPT_GLOW_DISPLAY) * shape * shape;
+    float ceilingEmission = floorEmission * (VPT_GLOW_DISPLAY_MAX * max(VPT_SEEN_GLOW, 1.0) / VPT_GLOW_DISPLAY) * shape * shape;
     return max(min(emission, ceilingEmission), floorEmission);
 }
 
@@ -225,7 +232,7 @@ float vptOwnColours() {
 
 // The light of an exact light (radiance.w 1) on the scale of the others, which the shaders multiply by
 // VPT_INDIRECT_LIGHT_STRENGTH and the Emission Brightness setting: what its surface shows, which is its radiance
-// times VPT_BEDROCK_SEEN_EMISSION and the same setting (default.rchit).
+// times VPT_BEDROCK_SEEN_EMISSION and the same setting.
 float vptExactLightScale() {
 #ifdef VPT_INDIRECT_LIGHT_STRENGTH
     return VPT_BEDROCK_SEEN_EMISSION / max(VPT_INDIRECT_LIGHT_STRENGTH, 1e-3);
@@ -283,7 +290,7 @@ int vptSectionLightSlot(ivec3 section) {
     VptChunkLightData data = vptChunkLights[slot];
     // A slot is reused as the grid scrolls; one still holding another section is no use here.
     if (data.x != section.x * 16 || data.y != section.y * 16 || data.z != section.z * 16) { return -1; }
-    if (data.lightCount == 0u || data.lightBufferAddress == 0ul) { return -1; }
+    if (data.lightCount == 0u || isNoAddress(data.lightBufferAddress)) { return -1; }
     return slot;
 }
 
@@ -304,9 +311,9 @@ uint vptSlotLightCount(int slot) {
     return slot == VPT_ENTITY_LIGHT_SLOT ? worldUBO.entityLightCount : vptChunkLights[slot].lightCount;
 }
 
-uint64_t vptSlotLightAddress(int slot) {
+GpuAddress vptSlotLightAddress(int slot) {
     return slot == VPT_ENTITY_LIGHT_SLOT ?
-               packUint2x32(uvec2(worldUBO.entityLightAddressLo, worldUBO.entityLightAddressHi)) :
+               uvec2(worldUBO.entityLightAddressLo, worldUBO.entityLightAddressHi) :
                vptChunkLights[slot].lightBufferAddress;
 }
 

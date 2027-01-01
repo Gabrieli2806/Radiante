@@ -25,6 +25,7 @@ struct EntityInput {
     int geometryCount;
     bool hasLocalTransform = false;
     VkTransformMatrixKHR localTransform{};
+    float snow = 0.0f;
 };
 
 EntityInput readEntity(const EntitiesBuildTask &task, int entity, size_t firstGeometry);

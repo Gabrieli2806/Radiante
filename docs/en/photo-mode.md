@@ -2,7 +2,7 @@
 
 # Photo Mode
 
-Photo Mode freezes the world, frees the camera and averages frame after frame of the traced picture through a camera-traced physical thin-lens model. With **Denoiser** on (the default) it averages the denoised picture and comes out clean in a few dozen samples; off, it averages the raw path tracing for a reference picture with no denoiser in it, which needs thousands of samples before the noise is gone.
+Photo Mode freezes the world, frees the camera and averages frame after frame of the traced picture through a camera-traced physical thin-lens model. It averages the cleaned picture, so it comes out without noise in a few dozen samples.
 
 ## Opening Photo Mode
 
@@ -43,6 +43,8 @@ One panel on the right, with a tab for each step (`Tab` goes to the next). It sh
 
 ### Camera
 
+![Photo Mode's Camera tab: looks, lens, blur and focus over a lake](../images/ui/photo-camera.png)
+
 - **Looks**: Natural, Landscape, Portrait, Macro, Cinematic, Night and Dramatic. Each sets the zoom, the blur and the exposure together and focuses on what is in the middle. **Reset** (`R`) goes back to the camera you started from.
 - **Lens** and **Field of View**: the zoom, by camera lenses (14 to 135 mm) or in degrees.
 - **Camera Roll** and **Exposure**.
@@ -55,17 +57,22 @@ One panel on the right, with a tab for each step (`Tab` goes to the next). It sh
 
 ### Scene
 
+![Photo Mode's Scene tab: ready-made scenes, time and weather](../images/ui/photo-scene.png)
+
 Ready-made scenes (Sunrise, Morning, Noon, Golden Hour, Sunset, Blue Hour, Moonlight, Rainy Day, Storm and Stormy Night), and the **Time of Day** and the **Weather** on their own. Only you see them, on a server as in your own world, and they end with Photo Mode. **World's Own** goes back to the world's.
 
 ### Frame
+
+![Photo Mode's Frame tab: shapes, guides, logo and hands](../images/ui/photo-frame.png)
 
 What the photo is cut to (the screen, `16:9`, `2.39:1`, `1.85:1`, `4:3`, `1:1` or `9:16`), the **Guides** to compose by, which are never in the photo, Radiante's **Logo** in a corner of the PNG, and the **Hands**.
 
 ### Quality
 
+![Photo Mode's Quality tab: how long it gathers and the file](../images/ui/photo-save.png)
+
 - **Draft / Good / High / Best**: how many frames are averaged (64, 256, 1024 or 4096). Good is clean in almost every scene.
 - **Resolution**: **Full to save** (the default) frames at the game's resolution and traces the photo at every pixel of the screen, for finer detail; a quarter of the frames is enough for it. **As in game** is quicker, and **Full** does it all the time. Without enough video memory the photo is saved as in game.
-- **Denoiser**: on, each frame is cleaned and then averaged. Off, the raw rays are averaged: a reference picture that needs the Best quality and minutes.
 - **Format**: PNG, EXR (linear HDR light in 16-bit float, for Blender, Darktable, DaVinci Resolve or Photoshop) or both.
 
 ## Saving
