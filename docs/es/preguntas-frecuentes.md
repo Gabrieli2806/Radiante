@@ -23,7 +23,8 @@ Los paquetes de shaders de Iris u OptiFine no funcionan en Radiante: tiene [los 
 ## ¿Necesito un paquete de recursos?
 
 No. Radiante trae sus propios mapas para 159 texturas vanilla. Los paquetes LabPBR y los de Bedrock RTX (`.mcpack`) añaden
-más detalle: mira [Bedrock RTX](bedrock-rtx.md).
+más detalle: mira [Bedrock RTX](bedrock-rtx.md). Con un paquete LabPBR, los adornos de armadura reflejan según de qué están hechos:
+el oro y el cobre como metal, la esmeralda y el diamante como gemas pulidas.
 
 ## ¿Qué pasó con Radiante PT?
 

@@ -8,7 +8,7 @@ Un paquete de shaders hecho para Radiante cambia cómo se dibuja el mundo. Los d
 al revés.
 
 Para añadir uno, pon su zip en `radiante/shaderpacks/`, o suéltalo sobre **Paquetes de Shaders** en los ajustes de Radiante, y
-pulsa **Usar**.
+pulsa **Usar**. **Buscar Paquetes**, en esa pantalla, abre esta página.
 
 ## Hechos por Radiante
 
