@@ -81,3 +81,5 @@ packs, which keep their own licence when they use only Radiante's pack interface
 Radiante is not affiliated with, endorsed by or sponsored by Mojang, Microsoft or NVIDIA. Minecraft, Minecraft Bedrock,
 Bedrock RTX and NVIDIA are trademarks of their owners; their names are used only to describe compatibility with
 their resource packs and the look radiante-pt's defaults aim for.
+
+<sub>Note: Radiante began as a modified version of [Radiance](https://github.com/Minecraft-Radiance/Radiance) (GPL-3.0) and has been developed on its own since 2026.</sub>
