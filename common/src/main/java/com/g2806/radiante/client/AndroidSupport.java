@@ -35,6 +35,24 @@ public final class AndroidSupport {
         return ANDROID;
     }
 
+    /** What the phone can still give to the game, in MB, as the system tells it; -1 where it does not. */
+    public static long freeMemoryMb() {
+        try {
+            return freeMemoryMb(Files.readAllLines(Path.of("/proc/meminfo")));
+        } catch (IOException | RuntimeException e) {
+            return -1L;
+        }
+    }
+
+    static long freeMemoryMb(List<String> meminfo) {
+        for (String line : meminfo) {
+            if (line.startsWith("MemAvailable:")) {
+                return Long.parseLong(line.replaceAll("\\D", "")) >> 10;
+            }
+        }
+        return -1L;
+    }
+
     static boolean hasRenderer(String arch) {
         return arch.equals("aarch64") || arch.equals("arm64");
     }

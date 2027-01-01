@@ -1186,16 +1186,32 @@
   ],
   "android": [
     {
-      "id": "coast-sunset",
-      "file": "android/coast-sunset.webp"
+      "id": "badlands",
+      "file": "android/badlands.webp"
     },
     {
-      "id": "hills-morning",
-      "file": "android/hills-morning.webp"
+      "id": "campfire",
+      "file": "android/campfire.webp"
     },
     {
-      "id": "menu-other",
-      "file": "android/menu-other.webp"
+      "id": "cherry-valley",
+      "file": "android/cherry-valley.webp"
+    },
+    {
+      "id": "forest-lake",
+      "file": "android/forest-lake.webp"
+    },
+    {
+      "id": "icebergs",
+      "file": "android/icebergs.webp"
+    },
+    {
+      "id": "mangrove-frog",
+      "file": "android/mangrove-frog.webp"
+    },
+    {
+      "id": "menu-extras",
+      "file": "android/menu-extras.webp"
     },
     {
       "id": "menu-quality",
@@ -1206,20 +1222,16 @@
       "file": "android/nether.webp"
     },
     {
+      "id": "playing",
+      "file": "android/playing.webp"
+    },
+    {
       "id": "rain",
       "file": "android/rain.webp"
     },
     {
-      "id": "sea-noon",
-      "file": "android/sea-noon.webp"
-    },
-    {
-      "id": "torch-night",
-      "file": "android/torch-night.webp"
-    },
-    {
-      "id": "unfolded-morning",
-      "file": "android/unfolded-morning.webp"
+      "id": "river-sunset",
+      "file": "android/river-sunset.webp"
     },
     {
       "id": "unfolded-sunset",
