@@ -26,7 +26,7 @@ Estos dos. Los demás con un chip así deberían funcionar, pero nadie los ha pr
 | Teléfono | Chip | Resultado |
 |---|---|---|
 | Galaxy Z Fold 7 | Snapdragon 8 Elite (Adreno 830) | Funciona, cerrado y abierto. De ahí salen las imágenes |
-| Galaxy S23 Ultra | Snapdragon 8 Gen 2 (Adreno 740) | Funciona desde la versión siguiente a la 1.5.0, a unos 30 FPS, según un jugador. Su driver rechaza los shaders de la 1.4.0 |
+| Galaxy S23 Ultra | Snapdragon 8 Gen 2 (Adreno 740) | Funciona desde la 1.6.0, a unos 30 FPS, según un jugador. Su driver rechaza los shaders de la 1.4.0 |
 
 ¿Has probado otro? Cuéntanoslo en [Discord](https://discord.gg/DhBbAzugZ9), con tu `latest.log`.
 

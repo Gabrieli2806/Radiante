@@ -54,7 +54,7 @@ Versiones exactas: [Primeros pasos](docs/es/primeros-pasos.md).
 El mismo jar funciona en teléfonos cuya GPU traza rayos, con un launcher que ejecute este Minecraft sobre el driver de Vulkan
 del propio teléfono. **Es para un Samsung Galaxy S23 o posterior, o un teléfono con un chip equivalente**: un Snapdragon 8 Gen 2,
 Dimensity 9200 o Exynos 2200, o posterior. Está probado en dos, un Galaxy Z Fold 7 (Snapdragon 8 Elite) y un Galaxy S23 Ultra
-(Snapdragon 8 Gen 2, desde la versión siguiente a la 1.5.0); en los demás debería funcionar, pero nadie lo ha probado todavía.
+(Snapdragon 8 Gen 2, desde la 1.6.0); en los demás debería funcionar, pero nadie lo ha probado todavía.
 
 - El trazador es el mismo del ordenador, Radiante Flux, con menos rayos al empezar.
 - Busca 30 FPS o más y el aspecto del ordenador con menos rayos: habrá más ruido y una imagen más suave.

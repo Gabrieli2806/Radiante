@@ -149,7 +149,8 @@ public final class PhotoMode {
 
         active = true;
         PhotoProxy.setTargetSamples(targetSamples);
-        fullNow = detail == Detail.FULL;
+        fullNow = false;
+        fullNow = wantsFull();
         PhotoProxy.setFullDetail(fullNow);
         PhotoProxy.setTargetSamples(progressTarget());
         PhotoCinema.push();
@@ -573,12 +574,22 @@ public final class PhotoMode {
         if (!active) {
             return;
         }
-        boolean full = detail == Detail.FULL || detail == Detail.ON_SAVE && isCapturePending() && hasRoomForFull();
+        boolean full = wantsFull();
         if (full != fullNow) {
             fullNow = full;
             PhotoProxy.setFullDetail(full);
             PhotoProxy.setTargetSamples(progressTarget());
         }
+    }
+
+    /** A phone goes to full resolution only where there is room, asked for or not: without it, Android closes the game. */
+    private static boolean wantsFull() {
+        boolean room = fullNow || hasRoomForFull();
+        return switch (detail) {
+            case FULL -> room || !com.g2806.radiante.client.render.RadianteRenderer.isPhone();
+            case ON_SAVE -> isCapturePending() && room;
+            default -> false;
+        };
     }
 
     /** Whether the graphics card has the memory for every pixel of the screen, with some to spare. */
