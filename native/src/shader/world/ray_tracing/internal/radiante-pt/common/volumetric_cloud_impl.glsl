@@ -464,11 +464,16 @@ vec2 vclCoverageScroll(vec3 posMeter, float rainSlowdown) {
     return posMeter.xz + vec2(cloudTime() * VCL_WIND_SPEED * 50.0 * rainSlowdown);
 }
 
+#include "hooks/cloud_shape.glsl"
 void vclFinishContext(inout VolumetricCloudSampleContext context, float normalizedHeight, float layerHeight01,
                       int layerIndex) {
     context.normalizedHeight = normalizedHeight;
     context.layerHeight01 = layerHeight01;
     context.layerIndex = layerIndex;
+#ifndef RADIANTE_HOOK_CLOUD_SHAPE_DEFAULT
+    hookCloudCoverage(context.coverage, context.posKm * 1000.0, layerHeight01, layerIndex);
+    context.coverage = cloudSaturate(context.coverage);
+#endif
 }
 
 #ifdef VPT_COMPACT_CLOUDS
@@ -645,7 +650,7 @@ float vclBillowDensity(VolumetricCloudSampleContext context, float frequency, fl
 }
 
 // Extinction coefficient at a prepared point.
-float sampleCloudDensityFromContext(VolumetricCloudSampleContext context) {
+float vclOwnDensity(VolumetricCloudSampleContext context) {
     float overcast = volumetricCloudOvercastBlend();
 #ifdef VPT_COMPACT_CLOUDS
     if (context.layerIndex < 0) { return 0.0; }
@@ -671,6 +676,17 @@ float sampleCloudDensityFromContext(VolumetricCloudSampleContext context) {
         default:
             return 0.0;
     }
+}
+
+float sampleCloudDensityFromContext(VolumetricCloudSampleContext context) {
+    float density = vclOwnDensity(context);
+#ifndef RADIANTE_HOOK_CLOUD_SHAPE_DEFAULT
+    if (context.layerIndex >= 0 && density > 0.0) {
+        hookCloudDensity(density, context.posKm * 1000.0, context.layerHeight01, context.layerIndex);
+        density = max(density, 0.0);
+    }
+#endif
+    return density;
 }
 
 // How many steps to stride over when a point looks empty. Before the first cloud is met the march may stride

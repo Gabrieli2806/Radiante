@@ -109,9 +109,20 @@ def main():
             result = subprocess.run([sys.executable, str(TOOLS / "compile_pack.py"), str(staged), "--quiet",
                                      "--max-size", str(MAX_SIZE), "--glslang", args.glslang],
                                     capture_output=True, text=True)
+            status, output = result.returncode, (result.stdout + result.stderr).strip()
+            if status == 0 and (pack / "hooks" / "wind.glsl").is_file():
+                # The pass that moves the plants, which the renderer compiles from such a pack (ray_tracing_module.cpp).
+                attributes = json.loads((staged / "configs.json").read_text(encoding="utf-8"))["attributes"]
+                switches = [f"-D{a['define']}=1" for a in attributes
+                            if isinstance(a.get("define"), str) and a.get("default_value") == "render_pipeline.true"]
+                wind = subprocess.run([args.glslang, "-V", "--target-env", "vulkan1.3", f"-I{staged}", *switches,
+                                       f"-I{check_shaders.SOURCE / 'shader' / 'include'}", "-o", str(base / "wind.spv"),
+                                       str(staged / "world" / "wind" / "wind_displace.comp")], capture_output=True, text=True)
+                if wind.returncode != 0:
+                    status, output = wind.returncode, wind.stdout + wind.stderr + "\nthe wind pass does not compile"
             shutil.rmtree(base, ignore_errors=True)
             shutil.rmtree(staged, ignore_errors=True)
-            return pack.name, result.returncode, (result.stdout + result.stderr).strip()
+            return pack.name, status, output
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
             for name, status, output in pool.map(run, packs):

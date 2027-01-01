@@ -207,6 +207,8 @@ Flux calls every hook of `radiante-pt@1`. Ten of them had to find a place in it:
 | `cloud_shadow.glsl` | `sun`, and the sun ray of a cache update |
 | `water_waves.glsl`, `water_surface.glsl`, `underwater_fog.glsl` | `through.comp` |
 | `glass_frost.glsl` | `through.comp` |
+| `cloud_shape.glsl` | `clouds.comp`, `cloud_shade.comp` |
+| `wind.glsl` | The wind pass, before anything is traced, and `motion.comp` |
 | `ray_origins.glsl` | Every pass that starts a ray from a surface |
 
 The signatures stay as they are, so packs keep working. A hook that changes light must also change what the

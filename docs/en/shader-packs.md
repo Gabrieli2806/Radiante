@@ -170,6 +170,8 @@ that does nothing in radiante-pt; put your own file at the same path:
 | `hooks/water.glsl` | `hookWaterAbsorption(inout vec3 extinction)` | Water colour: how fast each colour is absorbed |
 | `hooks/sky.glsl` | `hookSky(inout vec3 radiance, vec3 direction)` | Sky colour; it also colours the light the sky casts |
 | `hooks/clouds.glsl` | `hookCloudLayer(vec3 direction)` | A cloud layer over the sky: returns its light (rgb) and how much sky shows through (a). Drawn after rain and over the sun and moon |
+| `hooks/cloud_shape.glsl` | `hookCloudCoverage(inout float coverage, vec3 position, float height, int layer)`, `hookCloudDensity(inout float density, ...)` | The shape of Radiante's own volumetric clouds: how much sky each layer covers where, and how thick the cloud is there. Called many times a pixel, so keep it short |
+| `hooks/wind.glsl` | `hookWind(inout vec3 offset, vec3 place, int kind, float weight, float time, float strength, float weather)` | How the wind moves plants, by kind: `RADIANTE_WIND_GROUND` (grass, flowers, crops), `RADIANTE_WIND_LEAVES`, `RADIANTE_WIND_WATER` (seagrass, kelp). No uniforms here, and the same arguments must give the same answer |
 | `hooks/cloud_shadow.glsl` | `hookCloudShadow(vec3 worldPos, vec3 lightDir)` | How much sun or moon light your clouds let through to a surface (0 to 1) |
 | `hooks/stars.glsl` | `hookStars(inout vec3 radiance, vec3 direction)` | Stars or aurora in the sky the camera sees; return 0 to hide Radiante's own stars, 1 to keep them |
 | `hooks/sky_emission.glsl` | `vec3 hookSkyEmission(vec3 direction, bool seen)` | Light glowing in the sky (aurora, rainbow), for every ray that reaches it, so it also lights the world; `seen` is false for rays bounced off the world: give those a cheap, smooth version |
@@ -346,6 +348,8 @@ pack runs on; noise and colour from `#include <radiante/v1/noise.glsl>`, so a pa
 (`radianteHash`, `radianteNoise`, `radianteFbm`, `radianteWorley` in two and three dimensions, a per-pixel,
 per-frame hash for dither and grain, `radianteLuminance`, `radianteSaturate`, sRGB to linear and back); the sun, moon
 and weather in `worldUBO` and `skyUBO`.
+A resource pack's maps are read with `#include <radiante/v1/material.glsl>`: `radianteLabPbrMaterial` (LabPBR) and
+`radianteBedrockMaterial` (Bedrock RTX) give the same `RadianteMaterial`, with colour, roughness, metal, glow and normal.
 
 **Textures by name.** Leave `sampled_binding` out of a texture in `configs.json` and Radiante gives it a number of
 the pack's own; the shader names it, and the set it is in, by defines Radiante passes to every compile:
@@ -380,7 +384,8 @@ wind, its live settings) and `RadianteSky` (the sun and the moon, the weather, t
   (`radiante/v1/noise.glsl`), `clock` (`radianteTime`, `radianteFrame`), `player_state` (`radianteHealth`...),
   `named_resources` (textures without a binding), `shadow_softness`, `player_shadows`, `colour_settings` (`vec3` sliders),
   `glass_frost` (`hookGlassFrost`, `radianteIsGlassFrost`), `footprints` (`hookFootprints`), `falling_weather`
-  (`hookFallingWeather`), `changes_every_frame` (`hookChangesEveryFrame`) and `flux`. A Radiante without one of them lists the pack with the missing name
+  (`hookFallingWeather`), `changes_every_frame` (`hookChangesEveryFrame`), `cloud_shape` (`hookCloudCoverage`, `hookCloudDensity`),
+  `wind_hook` (`hookWind`), `material` (`radiante/v1/material.glsl`) and `flux`. A Radiante without one of them lists the pack with the missing name
   instead of failing to compile it, on every Minecraft version alike.
 - A feature your pack can do without: leave it out of the list and test `#ifdef RADIANTE_FEATURE_GLASS_FROST`
   round the code that uses it. Every Radiante that has the feature defines it for your shaders; an older one leaves

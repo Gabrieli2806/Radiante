@@ -61,6 +61,12 @@ public final class ShaderPackManifest {
         "changes_every_frame",
         // hookPlayerShadow and hookHeldLightPosition in hooks/ray_origins.glsl.
         "player_shadows",
+        // hooks/cloud_shape.glsl.
+        "cloud_shape",
+        // hooks/wind.glsl.
+        "wind_hook",
+        // radiante/v1/material.glsl.
+        "material",
         // Written for Radiante Flux, whatever else it brings; see writtenForFlux.
         FLUX);
 

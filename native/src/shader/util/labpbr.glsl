@@ -6,6 +6,8 @@
 
 #define EPS 1e-6
 
+#include <radiante/v1/material.glsl>
+
 struct LabPBRMat {
     vec3 albedo;
     vec3 f0;
@@ -19,13 +21,6 @@ struct LabPBRMat {
     float ao;
     float height;
 };
-
-// Normal-incidence reflectance of a conductor from its complex index n + ik, per colour channel.
-vec3 CalculateF0(vec3 n, vec3 k) {
-    vec3 kSq = max(k * k, vec3(1e-6));
-    vec3 f0 = ((n - 1.0) * (n - 1.0) + kSq) / ((n + 1.0) * (n + 1.0) + kSq);
-    return f0;
-}
 
 // How much a glass colour reads as dull, dark glass (tinted glass) rather than coloured glass, from 0 to 1: low
 // saturation and low brightness both count.
@@ -72,40 +67,6 @@ vec3 viewGlassTint(vec3 colour, float alpha) {
 #endif
 }
 
-// The longest (squared) a normal map's RG pair may be and still count as a normal: slightly over one, to allow for
-// maps authored or quantised a little long.
-const float NORMAL_MAP_MAX_LENGTH2 = 1.21;
-
-// Complex refractive indices (n, k at roughly R, G, B) of the eight metals LabPBR reserves specular-green values
-// 230-237 for. Any other index leaves n = 1, k = 0.
-void labpbrPredefinedMetal(int index, inout vec3 n, inout vec3 k) {
-    if (index == 230) { // iron
-        n = vec3(2.9114, 2.9497, 2.5845);
-        k = vec3(3.0893, 2.9318, 2.7670);
-    } else if (index == 231) { // gold
-        n = vec3(0.18299, 0.42108, 1.3734);
-        k = vec3(3.4242, 2.3459, 1.7704);
-    } else if (index == 232) { // aluminium
-        n = vec3(1.3456, 0.96521, 0.61722);
-        k = vec3(7.4746, 6.3995, 5.3031);
-    } else if (index == 233) { // chrome
-        n = vec3(3.1071, 3.1812, 2.3230);
-        k = vec3(3.3314, 3.3291, 3.1350);
-    } else if (index == 234) { // copper
-        n = vec3(0.27105, 0.67693, 1.3164);
-        k = vec3(3.6092, 2.6248, 2.2921);
-    } else if (index == 235) { // lead
-        n = vec3(1.9100, 1.8300, 1.4400);
-        k = vec3(3.5100, 3.4000, 3.1800);
-    } else if (index == 236) { // platinum
-        n = vec3(2.3757, 2.0847, 1.8453);
-        k = vec3(4.2655, 3.7153, 3.1365);
-    } else if (index == 237) { // silver
-        n = vec3(0.15943, 0.14512, 0.13547);
-        k = vec3(3.9291, 3.1900, 2.3808);
-    }
-}
-
 // Builds the material from the three texels. LabPBR channels:
 //   specular R  perceptual smoothness        specular G  F0 (below 230) or a metal id (230 and up)
 //   specular B  porosity / subsurface (65+)  specular A  emission (255 means none)
@@ -118,11 +79,10 @@ LabPBRMat convertLabPBRMaterial(vec4 texAlbedo, vec4 texSpecular, vec4 texNormal
     // Radiante squares its roughness into alpha (vptReflectionAlpha) as Bedrock does: the roughness kept here is
     // the perceptual one, 1 - smoothness. Squared twice, a pack's metals and polished stone (smoothness 0.8 to 0.9)
     // came out at alpha 0.001 to 0.002, mirrors, where LabPBR means 0.01 to 0.04 (#76).
-    mat.roughness = mix(0.01, 1.0, 1.0 - texSpecular.r);
+    mat.roughness = radianteLabPbrRoughness(texSpecular.r);
 
     // Blue values below 65 are porosity, which is not used; 65-255 map to subsurface 0-1.
-    float subsurfaceStart = 65.0 / 255.0;
-    mat.subSurface = texSpecular.b < subsurfaceStart ? 0.0 : (texSpecular.b - subsurfaceStart) / (1.0 - subsurfaceStart);
+    mat.subSurface = radianteLabPbrSubsurface(texSpecular.b);
 
     int greenByte = int(round(texSpecular.g * 255.0));
 
@@ -184,12 +144,8 @@ LabPBRMat convertLabPBRMaterial(vec4 texAlbedo, vec4 texSpecular, vec4 texNormal
         }
     } else if (greenByte <= 237) {
         // One of LabPBR's predefined metals: reflectance from measured optical constants, no diffuse.
-        vec3 n = vec3(1.0);
-        vec3 k = vec3(0.0);
-        labpbrPredefinedMetal(greenByte, n, k);
-
         mat.metallic = 1.0;
-        mat.f0 = CalculateF0(n, k);
+        mat.f0 = radianteMetalF0(greenByte);
         mat.albedo = mat.f0;
     } else if (greenByte < 255) {
         // 238-254, left unassigned by LabPBR: partly metallic, (value - 237) / 18. Bedrock RTX packs blend
@@ -205,17 +161,11 @@ LabPBRMat convertLabPBRMaterial(vec4 texAlbedo, vec4 texSpecular, vec4 texNormal
         mat.f0 = texAlbedo.rgb;
     }
 
-    // The normal map stores XY in 0..1; Z is rebuilt so the vector has unit length.
-    mat.normal.xy = texNormal.xy * 2.0 - 1.0;
-    float xyLengthSq = dot(mat.normal.xy, mat.normal.xy);
-    // An RG pair longer than one (possible in a Bedrock normal map read as authored) would take the square root of a
-    // negative number and give a NaN normal, hence the guards.
-    mat.normal.z = max(sqrt(max(1.0 - xyLengthSq, 0.0)), 0.01);
-    // Much longer than one is not a normal at all: a texture with no normal map, or an empty texel of one, reads
+    // Much longer than one, an RG pair is not a normal at all: a texture with no normal map, or an empty texel of one, reads
     // (0, 0) and decodes to (-1, -1). Used as a normal it lay flat along the texture's diagonal and faced away from
     // any view down that diagonal, so smooth floors went dark in rings, in a disc ahead of the camera looking that
-    // way. Use the face's own normal instead.
-    if (xyLengthSq > NORMAL_MAP_MAX_LENGTH2) { mat.normal = vec3(0.0, 0.0, 1.0); }
+    // way. The face's own normal is used instead.
+    mat.normal = radianteLabPbrNormal(texNormal.xy);
 
     mat.ao = texNormal.x;
     mat.height = texNormal.w;

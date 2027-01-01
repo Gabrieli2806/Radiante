@@ -358,6 +358,9 @@ public final class ShaderPacksScreen extends PanelScreen {
                         VersionCompat.openFolder(folder);
                     }
                 }, true, false),
+            new Button("screen.radiante.shader_packs.find", "screen.radiante.shader_packs.find.tooltip",
+                () -> net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLinkNow(this, java.net.URI.create(
+                    Component.translatable("screen.radiante.shader_packs.find.link").getString()), false), true, false),
             new Button("screen.radiante.shader_packs.refresh", null, this::rebuildWidgets, true, false));
     }
 

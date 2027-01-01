@@ -47,6 +47,7 @@ def stage(folder):
     shutil.copytree(PACK, folder)
     shutil.copytree(SOURCE / "shader" / "util", folder / "util")
     shutil.copytree(SOURCE / "common", folder / "common", dirs_exist_ok=True)
+    shutil.copytree(SOURCE / "shader" / "world" / "wind", folder / "world" / "wind")
     quote_public_includes(folder)
 
 

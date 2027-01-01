@@ -169,6 +169,12 @@
       },
       "pages": [
         {
+          "id": "find-shader-packs",
+          "en": "find-shader-packs.md",
+          "es": "encontrar-paquetes-de-shaders.md",
+          "icon": "brush"
+        },
+        {
           "id": "shader-packs",
           "en": "shader-packs.md",
           "es": "paquetes-de-shaders.md",

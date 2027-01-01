@@ -1,5 +1,11 @@
 #include "prism/render/modules/world/ray_tracing/ray_tracing_internal.hpp"
 
+#include "prism/render/chunks.hpp"
+
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+
 // The ray tracing module's set-up and build steps. Its passes are in ray_tracing_passes.cpp, what it does each
 // frame in ray_tracing_frames.cpp.
 
@@ -202,6 +208,7 @@ void RayTracingModule::bindTexture(std::shared_ptr<gpu::Sampler> sampler,
 }
 
 void RayTracingModule::preClose() {
+    Chunks::setPackWindShader(nullptr);
     contexts_.clear();
     passes_.clear();
     passIndices_.clear();
@@ -262,6 +269,20 @@ void RayTracingModule::initRuntimeResources() {
     }
 }
 
+namespace {
+
+constexpr const char *kWindPass = "world/wind/wind_displace.comp";
+
+// Whether the pack replaces hooks/wind.glsl: the default file says that it is the default.
+bool changesWind(const std::filesystem::path &pack) {
+    std::ifstream stream(pack / "hooks/wind.glsl", std::ios::binary);
+    if (!stream.is_open() || !std::filesystem::exists(pack / kWindPass)) return false;
+    const std::string hook{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+    return hook.find("RADIANTE_HOOK_WIND_DEFAULT") == std::string::npos;
+}
+
+} // namespace
+
 void RayTracingModule::initPipelines() {
     StepTimer timer("[RayTracing initPipelines]");
     const ShaderPackLoader::ShaderPack &pack = shaderPack_->shaderPack();
@@ -283,6 +304,12 @@ void RayTracingModule::initPipelines() {
         std::visit([&](auto &pass) { collectShaders(entry, *pass, requests); }, entry.pass);
         entry.shaderCount = requests.size() - entry.firstShader;
     }
+    // A pack that changes how the wind moves the plants brings the pass that moves them as well.
+    const size_t windShader = requests.size();
+    const bool packWind = changesWind(pack.rootPath);
+    if (packWind) {
+        requests.push_back({.path = pack.rootPath / kWindPass, .stage = VK_SHADER_STAGE_COMPUTE_BIT, .definitions = {}});
+    }
     timer.step("collect shader requests");
 
     auto device = framework_.lock()->device();
@@ -301,6 +328,7 @@ void RayTracingModule::initPipelines() {
     const std::vector<std::shared_ptr<gpu::Shader>> shaders = shaderPack_->createShaders(device, requests);
 #endif
     if (shaders.size() != requests.size()) throw std::runtime_error("ray tracing shader offset count mismatch");
+    Chunks::setPackWindShader(packWind ? shaders[windShader] : nullptr);
 
     Pipeline::rebuildPassesTotal.fetch_add(static_cast<uint32_t>(passes_.size()));
     // On a phone one at a time: its driver needs a great deal of memory for each.

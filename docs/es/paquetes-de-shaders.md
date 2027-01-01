@@ -174,6 +174,8 @@ radiante-pt llama a una pequeña función en los sitios que un paquete suele que
 | `hooks/water.glsl` | `hookWaterAbsorption(inout vec3 extinction)` | Color del agua: lo rápido que se absorbe cada color |
 | `hooks/sky.glsl` | `hookSky(inout vec3 radiance, vec3 direction)` | Color del cielo; también tiñe la luz que da el cielo |
 | `hooks/clouds.glsl` | `hookCloudLayer(vec3 direction)` | Una capa de nubes sobre el cielo: devuelve su luz (rgb) y cuánto cielo deja ver (a). Se dibuja tras la lluvia y por encima del sol y la luna |
+| `hooks/cloud_shape.glsl` | `hookCloudCoverage(inout float coverage, vec3 position, float height, int layer)`, `hookCloudDensity(inout float density, ...)` | La forma de las nubes volumétricas de Radiante: cuánto cielo cubre cada capa en cada sitio y lo densa que es la nube ahí. Se llama muchas veces por píxel: que sea corto |
+| `hooks/wind.glsl` | `hookWind(inout vec3 offset, vec3 place, int kind, float weight, float time, float strength, float weather)` | Cómo mueve el viento las plantas, según su tipo: `RADIANTE_WIND_GROUND` (hierba, flores, cultivos), `RADIANTE_WIND_LEAVES`, `RADIANTE_WIND_WATER` (hierba marina, algas). Aquí no hay uniforms, y los mismos argumentos tienen que dar la misma respuesta |
 | `hooks/cloud_shadow.glsl` | `hookCloudShadow(vec3 worldPos, vec3 lightDir)` | Cuánta luz del sol o la luna dejan pasar tus nubes hasta una superficie (de 0 a 1) |
 | `hooks/stars.glsl` | `hookStars(inout vec3 radiance, vec3 direction)` | Estrellas o auroras en el cielo que ve la cámara; devuelve 0 para ocultar las estrellas de Radiante, 1 para mantenerlas |
 | `hooks/sky_emission.glsl` | `vec3 hookSkyEmission(vec3 direction, bool seen)` | Luz que brilla en el cielo (aurora, arcoíris), para todo rayo que llega a él, así que también ilumina el mundo; `seen` es falso para los rayos rebotados en el mundo: dales una versión barata y suave |
@@ -356,6 +358,8 @@ tu paquete; ruido y color con `#include <radiante/v1/noise.glsl>`, para que el p
 (`radianteHash`, `radianteNoise`, `radianteFbm`, `radianteWorley` en dos y tres dimensiones, un hash por píxel y por
 fotograma para tramado y grano, `radianteLuminance`, `radianteSaturate`, de sRGB a lineal y de vuelta); el sol, la
 luna y el clima en `worldUBO` y `skyUBO`.
+Los mapas de un paquete de recursos se leen con `#include <radiante/v1/material.glsl>`: `radianteLabPbrMaterial` (LabPBR) y
+`radianteBedrockMaterial` (Bedrock RTX) devuelven el mismo `RadianteMaterial`, con color, rugosidad, metal, brillo y normal.
 
 **Texturas por nombre.** Quita `sampled_binding` de una textura en `configs.json` y Radiante le da un número de los
 del paquete; el shader la nombra, y el set en el que está, con defines que Radiante pasa a cada compilación:
@@ -390,7 +394,8 @@ sus ajustes en vivo) y `RadianteSky` (el sol y la luna, el clima, el bioma, el a
   (`radiante/v1/noise.glsl`), `clock` (`radianteTime`, `radianteFrame`), `player_state` (`radianteHealth`...),
   `named_resources` (texturas sin enlace), `shadow_softness`, `player_shadows`, `colour_settings` (deslizadores `vec3`),
   `glass_frost` (`hookGlassFrost`, `radianteIsGlassFrost`), `footprints` (`hookFootprints`), `falling_weather`
-  (`hookFallingWeather`), `changes_every_frame` (`hookChangesEveryFrame`) y `flux`. Un Radiante sin alguna de ellas muestra el paquete con el nombre que falta
+  (`hookFallingWeather`), `changes_every_frame` (`hookChangesEveryFrame`), `cloud_shape`
+  (`hookCloudCoverage`, `hookCloudDensity`), `wind_hook` (`hookWind`), `material` (`radiante/v1/material.glsl`) y `flux`. Un Radiante sin alguna de ellas muestra el paquete con el nombre que falta
   en vez de fallar al compilarlo, en todas las versiones de Minecraft por igual.
 - Una función de la que tu paquete puede prescindir: no la pongas en la lista y usa
   `#ifdef RADIANTE_FEATURE_GLASS_FROST` alrededor del código que la usa. Todo Radiante que la tiene la define para tus

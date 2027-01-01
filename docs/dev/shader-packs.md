@@ -180,6 +180,8 @@ the file, keeping the include guard (`RADIANTE_HOOK_<NAME>_GLSL`). The signature
 | `hooks/stars.glsl` | `float hookStars(inout vec3 radiance, vec3 direction)` | The Overworld sky (`common/world_miss_eval_impl.glsl`), sky the camera sees only (also through glass), not under water: after the rain grey, the sun and moon and their halos, before the cloud layer | Add the pack's night sky to `radiance`; return how much of radiante-pt's own stars (drawn after the frame) to keep, 0 to hide them where the pack draws its own |
 | `hooks/sky_emission.glsl` | `vec3 hookSkyEmission(vec3 direction, bool seen)` | The Overworld sky (`common/world_miss_eval_impl.glsl`), every ray that reaches the sky (under water too): after `hookStars`, before `hookCloudLayer` | Returns light added to the sky, so it lights the world as well as being seen: an aurora on the snow, a glow in rough reflections. `seen`: the sky the camera sees (bounce 0, or through glass or water), as for `hookStars`; otherwise the ray bounced off the world, and many of them reach the sky per pixel, so give those a cheap, smooth average (no fine detail, no per-frame dither) the denoiser and SHaRC can use. Dimmed by a vanilla cloud the ray crossed, like the discs; covered by the pack's clouds and radiante-pt's volumetric ones after it |
 | `hooks/clouds.glsl` | `vec4 hookCloudLayer(vec3 direction)` | The Overworld sky (`common/world_miss_eval_impl.glsl`), every ray that reaches the sky: after the rain grey, the sun and moon discs, halos and `hookStars` | Returns in-scattered light (rgb) and transmittance (a): the sky becomes `sky * a + rgb`, so the clouds cover the sun and moon and stay in rain; radiante-pt's stars are dimmed by `a` too |
+| `hooks/cloud_shape.glsl` | `void hookCloudCoverage(inout float coverage, vec3 position, float height, int layer)`, `void hookCloudDensity(inout float density, vec3 position, float height, int layer)` | `vclFinishContext` and `sampleCloudDensityFromContext` (`common/volumetric_cloud_impl.glsl`), every point a cloud march looks at | The shape of radiante-pt's volumetric clouds; `position` in blocks, carried along by their wind; `layer` 0 cumulus, 1 alto, 2 cirrus |
+| `hooks/wind.glsl` | `void hookWind(inout vec3 offset, vec3 place, int kind, float weight, float time, float strength, float weather)` | `windOffset` (`util/wind.glsl`): the wind pass, and the motion vectors of `motion.comp` | How a plant's corner is moved; clamped to a block |
 | `hooks/cloud_shadow.glsl` | `float hookCloudShadow(vec3 worldPos, vec3 lightDir)` | `world/flux/flux_hooks.glsl`, every sun or moon sample at a surface, after `hookDirectLight`, before its shadow ray | The light is multiplied by the result (0 to 1); `worldPos` is camera-relative (`worldUBO.cameraPos` makes it absolute). A sample left at zero traces no shadow ray |
 | `hooks/celestial.glsl` | `void hookSunDisc(inout vec3 radiance, vec3 direction, vec3 sunDirection, vec3 sunLight)`, `void hookMoonDisc(inout vec3 radiance, vec3 direction, vec3 moonDirection, vec3 moonLight)` | The Overworld sky (`common/world_miss_eval_impl.glsl`), every ray that reaches the sky: after `hookSky`, before the rain hides the discs, the halos, `hookStars` and `hookCloudLayer` | `radiance` is radiante-pt's sprite (zero off it); `sunLight`/`moonLight` the disc's full radiance for this ray (brightness, the air's reddening, the horizon cut; zero behind the ground), so `light * coverage` draws a disc of any shape as bright as radiante-pt's. The light the world is lit by is sampled apart and does not change |
 | `hooks/dimension_sky.glsl` | `void hookNetherSky(inout vec3 radiance, vec3 direction)`, `void hookEndSky(inout vec3 radiance, vec3 direction, bool seen)`, `void hookNetherFog(inout vec3 colour, inout float density)`, `void hookEndFog(inout vec3 colour, inout float density)` | Sky: `common/world_miss_eval_impl.glsl`, `worldUBO.skyType` 0 (the Nether's, none: `radiance` arrives as zero) and 2 (the End's, after its void, stars and flash). Fog: `world/flux/flux_air.glsl`, per pixel, the dimension's fog with the camera outside water, lava and powder snow | `seen`: the sky the camera sees, which radiante-pt keeps darker than the light it casts. `density` is per block past the fog's start. `hookSky` keeps its signature; these are the other dimensions' |
@@ -201,15 +203,12 @@ The set grows with requests; within `radiante-pt@1` hooks are only added (sectio
 a pack written before a hook existed keeps compiling. With `extends` and hooks the example pack is a manifest with
 seven attributes, seven hook files, three lang files and an icon.
 
-**Wind is not a hook.** Leaves, grass and water plants are moved by a compute pass of the renderer
-(`shader/world/wind/wind_displace.comp`, run by `Chunks::recordWind` before the acceleration structures are refit),
-compiled with the mod, outside every pack, and fed by `WorldUBO.windTime`, `windStrength` and `windWeather` from
-Java. A GLSL hook could change only the ray tracer's copy of the field (`util/wind.glsl`, used for the motion
-vectors), and the two would disagree. What a pack can set is radiante-pt's attributes: `wind` (on or off; Java meshes
-the wind codes only while it is on) and `wind_strength` (0 to 2, live), by default value through `extends`
-(`{"name": "render_pipeline.module.ray_tracing.attribute.wind", "default_value": "render_pipeline.true"}`, as the
-Mellow port does). Strength per kind (leaves, plants, water plants), direction and frequency would need the wind
-pass compiled from the pack, or more values in `WorldUBO` and the pass's push constants: not done.
+**The wind hook compiles a pass of the renderer.** Leaves, grass and water plants are moved by a compute pass
+(`shader/world/wind/wind_displace.comp`, run by `Chunks::recordWind` before the acceleration structures are refit), fed by
+push constants, and the ray tracer evaluates the same field (`util/wind.glsl`) for the motion vectors. The two have to agree, so
+a pack with a `hooks/wind.glsl` of its own has that pass compiled from it, with its other shaders (`changesWind` in
+`ray_tracing_module.cpp`, `Chunks::setPackWindShader`); every other pack uses the one compiled with the mod. The wind codes are
+meshed only while `wind` is on, and `wind_strength` (0 to 2, live) scales the sway before the hook sees it.
 
 **Runtime settings.** `WorldUBO.packParams` has 256 slots (64 before, when radiante-pt's own 62 left a pack extending
 it two, and a third failed to compile with `packParams` index out of range); radiante-pt takes about 60, so a pack has
@@ -333,7 +332,7 @@ hashes them like the pack's own includes: a changed header recompiles the shader
 | `surface.glsl` | What a ray hit, one function per surface flag: `radianteIsWater(surfaceFlags)`, lava, glass, pane and its open ends, leaves, plants, thin, frost, blend, layer, rain, a splash of water, falling snow (`radianteIsSnowfall`, which reaches `hookFallingWeather`, not `hookSurface`), frost on glass (`radianteIsGlassFrost`), held item and held light, unlit, glow light |
 | `uniforms.glsl` | `RadianteWorld` and `RadianteSky`: `WorldUBO` and `SkyUBO` under names of their own, for a pack that declares the uniform blocks itself; accessors (sun, moon and its phase, weather, wind, brightness, night vision) planned |
 | `noise.glsl` | Published. Pure functions, no uniform or texture: `radianteHash` (float, vec2, vec3, and pixel plus frame), `radianteHash2`, `radianteHash3`, `radianteNoise` and `radianteFbm` (2D, 3D), `radianteWorley` (2D, 3D), `radianteLuminance`, `radianteSaturate`, `radianteSrgbToLinear`, `radianteLinearToSrgb`. What a function returns for an input never changes within v1 |
-| `material.glsl` | `radianteSampleMaterial(...)`: albedo, normal, roughness, metal, emission, subsurface from LabPBR and converted Bedrock RTX packs |
+| `material.glsl` | Published. `RadianteMaterial`, from either kind of map: `radianteLabPbrMaterial(albedo, specular, normalMap)` and `radianteBedrockMaterial(albedo, mer)`; LabPBR's values one at a time (`radianteLabPbrRoughness`, `...Porosity`, `...Subsurface`, `...Emission`, `...Normal`) and its named metals (`radianteMetalF0`). Pure functions. radiante-pt reads LabPBR through them (`util/labpbr.glsl`) |
 | `omm.glsl`, `lod.glsl`, `debug.glsl` | Micromap state, Distant Horizons coverage, debug output |
 
 radiante-pt moves onto these headers first; a header is only published once radiante-pt uses it. Published so far:
@@ -341,7 +340,9 @@ radiante-pt moves onto these headers first; a header is only published once radi
 hooks hand packs `worldUBO` by them. The native build checks it against `common/shared.hpp` instead, member by member
 (type, offset, matrix and array strides; `native/src/tools/check_v1_layout.py`, run whenever Python 3 and `spirv-dis`
 are found), so the two cannot drift apart. Its structs may stop short of the engine's (`handPrimaryBounds`, the
-renderer's own, is left out), and members are only ever added at their end. The rest are planned. The surface tests
+renderer's own, is left out), and members are only ever added at their end.
+`vertex.glsl`, `scene.glsl` and `bindings.glsl` stay unpublished: they would freeze how the renderer lays out its geometry, and
+no pack has asked for them. A pack that traces rays of its own extends radiante-pt and includes its files, at that version. The surface tests
 `surface.glsl` replaces (`isLeavesSurface`... in `util/vertex.glsl`) stay for the `radiante-pt@1` packs that call
 them.
 

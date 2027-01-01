@@ -25,5 +25,8 @@ inline constexpr std::string_view kShaderPackFeatures[] = {
     "falling_weather",  // hooks/rain_streak.glsl, radianteIsSnowfall
     "changes_every_frame",  // hookChangesEveryFrame() for hookSurface
     "player_shadows",       // hookPlayerShadow, hookHeldLightPosition in hooks/ray_origins.glsl
+    "cloud_shape",          // hooks/cloud_shape.glsl
+    "wind_hook",            // hooks/wind.glsl
+    "material",             // radiante/v1/material.glsl
     "flux",                 // the pack is written for Radiante Flux, whatever it brings for older versions of Radiante
 };

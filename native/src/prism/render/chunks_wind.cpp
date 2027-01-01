@@ -36,6 +36,23 @@ constexpr uint32_t kWindGroupSize = 64;
 
 } // namespace
 
+namespace {
+
+std::mutex g_packWindMutex;
+std::shared_ptr<gpu::Shader> g_packWindShader;
+
+std::shared_ptr<gpu::Shader> packWindShader() {
+    std::scoped_lock lock(g_packWindMutex);
+    return g_packWindShader;
+}
+
+} // namespace
+
+void Chunks::setPackWindShader(std::shared_ptr<gpu::Shader> shader) {
+    std::scoped_lock lock(g_packWindMutex);
+    g_packWindShader = std::move(shader);
+}
+
 void Chunks::recordWind(const std::shared_ptr<gpu::CommandBuffer> &commandBuffer,
                         const glm::dvec3 &cameraPos,
                         const WindParams &wind) {
@@ -103,7 +120,9 @@ void Chunks::recordWind(const std::shared_ptr<gpu::CommandBuffer> &commandBuffer
     windMoved_ = std::move(moved);
     if (jobs.empty()) return;
 
-    if (windPipeline_ == nullptr) {
+    const std::shared_ptr<gpu::Shader> packShader = packWindShader();
+    if (windPipeline_ == nullptr || windShader_ != packShader) {
+        windShader_ = packShader;
         // The pass reads everything through device addresses; the one set only gives the layout something to hold.
         windTable_ = gpu::DescriptorTableBuilder{}
                          .beginDescriptorLayoutSet()
@@ -122,7 +141,7 @@ void Chunks::recordWind(const std::shared_ptr<gpu::CommandBuffer> &commandBuffer
                              .size = sizeof(WindConstants),
                          })
                          .build(device);
-        auto shader = gpu::Shader::create(
+        const auto shader = packShader != nullptr ? packShader : gpu::Shader::create(
             device, (Renderer::folderPath / "shaders/world/wind/wind_displace_comp.spv").string());
         windPipeline_ = gpu::ComputePipelineBuilder{}.defineShader(shader).definePipelineLayout(windTable_).build(device);
     }

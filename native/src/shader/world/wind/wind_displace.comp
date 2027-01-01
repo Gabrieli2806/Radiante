@@ -8,7 +8,7 @@
 // util/wind.glsl and written where the structure refit and the ray tracing passes read it. Vertices without a wind code are
 // never written; they keep the rest position they were uploaded with.
 
-#include "wind.glsl"
+#include "util/wind.glsl"
 
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 

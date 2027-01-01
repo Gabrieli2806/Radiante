@@ -114,6 +114,8 @@ install(CODE "
         file(COPY \"\${RT_PACK_SRC_DIR}/\" DESTINATION \"\${RT_PACK_STAGING_DIR}\")
         file(COPY \"${RT_UTIL_SRC_DIR}/\" DESTINATION \"\${RT_PACK_STAGING_DIR}/util\")
         file(COPY \"${RT_COMMON_SRC_DIR}/\" DESTINATION \"\${RT_PACK_STAGING_DIR}/common\")
+        # The pass that moves the plants, for packs that change how (hooks/wind.glsl).
+        file(COPY \"${CMAKE_CURRENT_SOURCE_DIR}/world/wind/\" DESTINATION \"\${RT_PACK_STAGING_DIR}/world/wind\")
         file(REMOVE \"\${RT_PACK_OUTPUT}\")
 
         execute_process(
