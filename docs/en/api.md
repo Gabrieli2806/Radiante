@@ -49,13 +49,13 @@ a class you only load when Radiante is present (for example after
 
 Download the Radiante jar for your Minecraft version and loader from the
 [GitHub releases](https://github.com/Gabrieli2806/Radiante/releases) (for example
-`radiante-fabric-1.5.0+26.4.1.jar`), put it in a `libs/` folder of your project and add it in
+`radiante-fabric-1.6.0+26.4.1.jar`), put it in a `libs/` folder of your project and add it in
 `build.gradle`:
 
 ```gradle
 dependencies {
     // Compile against Radiante and run it in the dev client; players install Radiante themselves.
-    implementation files("libs/radiante-fabric-1.5.0+26.4.1.jar")
+    implementation files("libs/radiante-fabric-1.6.0+26.4.1.jar")
 }
 ```
 

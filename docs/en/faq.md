@@ -23,7 +23,8 @@ Shader packs for Iris or OptiFine do not work in Radiante: it has [shader packs 
 ## Do I need a resource pack?
 
 No. Radiante brings its own maps for 159 vanilla textures. LabPBR packs and Bedrock RTX packs (`.mcpack`) add more detail:
-see [Bedrock RTX](bedrock-rtx.md).
+see [Bedrock RTX](bedrock-rtx.md). With a LabPBR pack, armour trims reflect like what they are made of: gold and copper as metal,
+emerald and diamond as polished gems.
 
 ## What happened to Radiante PT?
 
